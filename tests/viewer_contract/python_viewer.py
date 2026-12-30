@@ -81,8 +81,12 @@ def person(service, conversation, header):
         x, y = at[0] + 0.5, at[1] + 0.5
         if hasattr(canvas, "to_widget"):
             return QtCore.QPointF(*canvas.to_widget(x, y)).toPoint()
+        if not hasattr(canvas, "mapFromScene"):                  # a thing in space: positions in the drawing itself
+            return QtCore.QPoint(int(at[0]), int(at[1]))
         return canvas.mapFromScene(QtCore.QPointF(x, y))
     place = spot(header["at"]) if "at" in header else on.rect().center()
+    if "pixel" in header:                                        # this pixel of the drawing area, as ``grab`` shows it
+        place = QtCore.QPoint(*header["pixel"])
     if "row" in header:                                          # the line of this region in the table
         table = pane.table
         line = pane.model.numbers[pane.model.order].tolist().index(header["row"])

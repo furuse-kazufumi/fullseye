@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4071, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4076, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -737,6 +737,8 @@
 {"name":"dem_viewshed","status":"not_in_registry","in_sort":"depth","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"depth_complete","status":"not_in_registry","in_sort":"depth","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"depth_from_focus","status":"not_in_registry","in_sort":"seq<image>","out_sort":"depth","reason":"not executable by fullseye.apply"},
+{"name":"depth_image","status":"not_in_registry","in_sort":"any","out_sort":"image","reason":"not executable by fullseye.apply"},
+{"name":"depth_noise","status":"not_in_registry","in_sort":"any","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"depth_of_field","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"depth_to_organized_points","status":"not_in_registry","in_sort":"depth","out_sort":"pointmap","reason":"not executable by fullseye.apply"},
 {"name":"depth_to_points","status":"not_in_registry","in_sort":"depth","out_sort":"points","reason":"not executable by fullseye.apply"},
@@ -2903,6 +2905,7 @@
 {"name":"se3_exp","status":"not_in_registry","in_sort":"signal","out_sort":"matrix","reason":"not executable by fullseye.apply"},
 {"name":"se3_log","status":"not_in_registry","in_sort":"matrix","out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"search_expected_tries","status":"not_in_registry","in_sort":"scalar × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"section_holes","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"seg_boundary_f","status":"not_in_registry","in_sort":"labels2d × labels2d","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"seg_boundary_membrane_gap","status":"not_in_registry","in_sort":"labels2d × image2d","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"seg_confusion_table","status":"not_in_registry","in_sort":"labels2d × labels2d","out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -2956,6 +2959,8 @@
 {"name":"sensor_spec","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"separate_direct_global","status":"not_in_registry","in_sort":"seq<image>","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"separate_touching","status":"not_in_registry","in_sort":"voxel","out_sort":"labels","reason":"not executable by fullseye.apply"},
+{"name":"separation_check","status":"not_in_registry","in_sort":"any × any","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"separation_picture","status":"not_in_registry","in_sort":"table × any","out_sort":"rgb","reason":"not executable by fullseye.apply"},
 {"name":"set_vignetting","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"sfp_disambiguate","status":"not_in_registry","in_sort":"table","out_sort":"normalmap","reason":"not executable by fullseye.apply"},
 {"name":"sfp_dolp_model","status":"not_in_registry","in_sort":"image","out_sort":"image","reason":"not executable by fullseye.apply"},

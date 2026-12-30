@@ -30,12 +30,15 @@
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -75,6 +78,61 @@ def _poc_paths() -> list[Path]:
     return sorted((ROOT / "examples").glob("poc_*.py"))
 
 
+class _Timed(subprocess.Popen):
+    """A child whose processor time is kept (``cpu``, seconds; ``None`` when the system does not tell).
+
+    その子が起こした子の分も入る(Linux と macOS では、待った物だけ)。
+    """
+
+    cpu = None
+
+    def _try_wait(self, wait_flags):                       # the place where POSIX collects the child; Windows never comes here
+        try:
+            pid, status, used = os.wait4(self.pid, wait_flags)
+        except ChildProcessError:
+            return self.pid, 0
+        if pid == self.pid:
+            self.cpu = used.ru_utime + used.ru_stime
+        return pid, status
+
+    def watch_windows(self):
+        """Put the child into a job, which counts it and all that it starts: ``python.exe`` of a venv only starts the real one."""
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32")
+        k.CreateJobObjectW.restype, k.CreateJobObjectW.argtypes = wintypes.HANDLE, [ctypes.c_void_p, wintypes.LPCWSTR]
+        k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        k.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        job = k.CreateJobObjectW(None, None)
+        watched = bool(job) and bool(k.AssignProcessToJobObject(job, int(self._handle)))
+
+        def ask():
+            told = (ctypes.c_int64 * 6)()                  # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: user and kernel time come first
+            if watched and k.QueryInformationJobObject(job, 1, told, ctypes.sizeof(told), None):
+                self.cpu = (told[0] + told[1]) / 1e7
+            if job:
+                k.CloseHandle(job)
+        return ask
+
+
+def _run_timed(command, name, *, timeout, **options) -> subprocess.CompletedProcess:
+    """``subprocess.run`` with the output kept and no input; the seconds go to :data:`SECONDS`, also when the time runs out."""
+    start = time.perf_counter()
+    with _Timed(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options) as child:
+        ask = child.watch_windows() if os.name == "nt" else lambda: None
+        try:
+            out, err = child.communicate(timeout=timeout)
+        except BaseException:
+            child.kill()
+            child.wait()
+            raise
+        finally:
+            ask()
+            SECONDS[name] = (child.cpu, time.perf_counter() - start)
+    return subprocess.CompletedProcess(command, child.returncode, out, err)
+
+
 def _run_one(path: Path) -> tuple[str, int, str]:
     # ★``PYTHONPATH`` は**渡さない**(2026-09-09)。長らく ``PYTHONPATH=<repo>`` を
     # 渡していたが、それは利用者がしない設定で、門が事故の起きる場所から 1 歩ずれる
@@ -98,9 +156,7 @@ def _run_one(path: Path) -> tuple[str, int, str]:
         #   パイプを継ぐ。worker が死んだあとも子がそのパイプを握り、controller が「node down」の後に
         #   固まる形になりうる(手元で torch+libiomp5md の子が消えないゾンビになった日に疑った経路。
         #   再現はしなかったが、子に親の制御パイプを継がせる理由は無い)。
-        r = subprocess.run([sys.executable, str(path)], env=env,
-                           cwd=str(path.parent), capture_output=True,
-                           stdin=subprocess.DEVNULL, timeout=PER_SCRIPT_TIMEOUT)
+        r = _run_timed([sys.executable, str(path)], path.name, env=env, cwd=str(path.parent), timeout=PER_SCRIPT_TIMEOUT)
     except subprocess.TimeoutExpired:
         shutil.rmtree(logdir, ignore_errors=True)
         return path.name, -1, "%d 秒で返ってこなかった" % PER_SCRIPT_TIMEOUT
@@ -147,6 +203,16 @@ def _recorded_real_reads() -> dict:
     return {k + ".py": v["datasets_read"] for k, v in runs.items() if v["datasets_read"]}
 
 
+#: 名前 -> (CPU 秒 または None, 壁の秒)。_run_one が書く。
+SECONDS: dict[str, tuple] = {}
+
+
+def _seconds_lines(names) -> list[str]:
+    """``PoC seconds | 名前 | cpu 秒 | wall 秒`` を 1 本 1 行、長い順に。"""
+    rows = sorted(((n, *SECONDS[n]) for n in names if n in SECONDS), key=lambda r: (-r[2], r[0]))
+    return ["PoC seconds | %s | cpu %s | wall %.1f" % (n, "?" if cpu is None else "%.1f" % cpu, wall) for n, cpu, wall in rows]
+
+
 class _OnDemand(dict):
     """``{名前: (exit, 抜粋)}`` を**引かれたときに 1 本ずつ**走らせて埋める辞書(xdist のワーカー用)。"""
 
@@ -181,6 +247,10 @@ def poc_results(request) -> dict:
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as ex:
         for name, code, tail in ex.map(_run_one, paths):
             out[name] = (code, tail)
+    if paths:                                              # 合格した例の秒数も CI の記録に残す(pytest は合格した試験の出力を見せない)
+        capture = request.config.pluginmanager.getplugin("capturemanager")
+        with capture.global_and_fixture_disabled() if capture else contextlib.nullcontext():
+            print(chr(10) + chr(10).join(_seconds_lines({p.name for p in paths})), flush=True)
     return out
 
 
@@ -209,6 +279,26 @@ def test_the_poc_runs_clean(poc_results, name):
             "%s: docs/real_data_runs.json は実データ %s を読むとしているが、この実行の印は %s —— "
             "`py -3.11 tools/record_real_data_runs.py %s` で測り直す"
             % (name, want, sorted(got), name[:-3]))
+
+
+def test_the_seconds_of_a_script_are_kept(tmp_path):
+    """合格しても、時間切れでも、名前と CPU 秒と壁の秒が 1 行になる。"""
+    busy = "import time\nend = time.process_time() + 0.5\nwhile time.process_time() < end: pass\n"
+    (tmp_path / "busy.py").write_text(busy + "print('PASS')\n", encoding="utf-8")
+    (tmp_path / "idle.py").write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
+    try:
+        done = _run_timed([sys.executable, str(tmp_path / "busy.py")], "busy.py", timeout=60)
+        assert done.returncode == 0 and done.stdout.strip() == b"PASS"
+        cpu, wall = SECONDS["busy.py"]
+        assert 0.45 <= cpu <= 5.0 and wall >= 0.45
+        with pytest.raises(subprocess.TimeoutExpired):
+            _run_timed([sys.executable, str(tmp_path / "idle.py")], "idle.py", timeout=2)
+        lines = _seconds_lines({"busy.py", "idle.py", "never.py"})
+        assert len(lines) == 2 and all(re.fullmatch(r"PoC seconds \| \w+\.py \| cpu \d+\.\d \| wall \d+\.\d", s) for s in lines), lines
+        assert SECONDS["idle.py"][0] < SECONDS["idle.py"][1]
+    finally:
+        for name in ("busy.py", "idle.py"):
+            SECONDS.pop(name, None)
 
 
 def test_the_gate_actually_sees_all_of_them():

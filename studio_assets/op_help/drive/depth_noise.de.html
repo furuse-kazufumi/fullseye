@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">depth_noise — DRIVE <code style="color:#22d3bf">robot_separation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.depth_noise(frames, *, max_range_mm=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import separation; separation.depth_noise(frames, *, max_range_mm=None)</code>; aus dem Register: <code style="color:#22d3bf">opsdrive.get(&quot;depth_noise&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Misst das Tiefenrauschen aus etwa 100 wiederholten Aufnahmen einer unbewegten Szene, etwa einer Wand.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>frames has the shape (pictures, height, width) in mm. 0, NaN and max_range_mm or more are missing. Returns sd_mm per pixel (NaN where fewer than half of the pictures have a value), median_sd_mm, noise_correlation_px and pixels. The width is the square root of the summed correlation between a pixel and the pixels around it. Drift of the whole picture counts as shared noise. Pass the results to separation_check. frames は (枚数, 高さ, 幅) の mm。0・NaN・max_range_mm 以上は欠測。画素ごとの標準偏差、その中央値、雑音の連動の幅、使えた画素数を返す。幅は、ある画素と周囲の画素の相関の和の平方根。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_cell_separation">robot_cell_separation</a> — <code style="color:#22d3bf">py -3.11 examples/robot_cell_separation.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">robot_separation</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:separation_check">separation_check</a> · <a style="color:#22d3bf" href="opdrive:separation_picture">separation_picture</a> · <a style="color:#22d3bf" href="opdrive:depth_image">depth_image</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: separation.py — DRIVE Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

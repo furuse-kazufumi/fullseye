@@ -5,10 +5,10 @@ category: frame
 in: points
 out: table
 gpu: なし
-examples: []
+examples: [section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # plane_frame — PLANECONV `frame` op
@@ -39,7 +39,7 @@ RANSAC で平面を探し、そこからこの距離までの点だけで当て�
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [section_dimensions](../../../../examples/section_dimensions.py) — `py -3.11 examples/section_dimensions.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

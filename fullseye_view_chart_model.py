@@ -431,7 +431,7 @@ class Picture:
     # -- codes -------------------------------------------------------------------------- #
     def cheap(self, key):
         """Codes that are the numbers of the picture itself."""
-        return key == "level:grey" and not self.colour and self.levels.full
+        return key == "level:grey" and not self.colour and self.levels is not None and self.levels.full
 
     def _axis(self, feature, step):
         """The steps of an axis. Whole numbers: the same number of levels in each step (or one less)."""
@@ -454,6 +454,8 @@ class Picture:
         if feature == "chroma":
             return Axis(feature, np.arange(CHROMAS + 1) * 100.0 / (CHROMAS - 1), unit="%")
         levels = self.levels
+        if levels is None:                                       # only NaN and infinity
+            raise ValueError("the picture holds no finite number: there is no axis to zoom")
         if levels.whole:
             return self._whole_axis(feature, levels.offset, levels.offset + levels.count - 1)
         if levels.scale:                                         # as for whole numbers: borders between the values, equally many in each step
@@ -498,6 +500,8 @@ class Picture:
         if kind == "joint":
             first, _, second = rest.partition(":")
             axes = self._axis(first, step), self._axis(second, step)
+        if self.levels is None and key.startswith("level:"):    # only NaN and infinity
+            raise ValueError("no finite number")
         direct = step == 1 and self.cheap(key)
         out = None if direct else np.empty((height, width), self.levels.type if kind == "level" else np.uint16)
         size = 256 if kind == "level" and self.levels.type is np.uint8 else 65536
@@ -1443,6 +1447,8 @@ class Model:
 
     def visible(self):
         """What the axes show now: codes, distances, or steps of both axes."""
+        if self.levels is None:
+            raise ValueError("the picture holds no finite number: there is no axis to zoom")
         if self.view == "histogram":
             return self.zoomed.get("histogram", (0.0, float(self.levels.count)))
         if self.view == "profile":

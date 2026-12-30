@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4065,
- "n_notes": 4071,
+ "n_ops": 4070,
+ "n_notes": 4076,
  "notes": {
   "vol_dilate": [
    {
@@ -26005,6 +26005,46 @@
     "path": "docs/ops/drive/roadjp/signal_jp_mesh.md"
    }
   ],
+  "depth_image": [
+   {
+    "op": "depth_image",
+    "dim": "drive",
+    "category": "robot_separation",
+    "in": "any",
+    "out": "image2d",
+    "path": "docs/ops/drive/robot_separation/depth_image.md"
+   }
+  ],
+  "depth_noise": [
+   {
+    "op": "depth_noise",
+    "dim": "drive",
+    "category": "robot_separation",
+    "in": "any",
+    "out": "table",
+    "path": "docs/ops/drive/robot_separation/depth_noise.md"
+   }
+  ],
+  "separation_check": [
+   {
+    "op": "separation_check",
+    "dim": "drive",
+    "category": "robot_separation",
+    "in": "any × any",
+    "out": "table",
+    "path": "docs/ops/drive/robot_separation/separation_check.md"
+   }
+  ],
+  "separation_picture": [
+   {
+    "op": "separation_picture",
+    "dim": "drive",
+    "category": "robot_separation",
+    "in": "table × any",
+    "out": "rgb",
+    "path": "docs/ops/drive/robot_separation/separation_picture.md"
+   }
+  ],
   "love_kernel": [
    {
     "op": "love_kernel",
@@ -42987,6 +43027,16 @@
     "in": "mesh × table × scalar",
     "out": "table",
     "path": "docs/ops/solidconv/section/mesh_shadow_region.md"
+   }
+  ],
+  "section_holes": [
+   {
+    "op": "section_holes",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/section_holes.md"
    }
   ],
   "mesh_extrude_polygon": [

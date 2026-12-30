@@ -485,3 +485,34 @@ def test_every_word_of_the_window_exists_in_all_languages():
     for text, words in v3._WORDS.items():
         assert len(words) == 6 and all(words) and all(w.count("%s") == text.count("%s") for w in words), text
     assert set(v3._BUTTONS) == set(v3.VIEWS) and all(w in v3._WORDS for w in v3._BUTTONS.values())
+
+
+@pytest.mark.parametrize("wire", [False, True])
+@pytest.mark.parametrize("colours", ["one", "corner", "face"])
+def test_a_plate_from_its_side_is_a_line_in_its_own_colour(colours, wire):
+    """The place in a triangle without area was made up: colours at the corners came out black (1.4.1)."""
+    V, F = np.array([[0, 0, 0], [4, 0, 0], [4, 0, 3], [0, 0, 3.0]]), np.array([[0, 1, 2], [0, 2, 3]])
+    red = np.tile(np.array(RED, np.uint8), (4, 1))
+    scene = v3.scene_of(v3.pack({"one": (V, F), "corner": (V, F, red), "face": (V, F, red[:2])}[colours], kind="mesh"))
+    want = (199, 209, 224) if colours == "one" else RED
+    for view in ("left", "right", "top", "bottom"):
+        yaw, pitch = v3.direction(view, None, None)
+        s, middle = scene.fit(yaw, -pitch, 200, 150, (4, 4, 4, 4))
+        cam = v3.Camera(yaw, -pitch, middle, scene.radius, s * scene.radius / (0.45 * 150), (0.0, 0.0))
+        rgb, index = scene.draw(cam, 200, 150, wire=wire)[:2]
+        seen = rgb[np.asarray(index) >= 0].astype(int)
+        assert len(seen) > 100 and np.abs(seen - want).max() <= 1, (view, seen.min(axis=0), seen.max(axis=0))
+
+
+def test_the_colours_run_along_the_line():
+    """Red at one end of the plate and blue at the other: from its side, too."""
+    V, F = np.array([[0, 0, 0], [4, 0, 0], [4, 0, 3], [0, 0, 3.0]]), np.array([[0, 1, 2], [0, 2, 3]])
+    scene = v3.scene_of(v3.pack((V, F, np.array([RED, BLUE, BLUE, RED], np.uint8)), kind="mesh"))
+    yaw, pitch = v3.direction("top", None, None)
+    s, middle = scene.fit(yaw, -pitch, 200, 150, (4, 4, 4, 4))
+    rgb, index = scene.draw(v3.Camera(yaw, -pitch, middle, scene.radius, s * scene.radius / (0.45 * 150), (0.0, 0.0)), 200, 150)[:2]
+    row = np.flatnonzero((np.asarray(index) >= 0).any(axis=1))[0]
+    line = rgb[row, np.flatnonzero(np.asarray(index)[row] >= 0)].astype(int)
+    line = line if line[0, 0] > line[-1, 0] else line[::-1]
+    assert np.abs(line[0] - RED).max() <= 4 and np.abs(line[-1] - BLUE).max() <= 4
+    assert (np.diff(line[:, 0]) <= 1).all() and (np.diff(line[:, 2]) >= -1).all()

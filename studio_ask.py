@@ -272,7 +272,6 @@ _DRIVE_AT = re.compile(r"[A-Za-z]:[\\/]+")
 _FIRST_SEGMENT = re.compile(r"[^\s\\/\"<>|*?']*")
 #: 引用符で囲まれていないパスは、ここで終わる(Windows のファイル名に使えない字と、タブ)。
 _TERMINATOR = re.compile(r"[\"<>|*?\t]")
-_SEPARATORS = re.compile(r"[\\/]+")
 #: 開く引用符 → 閉じる引用符。パスの直前に在れば、閉じる引用符までがパス(空白を含んでいてよい)。
 _QUOTES = {"'": "'", '"': '"', "`": "`", "「": "」", "『": "』", "“": "”", "‘": "’", "«": "»"}
 _EXT_THEN_TEXT = re.compile(r"\.[A-Za-z0-9_]{1,10}(?=[\s:;,)\]}'\"])")
@@ -292,9 +291,14 @@ def _looks_like_a_folder(segment: str) -> bool:
     return len(segment.split()) <= 3                         # 語が 4 つ以上並ぶ: 文
 
 
-def _parent_name(path_head: str) -> str:
-    parts = [p for p in _SEPARATORS.split(path_head) if p]
-    return parts[-1].lower() if parts else ""
+def _parent_name(line: str, start: int, end: int, before: str = "") -> str:
+    """``line[start:end]`` の、最後の名前(小文字)。名前が無ければ *before*。後ろから 1 つだけ読む。"""
+    while end > start and line[end - 1] in "\\/":
+        end -= 1
+    first = end
+    while first > start and line[first - 1] not in "\\/":
+        first -= 1
+    return line[first:end].lower() if first < end else before
 
 
 def _closing_quote(line: str, start: int, close: str) -> int:
@@ -313,10 +317,16 @@ def _hide_in_line(line: str) -> tuple:
     if "/" not in line and "\\" not in line:
         return line, 0
     urls = [m.span() for m in _WEB_URL.finditer(line)]
-    starts = [m for m in _START.finditer(line) if not any(a <= m.start() < b for a, b in urls)]
+    starts, k = [], 0
+    for m in _START.finditer(line):                          # どちらも前から順に並ぶ
+        while k < len(urls) and urls[k][1] <= m.start():
+            k += 1
+        if k == len(urls) or m.start() < urls[k][0]:
+            starts.append(m)
     if not starts:
         return line, 0
-    out, pos, count = [], 0, 0
+    out, pos, count, k = [], 0, 0, 0
+    closing, stops = {}, (0, -1)                             # 前に探した所と、見つけた所。その間は探し直さない(長い行で 2 乗の時間になる)
     for i, m in enumerate(starts):
         if m.start() < pos:
             continue                                         # 前のパスの中だった
@@ -332,7 +342,12 @@ def _hide_in_line(line: str) -> tuple:
             if len(first.group(0)) <= 1 and line[first.end():first.end() + 1] in ("", "'", '"', "`"):
                 continue
         close = _QUOTES.get(line[m.start() - 1:m.start()]) if m.start() > 0 else None
-        quoted_end = _closing_quote(line, root_end, close) if close else -1
+        quoted_end = -1
+        if close:
+            since, quoted_end = closing.get(close, (len(line) + 1, -1))
+            if root_end < since or 0 <= quoted_end < root_end:
+                quoted_end = _closing_quote(line, root_end, close)
+                closing[close] = root_end, quoted_end
         if quoted_end >= 0:                                  # 引用符の中: 閉じる引用符までがパス
             limit = quoted_end
             body = line[root_end:limit]
@@ -340,33 +355,35 @@ def _hide_in_line(line: str) -> tuple:
             dirs_end = root_end + last + 1
         else:
             limit = len(line)
-            stop = _TERMINATOR.search(line, root_end)
-            if stop:
-                limit = stop.start()
-            for later in starts[i + 1:]:                     # 同じ行の次のパス
-                if later.start() > root_end:
-                    limit = min(limit, later.start())
+            if not stops[0] <= root_end <= stops[1]:
+                stop = _TERMINATOR.search(line, root_end)
+                stops = root_end, stop.start() if stop else len(line)
+            limit = stops[1]
+            for j in range(i + 1, len(starts)):              # 同じ行の次のパス
+                if starts[j].start() > root_end:
+                    limit = min(limit, starts[j].start())
                     break
-            for a, _b in urls:                               # 同じ行の後ろの URL
-                if a > root_end:
-                    limit = min(limit, a)
-                    break
+            while k < len(urls) and urls[k][0] <= root_end:  # 同じ行の後ろの URL
+                k += 1
+            if k < len(urls):
+                limit = min(limit, urls[k][0])
             body = line[root_end:limit]
             # Windows のパス: 逆斜線は、行の中に在るかぎりパスの区切り(そこまで全部を落とす)。文の中に、パスでない
             # 逆斜線はまず無い。POSIX のパス(/ や ~/ で始まる)では、逆斜線を区切りに数えない。
             at = body.rfind("\\") + 1 if windows else 0
+            parent = _parent_name(line, m.start(), root_end + at)
             while True:                                      # 「/」は、前がフォルダ名らしい間だけ
                 nxt = body.find("/", at)
                 if nxt < 0:
                     break
-                after_user_root = _parent_name(line[m.start():root_end + at]) in _USER_ROOTS
-                if not after_user_root and not _looks_like_a_folder(body[at:nxt]):
+                if parent not in _USER_ROOTS and not _looks_like_a_folder(body[at:nxt]):
                     break                                    # 利用者名の位置は、文らしく見えても落とす(残さない側へ倒す)
+                parent = _parent_name(body, at, nxt, parent)
                 at = nxt + 1
             dirs_end = root_end + at
         rest = line[dirs_end:limit]
         end = dirs_end
-        if _parent_name(line[m.start():dirs_end]) in _USER_ROOTS:
+        if (_parent_name(line, m.start(), dirs_end) if quoted_end >= 0 else parent) in _USER_ROOTS:
             # パスの最後が利用者名(…/Users/<名前>): ファイル名として残さない
             end = limit if quoted_end >= 0 else dirs_end + _NAME_END.search(rest).start()
             mark = PATH_MARK
@@ -422,7 +439,24 @@ _FILE_TYPES = ("png|jpe?g|jpe|jp2|bmp|dib|tiff?|gif|webp|pgm|ppm|pnm|pbm|pfm|exr
 _PATH_NAME = re.compile(re.escape(PATH_MARK) + r"/(?:[^\n\"'`<>|:;,」』”’»]*?\.[A-Za-z0-9_]{1,10}(?=[\s:;,)\]}\"'`」』”’»。、]|\.?$)"
                         r"|[^\n\"'`<>|:;,」』”’»。、]+)", re.M)
 _QUOTED_NAME = re.compile(r"([\"'`「『“‘«])([^\n\"'`「」『』“”‘’«»/\\]*\.(?:%s))(?=[\"'`」』”’»])" % _FILE_TYPES, re.I)
-_BARE_NAME = re.compile(r"[^\s\"'`「」『』“”‘’«»/\\:;,()\[\]{}<>|=]+\.(?:%s)(?![A-Za-z0-9_(])" % _FILE_TYPES, re.I)
+#: 空白の無い、名前になり得る字の並び(次の 1 字まで)と、その中の拡張子。並びの頭からしか名前は始まらないので、並びごとに 1 度だけ見る
+#: (1 つの式で書くと、並びの 1 字ごとに終わりまで読み直し、長い並びで長さの 2 乗の時間がかかる)。
+_BARE_RUN = re.compile(r"[^\s\"'`「」『』“”‘’«»/\\:;,()\[\]{}<>|=]+")
+_BARE_END = re.compile(r"\.(?:%s)(?![A-Za-z0-9_(])" % _FILE_TYPES, re.I)
+
+
+def _hide_bare_names(text: str, mark: str) -> tuple:
+    """知られた拡張子の付いた語を *mark* にする。``(文, 数)``。"""
+    count = 0
+
+    def change(run):
+        nonlocal count
+        ends = [m.end() for m in _BARE_END.finditer(text[run.start():run.end() + 1]) if m.start() > 0]
+        if not ends:
+            return run.group(0)
+        count += 1
+        return mark + run.group(0)[ends[-1]:]
+    return _BARE_RUN.sub(change, text), count
 
 
 def _hide_file_names(text: str, file: str) -> tuple:
@@ -433,7 +467,7 @@ def _hide_file_names(text: str, file: str) -> tuple:
     mark = PATH_MARK + "/" + file
     text, a = _PATH_NAME.subn(lambda _m: "\0", text)
     text, b = _QUOTED_NAME.subn(lambda m: m.group(1) + "\0", text)
-    text, c = _BARE_NAME.subn(lambda _m: "\0", text)
+    text, c = _hide_bare_names(text, "\0")
     return text.replace("\0", mark), a + b + c
 
 

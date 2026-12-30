@@ -391,10 +391,10 @@ def test_mcp_execution_is_probe_verified_and_runtime_targets_are_exact(tmp_path)
     assert "not_executable_in_mcp" in str(attack["structuredContent"])
     assert not outside.exists()
 
-    # ★2026-11-13: psnr は隔離した子プロセスで MCP から走るようになった。走らない op(bandpass)で見る。
-    assert edges["psnr"]["executor"].get("isolation") == "worker" and not edges["bandpass"].get("verified_executable")
+    # ★2026-11-13: psnr は隔離した子プロセスで MCP から走るようになった。走らない op で見る(1.4.1 から bandpass も走るので octave_spectrum)。
+    assert edges["psnr"]["executor"].get("isolation") == "worker" and not edges["octave_spectrum"].get("verified_executable")
     unlisted=call_tool("fullseye_validate_pipeline",{"start_sort":"image","stages":[
-        {"op":"bandpass","inputs":["input"],"params":{}}]},Catalog.load(),store)
+        {"op":"octave_spectrum","inputs":["input"],"params":{}}]},Catalog.load(),store)
     assert unlisted["structuredContent"]["valid"] is False
     assert unlisted["structuredContent"]["errors"][0]["reason"] == "not_executable_in_mcp"
 

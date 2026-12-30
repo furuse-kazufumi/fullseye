@@ -19,7 +19,7 @@ from defs_io import write_output
 from fullseye_time import FORMAT, KINDS, Report, _union, number, parse_limit, parse_rule, shown_ms, text_limit, text_ms
 from fullseye_time_widget import tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _grab_picture, _guard_paint
+from fullseye_view_paint import _grab_picture, _guard_paint, _middle
 
 COLOURS = {"compute": "accent", "read": "ok", "write": "ok", "display": "title", "load": "off", "start": "off", "other": "off"}
 PLOTS = ("steps", "compare", "cycles")
@@ -537,13 +537,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         # -- the mouse ------------------------------------------------------------ #
         def under(self, position):
-            """Index of the bar (or number of the cycle) at a position, or ``None``."""
+            """Index of the bar (or number of the cycle) that is seen at a position of the mouse, or ``None``."""
+            x, y = _middle(self, position, laid=True)
             if self.plot == "cycles":
-                index = math.floor(self.value(position.x()))
-                return index if 0 <= index < len(self.samples) and self.field().contains(position) else None
+                index = math.floor(self.value(x))
+                return index if 0 <= index < len(self.samples) and QtCore.QRectF(self.field()).contains(x, y) else None
             lanes = self.lanes.get(self.plot)
-            row = next((r for r, y, height in self.rows()[0] if y <= position.y() < y + height), None)
-            return None if lanes is None or row is None else lanes.find(row, self.value(position.x() - 2), self.value(position.x() + 2))
+            row = next((r for r, top, height in self.rows()[0] if top <= y < top + height), None)
+            return None if lanes is None or row is None else lanes.find(row, self.value(x - 2), self.value(x + 2))
 
         def told(self, position):
             """What is under the mouse, in words."""
@@ -562,7 +563,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return "   ·   ".join(parts)
 
         def mouseMoveEvent(self, event):
-            here = event.position().toPoint()
+            here = event.position()
             if self._press is not None and event.buttons() & Qt.MouseButton.LeftButton:
                 if self._moved or abs(here.x() - self._press[0].x()) > 4:
                     self._moved = True
@@ -570,7 +571,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     low, high = self._press[1]
                     shift = (here.x() - self._press[0].x()) / self.field().width() * (high - low)
                     self.show_range(low - shift, high - shift)
-            self.mouse = here
+            self.mouse = here.toPoint()
             self.hovered.emit(self.told(here))
             self.update()
 
@@ -581,7 +582,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def mousePressEvent(self, event):
             if event.button() == Qt.MouseButton.LeftButton:
-                self._press, self._moved = (event.position().toPoint(), self.range()), False
+                self._press, self._moved = (event.position(), self.range()), False
 
         def mouseReleaseEvent(self, event):
             if event.button() != Qt.MouseButton.LeftButton or self._press is None:

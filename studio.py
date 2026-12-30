@@ -50,8 +50,9 @@ import studio_layout
 import studio_project
 import studio_settings
 from defs_io import atomic_write
-from fullseye_view_paint import _grab_picture, _guard_paint
+from fullseye_view_paint import _band, _drag_in_view, _grab_picture, _guard_paint, _middle, _Picture, _seen_at
 from json_safety import _loads_limited
+from mesh import STEP_FORMATS
 
 
 # --------------------------------------------------------------------------- #
@@ -2343,7 +2344,7 @@ IMAGE_FILE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".
 #: 3-D ビューアで開く拡張子: 点群・メッシュ・3DGS(.ply/.splat)・医用ボリューム。``.tif`` は画像側(2-D が普通)。
 MODEL3D_FILE_EXTS = (".ply", ".splat", ".pcd", ".xyz", ".pts", ".asc", ".obj", ".stl", ".off", ".npz",
                      ".nii", ".gz", ".nrrd", ".nhdr", ".mha", ".mhd", ".dcm",
-                     ".glb", ".gltf", ".las", ".laz", ".urdf", ".mjcf", ".bvh", ".swc")
+                     ".glb", ".gltf", ".las", ".laz", ".urdf", ".mjcf", ".bvh", ".swc") + STEP_FORMATS
 #: 文書ビューアで開く拡張子(Qt の標準の描画器: Markdown = QTextBrowser、SVG = QSvgRenderer)
 DOCUMENT_FILE_EXTS = (".md", ".markdown", ".svg")
 #: 音声の窓で開く拡張子(dsp.read_audio: WAV は stdlib、他は soundfile が要る)
@@ -2496,7 +2497,7 @@ _VOLUME_EXTS = (".nii", ".gz", ".nrrd", ".nhdr", ".mha", ".mhd", ".dcm")
 _SCENE_EXTS = (".glb", ".gltf", ".las", ".laz")
 _MOTION_EXTS = (".bvh", ".swc")
 _MESH_EXTS = tuple(e for e in MODEL3D_FILE_EXTS
-                   if e not in _VOLUME_EXTS + _SCENE_EXTS + _MOTION_EXTS + _ROBOT_MODEL_EXTS + (".splat",))
+                   if e not in _VOLUME_EXTS + _SCENE_EXTS + _MOTION_EXTS + _ROBOT_MODEL_EXTS + STEP_FORMATS + (".splat",))
 
 
 def _drop_format_rows():
@@ -2510,6 +2511,8 @@ def _drop_format_rows():
         ("models3d", "3-D viewer: point clouds and meshes", _MESH_EXTS,
          "ASCII and binary both: PLY (ASCII / binary little- and big-endian), STL (ASCII / binary), "
          "PCD (ASCII / binary / binary_compressed)."),
+        ("models3d", "3-D viewer: STEP CAD", STEP_FORMATS,
+         "Uses cascadio when installed, otherwise the built-in STEP reader. Surface deviation can exceed the tessellation target."),
         ("models3d", "3-D viewer: 3-D Gaussian splats", _SPLAT_EXTS,
          "A PLY with f_dc / opacity / scale / rot is recognised from its header. Colour = SH DC term; "
          "splats with opacity < 0.05 are hidden."),
@@ -5854,8 +5857,7 @@ class _ViewSyncMixin:
         g = self._sync_group
         if g is not None and not self._sync_applying:
             self.sync_cursor(None)                       # the pane the mouse is in shows the real cursor, not a crosshair
-            p = self.mapToScene(e.position().toPoint())
-            g.notify_cursor(self, (p.x(), p.y()))
+            g.notify_cursor(self, _seen_at(self, e.position()))
 
     def sync_cursor(self, pos):
         """Show the crosshair at image coordinate *pos* ``(x, y)`` (None: hide it)."""
@@ -5906,9 +5908,7 @@ def _sync_view_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.setScene(QtWidgets.QGraphicsScene(self))
-            self._item = QtWidgets.QGraphicsPixmapItem()
-            self._item.setTransformationMode(QtCore.Qt.FastTransformation)   # zoomed pixels stay visible
-            self.scene().addItem(self._item)
+            self._item = _Picture(self.scene())      # zoomed pixels stay visible
             self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag)
             self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
             self.setMouseTracking(True)
@@ -5943,7 +5943,7 @@ def _sync_view_class(QtWidgets, QtGui, QtCore):
                 return
             self._sync_zooming = True
             try:
-                self.fitInView(self._item, QtCore.Qt.KeepAspectRatio)
+                self.fitInView(self._item.item, QtCore.Qt.KeepAspectRatio)
             finally:
                 self._sync_zooming = False
             self._fitted = True
@@ -6005,7 +6005,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             super().__init__()
             self._scene = QtWidgets.QGraphicsScene(self)
             self.setScene(self._scene)
-            self._item = self._scene.addPixmap(QtGui.QPixmap())
+            self._item = _Picture(self._scene)
             self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag)
             self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
             _surround_view(self)
@@ -6199,35 +6199,33 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
 
         def _band_to_rect(self, pos):
             """The rubber band (origin .. *pos*) as an image rectangle clipped to the picture, or None if it is a click."""
-            r = QtCore.QRect(self._band_origin, pos).normalized()
+            _x, _y, width, height = _band(self._band_origin, pos)
             pm = self._item.pixmap()
-            if pm.isNull() or r.width() < 3 or r.height() < 3:
+            if pm.isNull() or width < 3 or height < 3:
                 return None
-            sr = self.mapToScene(r).boundingRect()
-            x0, y0 = max(0, int(math.floor(sr.left()))), max(0, int(math.floor(sr.top())))
-            x1, y1 = min(pm.width(), int(math.ceil(sr.right()))), min(pm.height(), int(math.ceil(sr.bottom())))
+            x0, y0, x1, y1 = _drag_in_view(self, self._band_origin, pos)
+            x0, y0, x1, y1 = max(0, x0), max(0, y0), min(pm.width(), x1), min(pm.height(), y1)
             return (x0, y0, x1, y1) if (x1 - x0 >= 2 and y1 - y0 >= 2) else None
 
         def mouseMoveEvent(self, e):
             if self._band_origin is not None:
-                self._band.setGeometry(QtCore.QRect(self._band_origin, e.position().toPoint()).normalized())
+                self._band.setGeometry(*_band(self._band_origin, e.position()))
                 return
             super().mouseMoveEvent(e)
             self._sync_hover(e)
             if self._data is not None and self.hover_cb is not None:
-                p = self.mapToScene(e.position().toPoint())
-                x, y = int(p.x()), int(p.y())
+                x, y = map(math.floor, _seen_at(self, e.position()))
                 h, w = self._data.shape[:2]
                 if 0 <= x < w and 0 <= y < h:
                     self.hover_cb(x, y, self._data[y, x])
 
         def mousePressEvent(self, e):
-            self._press_pos = e.position().toPoint()
+            self._press_pos = e.position()
             if e.button() == QtCore.Qt.LeftButton and (e.modifiers() & QtCore.Qt.ShiftModifier):
                 self._band_origin = self._press_pos                 # Shift + drag: a rubber band, not a pan
                 if self._band is None:
                     self._band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Rectangle, self.viewport())
-                self._band.setGeometry(QtCore.QRect(self._band_origin, QtCore.QSize()))
+                self._band.setGeometry(QtCore.QRect(self._band_origin.toPoint(), QtCore.QSize()))
                 self._band.show()
                 return
             super().mousePressEvent(e)
@@ -6238,7 +6236,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             # "click a region -> select its table row". A drag (ScrollHandDrag pan)
             # moves further than the 4-px slop and is NOT a click.
             if self._band_origin is not None:
-                rect = self._band_to_rect(e.position().toPoint())
+                rect = self._band_to_rect(e.position())
                 self._band.hide()
                 self._band_origin = None
                 self._press_pos = None
@@ -6246,12 +6244,11 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
                     self.roi_cb(rect)                              # None (a Shift+click) clears the region
                 return
             super().mouseReleaseEvent(e)
-            pos = e.position().toPoint()
+            pos = e.position()
             if (self.click_cb is not None and self._data is not None
                     and self._press_pos is not None
                     and (pos - self._press_pos).manhattanLength() <= 4):
-                p = self.mapToScene(pos)
-                x, y = int(p.x()), int(p.y())
+                x, y = map(math.floor, _seen_at(self, pos))
                 h, w = self._data.shape[:2]
                 if 0 <= x < w and 0 <= y < h:
                     self.click_cb(x, y)
@@ -6338,7 +6335,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             if not self._item.pixmap().isNull():
                 self._sync_zooming = True
                 try:
-                    self.fitInView(self._item, QtCore.Qt.KeepAspectRatio)
+                    self.fitInView(self._item.item, QtCore.Qt.KeepAspectRatio)
                 finally:
                     self._sync_zooming = False
                 self._fitted = True
@@ -7676,9 +7673,7 @@ def _zoom_view_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.setScene(QtWidgets.QGraphicsScene(self))
-            self._item = QtWidgets.QGraphicsPixmapItem()
-            self._item.setTransformationMode(QtCore.Qt.FastTransformation)   # 拡大で画素が見える(ぼかさない)
-            self.scene().addItem(self._item)
+            self._item = _Picture(self.scene())      # 拡大で画素が見える(ぼかさない)
             self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag)
             self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
             self.setMouseTracking(True)
@@ -7701,7 +7696,7 @@ def _zoom_view_class(QtWidgets, QtGui, QtCore):
 
         def fit(self):
             if not self._item.pixmap().isNull():
-                self.fitInView(self._item, QtCore.Qt.KeepAspectRatio)
+                self.fitInView(self._item.item, QtCore.Qt.KeepAspectRatio)
                 if self.on_zoom:
                     self.on_zoom(self.zoom())
 
@@ -7712,8 +7707,8 @@ def _zoom_view_class(QtWidgets, QtGui, QtCore):
         def mouseMoveEvent(self, ev):
             super().mouseMoveEvent(ev)
             if self.on_hover:
-                p = self.mapToScene(ev.position().toPoint())
-                self.on_hover(p.x() - 0.5, p.y() - 0.5)
+                x, y = _seen_at(self, ev.position())
+                self.on_hover(x - 0.5, y - 0.5)
 
     return ZoomView
 
@@ -17353,7 +17348,7 @@ def build_window(model=None, start_mode="pipeline"):
     b_3d.clicked.connect(open_3d); act_3d.triggered.connect(open_3d)
 
     # ---- interactive 3-D viewer (View ▸ 3D viewer, Ctrl+4, disp_* directives) --- #
-    _POINT_FILE_FILTER = ("3-D data (*.ply *.splat *.pcd *.xyz *.txt *.pts *.asc *.obj *.stl "
+    _POINT_FILE_FILTER = ("3-D data (*.ply *.splat *.pcd *.xyz *.txt *.pts *.asc *.obj *.stl *.step *.stp "
                           "*.off *.npy *.npz *.glb *.gltf *.las *.laz *.xml *.urdf *.mjcf "
                           "*.nii *.nii.gz *.nrrd *.nhdr *.mha *.mhd *.tif *.tiff *.dcm)"
                           ";;All files (*)")
@@ -17430,7 +17425,7 @@ def build_window(model=None, start_mode="pipeline"):
         return dlg
     win._show_robot_player = show_robot_player
 
-    def _load_3d_file(path):
+    def _load_3d_file(path, *, step_details=None):
         """Load a 3-D file -> ``('mesh', V, F, None)`` or ``('points', P, None, C)``.
         A mesh format with real faces opens as a mesh; a **volume** format
         (DICOM/NIfTI/NRRD/MetaImage/TIFF stack via volio) opens as its
@@ -17440,6 +17435,17 @@ def build_window(model=None, start_mode="pipeline"):
         points. Raises on an unreadable file."""
         import mesh as meshmod
         ext = os.path.splitext(str(path))[1].lower()
+        if ext in STEP_FORMATS:
+            from cadstress import cad_read_step
+
+            part = cad_read_step(str(path), tolerance_mm=meshmod.STEP_MESH_TOLERANCE_MM)
+            V, F = validate_mesh_faces(part["vertices_mm"], part["faces"])
+            note = " ".join([tr("STEP read by %s.") % part["backend"], *part["warnings"]])
+            if step_details is None:
+                flash(note)
+            else:
+                step_details.update(backend=part["backend"], note=note)
+            return "mesh", V, F, None
         # ★2026-10-03: 3DGS の学習結果(.ply に f_dc/opacity、または .splat)は、以前は普通の点群として
         #   **色無し**で開いていた。ガウスの中心を 0 次の球面調和の色で出す(不透明度 5% 未満は落とす)。
         #   楕円体の描画ではなく中心の点 —— 形を見る用(splat の見た目そのものは gs_render)。
@@ -17541,15 +17547,19 @@ def build_window(model=None, start_mode="pipeline"):
                 win, tr("Open 3-D data (Cancel = demo cloud)"), "", _POINT_FILE_FILTER)
         if not path:
             return open_viewer3d_window(None)
+        step_details = {}
         try:
-            data = _load_3d_file(path)
+            data = _load_3d_file(path, step_details=step_details)
         except Exception as e:
             report_error("Could not open 3-D data", e, open_path=path, file_kind="model")
             return None
-        sub = open_viewer3d_window(data, title="3D viewer — %s" % os.path.basename(str(path)))
+        title = "3D viewer — %s" % os.path.basename(str(path))
+        if step_details:
+            title += f" ({step_details['backend']})"
+        sub = open_viewer3d_window(data, title=title)
         if sub is not None:
-            flash(tr("3D viewer: %s (%s, %d pts)") % (os.path.basename(str(path)),
-                                                       data[0], data[1].shape[0]))
+            flash(step_details["note"] if step_details else
+                  tr("3D viewer: %s (%s, %d pts)") % (os.path.basename(str(path)), data[0], data[1].shape[0]))
         return sub
 
     act_viewer3d.triggered.connect(lambda _=False: open_viewer3d())
@@ -18578,8 +18588,7 @@ def build_window(model=None, start_mode="pipeline"):
             moved = QtCore.Signal(int)
 
             def mouseMoveEvent(self, e):
-                pos = e.position() if hasattr(e, "position") else e.pos()
-                self.moved.emit(eb.column_at(float(pos.x()), float(pos.y()), SIZE))
+                self.moved.emit(eb.column_at(*_middle(self, e.position()), SIZE))
 
         eye = EyeLabel(); eye.setFixedSize(SIZE, SIZE); eye.setMouseTracking(True); row.addWidget(eye)
         v3 = Viewer3D(); v3.setMinimumSize(480, 480); row.addWidget(v3, 1)
@@ -18713,8 +18722,7 @@ def build_window(model=None, start_mode="pipeline"):
             clicked = QtCore.Signal(float, float)
 
             def mousePressEvent(self, e):
-                pos = e.position() if hasattr(e, "position") else e.pos()
-                self.clicked.emit(float(pos.x()), float(pos.y()))
+                self.clicked.emit(*_middle(self, e.position()))
 
         cube = CubeLabel(); cube.setFixedSize(SIZE, SIZE); row.addWidget(cube)
         right = QtWidgets.QVBoxLayout(); row.addLayout(right, 1)
@@ -18827,7 +18835,7 @@ def build_window(model=None, start_mode="pipeline"):
             pm = cut.pixmap()
             if pm is None or pm.height() == 0:
                 return
-            off_y = (cut.height() - pm.height()) / 2.0
+            off_y = cut.height() // 2 - pm.height() // 2         # as the label places it
             t = (y - off_y) / pm.height() * state["cut"].shape[0]
             show_frame(t); redraw_cut()
 

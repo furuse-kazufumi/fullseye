@@ -20,6 +20,56 @@ import warnings
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _installed_modules_first() -> None:
+    """``python -m fullseye ...`` (``.sdk``, ``.rag_setup`` ...): look in the working folder last instead of first.
+
+    ``-m`` puts the working folder at the front of ``sys.path``, and the modules of Fullseye have plain names such as ``api``. They are now
+    always those next to this package. The folder stays on the path, at the end: a module of the person that has no namesake is still found.
+    One that has the name of a module of Fullseye, of an installed package or of the standard library is not read by these commands; none of
+    them runs a program of the person, so nothing of theirs is replaced. A program that is started by itself (``python my.py``) and imports
+    Fullseye keeps the order that Python gives it. A checkout that is started from its own folder keeps its order, too.
+
+    ``-m`` は作業フォルダを先頭に置く。fullseye の部品はいつもこの package の隣の物を読み、作業フォルダは最後に探す。
+    同じ名前の無い利用者の部品は今までどおり読める。同じ名前の物は、これらの命令では読まない(利用者のプログラムを動かす命令は無い)。
+    ``python my.py`` のように自分で始めたプログラムと、開発用の木の根からの起動では、順番を変えない。
+    """
+    import os
+    import sys
+
+    def _module_started() -> str:
+        """The name after ``-m`` when Python was started with one and is importing it now, else ``""``.
+
+        ``python -m NAME`` で起動して import 中なら NAME、そうでなければ空。
+        """
+        if sys.argv[:1] != ["-m"]:                             # what sys.argv[0] is until the module itself runs
+            return ""
+        words = iter(list(getattr(sys, "orig_argv", None) or [])[1:])
+        for word in words:
+            if word in ("-W", "-X", "--check-hash-based-pycs"):
+                next(words, None)
+            elif word.startswith("-") and not word.startswith(("--", "-W", "-X")) and "m" in word:
+                return word.partition("m")[2] or next(words, "")   # -m NAME, -mNAME, -um NAME
+            elif not word.startswith("-"):
+                break
+        return ""
+
+    name = _module_started()
+    if (name != "fullseye" and not name.startswith("fullseye.")) or name == "fullseye.mcp":      # the server drops the folder altogether, below
+        return
+    if getattr(sys.flags, "safe_path", False) or not sys.path:
+        return
+    try:
+        first, cwd, root = (os.path.normcase(os.path.realpath(p)) for p in (sys.path[0] or os.getcwd(), os.getcwd(), _ROOT))
+    except (OSError, ValueError):
+        return
+    if first == cwd and first != root:
+        sys.path.append(sys.path.pop(0))
+
+
+_installed_modules_first()
+del _installed_modules_first
+
+
 def _show_command() -> None:
     """``python -m fullseye show FILE`` (``view``, ``windows``) runs here, before the operators are loaded: it answers at once.
 
@@ -1627,7 +1677,7 @@ from opsplaneconv import public as _planeconv_public  # noqa: E402
 globals().update(_planeconv_public())
 __all__ += list(_planeconv_public())
 
-# Flat shapes and solids: extrusion, revolution, section, shadow, basic shapes (solidconv). Provisional names, from opssolidconv.NAMES.
+# Solid conversions and section dimensions, from opssolidconv.NAMES. / 立体変換と断面寸法。
 from opssolidconv import public as _solidconv_public  # noqa: E402
 
 globals().update(_solidconv_public())

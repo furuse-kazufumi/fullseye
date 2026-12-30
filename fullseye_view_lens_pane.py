@@ -20,7 +20,7 @@ import fullseye_view_lens_model as models
 from fullseye_view_lens_data import LensError, show
 from fullseye_view_lens_words import language, tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _guard_paint, _middle
 
 GAP = 1
 
@@ -335,7 +335,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         # what the service asks before it opens the menu
         def point_at(self, point):
-            self.cursor_at = (point.x(), point.y()) if point is not None and self.rect().contains(point) else None
+            self.cursor_at = _middle(self, point) if point is not None and self.rect().contains(point) else None
             self.cursor = self._mm()
 
         def _mm(self):
@@ -359,12 +359,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def mousePressEvent(self, event):
             if self.pane.model is None or event.button() not in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
                 return super().mousePressEvent(event)
-            x, y = event.position().x(), event.position().y()
+            x, y = _middle(self, event.position())
             self._press, self._mode, self._last = (x, y), None, (x, y)
             self._target = self._surface_at(x, y) if event.button() == Qt.MouseButton.LeftButton else None
 
         def mouseMoveEvent(self, event):
-            self.cursor_at = (event.position().x(), event.position().y())
+            self.cursor_at = _middle(self, event.position())
             if self._press and self._mode is None:
                 away = abs(self.cursor_at[0] - self._press[0]) + abs(self.cursor_at[1] - self._press[1])
                 if away >= max(3, QtWidgets.QApplication.startDragDistance() // 2):
@@ -409,7 +409,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def mouseReleaseEvent(self, event):
             if self._press is None:
                 return super().mouseReleaseEvent(event)
-            x, y = event.position().x(), event.position().y()
+            x, y = _middle(self, event.position())
             mode, self._mode, self._press = self._mode, None, None
             self._timer.stop()
             self.cursor_at = (x, y)

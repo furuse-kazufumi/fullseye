@@ -724,6 +724,11 @@ class KeyboardDialog(QtWidgets.QDialog):
         ctl.changed.connect(self.refill)
 
     # ---- 組み立て ---------------------------------------------------------- #
+    def _fit_rows(self):
+        """Rows as high as a line of the font that is really used, and 4 px. / 行の高さ = 見た目の指定が効いた後の字 + 4 px"""
+        self.table.ensurePolished()
+        self.table.verticalHeader().setDefaultSectionSize(self.table.fontMetrics().height() + 4)
+
     def _build(self) -> None:
         tr = self.ctl.tr
         lay = QtWidgets.QVBoxLayout(self)
@@ -766,7 +771,6 @@ class KeyboardDialog(QtWidgets.QDialog):
         self.table.verticalHeader().setVisible(False)
         vh = self.table.verticalHeader()
         vh.setMinimumSectionSize(1)
-        vh.setDefaultSectionSize(self.table.fontMetrics().height() + 4)   # 行の高さ = 文字 + 4 px
         # 交互の行は今の地の色に薄く重ねる(Studio の暗い地でも明るい地でも読める。パレットの既定の明るい色は使わない)
         self.table.setStyleSheet("QTableWidget { alternate-background-color: rgba(127, 127, 127, 26); }"
                                  " QTableWidget::item { padding: 0px 4px; }")
@@ -777,6 +781,8 @@ class KeyboardDialog(QtWidgets.QDialog):
         self.table.itemSelectionChanged.connect(self._on_select)
         self.table.itemActivated.connect(self._on_activated)        # 行の Enter / ダブルクリック = キーを変える
         lay.addWidget(self.table, 1)
+        self.table.installEventFilter(self)                        # the style sheet decides the font, and that may change
+        self._fit_rows()
         self.no_match = QtWidgets.QLabel()                         # 検索が 0 件の時の例
         self.no_match.setObjectName("keymapNoMatch")
         self.no_match.setProperty("muted", True)
@@ -892,6 +898,8 @@ class KeyboardDialog(QtWidgets.QDialog):
             self.recorder.setFocus()
 
     def eventFilter(self, obj, ev):                             # noqa: N802 (Qt の名前)
+        if obj is getattr(self, "table", None) and ev.type() in (QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange, QtCore.QEvent.Type.Show):
+            self._fit_rows()
         if obj is self.preset and ev.type() == QtCore.QEvent.Wheel and not self.preset.hasFocus():
             ev.ignore()
             return True                                        # 表を回すつもりのホイールで型の切り替えを聞かない

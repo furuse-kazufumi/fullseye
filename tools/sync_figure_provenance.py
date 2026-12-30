@@ -87,8 +87,8 @@ def sync() -> int:
         if missing:
             raise ProvenanceError("provenance figure not found in %s: %s" % (path, ", ".join(missing)))
         text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
-        if not path.exists() or path.read_text(encoding="utf-8") != text:
-            path.write_text(text, encoding="utf-8", newline="\n")
+        # Emit the regenerated ledger even when its contents match. / 同じ内容でも再生成した台帳を書く。
+        path.write_text(text, encoding="utf-8", newline="\n")
     return len(by_figure)
 
 

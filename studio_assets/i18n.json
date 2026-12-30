@@ -4221,6 +4221,14 @@
    "ko": "현재 Studio 결과를 보고서용 PNG, HTML 및 TSV로 복사",
    "de": "Das aktuelle Studio-Ergebnis als PNG, HTML und TSV für einen Bericht kopieren",
    "hi": "वर्तमान Studio परिणाम को रिपोर्ट के लिए PNG, HTML और TSV के रूप में कॉपी करें"
+  },
+  "STEP read by %s.": {
+   "ja": "STEP を %s で読みました。",
+   "zh": "已用 %s 读取 STEP。",
+   "tw": "已用 %s 讀取 STEP。",
+   "ko": "%s(으)로 STEP을 읽었습니다.",
+   "de": "STEP mit %s gelesen.",
+   "hi": "STEP को %s से पढ़ा गया।"
   }
  },
  "pending_translation": {

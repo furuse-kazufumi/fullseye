@@ -5,10 +5,10 @@ category: solid
 in: table × scalar
 out: mesh
 gpu: なし
-examples: []
+examples: [section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # mesh_extrude_polygon — SOLIDCONV `solid` op
@@ -40,7 +40,7 @@ version: 1.4.0  # fullseye lib version this note was generated for
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [section_dimensions](../../../../examples/section_dimensions.py) — `py -3.11 examples/section_dimensions.py`
 
 ## 型が繋がる次の op(`mesh` を入力に取れる)
 

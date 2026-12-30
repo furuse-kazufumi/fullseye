@@ -1086,6 +1086,7 @@ def test_the_poc_fixture_runs_only_the_pocs_left_in_the_session(monkeypatch):
     def item(n):
         return types.SimpleNamespace(originalname="test_the_poc_runs_clean", callspec=types.SimpleNamespace(params={"name": n}))
     request = types.SimpleNamespace(session=types.SimpleNamespace(
-        items=[item(n) for n in keep] + [types.SimpleNamespace(originalname="test_the_gate_actually_sees_all_of_them")]))
+        items=[item(n) for n in keep] + [types.SimpleNamespace(originalname="test_the_gate_actually_sees_all_of_them")]),
+        config=types.SimpleNamespace(pluginmanager=types.SimpleNamespace(getplugin=lambda _name: None)))
     out = mod.poc_results.__wrapped__(request)
     assert sorted(ran) == sorted(keep) and sorted(out) == sorted(keep)

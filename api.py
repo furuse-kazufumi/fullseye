@@ -659,6 +659,10 @@ from rsssafety import (  # noqa: E402,F401
     rss_longitudinal_check, rss_lateral_check, rss_worst_case_gap, rss_worst_case_gap_opposite,
     rss_worst_case_gap_lateral,
 )
+import separation  # noqa: E402  (ロボットの周りの距離を深度画像から調べる。計画用で、安全装置ではない)
+from separation import (  # noqa: E402,F401
+    separation_check, separation_picture, depth_noise, depth_image,
+)
 import lidarsim  # noqa: E402  (回転式 LiDAR をメッシュに撃つ)
 import driveterrain  # noqa: E402  (閉形式の地形・路面の材質・手続きの木と歩行者: 世界は生成時に真値を持つ)
 from driveterrain import (  # noqa: E402,F401
@@ -4023,13 +4027,24 @@ class _NaryInput(NamedTuple):
     out_kind: str
 
 
+_BYTE_CPU = {
+    "median": _ops._median,
+    "median_rect": _ops._median_rect_bytes,
+    "percentile": _ops._percentile_bytes,
+    "clahe": _ops._clahe,
+}
+
+
 def _cpu_core(op, v, a, b, source):
-    if (op.name == "median" and type(source) is np.ndarray and source.dtype == np.uint8
-            and source.ndim == 2 and source.size):
+    byte_op = _BYTE_CPU.get(op.name)
+    if (byte_op is not None and type(source) is np.ndarray
+            and (source.size >= 16384 or op.name == "median" and source.size)
+            and source.ndim == 2 and source.dtype == np.uint8):
         # 入力契約と警告の後で元のバイト値を使う。 / Use the original bytes after input checks and warnings.
-        out = _ops._median(v, a, b, byte_samples=source)
-        _bs._note_nonfinite(out, v, op.out_kind, op.name)
-        return _bs.sanitize(out, v, op.out_kind)
+        out = byte_op(v, a, b, byte_samples=source)
+        if out is not None:
+            _bs._note_nonfinite(out, v, op.out_kind, op.name)
+            return _bs.sanitize(out, v, op.out_kind)
     return _ops.RT[op.name](v, a, b)
 
 

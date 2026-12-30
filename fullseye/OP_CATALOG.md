@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(537 例)
+### 2-D 画像/信号/幾何(539 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -143,6 +143,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **熱画像は温度画像ではない(放射率と反射と、足し算にならない不確かさ)** — 熱カメラの DN を温度に戻す全経路を、真値を植えて測る。前向きモデルは L = τ[ε L_bb(T_obj) + (1-ε) L_bb(T_refl)] + (1-τ) L_bb(T_atm) で、T_obj / ε / T_refl / τ / T_atm を植えてから逆変換する。★床を先に測る: 往復 1.75e-06 K、量子化 6.28e-03 K、+NETD 2.71e-02 K。**350.0 K だと厳密に 0 が出たが、それは校正表の節点にたまたま乗っただけ**なので節点を外して測り直した(0 を床と呼ぶのは嘘)。★★閉形式の予測を印字して外した: 素朴な n = c2/(λ_eff T) は数値微分から最大 16.6 % ずれ、外れの正体は実効波長の選び方ではなく **e^x/(e^x-1) の欠け**(x = c2/λT)。入れると誤差 0.00 %。★★崖の向きも外した: 「低温ほど急」と印字したが、**絶対誤差は高温ほど大きい**(Δε/ε=5 % で 305 K の 0.233 K → 800 K の 16.907 K)。log-log の傾きは実測 2.717 で、内訳は T/n = 1.741 + 反射因子 0.977 = 2.718 —— 閉形式は最初からそう言っていて、自分の式を読み違えていた。★★「低温ほど急」は正しかったが犯人が違った: 周囲からの上昇で割ると放射率の誤差は 4.7 %→3.4 % と1.40 倍しか動かず発散しないのに、**T_refl の取り違えは 13.2 %→0.0 % で 972 倍**。上昇 10 K を切ると反射が放射率より重くなる。★★不確かさは足し算にならない: ε=0.60±0.05・T_refl=300±5 K・相関 +0.7 を 20000 試行で数えると、**「95 % 区間」が実際に真値を包む割合は独立 RSS で 88.03 %、相関つき MC で 94.44 %**。床を先に測ってあり、相関 0 なら RSS 95.03 % / MC 94.52 % なので、落差は実装ではなく**相関の無視そのもの**。真の u 5.6518 K に対し RSS は 4.5086 K = **区間が 20.2 % 狭い**。相関が負なら逆に 99.64 % と過剰になる。★★guard band: 40000 試行で誤合格 8.03 %(不確かさ無視)→ 0.81 %(RSS)→ 0.14 %(MC)。**RSS は MC の 5.6 倍**誤合格する。★単位の崖 8 通りで例外 3 / 静かに 5。**同じ「T_refl を摂氏で書く」取り違えが ε=0.95 では通り(-22.1 K)、ε=0.10 では例外になる** —— 止まるかどうかは間違いの種類ではなく場面で決まる。★熱画像では、同じ 375.0 K のボルト(ε=0.10)が ε=1 の絵で周りの塗装面より **62.3 K 低く**写る(= 健全に見える)。ε 地図で 375.0 K に戻るが、**補正は偏りを消す代わりに雑音を増やす**(残差 rms は塗装面 0.0571 K に対しボルト 0.3673 K = 6.4 倍)。★★道具の穴を見つけてその場で直した: `noise_sigma(method='mad')` が整数画像で 0 に潰れ、下流の `star_detect` が植えた点目標 2 個を **0 個**と返していた。 `py -3.11 examples/poc_thermal_radiometry.py`
 - **測地の高さと座標系(数字はもっともらしいまま数十メートル間違う)** — GNSS が返す楕円体高 h と、地図と設計図が使う標高 H は `H = h - N`(N = ジオイド高、日本付近で 30〜40 m)。この取り違えがどの量に効き、どの量では消えるかを、合成のジオイド場で真値を植てて測る。★床を二重に取る: 既存 op の往復 3D 1.07e-06 m に加え、独立実装(反復法)との差 緯度 7.2e-07 m —— **往復だけでは「両方同じ向きに誤り」を排除できない**。★閉形式の予測が当たったもの: 傾斜への影響の上限 atan|∇N| 予測 0.008771 度 / 実測 0.008600 度(N 一定の対照群は 2.0e-14 度 = 厳密に 0)、土量 ΔV = A·N̄ が差 1.5e-08 m^3、平地の流向反転 76.1 % 予測 / 76.2 % 実測(D8 では 97.2 %)、datum の相対誤差 -116.0 ppm 予測 / -106.1 ppm 実測。★★外した予測: 視通への影響の上限を |∇N|·d = 2.60 m と置いたが実測 0.052 m(**50 分の 1**)—— **N の線形部は視線にも地面にも同じだけ乗って消える**。絞り直した上限 |N''|d²/8 = 0.144 m の 36 % に収まった。曲率落ち 14.2 m のほうが 276 倍効く。★★崖は閉形式で出るが**1 つの数字では出ない**: 平面近似の落ち d²/2R は 10 km で予測 -7.8481 m に対し、実測は南北 -7.8652 m / 東西 -7.8303 m。子午線 6357143 m と卯酉線 6385412 m の差で、平均半径の予測は**両者のあいだ**に来る(30 km で 0.316 m 開く)。★主題: **同じ 36 m が、差を取る量ではほぼ消え(傾斜 0.0086 度・視通 0.052 m)、絶対量では全部効く**(土量 +3.97e+07 m^3、浸水 41.9 % → 0.0 %)。対照群で「設計面も同じ GNSS で作る」と誤差が 0.0 m^3 —— **汚染された物差しで測ると誤差が見えなくなる**。★測地成果の取り違えは平均 446.6 m(281.6〜592.7)なのに、相対検査が見せるのは 1 km あたり 0.106 m = **4216 分の 1**。★静かに間違う / うるさく壊れるを分けて数えた: 標本 3600 の全球格子で**例外が出たのは緯経の入れ替えだけ、それも 50.0 %**。ラジアン→度(8883 km)、経度符号反転(4800 km)、ECEF の x/y 入れ替え(4849 km、**返った緯度経度が妥当な範囲に収まった点 100 %**)、高さフィート(228 m)は例外 0 件。**11 項目のうち静かに間違うものが 10 件**。★★道具の穴を見つけてその場で直した: `dem_ecef_to_geodetic` が地球中心付近で**緯度 180 度**を返していた。 `py -3.11 examples/poc_geodetic_height_frames.py`
 - **滴の写真から接触角と表面張力を測る(濡れやすさの検査)** — 台に映り込みのある水滴の画像を描き、輪郭 → 台の線(滴と映り込みの角)→ 接触角(形の当てはめと左右の接線)を写真だけから読み、描いた時の答えと比べる。 `py -3.11 examples/drop_contact_angle.py`
+- **部品の断面から丸穴の径・肉の厚さと、長穴の幅と長さを測る** — 穴のある板のメッシュを切り、`section_holes` で直径・穴の間に残る肉・長穴の幅と長さを読む。作った時の寸法と比べ、差が答えと一緒に返る不確かさの中にある事を確かめる。 `py -3.11 examples/section_dimensions.py`
 
 **morphing**
 - **2人の顔の中間を作る(対応点駆動モーフ)** — 作業者が与えた対応点(目・鼻・口)で特徴を中間形状へワープしてからディゾルブし、単純αブレンドの二重像(ゴースト)を避けて『本物の中間顔』を作る。区分アフィン/TPS。 `py -3.11 examples/image_morph.py`
@@ -650,6 +651,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 **space**
 - **星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める** — 固定 seed の合成星表 196 星と PSF・光子雑音・読み出し雑音を含む 128×128 像を作り、star_detect の 18 検出(真の星 16 + ホットピクセル 2)を三角形の角距離で全星表へ照合し、偽点を捨てて kabsch で姿勢を推定する。誤対応 0・偽点棄却 2/2・姿勢角誤差 0.0046 度。太陽・月の迷光、星不足、高速回転の星の流れは未計算の限界。 `py -3.11 examples/poc_star_tracker.py`
 
+**robotics**
+- **ロボットの周りに、必要な距離より近い物があるかを深度カメラで調べる** — 4 台の深度カメラの絵から、人の速さと停止時間で決まる距離より近くに物があるか、見えていない場所が残るかを答える。計画と配置の検討用で、安全装置ではない。 `py -3.11 examples/robot_cell_separation.py`
+
 ### 3-D 点群/体積/曲面(135 例)
 
 **registration**
@@ -914,9 +918,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(966 ops / 49 categories)
 
@@ -3823,7 +3827,7 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### vx / suppress(1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: なし — 非極大の抑制(3.39 節)。画素 (x, y) は、窓の中で**自分より前(上の行と、同じ行の左)の隣には ≥、後ろの隣には >** の ときだけ残る(REQ-0337)。平らな頂上が 1 画素だけ残るのはこの非対称のため。*mask* の非ゼロ画素は比べず、そのまま残す (他の画素の比較にも使わない、REQ-0336)。抑制した画素は U8 なら 0、S16 なら INT16_MIN(REQ-0335)。窓の外にはみ出す隣は比べない。 · 例: `gallery_openvx_spec_values`
 
-### drive(793 ops / 63 categories)
+### drive(797 ops / 64 categories)
 
 名前は運転だが、中身は**物理シミュレーションとロボットの PoC の台帳**: 運転(コース・交通・判断・CARLA / CommonRoad)に加え、触覚(tac*)・peg-in-hole(peg*)・研磨(polish)・研削(grind)・切削(cutting)・粉体(granular / scoop)・粉末 X 線回折(pxrd)・球技(ball / puck)などがカテゴリとして同居している。カテゴリ名で引くこと。
 
@@ -4502,6 +4506,12 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `sign_params` `入力なし → table` GPU: なし — 標識 ``kind`` の形・寸法・色を返す(公表値、一次資料で要確認)。 · 例: `gallery_drive_japan_roads`
 - `signal_jp_mesh` `入力なし → table` GPU: なし — 横型の車両用灯器(日本式)。原点 = 灯器の底面の中心、表示面は −x を向く。 · 例: `gallery_drive_japan_roads`
 
+#### drive / robot_separation(4)
+- `depth_image` `any → image2d` GPU: なし — Render centre-ray optical depths in mm, with NaN for misses or an embedded camera. 球・カプセル・箱・床に対する画素中心光線の光軸深度（mm）。交差なし、またはカメラが物体内なら NaN。 · 例: `robot_cell_separation`
+- `depth_noise` `any → table` GPU: なし — Measure depth noise from repeated pictures of a scene that does not move, such as a wall. Take about 100. 動かない場面(壁など)を繰り返し撮った画像から深度の雑音を測る。100 コマほど撮る。 · 例: `robot_cell_separation`
+- `separation_check` `any × any → table` GPU: なし — Compare lower bounds on the nearest measured and unseen space with the required distance S. 実測点と未観測空間までの距離下限を、必要距離 S と比較する。 · 例: `robot_cell_separation`
+- `separation_picture` `table × any → rgb` GPU: なし — Draw the answer of separation_check from above, as an RGB uint8 picture. separation_check の答えを上から見た RGB の絵にする。 · 例: `robot_cell_separation`
+
 #### drive / roughcontact(2)
 - `love_kernel` `scalar × scalar × scalar × scalar → matrix` GPU: なし — 正方画素の半空間コンプライアンスを倍寸の FFT 格子で返す。 · 例: `poc_rough_contact_scratch`
 - `rough_contact` `matrix × scalar → table` GPU: なし — 向かい合う粗面の弾性接触を解き、圧力・接触面積・すき間を返す。 · 例: `poc_rough_contact_scratch`
@@ -5029,7 +5039,7 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 ### planeconv(7 ops / 2 categories)
 
 #### planeconv / frame(3)
-- `plane_frame` `points → table` GPU: なし — 平面とその上の座標軸を決める(点群に当てはめるか、点と法線を渡す)。
+- `plane_frame` `points → table` GPU: なし — 平面とその上の座標軸を決める(点群に当てはめるか、点と法線を渡す)。 · 例: `section_dimensions`
 - `plane_points_to_xy` `table × points → table` GPU: なし — 3-D の点を平面へまっすぐ下ろし、平面の座標と高さにする。
 - `plane_xy_to_points` `table × matrix → points` GPU: なし — 平面の座標 (N,2) と高さから、3-D の点 (N,3) へ戻す。
 
@@ -5039,14 +5049,15 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `plane_polygon_to_region` `table → table` GPU: なし — 平面の多角形(穴つき)を、領域の画像にする。
 - `plane_region_to_polygon` `mask → table` GPU: なし — 領域の画像を、画素の縁をたどる穴つきの多角形にする(戻すと 1 画素も違わない)。
 
-### solidconv(5 ops / 2 categories)
+### solidconv(6 ops / 2 categories)
 
-#### solidconv / section(2)
-- `mesh_cut_by_plane` `mesh × table → table` GPU: なし — メッシュを好きな平面で切り、閉じた輪(穴つきの多角形)と、閉じない線を分けて返す。
+#### solidconv / section(3)
+- `mesh_cut_by_plane` `mesh × table → table` GPU: なし — メッシュを好きな平面で切り、閉じた輪(穴つきの多角形)と、閉じない線を分けて返す。 · 例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: なし — メッシュを平面へまっすぐ写した影を、領域の画像にする(平行な光、面の向きは問わない)。
+- `section_holes` `table → table` GPU: なし — 丸穴と長穴の寸法を測る / Measure round bores and rounded-end slots in mm. · 例: `poc_real_stereo_depth`, `section_dimensions`
 
 #### solidconv / solid(3)
-- `mesh_extrude_polygon` `table × scalar → mesh` GPU: なし — 穴つきの多角形に厚みを付けて、閉じたメッシュにする(押し出し)。
+- `mesh_extrude_polygon` `table × scalar → mesh` GPU: なし — 穴つきの多角形に厚みを付けて、閉じたメッシュにする(押し出し)。 · 例: `section_dimensions`
 - `mesh_from_shape` `table → mesh` GPU: なし — 箱・球・円柱・平面の板を、置いた場所と向きのままメッシュにする。
 - `mesh_revolve_polygon` `table → mesh` GPU: なし — 穴つきの多角形を軸のまわりに回して、閉じたメッシュにする(回転体)。
 

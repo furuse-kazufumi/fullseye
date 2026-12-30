@@ -797,6 +797,12 @@ class View:
                 return place
         return None
 
+    def to_points(self):
+        """Whether the mouse takes the nearest point here, not the bar or the cell under it."""
+        if self.plot.kind in ("capability", "pareto", "heatmap", "contour"):
+            return False
+        return self.plot.kind not in MORE or any(kind == "dot" for kind, _g, _cell in self.frame.get("hits", ()))
+
     def at(self, x, y):
         """``(panel, item, mark)`` under a place, or ``None``: the nearest point of the column, or the bar."""
         place = self.panel_at(x, y)

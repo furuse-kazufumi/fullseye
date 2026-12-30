@@ -21,9 +21,9 @@ def sync_pages(pages: dict[Path, str], *, check: bool = False, root: Path | None
         old = path.read_text(encoding="utf-8") if path.is_file() else None
         if old != text:
             drift.append(path.relative_to(root).as_posix())
-            if not check:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8", newline="\n")
+        if not check:                                            # the same text too: tools/regen_all.py takes the write for the proof of the run
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
     return drift
 
 

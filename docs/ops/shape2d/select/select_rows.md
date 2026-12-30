@@ -8,7 +8,7 @@ gpu: なし
 examples: [mt_good_bad, select_contours_and_lines]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # select_rows — SHAPE2D `select` op

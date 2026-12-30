@@ -5,25 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Needs the optional package <code style="color:#22d3bf">cascadio</code> (<code style="color:#22d3bf">pip install cascadio</code>).  Curved faces become flat triangles that stay within <code style="color:#22d3bf">tolerance_mm</code>. ★Compare <code style="color:#22d3bf">size_mm</code> with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under a load in MPa then still looks right; only the size and the displacement show the mistake.</p>
+<p>Uses <code style="color:#22d3bf">cascadio</code> when installed (<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>), otherwise the built-in <code style="color:#22d3bf">stepmesh</code> reader. <code style="color:#22d3bf">tolerance_mm</code> is a target: the real distance from the CAD surface to the mesh can exceed it, and with cascadio that distance is not measured. Compare <code style="color:#22d3bf">size_mm</code> with the drawing before using the mesh.</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
-<p>tolerance_mm: largest distance between a curved face and its triangles.</p>
+<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.</p>
+<p>tolerance_mm: requested tolerance of the triangles in mm.</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file</p>
-<p>names none; mm is then assumed), <code style="color:#22d3bf">bodies</code> (separate pieces), <code style="color:#22d3bf">parts</code> (all part names), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p>Volume and centroid combine the individually checked parts and are both <code style="color:#22d3bf">None</code> if any part fails; <code style="color:#22d3bf">warnings</code> then names the part.</p>
-<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
-<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file names none; mm is then assumed), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>. <code style="color:#22d3bf">bodies</code> counts the separate pieces of the mesh: triangles that share a corner belong to one piece. <code style="color:#22d3bf">part_count</code> counts the named parts, the entries in <code style="color:#22d3bf">parts</code>. One part can hold several pieces. <code style="color:#22d3bf">solids</code> counts the solids that the file places, touching or not, and is <code style="color:#22d3bf">None</code> when the reader cannot tell. <code style="color:#22d3bf">parts</code> lists the named placed meshes with half-open ranges of vertices and triangles and column-vector transforms from local mm to world mm. <code style="color:#22d3bf">surfaces</code> lists independent construction surfaces; their ranges are <code style="color:#22d3bf">None</code> when the reader cannot isolate their triangles. The mesh includes all returned ranges. <code style="color:#22d3bf">sampled_chord_error_mm</code> is only available with stepmesh. <code style="color:#22d3bf">tolerance_mm</code> records the target. Volume and centroid combine the solid parts, each checked by itself, and are <code style="color:#22d3bf">None</code> for open, inverted or ambiguous geometry; <code style="color:#22d3bf">mass_properties_reason</code> says why. Parts that overlap are counted twice. <code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
 <p>Raises:</p>
-<p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
-<p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>
-<p>呼び出し例 / call example::</p>
-<p>import cadstress</p>
-<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])           # compare with the drawing before anything else</p>
+<p>ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.</p>
+<p>::</p>
+<p>import cadstress part = cadstress.cad_read_step(&quot;bracket.step&quot;) print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

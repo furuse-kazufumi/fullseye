@@ -632,14 +632,14 @@ def write_all(data: dict | None = None) -> None:
         with io.open(p, encoding="utf-8") as f:
             s = f.read().replace("\r\n", "\n")
         new = splice(s, build_block(lang, data, prefix), anchor)
+        _write_keep_eol(p, new)                                  # 同じ文でも書く: regen_all.py は書いた事を「走った」証拠に数える
         if new != s:
-            _write_keep_eol(p, new)
             print("wrote trust-block ->", rel)
     p = os.path.join(_ROOT, HISTORY_PAGE)
     page = build_history_page(data)
     old = io.open(p, encoding="utf-8").read().replace("\r\n", "\n") if os.path.isfile(p) else None
+    _write_keep_eol(p, page)
     if old != page:
-        _write_keep_eol(p, page)
         print("wrote", HISTORY_PAGE)
 
 

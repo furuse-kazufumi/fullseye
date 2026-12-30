@@ -5,25 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從 STEP 檔讀取零件,得到以 mm 為單位的三角形形狀,並附上檔案宣告的單位與外形尺寸。</p>
-<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Needs the optional package <code style="color:#22d3bf">cascadio</code> (<code style="color:#22d3bf">pip install cascadio</code>).  Curved faces become flat triangles that stay within <code style="color:#22d3bf">tolerance_mm</code>. ★Compare <code style="color:#22d3bf">size_mm</code> with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under a load in MPa then still looks right; only the size and the displacement show the mistake.</p>
+<p>從 STEP 檔案讀取零件,得到以 mm 為單位的三角形網格,以及檔案宣告的單位和外形尺寸。</p>
+<p>安裝了 <code style="color:#22d3bf">cascadio</code>(<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>)時使用它,否則使用內建的 <code style="color:#22d3bf">stepmesh</code> 讀取器。<code style="color:#22d3bf">tolerance_mm</code> 是目標值:CAD 曲面到網格的實際距離可能超過它,而使用 cascadio 時不量測該距離。使用網格前請將 <code style="color:#22d3bf">size_mm</code> 與圖面核對。</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
-<p>tolerance_mm: largest distance between a curved face and its triangles.</p>
+<p>path: <code style="color:#22d3bf">.step</code> 或 <code style="color:#22d3bf">.stp</code> 檔案。</p>
+<p>tolerance_mm: 要求的三角形分割公差(mm)。</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file</p>
-<p>names none; mm is then assumed), <code style="color:#22d3bf">bodies</code> (separate pieces), <code style="color:#22d3bf">parts</code> (all part names), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p>Volume and centroid combine the individually checked parts and are both <code style="color:#22d3bf">None</code> if any part fails; <code style="color:#22d3bf">warnings</code> then names the part.</p>
-<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
-<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>、<code style="color:#22d3bf">faces (M,3)</code>、<code style="color:#22d3bf">size_mm</code>(x, y, z)、<code style="color:#22d3bf">volume_mm3</code>、<code style="color:#22d3bf">centroid_mm</code>、<code style="color:#22d3bf">unit_in_file</code>(檔案未寫明單位時為 <code style="color:#22d3bf">None</code>,此時按 mm 處理)、<code style="color:#22d3bf">backend</code>、<code style="color:#22d3bf">warnings</code> 和 <code style="color:#22d3bf">source</code>。<code style="color:#22d3bf">bodies</code> 是網格中彼此分離的塊數:共用頂點的三角形屬於同一塊。<code style="color:#22d3bf">part_count</code> 是有名稱的零件數,即 <code style="color:#22d3bf">parts</code> 的項目數。一個零件可以包含多個塊。<code style="color:#22d3bf">solids</code> 是檔案所放置的實體數,無論是否接觸都分別計數;讀取器無法判斷時為 <code style="color:#22d3bf">None</code>。<code style="color:#22d3bf">parts</code> 列出有名稱的已放置網格,包括頂點和三角形的半開區間,以及從局部 mm 到世界 mm 的行向量(column vector)變換。<code style="color:#22d3bf">surfaces</code> 列出獨立的構造曲面;無法分離其三角形時區間為 <code style="color:#22d3bf">None</code>。網格包含所有傳回的區間。<code style="color:#22d3bf">sampled_chord_error_mm</code> 僅在使用 stepmesh 時提供。<code style="color:#22d3bf">tolerance_mm</code> 記錄目標值。體積和重心由逐一檢查過的實體零件合成;幾何開口、反向或有歧義時為 <code style="color:#22d3bf">None</code>,<code style="color:#22d3bf">mass_properties_reason</code> 說明原因。重疊的零件會重複計算。<code style="color:#22d3bf">cad_solve_stress</code> 可直接以此表作為形狀。</p>
 <p>Raises:</p>
-<p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
-<p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>
-<p>呼び出し例 / call example::</p>
-<p>import cadstress</p>
-<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])           # compare with the drawing before anything else</p>
+<p>ValueError: 檔案不存在或無效、讀取器拒絕該檔案,或檔案中沒有可用的三角形。</p>
+<p>::</p>
+<p>import cadstress part = cadstress.cad_read_step(&quot;bracket.step&quot;) print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

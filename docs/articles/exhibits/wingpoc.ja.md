@@ -7315,7 +7315,7 @@ py -3.11 examples/poc_real_stereo_depth.py
 
 この回が作った図は全部で **5 枚**あります —— [全部見る](https://github.com/furuse-kazufumi/fullseye/tree/master/docs/articles/assets/poc/poc_real_stereo_depth)
 
-
+使用 op(ノートへ): [`section_holes`](https://furuse.work/ops/solidconv/section/section_holes.html)
 
 ## No.2026.034 —— 点群位置合わせの収束域 ―― 初期姿勢がどれだけずれたら壊れるか(合成の当て金と、公開の実測の部品)
 

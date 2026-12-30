@@ -5,6 +5,57 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.1 — 2026-12-30
+
+### New
+
+- `separation_check` tells from depth pictures whether anything is nearer to a robot than the distance required by speeds, stopping and errors, or
+  whether a place that size is unseen. It is for planning a cell; it is not a safety device. It answers `nothing_found_nearer` only when the age of
+  the pictures, the time between the cameras and `raw_depth` are declared. `separation_picture` draws the answer from above, `depth_noise` measures
+  the noise of a camera, and `depth_image` renders depth for a planned cell.
+- `section_holes` measures the bores and slots of a part from a cut through its mesh: diameters, widths, lengths and the wall left between holes, each
+  with its uncertainty.
+- `cad_read_step` keeps the placed parts of an assembly apart. Each entry of `parts` now has its place, its ranges of points and triangles and its
+  solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result. `bodies` still counts the separate pieces. In files
+  with several parts the points and triangles can come in another order than in 1.4.0; the shape is the same.
+- `angular_resample` and `order_spectrum` warn when content above order `samples_per_rev / 2` would appear at a wrong lower order, and name the
+  `samples_per_rev` to use. `antialias=True` takes that content out first. Values without it are as before; it becomes the default in 2.0.0.
+- `apply_metrology_model_select`, `bandpass`, `envelope_spectrum`, `measure_curved_width` and `order_spectrum` can be run through MCP.
+- `apply_metrology_model_select` and `love_kernel` are found with more everyday words, such as "measure a circle but ignore part of its edge" and
+  "how deep does a surface dent under load".
+
+### Corrected: places read with the mouse
+
+The mouse now names what is seen under it, in the result windows and in Studio. Before, it could name the pixel to the left or above. Clicks at whole
+zooms (1, 2, 3 ...) on a screen at 100 % were right and are unchanged. These numbers can differ from those of earlier versions:
+
+- Clicks and readings near the border of a pixel, at zooms between whole ones and on screens at 125 % or 150 %. Over regions and in sequences also at
+  whole zooms, where a click could select the region next to the one that was clicked.
+- Pictures shown smaller than 1:1: readings and marks lay half a pixel of the screen too far to the upper left.
+- The ends of a profile line and the middle of a drawn circle: at 1:1 a click on pixel 10 gave 9.5 and now gives 10.
+- Rectangles: they hold the pixels seen at both ends, in whichever direction they are drawn. Drawn to the left or upwards they were up to two pixels too
+  small. Over regions and in a sequence the last row and column could be missing.
+- Values read in histograms, profiles and other charts were half a pixel of the screen too low. The ends of the axes and the choice of the nearest
+  point are as before.
+- The 3-D window: the place was 0.25 pixels beside what is seen once the edges had been drawn smooth.
+
+### Corrected
+
+- The guide to vibration took the envelope of a bearing signal twice, which showed a wrong frequency. It now gives the raw signal and the band to
+  `envelope_spectrum`.
+- Content that a result window refuses leaves nothing behind. A text or a table without its `content` left a window in which every later list of the
+  windows failed.
+- When the sample of `like(41, ...)` or `nearest(41, ...)` has no value, the message names region 41 and not its row in the table. The reasons of
+  `cloud_select_groups` name the group.
+- `python -m fullseye ...`, `python -m fullseye.sdk` and `python -m fullseye.rag_setup` load Fullseye's own modules from where Fullseye is installed.
+  A file in the working folder with the same name is no longer read.
+- In the 3-D window a flat face seen exactly from its side is a line in the colour of the thing. It was black or dark.
+- An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved by up to half a pixel of the screen.
+- The suggestion box takes private names, paths and secrets out of a long text without spaces in milliseconds; 16,000 characters took about 10
+  seconds. What is taken out is the same.
+- A chart of a picture that holds only NaN or infinity opens and says that there is no finite number. Showing it ended with an `AttributeError`.
+- The keyboard window of Studio measures its row height with the font that its style sheet gives.
+
 ## 1.4.0 — 2026-12-30
 
 ### Changed: where an answer can differ from 1.3

@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2265 |
+| `suitable` | 2267 |
 | `partial` | 684 |
-| `none` | 1067 |
-| **合計** | **4065** |
+| `none` | 1070 |
+| **合計** | **4070** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2314**
-- **GPU 対応率 = 7.0%** (161 / 2314)
+- `required` + `suitable`: **2316**
+- **GPU 対応率 = 7.0%** (161 / 2316)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -335,6 +335,7 @@
 | refocus | 0 | 4 | 0 | 0 | 4 |
 | registration_metrics | 0 | 0 | 4 | 0 | 4 |
 | resample | 0 | 4 | 0 | 0 | 4 |
+| robot_separation | 0 | 2 | 0 | 2 | 4 |
 | rolling_shutter | 0 | 3 | 1 | 0 | 4 |
 | sensitivity | 0 | 0 | 0 | 4 | 4 |
 | shape | 0 | 4 | 0 | 0 | 4 |
@@ -407,6 +408,7 @@
 | scale | 0 | 0 | 2 | 1 | 3 |
 | scene_flow3d | 0 | 0 | 3 | 0 | 3 |
 | schlieren | 0 | 3 | 0 | 0 | 3 |
+| section | 0 | 0 | 2 | 1 | 3 |
 | selfmotion | 0 | 2 | 0 | 1 | 3 |
 | sensor | 0 | 3 | 0 | 0 | 3 |
 | sensorgeneral | 0 | 3 | 0 | 0 | 3 |
@@ -467,7 +469,6 @@
 | robust | 0 | 2 | 0 | 0 | 2 |
 | roughcontact | 0 | 2 | 0 | 0 | 2 |
 | sample | 0 | 2 | 0 | 0 | 2 |
-| section | 0 | 0 | 2 | 0 | 2 |
 | series | 0 | 2 | 0 | 0 | 2 |
 | shallow_water | 0 | 1 | 0 | 1 | 2 |
 | stack | 0 | 2 | 0 | 0 | 2 |

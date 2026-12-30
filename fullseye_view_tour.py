@@ -8,7 +8,7 @@ import os
 from functools import partial
 
 import fullseye_view_guide as guide
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _guard_paint, _seen_at
 
 ORANGE, WHITE = "#ff7a00", "#ffffff"
 CYCLE = 2600                                                     # ms for one slow pull of the arrow, with a rest at its end
@@ -290,10 +290,10 @@ def profile(pane, one, two):
     import numpy as np
     from PySide6 import QtCore
     canvas = pane.canvas
-    ends = [canvas.mapToScene(canvas.viewport().mapFrom(pane, QtCore.QPoint(int(x), int(y)))) for x, y in (one, two)]
+    ends = [_seen_at(canvas, canvas.viewport().mapFrom(pane, QtCore.QPoint(int(x), int(y)))) for x, y in (one, two)]
     array = canvas.picture.array
-    xs = np.clip(np.linspace(ends[0].x(), ends[1].x(), 90).astype(int), 0, array.shape[1] - 1)
-    ys = np.clip(np.linspace(ends[0].y(), ends[1].y(), 90).astype(int), 0, array.shape[0] - 1)
+    xs = np.clip(np.linspace(ends[0][0], ends[1][0], 90).astype(int), 0, array.shape[1] - 1)
+    ys = np.clip(np.linspace(ends[0][1], ends[1][1], 90).astype(int), 0, array.shape[0] - 1)
     values = np.nan_to_num((array[ys, xs, :3].mean(1) if array.ndim == 3 else array[ys, xs]).astype(float))
     low, high = values.min(), values.max()
     return ((values - low) / (high - low) if high > low else values * 0 + 0.5).tolist()

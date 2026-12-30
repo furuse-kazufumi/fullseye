@@ -1,8 +1,8 @@
 {
- "n_ops": 4065,
+ "n_ops": 4070,
  "tiers": {
   "color": 12,
-  "ledger": 3099,
+  "ledger": 3104,
   "nary": 17,
   "registry": 937
  },
@@ -8847,6 +8847,34 @@
     "seq<image>"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "depth_image",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "image",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "depth_noise",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "depth_of_field",
@@ -33861,6 +33889,20 @@
    "gpu_tier": "none"
   },
   {
+   "name": "section_holes",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "section",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "seg_boundary_f",
    "halcon": "",
    "in_sort": "labels2d",
@@ -34509,6 +34551,36 @@
    "dim": "segmentation",
    "in_sorts": [
     "voxel"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "separation_check",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any",
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "separation_picture",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "rgb",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "any"
    ],
    "gpu_tier": "suitable"
   },

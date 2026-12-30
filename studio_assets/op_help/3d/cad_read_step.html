@@ -6,23 +6,35 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>STEP ファイルの部品を、mm の三角形の形として読み、宣言された単位と外形の寸法を添えて返す。</p>
 <p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Needs the optional package <code style="color:#22d3bf">cascadio</code> (<code style="color:#22d3bf">pip install cascadio</code>).  Curved faces become flat triangles that stay within <code style="color:#22d3bf">tolerance_mm</code>. ★Compare <code style="color:#22d3bf">size_mm</code> with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under a load in MPa then still looks right; only the size and the displacement show the mistake.</p>
+<p>Uses <code style="color:#22d3bf">cascadio</code> when installed (<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>), otherwise the built-in <code style="color:#22d3bf">stepmesh</code> reader. <code style="color:#22d3bf">tolerance_mm</code> is a tessellation target. The real distance from the CAD surface to the mesh can exceed it. With cascadio that distance is unmeasured. Compare <code style="color:#22d3bf">size_mm</code> with the drawing before using the mesh. オプションの cascadio を優先し、なければ内蔵リーダーを使う。実際の曲面からメッシュまでの距離は目標値を超える場合がある。cascadio ではその距離を計測しない。使用前に <code style="color:#22d3bf">size_mm</code> を図面と照合する。</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
-<p>tolerance_mm: largest distance between a curved face and its triangles.</p>
+<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.</p>
+<p>tolerance_mm: requested tessellation tolerance in mm.</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file</p>
-<p>names none; mm is then assumed), <code style="color:#22d3bf">bodies</code> (separate pieces), <code style="color:#22d3bf">parts</code> (all part names), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p>Volume and centroid combine the individually checked parts and are both <code style="color:#22d3bf">None</code> if any part fails; <code style="color:#22d3bf">warnings</code> then names the part.</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code></p>
+<p>(<code style="color:#22d3bf">None</code> when the file names none; mm is then assumed), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
+<p><code style="color:#22d3bf">bodies</code> counts the separate pieces of the mesh: triangles that share a corner belong to one piece.</p>
+<p><code style="color:#22d3bf">part_count</code> counts the named parts, the entries in <code style="color:#22d3bf">parts</code>. One part can hold several pieces.</p>
+<p><code style="color:#22d3bf">solids</code> counts the solids that the file places, touching or not, and is <code style="color:#22d3bf">None</code> when the reader cannot tell.</p>
+<p><code style="color:#22d3bf">parts</code> lists named mesh occurrences with half-open vertex and triangle ranges and</p>
+<p>column-vector transforms from local mm to world mm. <code style="color:#22d3bf">surfaces</code> lists independent construction surfaces.</p>
+<p>Their ranges are <code style="color:#22d3bf">None</code> when the reader cannot isolate their triangles. The mesh includes all returned ranges.</p>
+<p><code style="color:#22d3bf">sampled_chord_error_mm</code> is only available with stepmesh. <code style="color:#22d3bf">tolerance_mm</code> records the target.</p>
+<p>Volume and centroid combine the individually checked solid parts and are <code style="color:#22d3bf">None</code> for open, inverted or ambiguous geometry.</p>
+<p><code style="color:#22d3bf">mass_properties_reason</code> explains unavailable volume and centroid.</p>
 <p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
 <p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p>部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は <code style="color:#22d3bf">None</code>。</p>
+<p><code style="color:#22d3bf">bodies</code> はメッシュの離れた塊の数で、角を共有する三角形は 1 つの塊に数える。</p>
+<p><code style="color:#22d3bf">part_count</code> は名前のある部品の数(<code style="color:#22d3bf">parts</code> の行数)で、1 つの部品に塊が 2 つ以上あることもある。</p>
+<p><code style="color:#22d3bf">solids</code> はファイルが配置するソリッドの数で、触れていても別に数え、分からない時は <code style="color:#22d3bf">None</code>。</p>
+<p>体積と重心を返せない理由も添える。</p>
 <p>Raises:</p>
-<p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
-<p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>
+<p>ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.</p>
 <p>呼び出し例 / call example::</p>
 <p>import cadstress</p>
 <p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])           # compare with the drawing before anything else</p>
+<p>print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>

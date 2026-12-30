@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (537 examples)
+### 2-D image / signal / geometry (539 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -145,6 +145,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_thermal_radiometry` — ops: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — ops: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope` (+3 more) `py -3.11 examples/poc_geodetic_height_frames.py`
 - `drop_contact_angle` — ops: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
+- `section_dimensions` — ops: `mesh_cut_by_plane`, `mesh_extrude_polygon`, `plane_frame`, `section_holes` `py -3.11 examples/section_dimensions.py`
 
 **morphing**
 - `image_morph` — ops: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
@@ -218,7 +219,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **depth**
 - `poc_lightfield_depth` — ops: `color_bar`, `lf_depth_from_focus`, `lf_disparity_to_depth`, `lf_epi`, `lf_epi_slope`, `lf_refocus`, `lf_to_mla` `py -3.11 examples/poc_lightfield_depth.py`
 - `poc_focus_stacking` — ops: `axes_frame`, `axes_transform`, `csi_height_map`, `defocus_blur`, `dilation_circle`, `gauss_filter`, `laplace`, `mean_image`, `optical_camera`, `plot_series`, `psnr`, `rms` (+4 more) `py -3.11 examples/poc_focus_stacking.py`
-- `poc_real_stereo_depth` — ops: (not linked from any op note) `py -3.11 examples/poc_real_stereo_depth.py`
+- `poc_real_stereo_depth` — ops: `section_holes` `py -3.11 examples/poc_real_stereo_depth.py`
 - `poc_real_stereo_multiscanline` — ops: `binocular_disparity_ms`, `binocular_distance_ms`, `create_ncc_model`, `crop_rectangle2`, `ellipse`, `find_ncc_models`, `get_circle_pose`, `points_lepetit`, `reconstruct_surface_stereo` `py -3.11 examples/poc_real_stereo_multiscanline.py`
 - `poc_3d_sensor_modalities` — ops: `binocular_disparity_ms`, `form_factors_2d`, `groove_profile`, `itof_capture`, `itof_flying_pixel_mask`, `itof_noise_budget`, `itof_phase_amplitude`, `laser_line_center_centroid`, `light_section_speckle_floor`, `photometric_stereo_robust`, `plane_flatness_error`, `sphere_probing_error` (+1 more) `py -3.11 examples/poc_3d_sensor_modalities.py`
 
@@ -652,6 +653,9 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **space**
 - `poc_star_tracker` — ops: (not linked from any op note) `py -3.11 examples/poc_star_tracker.py`
 
+**robotics**
+- `robot_cell_separation` — ops: `depth_image`, `depth_noise`, `separation_check`, `separation_picture` `py -3.11 examples/robot_cell_separation.py`
+
 ### 3-D point cloud / volume / surface (135 examples)
 
 **registration**
@@ -916,9 +920,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4071 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4076 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -3825,7 +3829,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: none — Non-maximum suppression (Section 3.39). A pixel (x, y) survives only if, within the window, it is **≥ its preceding neighbors (the row above and the left in the same row) and > its following neighbors** (REQ-0337). This asymmetry is why exactly 1 pixel survives on a flat peak. Nonzero pixels of *mask* are not compared and are kept as is (nor are they used in comparisons for other pixels, REQ-0336). Suppressed pixels become 0 for U8 and INT16_MIN for S16 (REQ-0335). Neighbors that fall outside the window are not compared. · examples: `gallery_openvx_spec_values`
 
-### drive (793 ops / 63 categories)
+### drive (797 ops / 64 categories)
 
 The name says driving, but the content is a **ledger of physics-simulation and robot PoCs**: besides driving (courses, traffic, decisions, CARLA / CommonRoad), categories such as touch (tac*), peg-in-hole (peg*), polishing (polish), grinding (grind), cutting (cutting), granular media (granular / scoop), powder X-ray diffraction (pxrd) and ball games (ball / puck) live side by side. Look things up by category name.
 
@@ -4504,6 +4508,12 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `sign_params` `no input → table` GPU: none — Returns the shape, dimensions and colors of road sign ``kind`` (published values; to be checked against the primary source). · examples: `gallery_drive_japan_roads`
 - `signal_jp_mesh` `no input → table` GPU: none — Horizontal vehicle signal head (Japanese style). Origin = center of the bottom face of the signal head; the display face points to −x. · examples: `gallery_drive_japan_roads`
 
+#### drive / robot_separation (4)
+- `depth_image` `any → image2d` GPU: none — Renders the optical-axis depth in mm along each pixel's centre ray for spheres, capsules, boxes and a floor. NaN where nothing is hit or the camera is inside a solid. · examples: `robot_cell_separation`
+- `depth_noise` `any → table` GPU: none — Measures depth noise from about 100 repeated pictures of a scene that does not move, such as a wall. · examples: `robot_cell_separation`
+- `separation_check` `any × any → table` GPU: none — Checks from depth pictures whether anything is nearer to a robot than the required distance S, or whether a place is unseen. For planning, not a safety device. · examples: `robot_cell_separation`
+- `separation_picture` `table × any → rgb` GPU: none — Draws the answer of separation_check from above as an RGB uint8 picture. · examples: `robot_cell_separation`
+
 #### drive / roughcontact (2)
 - `love_kernel` `scalar × scalar × scalar × scalar → matrix` GPU: none — Return the square-pixel half-space compliance on a doubled FFT grid. · examples: `poc_rough_contact_scratch`
 - `rough_contact` `matrix × scalar → table` GPU: none — Solve elastic contact between facing rough surfaces for pressure, contact area and gap. · examples: `poc_rough_contact_scratch`
@@ -5031,7 +5041,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 ### planeconv (7 ops / 2 categories)
 
 #### planeconv / frame (3)
-- `plane_frame` `points → table` GPU: none — Fixes a plane and the axes on it, by fitting points or from a point and a normal.
+- `plane_frame` `points → table` GPU: none — Fixes a plane and the axes on it, by fitting points or from a point and a normal. · examples: `section_dimensions`
 - `plane_points_to_xy` `table × points → table` GPU: none — Drops 3-D points straight onto a plane and returns plane coordinates and height.
 - `plane_xy_to_points` `table × matrix → points` GPU: none — Returns from plane coordinates (N,2) and height to 3-D points (N,3).
 
@@ -5041,14 +5051,15 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `plane_polygon_to_region` `table → table` GPU: none — Turns a polygon on a plane (with holes) into a region image.
 - `plane_region_to_polygon` `mask → table` GPU: none — Turns a region image into a polygon with holes along the pixel edges (going back changes no pixel).
 
-### solidconv (5 ops / 2 categories)
+### solidconv (6 ops / 2 categories)
 
-#### solidconv / section (2)
-- `mesh_cut_by_plane` `mesh × table → table` GPU: none — Cuts a mesh with any plane and returns closed rings (a polygon with holes) and unclosed lines separately.
+#### solidconv / section (3)
+- `mesh_cut_by_plane` `mesh × table → table` GPU: none — Cuts a mesh with any plane and returns closed rings (a polygon with holes) and unclosed lines separately. · examples: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: none — Drops the shadow of a mesh straight onto a plane as a region image (parallel light, either face side).
+- `section_holes` `table → table` GPU: none — Measures round bores and rounded-end slots in a planar section. · examples: `poc_real_stereo_depth`, `section_dimensions`
 
 #### solidconv / solid (3)
-- `mesh_extrude_polygon` `table × scalar → mesh` GPU: none — Gives a polygon with holes a thickness and makes it a closed mesh (extrusion).
+- `mesh_extrude_polygon` `table × scalar → mesh` GPU: none — Gives a polygon with holes a thickness and makes it a closed mesh (extrusion). · examples: `section_dimensions`
 - `mesh_from_shape` `table → mesh` GPU: none — Makes a mesh of a box, sphere, cylinder or flat plate at its own place and direction.
 - `mesh_revolve_polygon` `table → mesh` GPU: none — Turns a polygon with holes around an axis into a closed mesh (solid of revolution).
 

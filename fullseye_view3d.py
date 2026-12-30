@@ -25,6 +25,7 @@ from __future__ import annotations
 from _data_kind import _kind_keywords
 
 import math
+import numbers
 import os
 import re
 import time
@@ -33,7 +34,8 @@ from typing import NamedTuple
 import numpy as np
 
 from fullseye_view_kinds import _name_to_read
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _finer, _guard_paint, _middle
+from mesh import STEP_FORMATS, STEP_MESH_TOLERANCE_MM
 
 KIND = "3d"
 #: words for ``show(x, kind=...)`` -> what the value is ("" = find out from its shape)
@@ -46,7 +48,7 @@ SORTS = {"points": "points", "pointmap": "points", "gaussians": "points", "mesh"
          "voxel": "volume", "sdf": "volume"}
 #: files that hold 3-D data and nothing else: shown in 3-D without a word
 FILES = (".ply", ".obj", ".stl", ".off", ".xyz", ".pcd", ".pts", ".asc", ".glb", ".gltf", ".las", ".laz", ".splat",
-         ".nii", ".nii.gz", ".nrrd", ".nhdr", ".mha", ".mhd")
+         ".nii", ".nii.gz", ".nrrd", ".nhdr", ".mha", ".mhd") + STEP_FORMATS
 #: files that may hold 3-D data among other things: only when it is said
 FILES_ASKED = (".npy", ".npz", ".txt", ".csv", ".png", ".tif", ".tiff", ".pfm", ".pgm", ".bmp", ".jpg", ".jpeg")
 
@@ -350,6 +352,13 @@ def _read(path, what, options):
     """Read a file with Fullseye's own readers -> ``(what, value)``; may add to *options* what the file says."""
     low = path.lower()
     ext = ".nii.gz" if low.endswith(".nii.gz") else os.path.splitext(low)[1]
+    if ext in STEP_FORMATS:
+        from cadstress import cad_read_step
+
+        part = cad_read_step(path, tolerance_mm=STEP_MESH_TOLERANCE_MM)
+        options.setdefault("unit", "mm")
+        options["step_note"] = " ".join([f"STEP read by {part['backend']}.", *part["warnings"]])
+        return "mesh", (part["vertices_mm"], part["faces"])
     if ext in (".glb", ".gltf"):
         import meshio_opt
         options.setdefault("up", "y")                                      # the format says so
@@ -551,6 +560,8 @@ def pack(value, *, kind=None, data_kind=None, append=False, title="", **options)
     arrays = make(what, parts, options, meta)
     if options.get("broken"):
         meta["broken"] = options["broken"][:200]
+    if options.get("step_note"):
+        meta["step_note"] = options["step_note"][:200]
     if y is not None or p is not None:
         meta["view"] = {k: v for k, v in (("yaw", y), ("pitch", p), ("roll", roll)) if v is not None}
     meta["data"], meta["note"] = _told(meta)
@@ -583,6 +594,8 @@ def _told(m):
         note.append("%s without a number are left out" % _count(m["left_out"]))
     if m.get("broken"):
         note.append("only the points are shown, the triangles in the file cannot be read: %s" % m["broken"])
+    if m.get("step_note"):
+        note.append(m["step_note"])
     return text, "; ".join(note)
 
 
@@ -1347,10 +1360,15 @@ class Scene:
                 F = np.concatenate([F, np.arange(len(x), len(x) + len(u)).reshape(-1, 3)])
                 x, y, z, number = np.concatenate([x, u]), np.concatenate([y, v]), np.concatenate([z, d]), np.concatenate([number, which])
         index, edge_on = raster_faces(x, y, z, F, w, h, slack=slack, inverse=ok is not None)
+        line = None                                                         # the pixels that show a triangle from its side
         if ok is None and edge_on.size:
             raster_lines(x, y, z, F, edge_on, index, max(1, round(1.6 * ratio)))
+            line = np.zeros(len(F), bool)
+            line[edge_on] = True
         flat = np.flatnonzero(index >= 0)
         f = index.ravel()[flat]
+        if line is not None:
+            line = np.flatnonzero(line[f])
         if number is not None:
             f = number[f].astype(np.int32)
             index.ravel()[flat] = f
@@ -1365,6 +1383,10 @@ class Scene:
                 b, edge = _inside(x, y, tri, flat % w + 0.5, flat // w + 0.5)
             else:
                 b, edge = self._inside_walk(cam, tri, flat % w + 0.5, flat // w + 0.5, w, h, wire)
+            if line is not None and line.size:                              # such a triangle has no inside: where along it the pixel is
+                for one, along in zip(b, _along(x, y, tri[line], flat[line] % w + 0.5, flat[line] // w + 0.5)):
+                    one[line] = along
+                edge[line] = np.inf
             if by_corner:
                 colour = sum(b[i][:, None] * self.rgb[tri[:, i]] for i in range(3))
             if self.smooth is not None:
@@ -1373,6 +1395,8 @@ class Scene:
         bright = _light(normal, cam.turn())
         if wire:
             bright = bright * np.where(edge < 0.55 * ratio, 0.45, 1.0)
+        if line is not None:                                                # neither side is seen, so no light falls on it: its own colour
+            bright[line] = 1.0
         rgb.reshape(-1, 3)[flat] = np.clip(colour * bright[:, None], 0, 255)
         return index
 
@@ -1515,8 +1539,21 @@ class Scene:
         z, k, (dx, dy, _) = self.arrays["z"], self.meta["every"], self.meta["spacing"]
         return tuple(int(min(max(round(v / s / k), 0), n - 1)) for v, s, n in ((y, dy, z.shape[0]), (x, dx, z.shape[1])))
 
+    def _between(self, index, cam, w, h, ratio, col, row):
+        """The triangle at a place where drawn pixels meet: of those that are drawn around it the nearest one that lies there, so that the answer
+        is the same as from a picture whose pixel has its middle there. When none does, one is named if at least half of the pixels show any."""
+        around = index[max(math.ceil(row) - 1, 0):int(row) + 1, max(math.ceil(col) - 1, 0):int(col) + 1].ravel()
+        found, pixel = [], 1.0 / cam.scale(w, h) if cam.eye is None else 1.0 / cam.focal(w, h)
+        for i in np.unique(around[around >= 0]).tolist():
+            x, y, away = cam.beside(self._on_triangle(i, cam, w, h, ratio, col, row), col, row, w, h, ratio)
+            found.append((math.hypot(x, y) / (1.0 if cam.eye is None else max(away, 1e-300)) > 1e-3 * pixel, float(away), i))
+        beside, _, i = min(found, default=(True, 0.0, -1))
+        return -1 if beside and 2 * (around >= 0).sum() < len(around) else i
+
     def under(self, index, cam, w, h, ratio, col, row):
-        """What is at a pixel of the last picture: position in the numbers of the user, number, value; None for nothing."""
+        """What is at a place of the last picture: position in the numbers of the user, number, value; None for nothing. Whole numbers are a
+        pixel, of which the middle counts; other numbers are the place itself, 0.5 for the middle of the first pixel."""
+        col, row = (v + 0.5 if isinstance(v, numbers.Integral) else v for v in (col, row))
         if index is None or not (0 <= col < w and 0 <= row < h):
             return None
         i = int(index[int(row), int(col)])
@@ -1526,15 +1563,19 @@ class Scene:
             near = index[y0:int(row) + r + 1, x0:int(col) + r + 1]
             yy, xx = np.nonzero(near >= 0)
             if len(yy):
-                k = np.argmin((yy + y0 - row) ** 2 + (xx + x0 - col) ** 2)
+                k = np.argmin((yy + y0 + 0.5 - row) ** 2 + (xx + x0 + 0.5 - col) ** 2)
                 i = int(near[yy[k], xx[k]])
+        near = round(col), round(row)
+        if self.F is not None and (abs(col - near[0]) < 1e-6 or abs(row - near[1]) < 1e-6):      # between drawn pixels, which are finer than those of the window
+            col, row = (n if abs(v - n) < 1e-6 else v for v, n in zip((col, row), near))
+            i = self._between(index, cam, w, h, ratio, col, row)
         if i < 0:
             return None
         out = {}
         if self.F is None:
             p, out["point"] = self.P[i].astype(np.float64), i
         else:
-            p, out["triangle"] = self._on_triangle(i, cam, w, h, ratio, int(col) + 0.5, int(row) + 0.5), i
+            p, out["triangle"] = self._on_triangle(i, cam, w, h, ratio, col, row), i
         at = self.data(p)
         out["at"], out["scene"] = [float(v) for v in at], p
         if self.what == "height":
@@ -1544,6 +1585,19 @@ class Scene:
         elif "values" in self.arrays and (self.F is None or self.meta.get("by_face")):
             out["value"] = self.arrays["values"][i].item()
         return out
+
+
+def _along(x, y, tri, px, py):
+    """Weights of the three corners for triangles that are seen as a line: by the place of the pixel along the longest side."""
+    X, Y = x[tri], y[tri]
+    sides = np.stack([np.hypot(X[:, (i + 1) % 3] - X[:, i], Y[:, (i + 1) % 3] - Y[:, i]) for i in range(3)], 1)
+    row, a = np.arange(len(tri)), sides.argmax(axis=1)
+    b = (a + 1) % 3
+    dx, dy = X[row, b] - X[row, a], Y[row, b] - Y[row, a]
+    t = np.clip(((px - X[row, a]) * dx + (py - Y[row, a]) * dy) / np.maximum(dx * dx + dy * dy, 1e-20), 0.0, 1.0)
+    weights = np.zeros((3, len(tri)), np.float32)
+    weights[a, row], weights[b, row] = 1.0 - t, t
+    return weights
 
 
 def _inside(x, y, tri, px, py):
@@ -2412,7 +2466,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._index is None or self.scene is None:
                 return None
             (h, w), k = self._index.shape, self._drawn
-            return self.scene.under(self._index, self.camera(), w, h, k, math.floor(x * k), math.floor(y * k))
+            return self.scene.under(self._index, self.camera(), w, h, k, float(x * k), float(y * k))
 
         canvas = property(lambda self: self)                               # the window asks its drawing area for the place of a right click
 
@@ -2421,11 +2475,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def point_at(self, position):
             """Remember what is under a position in the window."""
-            self.cursor = self._under(position.x(), position.y())
+            self.cursor = self._under(*_middle(self, _finer(position, self._down), laid=True, short=0))
             if self.scene is not None:
                 self._say()
 
+        _down = None                                                       # where a button went down
+
         def mousePressEvent(self, e):
+            self._down = e.position()
             super().mousePressEvent(e)
             self._level = self._first
             self._press = e.position() if e.button() == Qt.MouseButton.LeftButton else None
@@ -2463,7 +2520,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if press is not None and (e.position() - press).manhattanLength() <= 4 and not self._fp:
                 self._drag = None                                          # a click marks a point, a click beside it removes the mark
                 self._now()
-                self._before, self.mark = self.mark, self._under(e.position().x(), e.position().y())
+                self._before, self.mark = self.mark, self._under(*_middle(self, e.position(), laid=True, short=0))
                 self.update()
                 self.view_changed.emit()
                 return

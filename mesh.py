@@ -1,4 +1,4 @@
-"""3-D mesh / point-cloud file readers and geometry helpers (numpy + scipy only).
+"""3-D mesh / point-cloud file readers and geometry helpers.
 
 The *import* side of the perception stack: this turns a 3-D object file — a CAD
 part, a scanned prop, the collision mesh of a MuJoCo asset — into the plain numpy
@@ -12,8 +12,7 @@ a robot something to look at and to grasp:
     T     = fs.register(scan, model)           # registration.py: object pose
     occ, origin = fs.voxelize(V, F, 0.01)      # -> the `volume` data kind (3-D array)
 
-Four formats are read, chosen because each is completely specified by a public,
-dependency-free spec — no third-party parser (and no GPL code) is needed:
+Polygon mesh readers use public specifications:
 
   ``.obj``  Wavefront OBJ — Wavefront Technologies' *Advanced Visualizer* file
             format (public spec; ``v`` / ``f`` records).
@@ -22,14 +21,14 @@ dependency-free spec — no third-party parser (and no GPL code) is needed:
   ``.ply``  ASCII and binary (little- **and** big-endian) — Greg Turk, "The PLY
             Polygon File Format" (Stanford, 1994).
   ``.off``  Object File Format — the Geomview / Princeton Shape Benchmark spec.
+  ``.step`` / ``.stp``  CAD surfaces in mm via :func:`cadstress.cad_read_step`.
 
 Point clouds additionally read ``.xyz`` (plain ``x y z [r g b]`` text), ``.pcd``
 (Point Cloud Library format — ``ascii``, ``binary`` and LZF ``binary_compressed``)
 and ``.npy`` / ``.npz`` (a numpy ``(N, 3)`` or ``(N, 6=xyz+rgb)`` array).
 
-Export is symmetric with import. :func:`write_mesh` writes every format
-:func:`read_mesh` reads (``.obj`` / ``.off`` / ASCII+binary ``.ply`` exactly in
-float64; binary ``.stl`` in float32), and :func:`write_points` writes ``.ply``
+:func:`write_mesh` writes ``.obj`` / ``.off`` / ASCII+binary ``.ply`` exactly in
+float64 and binary ``.stl`` in float32. :func:`write_points` writes ``.ply``
 (binary or ASCII), ``.xyz`` and ``.npy`` / ``.npz`` (the numpy formats round-trip
 coordinates and colours exactly).
 
@@ -79,12 +78,15 @@ __all__ = [
     "MESH_FORMATS", "POINT_FORMATS", "WRITE_MESH_FORMATS", "WRITE_POINT_FORMATS",
 ]
 
+#: STEP suffixes and the tessellation target for mesh import / STEP の拡張子とメッシュ取り込み時の目標値。
+STEP_FORMATS = (".step", ".stp")
+STEP_MESH_TOLERANCE_MM = 0.05
 #: Extensions :func:`read_mesh` accepts.
-MESH_FORMATS = (".obj", ".stl", ".ply", ".off")
+MESH_FORMATS = (".obj", ".stl", ".ply", ".off") + STEP_FORMATS
 #: Extensions :func:`read_points` accepts.
 POINT_FORMATS = (".ply", ".xyz", ".txt", ".pts", ".asc", ".obj", ".pcd", ".off",
                  ".stl", ".npy", ".npz")
-#: Extensions :func:`write_mesh` accepts (every format :func:`read_mesh` reads).
+#: Extensions :func:`write_mesh` accepts.
 WRITE_MESH_FORMATS = (".obj", ".stl", ".ply", ".off")
 #: Extensions :func:`write_points` accepts.
 WRITE_POINT_FORMATS = (".ply", ".xyz", ".txt", ".pts", ".asc", ".npy", ".npz")
@@ -1335,7 +1337,12 @@ def read_mesh(path: str):
     """Read a triangle mesh -> ``(V, F)``: vertices (nv, 3) float64 and triangle
     indices (nf, 3) int64.
 
-    The format comes from the extension (``.obj``, ``.stl``, ``.ply``, ``.off``);
+    The format comes from the extension (``.obj``, ``.stl``, ``.ply``, ``.off``, ``.step``, ``.stp``).
+    STEP uses :func:`cadstress.cad_read_step` and returns vertices in millimetres.
+    A warning identifies the reader. The real distance from the CAD surface can exceed
+    the tessellation target. Use ``cad_read_step`` for part names, placements and diagnostics.
+    STEP の座標は mm 単位で、リーダー名を警告として表示する。CAD 曲面からの実距離は分割の目標値を超えることがある。
+    部品名、配置、診断は ``cad_read_step`` で取得できる。
     STL and PLY additionally sniff **binary vs ASCII** from the header/content and
     honour the declared endianness. Polygons are triangulated in the projection
     along their Newell normal, preserving winding and retaining the original fan
@@ -1355,6 +1362,14 @@ def read_mesh(path: str):
     if ext not in MESH_FORMATS:
         raise ValueError("unsupported mesh format %r for %s — read_mesh handles %s"
                          % (ext, src, ", ".join(MESH_FORMATS)))
+    if ext in STEP_FORMATS:
+        import warnings
+
+        from cadstress import cad_read_step
+
+        part = cad_read_step(src, tolerance_mm=STEP_MESH_TOLERANCE_MM)
+        warnings.warn(" ".join([f"STEP read by {part['backend']}.", *part["warnings"]]), stacklevel=2)
+        return part["vertices_mm"], part["faces"]
     raw = _read_bytes(src)
     if ext == ".obj":
         return _read_obj(raw, src)
@@ -1418,8 +1433,7 @@ def read_points(path: str, with_colors: bool = False):
 
 # ---- mesh writer ------------------------------------------------------------ #
 def write_mesh(path: str, vertices, faces, binary: bool = False) -> None:
-    """Write a triangle mesh to any format :func:`read_mesh` reads — ``.obj``,
-    ``.ply``, ``.stl`` or ``.off`` — so import and export are symmetric.
+    """Write a triangle mesh to ``.obj``, ``.ply``, ``.stl`` or ``.off``.
 
       * ``.obj`` / ``.off`` — ASCII, 17 significant digits: **exact** float64.
       * ``.ply`` — ASCII by default (17 digits, ``double`` properties: exact

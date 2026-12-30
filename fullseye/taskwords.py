@@ -378,10 +378,24 @@ _TASKS_140 = (
     ((r"\b(metrology|gaug\w*|probes?|callipers?|calipers?|measure lines?)\b|計測モデル|計測線|測定線|測る線|プローブ|キャリパ|メトロロジ",
       r"\b(first|last|strongest|select\w*|pick\w*|choos\w*|which|masks?|ignor\w*)\b|最初|最後|一番強い|選ぶ|選び|選んで|どの縁|マスク|無視",
       _STEP_EDGE + r"|\b(points?|masks?)\b|点|マスク"), None, ("apply_metrology_model_select", "apply_metrology_model")),
+    ((r"\b(circles?|ellips\w*|radius|diameter)\b|円|楕円|半径|直径|圆|椭圆", r"\b(measur\w*|metrology|fit\w*|gaug\w*)\b|測|計測|求め|当てはめ|测量|计量|拟合",
+      r"\b(only|ignor\w*|exclud\w*|reject\w*|skip\w*|avoid\w*|strongest|first|last|dark to (?:light|bright)|(?:light|bright) to dark)\b"
+      r"|だけで|だけを使|無視|除いて|避けて|捨てた|使わない|一番強い|最初の|最後の|明から暗|暗から明|只|忽略|排除",
+      _STEP_EDGE + r"|\b(part|reflections?|arc)\b|一部|反射|弧|捨てた点|边缘"),
+     r"\b(outliers?|clouds?|3-?d|holes?|count\w*|hough)\b|外れ値|点群|穴|数え|個数", ("apply_metrology_model_select", "apply_metrology_model")),
+    ((r"\bmetrology\b|計測モデル|计量模型|測定線|計測線|\bmeasured points?\b|測った点|測定点", r"\b(reject\w*|dropped|why|reasons?|select\w*|first|last|strongest)\b"
+      r"|捨て|理由|選|採否|第一个|最后|最强"), None, ("apply_metrology_model_select", "apply_metrology_model")),
     ((r"\b(compliance|kernel|influence)\b|たわみやすさ|影響係数|カーネル|核|へこみ方", r"\b(elastic\w*|surface|half-?space|contact|love|load\w*|press\w*)\b|弾性|半空間|接触|荷重|押し|押す",),
      r"\b(blur|convolution|gaussian)\b|ぼか|畳み込み", ("love_kernel", "rough_contact")),
     ((r"\b(point|small|unit|square) (?:load|force|patch)\b|一点を押|1 ?点を押|1 ?マス|一部を押", r"\b(surface|sink\w*|deflect\w*|displace\w*|dent\w*|deform\w*)\b|沈|へこ|変位"),
      r"\b(beam|plate|cloth)\b|梁|布", ("love_kernel", "rough_contact")),
+    ((r"\b(influence coefficients?|influence matrix|love'?s? (?:integral|solution|kernel))\b|影響係数|影响系数",), None,
+     ("love_kernel", "boussinesq_surface_displacement")),
+    ((r"\b(surface|half-?space|elastic\w*)\b|表面|半空間|半空间|弾性|弹性", r"\b(displace\w*|dent\w*|deflect\w*|sink\w*|indent\w*|deform\w*)\b|へこ|凹|沈|変位|変形|位移|变形",
+      r"\b(pressures?|pressed|press|loads?|loaded|forces?|half-?space)\b|圧力|押し|押す|荷重|力をかけ|半空間|受压|压力|荷载"),
+     r"\b(beams?|plates?|cloths?|sheets?|spheres?|balls?|cylinders?|rollers?|punch\w*|robots?|tactile|fingers?|depth (?:map|image)|inspect\w*|defects?)\b"
+     r"|梁|板|布|球|円柱|円筒|ローラ|押し型|ロボット|触覚|指|傷|検査|欠陥",
+     ("love_kernel", "boussinesq_surface_displacement", "rough_contact")),
     ((_ROUGH, r"\b(contact\w*|press\w* (?:together|against)|touch\w*|pressed)\b|接触|押し付け|押しつけ|触れ|当たる|押し当て",
       r"\b(pressures?|area|gaps?|elastic|real|rough\w*|forces?)\b|圧力|面積|すき間|隙間|弾性|力|粗"),
      r"\b(tactile|finger|gripper|robot|sensor|coins?|cells?|blobs?)\b|触覚|指|ロボット|センサ|コイン|細胞", ("rough_contact", "love_kernel")),
@@ -396,8 +410,37 @@ _TASKS_140 = (
       _POSTURE), r"\b(energy|vision|camera)\b|エネルギ|カメラ", ("gravity_torque", "effort_cost", "least_effort_pose")),
 )
 
+#: The operators of 1.4.1: people near a robot, depth pictures of a model and their noise, holes in a cut part.
+#: 1.4.1 の op: ロボットの近くの人、モデルから作る深度の絵とその雑音、切った断面の穴。
+_ROBOT = r"\b(robots?|cobots?|robot arm)\b|ロボット|机器人"
+_DEPTH = r"\b(depth|range) (?:image|picture|map|camera|frame|sensor)s?\b|\bdepth\b|深度|奥行き"
+_HOLES = r"\b(holes?|bores?|slots?|drill\w*)\b|穴|孔"
+_TASKS_141 = (
+    ((_ROBOT, r"\b(draw\w*|picture|plot|show|figure|map|visuali[sz]\w*)\b|図|絵|描|見える形",
+      r"\b(safety|separation|protective|zones?|keep-?out|unseen|blind|people|persons?|humans?|workers?)\b|安全|離隔|人との|見えていない|死角|立ち入り"),
+     r"\b(grasp\w*|grip\w*|joints?|trajector\w*)\b|つか|把持|関節|軌道", ("separation_picture", "separation_check")),
+    ((r"\b(safety|separation|protective) (?:distances?|zones?)\b|安全距離|離隔距離|保護距離", r"\b(draw\w*|picture|plot|figure|visuali[sz]\w*)\b|図|絵|描"),
+     r"\b(vehicles?|cars?|lanes?|driving|rss)\b|車|走行|運転", ("separation_picture", "separation_check")),
+    ((_ROBOT, r"\b(people|persons?|humans?|workers?|someone|anyone|safety|separation|protective|cells?)\b|人|作業者|安全|離隔|人体",
+      r"\b(close\w*|near\w*|distances?|far|separation|enter\w*|approach\w*|around)\b|近|距離|離れ|離隔|入って|周り|接近|距离"),
+     r"\b(grasp\w*|grip\w*|humanoids?|imitat\w*|follow\w*|calibrat\w*|kinematic\w*)\b|つか|把持|人型|ヒューマノイド|まね|校正", ("separation_check", "separation_picture")),
+    ((_DEPTH, r"\bnois[ey]\w*\b|ノイズ|雑音|噪声", r"\b(add\w*|simulat\w*|realistic|synthetic|put|like a real|generat\w*|make|give)\b|足|加え|付け|載せ|乗せ|模擬|本物らし|再現|添加"),
+     r"\b(remov\w*|denois\w*|reduc\w*|clean\w*|smooth\w*)\b|取り除|消す|除去|減ら|滑らか", ("depth_noise", "depth_image")),
+    ((_DEPTH, r"\b(render\w*|make|creat\w*|draw\w*|simulat\w*|synthetic|generat\w*)\b|作る|作り|描|生成|模擬|レンダ|渲染",
+      r"\b(mesh\w*|3-?d|models?|cad|stl|scenes?|cameras?)\b|メッシュ|模型|モデル|3 ?次元|三次元|カメラ|网格"),
+     r"\b(stereo|height ?maps?|terrain|points?|clouds?|decod\w*|carla|focus|normals?|estimat\w*|nois[ey]\w*|disparity|two (?:images|pictures|photos))\b"
+     r"|ステレオ|視差|地形|点群|復号|焦点|ピント|法線|推定|ノイズ|雑音|写真から", ("depth_image", "view_render")),
+    ((_HOLES, r"\b(cross-?sections?|sections?|cuts?|sliced?|mesh\w*|cad|stl|step (?:file|part)|part)\b|断面|切った|切り口|メッシュ|部品の|截面",
+      r"\b(diameters?|widths?|lengths?|sizes?|dimensions?|measur\w*|radius|thick\w*|between)\b|直径|径|幅|長さ|寸法|測|大きさ|厚|間"),
+     r"\b(fill\w*|clos\w*|remov\w*|images?|photos?|pictures?|count\w*|threads?|screws?)\b|埋め|塞|ふさ|取り除|画像|写真|数え|ねじ|ネジ", ("section_holes", "mesh_cut_by_plane")),
+    ((r"\b(wall|web|ligament|material|thickness)\b|肉|壁|残り", r"\bbetween (?:the |two |neighbou?ring |adjacent )*(?:holes|bores|slots)\b|穴と穴の間|穴の間|隣の穴"),
+     r"\b(images?|photos?|pictures?|pixels?)\b|画像|写真|画素", ("section_holes", "measure_pairs")),
+    ((r"\b(slotted holes?|long holes?|oblong holes?|slots?)\b|長穴", r"\b(widths?|lengths?|sizes?|dimensions?|measur\w*)\b|幅|長さ|寸法|測"),
+     r"\b(images?|photos?|pictures?|time|memory|parking|antenna)\b|画像|写真|時間|駐車|アンテナ", ("section_holes", "detect_shapes")),
+)
+
 #: (all of these must be named, none of these may be named, the operators, the best one first).
-TASKS = _TASKS_140 + _TASKS_NAMED_DATA + (
+TASKS = _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),

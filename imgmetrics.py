@@ -77,10 +77,12 @@ from __future__ import annotations
 
 import lzma
 import zlib
+from functools import lru_cache
 
 import numpy as np
 from lazy_scipy import ndimage
 
+from arrayform import byte_table
 from metriccontract import MetricContractError
 
 
@@ -390,6 +392,12 @@ def xyz_to_lab(xyz, white=D65_WHITE):
     return np.stack([L, a, b], axis=-1)
 
 
+@lru_cache(maxsize=1)
+def _srgb_byte_table():
+    """既存の伝達関数を全バイト値で評価する。 / Evaluate the existing transfer function over all bytes."""
+    return byte_table(srgb_to_linear)
+
+
 def rgb_to_lab(rgb, white=D65_WHITE):
     """sRGB → CIE L\\*a\\*b\\*(D65)。ΔE を測る前段。
 
@@ -409,6 +417,10 @@ def rgb_to_lab(rgb, white=D65_WHITE):
     """
     if (len(rgb) if isinstance(rgb, (list, tuple)) else np.asarray(rgb).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("rgb_to_lab: rgb is empty — pass at least one element")
+    if type(rgb) is np.ndarray and rgb.size >= 12288 and rgb.dtype == np.uint8 and rgb.shape[-1] == 3:
+        # 伝達関数と同じ C 順で XYZ に変換する。 / Convert to XYZ in the transfer function's C order.
+        linear = _srgb_byte_table()[np.ascontiguousarray(rgb)]
+        return xyz_to_lab(linear @ _M_RGB2XYZ.T, white=white)
     return xyz_to_lab(rgb_to_xyz(rgb), white=white)
 
 
@@ -946,6 +958,24 @@ def _binned(a, b, bins, data_range):
     return fa.ravel(), fb.ravel(), int(bins), (lo, lo + dr)
 
 
+def _joint_byte_counts(a, b, bins):
+    """既存のビン境界でバイト組を数える。 / Count byte pairs using the original bin edges."""
+    lo = min(float(a.min()), float(b.min()))
+    hi = lo + data_range_of(a, b)
+    edges = np.linspace(lo, hi, bins + 1)
+
+    def code(values):
+        ids = np.searchsorted(edges, values, side="right") - 1
+        ids[values == hi] = bins - 1   # 右端だけ閉区間。 / Include the last right edge.
+        return ids
+
+    codes = byte_table(code)
+    # 既定の値幅は全標本を含む。 / The default range contains every sample.
+    pair = (bins * codes)[a]
+    pair += codes[b]
+    return np.bincount(pair.ravel(), minlength=bins * bins).reshape(bins, bins)
+
+
 def joint_histogram(a, b, bins=64, data_range=None):
     """2 枚の同時ヒストグラム(正規化した同時確率)。
 
@@ -968,8 +998,13 @@ def joint_histogram(a, b, bins=64, data_range=None):
 
     ``joint_entropy`` / ``mutual_information`` / ``image_entropy`` はこの表から計算する。
     """
-    x, y, nb, rng = _binned(a, b, bins, data_range)
-    h, _, _ = np.histogram2d(x, y, bins=nb, range=[rng, rng])
+    if (data_range is None and type(a) is np.ndarray and a.size >= 4096 and type(b) is np.ndarray
+            and a.dtype == b.dtype == np.uint8 and a.shape == b.shape
+            and isinstance(bins, (int, np.integer)) and 2 <= bins <= 256):
+        h = _joint_byte_counts(a, b, int(bins))
+    else:
+        x, y, nb, rng = _binned(a, b, bins, data_range)
+        h, _, _ = np.histogram2d(x, y, bins=nb, range=[rng, rng])
     total = h.sum()
     if total == 0:
         raise MetricContractError("no samples fell inside the data range; check data_range")

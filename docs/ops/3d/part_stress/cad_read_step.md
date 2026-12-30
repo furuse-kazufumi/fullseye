@@ -8,7 +8,7 @@ gpu: なし
 examples: [cad_stress_photo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # cad_read_step — 3D `part_stress` op
@@ -23,30 +23,44 @@ STEP ファイルの部品を、mm の三角形の形として読み、宣言さ
 
 Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.
 
-Needs the optional package ``cascadio`` (``pip install cascadio``).  Curved faces become flat triangles that stay within ``tolerance_mm``.
-★Compare ``size_mm`` with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under
-a load in MPa then still looks right; only the size and the displacement show the mistake.
+Uses ``cascadio`` when installed (``pip install "fullseye[step]"``), otherwise the built-in ``stepmesh`` reader.
+``tolerance_mm`` is a tessellation target. The real distance from the CAD surface to the mesh can exceed it.
+With cascadio that distance is unmeasured. Compare ``size_mm`` with the drawing before using the mesh.
+オプションの cascadio を優先し、なければ内蔵リーダーを使う。実際の曲面からメッシュまでの距離は目標値を超える場合がある。
+cascadio ではその距離を計測しない。使用前に ``size_mm`` を図面と照合する。
 
 Args:
-    path: a ``.step`` or ``.stp`` file.  A file with several bodies is read as one shape.
-    tolerance_mm: largest distance between a curved face and its triangles.
+    path: a ``.step`` or ``.stp`` file.
+    tolerance_mm: requested tessellation tolerance in mm.
 
 Returns:
-    ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file`` (``None`` when the file
-    names none; mm is then assumed), ``bodies`` (separate pieces), ``parts`` (all part names), ``warnings`` and ``source``.
-    Volume and centroid combine the individually checked parts and are both ``None`` if any part fails; ``warnings`` then names the part.
+    ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file``
+    (``None`` when the file names none; mm is then assumed), ``backend``, ``warnings`` and ``source``.
+    ``bodies`` counts the separate pieces of the mesh: triangles that share a corner belong to one piece.
+    ``part_count`` counts the named parts, the entries in ``parts``. One part can hold several pieces.
+    ``solids`` counts the solids that the file places, touching or not, and is ``None`` when the reader cannot tell.
+    ``parts`` lists named mesh occurrences with half-open vertex and triangle ranges and
+    column-vector transforms from local mm to world mm. ``surfaces`` lists independent construction surfaces.
+    Their ranges are ``None`` when the reader cannot isolate their triangles. The mesh includes all returned ranges.
+    ``sampled_chord_error_mm`` is only available with stepmesh. ``tolerance_mm`` records the target.
+    Volume and centroid combine the individually checked solid parts and are ``None`` for open, inverted or ambiguous geometry.
+    ``mass_properties_reason`` explains unavailable volume and centroid.
     Parts that overlap are counted twice: two copies in the same place give twice the volume.
     :func:`cad_solve_stress` takes the table as its shape.
+    部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は ``None``。
+    ``bodies`` はメッシュの離れた塊の数で、角を共有する三角形は 1 つの塊に数える。
+    ``part_count`` は名前のある部品の数(``parts`` の行数)で、1 つの部品に塊が 2 つ以上あることもある。
+    ``solids`` はファイルが配置するソリッドの数で、触れていても別に数え、分からない時は ``None``。
+    体積と重心を返せない理由も添える。
 
 Raises:
-    ImportError: ``cascadio`` is not installed; the message says how to install it.
-    ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.
+    ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.
 
 呼び出し例 / call example::
 
     import cadstress
     part = cadstress.cad_read_step("bracket.step")
-    print(part["unit_in_file"], part["size_mm"])           # compare with the drawing before anything else
+    print(part["backend"], part["unit_in_file"], part["size_mm"])
 
 ## 参考(サンプルデータ・文献)
 

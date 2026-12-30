@@ -22,13 +22,9 @@ _NOT_CHECKED = ("yielding", "buckling", "fatigue", "contact and bolts", "heat an
 # --------------------------------------------------------------------------- #
 # STEP
 # --------------------------------------------------------------------------- #
-def _step_units(path):
+def _step_units(text):
     """Length units assigned to STEP geometry / STEP の形状に割り当てられた長さの単位。"""
-    with open(path, encoding="latin1") as f:
-        t = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
-    t = re.sub(r"\s+", "", t.upper())
-    if not t.startswith("ISO-10303-21"):
-        raise ValueError("this is not a STEP file (it does not start with ISO-10303-21)")
+    t = re.sub(r"\s+", "", text.upper())
     found = {}
     for m in re.finditer(r"(#\d+)=\(([^;]*LENGTH_UNIT\(\)[^;]*)\);", t):
         named = re.search(r"CONVERSION_BASED_UNIT\('([^']*)'", m[2])
@@ -47,10 +43,12 @@ def _step_units(path):
 def _glb_triangles(data):
     """GLB vertices (metres), triangles and part ranges / GLB の頂点 (m)、三角形、部品別の範囲。"""
     try:
-        if data[:4] != b"glTF":
-            raise ValueError("no glTF header")
+        if data[:8] != b"glTF\x02\0\0\0" or int.from_bytes(data[8:12], "little") != len(data):
+            raise ValueError("invalid GLB header")
         n = int.from_bytes(data[12:16], "little")
-        doc, blob = json.loads(data[20:20 + n]), data[28 + n:]
+        if data[16:20] != b"JSON" or data[24 + n:28 + n] != b"BIN\0" or int.from_bytes(data[20 + n:24 + n], "little") != len(data) - 28 - n:
+            raise ValueError("invalid GLB chunks")
+        doc, blob = json.loads(data[20:20 + n]), memoryview(data)[28 + n:]
         kinds = {5121: "<u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 
         def table(i):
@@ -63,11 +61,13 @@ def _glb_triangles(data):
             return np.frombuffer(blob, kind, a["count"] * w, at).reshape(-1, w)
         V, F, parts, count, n_faces = [], [], [], 0, 0
 
-        def walk(i, M, depth):
+        def walk(i, M, path, names):
             nonlocal count, n_faces
+            if i < 0 or i in path or len(path) > 64:
+                raise ValueError("invalid or deeply nested node hierarchy")
             node = doc["nodes"][i]
-            if depth > 64:
-                raise ValueError("nodes are nested too deeply")
+            path = (*path, i)
+            names = (*names, node.get("name") or "")
             A = np.eye(4)
             if "matrix" in node:
                 A = np.array(node["matrix"], float).reshape(4, 4).T
@@ -77,6 +77,9 @@ def _glb_triangles(data):
                                       [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * node.get("scale", (1, 1, 1))
                 A[:3, 3] = node.get("translation", (0, 0, 0))
             M = M @ A
+            winding = np.linalg.slogdet(M[:3, :3])[0]
+            if not np.isfinite(M).all() or not winding:
+                raise ValueError("a node transform is not finite or invertible")
             if "mesh" in node:
                 mesh = doc["meshes"][node["mesh"]]
                 v_start, f_start = count, n_faces
@@ -88,17 +91,21 @@ def _glb_triangles(data):
                     if len(f) and f.max() >= len(v):
                         raise ValueError("a triangle names a vertex that does not exist")
                     V.append(v @ M[:3, :3].T + M[:3, 3])
-                    F.append((f if np.linalg.det(M[:3, :3]) > 0 else f[:, ::-1]) + count)
+                    F.append((f if winding > 0 else f[:, ::-1]) + count)
                     count += len(v)
                     n_faces += len(f)
                 if n_faces > f_start:
-                    name = node.get("name") or mesh.get("name") or f"node {i}"
-                    parts.append((name, slice(v_start, count), slice(f_start, n_faces)))
+                    mesh_name = mesh.get("name")
+                    name = node.get("name") or mesh_name or f"node {i}"
+                    transform = M.copy()
+                    transform[:3, 3] *= 1000
+                    parts.append({"name": name, "mesh_name": mesh_name, "occurrence_path": path, "node_names": names, "transform": transform.tolist(),
+                                  "vertices": (v_start, count), "triangles": (f_start, n_faces)})
             for c in node.get("children", ()):
-                walk(c, M, depth + 1)
+                walk(c, M, path, names)
         for i in doc["scenes"][doc.get("scene", 0)]["nodes"]:
-            walk(i, np.eye(4), 0)
-    except (KeyError, IndexError, TypeError, ValueError) as e:
+            walk(i, np.eye(4), (), ())
+    except (KeyError, IndexError, TypeError, ValueError, OverflowError) as e:
         raise ValueError(f"the converted file could not be read: {e}") from None
     if not parts:
         raise ValueError("the STEP file holds no surface")
@@ -113,6 +120,13 @@ def _step_face_components(V, F):
     edges = np.concatenate([F[:, :2], F[:, 1:]])
     graph = coo_matrix((np.ones(len(edges), dtype=bool), edges.T), shape=(len(V), len(V)))
     return connected_components(graph, directed=False)[1][F[:, 0]]
+
+
+def _step_piece_count(V, F, size):
+    """Count the separate pieces after joining corners that lie at one place / 同じ位置の角をつないでから、離れた塊を数える。"""
+    from meshrepair import weld_vertices
+
+    return len(np.unique(_step_face_components(*weld_vertices(V, F, tol=2e-6 * float(size.max())))))
 
 
 def _step_shell_orientation_issue(V, F, six):
@@ -195,66 +209,158 @@ def _step_file_mass_properties(properties):
     return None, None, ["the combined volume or centroid could not be calculated"]
 
 
+def _cascadio_mesh(cascadio, path, text, tol):
+    """Convert a STEP scene and keep each mesh occurrence / STEP を変換し、配置ごとにメッシュを保持する。"""
+    from meshrepair import weld_vertices
+
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "part.glb")
+        try:
+            code = cascadio.step_to_glb(path, out, tol_linear=tol, tol_angular=0.15)
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise ValueError(f"cascadio could not convert the STEP file: {exc}") from None
+        if code or not os.path.isfile(out):
+            raise ValueError(f"the STEP file could not be converted (cascadio returned {code})")
+        with open(out, "rb") as f:
+            V, F, nodes = _glb_triangles(f.read())
+    V *= 1000.0  # GLB coordinates are in metres / GLB の座標はメートル単位。
+    size = np.ptp(V, axis=0)
+    has_solids, source_surfaces, solid_count, warn = True, [], None, []
+    identify_surfaces = bool(re.search(
+        r"\b(?:(?:SHELL|FACE)_BASED_SURFACE_MODEL|MANIFOLD_SURFACE_SHAPE_REPRESENTATION|OPEN_SHELL)\s*\(", text, flags=re.I))
+    from stepmesh import _construction_inventory
+
+    try:
+        has_solids, source_surfaces, solid_count = _construction_inventory(text)
+        has_solids = has_solids or not source_surfaces
+    except (ValueError, KeyError, IndexError, TypeError, OverflowError):
+        if identify_surfaces:
+            warn.append("cascadio could not identify the STEP construction surfaces; solid volume and centroid unavailable")
+    pieces, parts, surfaces, matched = [], [], [], set()
+    nv = nf = 0
+    for node in nodes:
+        start, stop = node["vertices"]
+        vr = V[start:stop]
+        fr = F[slice(*node["triangles"])] - start
+        v, f = weld_vertices(vr, fr, tol=2e-6 * float(np.ptp(vr, axis=0).max()))
+        node["vertices"], node["triangles"] = (nv, nv + len(v)), (nf, nf + len(f))
+        pieces.append((v, f + nv))
+        nv += len(v)
+        nf += len(f)
+        labels = {name.strip() for name in (*node["node_names"], node["mesh_name"] or "")}
+        known = [s for s in source_surfaces if labels & s["aliases"]]
+        if not has_solids and len(nodes) == 1:
+            known = source_surfaces
+        if known or not has_solids:
+            matched.update(s["id"] for s in known)
+            node["source_surfaces"] = [s["name"] for s in known]
+            surfaces.append(node)
+        else:
+            parts.append(node)
+    missing = [s for s in source_surfaces if s["id"] not in matched]
+    for surface in missing:
+        surfaces.append({"name": surface["name"], "id": int(surface["id"]), "vertices": None, "triangles": None})
+    complete = not warn and (not has_solids or not missing)
+    if has_solids and missing:
+        names = ", ".join(repr(s["name"]) for s in missing)
+        warn.append(f"cascadio could not match construction surfaces {names} to separate mesh nodes; solid volume and centroid unavailable")
+    V, F = (np.concatenate(arrays) for arrays in zip(*pieces))
+    if not len(F):
+        raise ValueError("the STEP file holds no usable triangles")
+    return V, F, size, parts, surfaces, solid_count, warn, complete
+
+
 def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
     """STEP ファイルの部品を、mm の三角形の形として読み、宣言された単位と外形の寸法を添えて返す。
 
     Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.
 
-    Needs the optional package ``cascadio`` (``pip install cascadio``).  Curved faces become flat triangles that stay within ``tolerance_mm``.
-    ★Compare ``size_mm`` with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under
-    a load in MPa then still looks right; only the size and the displacement show the mistake.
+    Uses ``cascadio`` when installed (``pip install "fullseye[step]"``), otherwise the built-in ``stepmesh`` reader.
+    ``tolerance_mm`` is a tessellation target. The real distance from the CAD surface to the mesh can exceed it.
+    With cascadio that distance is unmeasured. Compare ``size_mm`` with the drawing before using the mesh.
+    オプションの cascadio を優先し、なければ内蔵リーダーを使う。実際の曲面からメッシュまでの距離は目標値を超える場合がある。
+    cascadio ではその距離を計測しない。使用前に ``size_mm`` を図面と照合する。
 
     Args:
-        path: a ``.step`` or ``.stp`` file.  A file with several bodies is read as one shape.
-        tolerance_mm: largest distance between a curved face and its triangles.
+        path: a ``.step`` or ``.stp`` file.
+        tolerance_mm: requested tessellation tolerance in mm.
 
     Returns:
-        ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file`` (``None`` when the file
-        names none; mm is then assumed), ``bodies`` (separate pieces), ``parts`` (all part names), ``warnings`` and ``source``.
-        Volume and centroid combine the individually checked parts and are both ``None`` if any part fails; ``warnings`` then names the part.
+        ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file``
+        (``None`` when the file names none; mm is then assumed), ``backend``, ``warnings`` and ``source``.
+        ``bodies`` counts the separate pieces of the mesh: triangles that share a corner belong to one piece.
+        ``part_count`` counts the named parts, the entries in ``parts``. One part can hold several pieces.
+        ``solids`` counts the solids that the file places, touching or not, and is ``None`` when the reader cannot tell.
+        ``parts`` lists named mesh occurrences with half-open vertex and triangle ranges and
+        column-vector transforms from local mm to world mm. ``surfaces`` lists independent construction surfaces.
+        Their ranges are ``None`` when the reader cannot isolate their triangles. The mesh includes all returned ranges.
+        ``sampled_chord_error_mm`` is only available with stepmesh. ``tolerance_mm`` records the target.
+        Volume and centroid combine the individually checked solid parts and are ``None`` for open, inverted or ambiguous geometry.
+        ``mass_properties_reason`` explains unavailable volume and centroid.
         Parts that overlap are counted twice: two copies in the same place give twice the volume.
         :func:`cad_solve_stress` takes the table as its shape.
+        部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は ``None``。
+        ``bodies`` はメッシュの離れた塊の数で、角を共有する三角形は 1 つの塊に数える。
+        ``part_count`` は名前のある部品の数(``parts`` の行数)で、1 つの部品に塊が 2 つ以上あることもある。
+        ``solids`` はファイルが配置するソリッドの数で、触れていても別に数え、分からない時は ``None``。
+        体積と重心を返せない理由も添える。
 
     Raises:
-        ImportError: ``cascadio`` is not installed; the message says how to install it.
-        ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.
+        ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.
 
     呼び出し例 / call example::
 
         import cadstress
         part = cadstress.cad_read_step("bracket.step")
-        print(part["unit_in_file"], part["size_mm"])           # compare with the drawing before anything else
+        print(part["backend"], part["unit_in_file"], part["size_mm"])
     """
     path = os.fspath(path)
     tol = _positive(tolerance_mm, "tolerance_mm")
     if not os.path.isfile(path):
         raise ValueError(f"no such file: {path}")
-    units = _step_units(path)
     try:
         import cascadio
-    except ImportError:
-        raise ImportError("reading STEP files needs the optional package cascadio: pip install cascadio  (or pip install fullseye[step])") from None
-    from meshrepair import weld_vertices
-    with tempfile.TemporaryDirectory() as d:
-        out = os.path.join(d, "part.glb")
-        code = cascadio.step_to_glb(path, out, tol_linear=tol, tol_angular=0.15)
-        if code or not os.path.isfile(out):
-            raise ValueError(f"the STEP file could not be converted (cascadio returned {code})")
-        with open(out, "rb") as f:
-            V, F, parts = _glb_triangles(f.read())
-    V = V * 1000.0                                         # the converter writes metres
-    size = np.ptp(V, axis=0)
-    weld_tol = 2e-6 * float(size.max())
-    welded = weld_vertices(V, F, tol=weld_tol)
-    properties = []
-    for name, vrange, frange in parts:
-        local_v = V[vrange]
-        local_tol = 2e-6 * float(np.ptp(local_v, axis=0).max())
-        local = welded if len(parts) == 1 else weld_vertices(local_v, F[frange] - vrange.start, tol=local_tol)
-        properties.append(_step_mass_properties(*local, name))
-    vol, centroid, mass_warnings = _step_file_mass_properties(properties)
-    V, F = welded
-    bodies = len(np.unique(_step_face_components(V, F)))
+    except ModuleNotFoundError as exc:
+        if exc.name != "cascadio":
+            raise ImportError("the installed cascadio STEP reader could not load a dependency") from exc
+        cascadio = None
+    except ImportError as exc:
+        raise ImportError("the installed cascadio STEP reader could not be loaded") from exc
+    if cascadio is None:
+        from stepmesh import MAX_BYTES, StepError, _read_text, read_step_mesh
+
+        try:
+            text = _read_text(os.path.abspath(path), MAX_BYTES)
+        except StepError as exc:
+            raise StepError(f'stepmesh: {exc}. For the optional reader, run pip install "fullseye[step]".') from None
+    else:
+        with open(path, encoding="latin1") as stream:
+            text = stream.read()
+    text = re.sub(r"/\*.*?\*/|'(?:[^']|'')*'", lambda m: " " if m[0].startswith("/*") else m[0], text, flags=re.S).lstrip()
+    header = re.match(r"ISO-10303-21\s*;", text, flags=re.I)
+    if header is None:
+        raise ValueError("this is not a STEP file (it does not start with ISO-10303-21)")
+    units = _step_units(text)
+    sampled = None
+    if cascadio is None:
+        backend = "stepmesh"
+        if not text.startswith("ISO-10303-21;"):
+            text = "ISO-10303-21;" + text[header.end():]
+        try:
+            (V, F), info = read_step_mesh(text, chord_tol_mm=tol, return_info=True)
+        except StepError as exc:
+            raise StepError(f"stepmesh: {exc}", reason=exc.reason, detail=exc.detail) from None
+        size = np.ptp(V, axis=0)
+        parts = [part for part in info["parts"] if part["solids"]]
+        surfaces = [{"name": item["name"] or f"{item['type']} #{item['id']}", "id": int(item["id"]),
+                     "vertices": None, "triangles": None} for item in info["omitted_surface_models"]]
+        sampled, complete = info["sampled_chord_error_mm"], info["closed"]
+        solid_count = info["solids_in_file"]
+        reader_warnings = [] if complete else ["stepmesh could not reconstruct every solid as a closed mesh"]
+    else:
+        backend = "cascadio"
+        V, F, size, parts, surfaces, solid_count, reader_warnings, complete = _cascadio_mesh(cascadio, path, text, tol)
+
     warn = []
     if not units:
         warn.append("the file names no length unit; mm is assumed")
@@ -262,12 +368,32 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         warn.append(f"the file names several length units: {', '.join(units)}")
     if size.max() > 5000 or size.max() < 0.5:
         warn.append(f"the part is {size.max():.4g} mm long; is the unit in the file ({', '.join(units) or 'none'}) right?")
-    if bodies > 1:
-        warn.append(f"the file holds {bodies} separate bodies; a stress calculation needs one")
+    if solid_count is None:
+        warn.append("The number of solids is unknown. A stress calculation needs one solid.")
+    elif solid_count != 1:
+        warn.append(f"The file holds {solid_count} solids. A stress calculation needs one solid.")
+    if surfaces:
+        names = ", ".join(dict.fromkeys(repr(name) for surface in surfaces for name in (surface.get("source_surfaces") or [surface["name"]])))
+        if backend == "stepmesh":
+            warn.append(f"stepmesh left out construction surfaces {names}; to read them, run pip install \"fullseye[step]\"")
+        else:
+            warn.append(f"the file includes construction surfaces: {names}")
+    warn.extend(reader_warnings)
+    properties = []
+    for part in parts:
+        start, stop = part["vertices"]
+        properties.append(_step_mass_properties(V[start:stop], F[slice(*part["triangles"])] - start, part["name"]))
+    volume, centroid, mass_warnings = _step_file_mass_properties(properties)
     warn.extend(mass_warnings)
-    return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": vol, "centroid_mm": centroid,
-            "unit_in_file": ", ".join(units) or None, "bodies": bodies, "parts": [{"name": name} for name, _, _ in parts],
-            "warnings": warn, "source": os.path.basename(path)}
+    if not complete:
+        volume = centroid = None
+    reason = None
+    if volume is None:
+        reason = ". ".join(reader_warnings + mass_warnings) or "the STEP file contains no solid parts"
+    return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": volume, "centroid_mm": centroid,
+            "mass_properties_reason": reason, "unit_in_file": ", ".join(units) or None, "warnings": warn,
+            "part_count": len(parts), "solids": solid_count, "bodies": _step_piece_count(V, F, size), "source": os.path.basename(path),
+            "backend": backend, "parts": parts, "surfaces": surfaces, "tolerance_mm": tol, "sampled_chord_error_mm": sampled}
 
 
 # --------------------------------------------------------------------------- #
@@ -293,7 +419,16 @@ def _read_shape(shape, thickness_mm, mm_per_px):
     if isinstance(shape, dict) and "vertices_mm" in shape and "faces" in shape:
         if shape.get("volume_mm3", 1) is None:
             raise ValueError("the STEP result has no valid solid volume; a stress calculation needs a closed solid")
+        solids = shape.get("solids")
+        if solids is not None and solids != 1:
+            raise ValueError(f"The STEP result has {solids} solids. A stress calculation needs one solid.")
+        if solids is None and shape.get("bodies", 1) > 1:
+            raise ValueError(f"the shape has {shape['bodies']} separate bodies; a stress calculation needs one connected part")
         V, F = shape["vertices_mm"], shape["faces"]
+        if shape.get("surfaces") and len(shape.get("parts", ())) == 1:
+            part = shape["parts"][0]
+            start, stop = part["vertices"]
+            V, F = V[start:stop], F[slice(*part["triangles"])] - start
     elif isinstance(shape, (tuple, list)) and len(shape) == 2:
         V, F = shape
     elif isinstance(shape, np.ndarray) and shape.ndim == 2 and shape.dtype == bool:

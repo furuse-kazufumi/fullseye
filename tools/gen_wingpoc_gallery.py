@@ -774,8 +774,8 @@ def main() -> int:
             cur = io.open(path, encoding="utf-8").read() if os.path.exists(path) else None
             if cur != text:
                 stale.append(path)
-                if not a.check:
-                    io.open(path, "w", encoding="utf-8", newline="\n").write(text)
+            if not a.check:                                      # 同じ文でも書く: regen_all.py は書いた事を「走った」証拠に数える
+                io.open(path, "w", encoding="utf-8", newline="\n").write(text)
     if a.check:
         if stale:
             print("stale:", *stale, sep="\n  ")

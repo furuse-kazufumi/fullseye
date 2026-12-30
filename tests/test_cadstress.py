@@ -172,14 +172,31 @@ def test_picture_region():
 # --------------------------------------------------------------------------- #
 # STEP
 # --------------------------------------------------------------------------- #
-def test_step_needs_the_optional_package_and_says_how(tmp_path, monkeypatch):
+def test_step_without_cascadio_and_refusal(tmp_path, monkeypatch):
     f = tmp_path / "a.step"
-    f.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n")
     import sys
+
+    from mesh import read_mesh
+    from spikes.cad_stress.step_write import plate_step
+    from fullseye_view3d import pack
+
     monkeypatch.setitem(sys.modules, "cascadio", None)
-    with pytest.raises(ImportError, match="pip install cascadio"):
+    plate_step(f, size=(20., 10., 2.), radius=2.)
+    part = C.cad_read_step(f, tolerance_mm=0.05)
+    assert part["backend"] == "stepmesh" and part["part_count"] == part["solids"] == 1 and part["unit_in_file"] == "mm"
+    assert part["size_mm"] == pytest.approx([20, 10, 2])
+    assert part["volume_mm3"] == pytest.approx((200 - np.pi * 4) * 2, rel=1e-3)
+    assert part["centroid_mm"] == pytest.approx([0, 0, 1], abs=0.002)
+    assert 0 < part["sampled_chord_error_mm"] <= 0.05
+    with pytest.warns(UserWarning, match="STEP read by stepmesh"):
+        V, F = read_mesh(f)
+    np.testing.assert_array_equal(V, part["vertices_mm"])
+    np.testing.assert_array_equal(F, part["faces"])
+    item = pack(f)
+    assert item["meta"]["unit"] == "mm" and "STEP read by stepmesh" in item["meta"]["note"]
+    f.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+    with pytest.raises(ValueError, match=r'^stepmesh:.*pip install "fullseye\[step\]"'):
         C.cad_read_step(f)
-    assert C._step_units(f) == ["mm"]
     f.write_text("solid x")
     with pytest.raises(ValueError, match="not a STEP file"):
         C.cad_read_step(f)
@@ -195,9 +212,9 @@ def test_step_units_use_context(tmp_path):
 #3=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#2))REPRESENTATION_CONTEXT('','3D'));
 """
     path.write_text(text, encoding="ascii")
-    assert C._step_units(path) == ["mm"]
+    assert C._step_units(path.read_text(encoding="ascii")) == ["mm"]
     path.write_text(text + text.splitlines()[-1].replace("#3", "#4").replace("#2", "#1"), encoding="ascii")
-    assert C._step_units(path) == ["m", "mm"]
+    assert C._step_units(path.read_text(encoding="ascii")) == ["m", "mm"]
 
 
 def _test_glb(nodes, *meshes, roots=None):
@@ -224,7 +241,9 @@ def test_glb_reader():
     data = _test_glb([{"translation": [0, 0, 5], "scale": [2, 2, 2], "mesh": 0}], ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]))
     V, F, parts = C._glb_triangles(data)
     assert V.tolist() == [[0, 0, 5], [2, 0, 5], [0, 2, 5]] and F.tolist() == [[0, 1, 2]]
-    assert parts == [("node 0", slice(0, 3), slice(0, 1))]
+    assert len(parts) == 1 and parts[0]["name"] == "node 0"
+    assert parts[0]["vertices"] == (0, 3) and parts[0]["triangles"] == (0, 1)
+    assert parts[0]["transform"][2] == [0, 0, 2, 5000]
     with pytest.raises(ValueError, match="could not be read"):
         C._glb_triangles(data[:60])
 
@@ -234,9 +253,10 @@ def read_generated_step(tmp_path, monkeypatch):
     import sys
 
     path = tmp_path / "solids.step"
-    path.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
 
-    def read(nodes, *meshes):
+    def read(nodes, *meshes, source=None):
+        path.write_text(source or "ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+
         def convert(_path, output, **_kwargs):
             Path(output).write_bytes(_test_glb(nodes, *((v / 1000, f) for v, f in meshes)))
             return 0
@@ -257,8 +277,95 @@ def test_step_touching_solids(read_generated_step, offset, separate):
         part = read_generated_step([{"mesh": 0, "name": "Left"}, {"mesh": 1, "name": "Right"}], (v, f), (other, g))
     else:
         part = read_generated_step([{"mesh": 0}], (np.concatenate([v, other]), np.concatenate([f, g + len(v)])))
+    assert part["part_count"] == (2 if separate else 1)
+    assert part["solids"] is None
     assert part["volume_mm3"] == pytest.approx(8 + 12)
     assert part["centroid_mm"] == pytest.approx((8 * np.array([2, 1, 0]) + 12 * np.array([7, 1 + offset[1], 0])) / 20)
+
+
+def test_cascadio_counts_multiple_solids_in_one_part(read_generated_step):
+    from test_stepmesh_115 import W, _cube_faces
+
+    w = W()
+    v, f = block(l=2, w=2, t=2)
+    vertices, faces = [], []
+    for i in range(18):
+        w.solid(_cube_faces(w, 2, (3 * i, 0, -1)))
+        vertices.append(v + [3 * i, 0, 0])
+        faces.append(f + i * len(v))
+    part = read_generated_step([{"mesh": 0, "name": "One part"}],
+                               (np.concatenate(vertices), np.concatenate(faces)), source=w.text())
+    assert part["part_count"] == len(part["parts"]) == 1
+    assert part["solids"] == 18
+    assert "The file holds 18 solids. A stress calculation needs one solid." in part["warnings"]
+    assert part["volume_mm3"] == pytest.approx(18 * 8)
+    assert part["centroid_mm"] == pytest.approx([26.5, 1, 0])
+    with pytest.raises(ValueError, match=r"18 solids\. A stress calculation needs one solid"):
+        C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
+
+
+STEP_COUNTS = {                      # places of 2 mm cubes for each part -> bodies, part_count
+    "one part": ([[0]], 1, 1),
+    "one part, two pieces": ([[0, 5]], 2, 1),
+    "one part, three pieces": ([[0, 5, 10]], 3, 1),
+    "two parts that touch": ([[0], [2]], 1, 2),
+    "two parts apart": ([[0], [5]], 2, 2),
+    "two parts, four pieces": ([[0, 10], [5, 15]], 4, 2),
+}
+
+
+@pytest.mark.parametrize("entry", ["python", "op", "mcp", "command"])
+@pytest.mark.parametrize("case", STEP_COUNTS)
+def test_step_counts_pieces_parts_and_solids_at_every_entry(read_generated_step, tmp_path, case, entry):
+    """``bodies`` is the number of separate pieces, as in 1.4.0, and is neither the number of parts nor that of solids."""
+    from test_stepmesh_115 import W, _cube_faces
+
+    groups, bodies, count = STEP_COUNTS[case]
+    w, (v, f) = W(), block(l=2, w=2, t=2)
+    for x in sum(groups, []):
+        w.solid(_cube_faces(w, 2, (x, 0, -1)))
+    meshes = [(np.concatenate([v + [x, 0, 0] for x in g]), np.concatenate([f + i * len(v) for i in range(len(g))])) for g in groups]
+    nodes = [{"mesh": i, "name": f"Part {i}"} for i in range(len(groups))]
+    part, path, solids = read_generated_step(nodes, *meshes, source=w.text()), tmp_path / "solids.step", len(sum(groups, []))
+    if entry == "op":
+        import fullseye
+
+        part, _notes = fullseye.op_run("cad_read_step", str(path))
+    elif entry == "mcp":
+        from fullseye.mcp import tables
+
+        part = tables.decode_geometry(".step", np.frombuffer(path.read_bytes(), np.uint8), str(tmp_path))["step"]
+    elif entry == "command":                                         # what ``fullseye show part.step`` reads and says
+        import fullseye_view3d
+
+        options = {}
+        what, _mesh = fullseye_view3d._read(str(path), None, options)
+        assert what == "mesh" and (f"The file holds {solids} solids." in options["step_note"]) == (solids > 1)
+        return
+    assert (part["bodies"], part["part_count"], part["solids"]) == (bodies, count, solids)
+
+
+def test_step_without_cascadio_counts_pieces(tmp_path, monkeypatch):
+    import sys
+
+    from test_stepmesh_115 import W, _cube_faces
+
+    monkeypatch.setitem(sys.modules, "cascadio", None)
+    for places, bodies in (((0,), 1), ((0, 5), 2), ((0, 2), 1), ((0, 5, 10), 3)):
+        w = W()
+        for x in places:
+            w.solid(_cube_faces(w, 2, (x, 0, -1)))
+        (tmp_path / "part.step").write_text(w.text(), encoding="ascii")
+        part = C.cad_read_step(tmp_path / "part.step")
+        assert part["backend"] == "stepmesh" and (part["bodies"], part["solids"]) == (bodies, len(places))
+
+
+def test_stress_refuses_separate_pieces_when_the_solids_are_unknown(read_generated_step):
+    v, f = block(l=2, w=2, t=2)
+    part = read_generated_step([{"mesh": 0}], (np.concatenate([v, v + [5, 0, 0]]), np.concatenate([f, f + len(v)])))
+    assert part["solids"] is None and part["bodies"] == 2 and part["volume_mm3"] == pytest.approx(16)
+    with pytest.raises(ValueError, match="2 separate bodies"):
+        C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
 
 
 def test_step_weld_tolerance_is_local_to_each_part(read_generated_step):
@@ -315,6 +422,7 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
 
     monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
     part = C.cad_read_step(path)
+    assert part["backend"] == "cascadio"
     assert part["volume_mm3"] == pytest.approx(8)
     assert part["centroid_mm"] == pytest.approx([2, 1, 0])
 
@@ -324,10 +432,58 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
     part = C.cad_read_step(path)
     assert part["volume_mm3"] is None and part["centroid_mm"] is None
     assert len(part["warnings"]) > 0
+    assert "defective casting" in part["mass_properties_reason"] and diagnostic in part["mass_properties_reason"]
     assert any("defective casting" in w and diagnostic in w for w in part["warnings"])
     assert all("0 open edges" not in w for w in part["warnings"])
     with pytest.raises(ValueError, match="no valid solid volume"):
         C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
+
+
+def test_cascadio_keeps_touching_occurrences_and_a_construction_surface(tmp_path, monkeypatch):
+    import sys
+
+    from test_stepmesh_115 import W, _cube_faces
+
+    path = tmp_path / "assembly.step"
+    w = W()
+    w.solid(_cube_faces(w, 2, (0, 0, -1)))
+    w.solid(_cube_faces(w, 2, (2, 0, -1)))
+    sheet = _cube_faces(w, 2, (0, 0, 4))[0]
+    shell = w.add(f"OPEN_SHELL('',(#{sheet}))")
+    surface = w.add(f"SHELL_BASED_SURFACE_MODEL('Datum sheet',(#{shell}))")
+    w.add(f"MANIFOLD_SURFACE_SHAPE_REPRESENTATION('Datum fixture',(#{surface}),#{w.context()})")
+    path.write_text(w.text(), encoding="ascii")
+    v, f = block(l=2, w=2, t=2)
+    rotation = np.sqrt(0.5)
+    nodes = [{"name": "Fixture", "translation": [0.01, -0.02, 0.025], "rotation": [0, 0, rotation, rotation], "children": [1, 2, 3]},
+             {"name": "Left", "mesh": 0}, {"name": "Right", "mesh": 0, "translation": [0.002, 0, 0]},
+             {"name": "Datum fixture", "mesh": 1}]
+    v_datum = np.array([[0, 0, 4], [2, 0, 4], [0, 2, 4]])
+
+    def convert(_path, output, *, tol_linear, tol_angular):
+        assert tol_linear == 0.05 and tol_angular > 0
+        Path(output).write_bytes(_test_glb(nodes, (v / 1000, f), (v_datum / 1000, [[0, 1, 2]]), roots=[0]))
+        return 0
+
+    monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
+    part = C.cad_read_step(path, tolerance_mm=0.05)
+    assert part["backend"] == "cascadio" and part["sampled_chord_error_mm"] is None
+    assert part["part_count"] == part["solids"] == 2 and [p["name"] for p in part["parts"]] == ["Left", "Right"]
+    assert part["volume_mm3"] == pytest.approx(16)
+    assert part["centroid_mm"] == pytest.approx([9, -18, 25])
+    right = part["parts"][1]
+    assert right["node_names"] == ("Fixture", "Right") and right["occurrence_path"] == (0, 2)
+    assert np.asarray(right["transform"])[:3, 3] == pytest.approx([10, -18, 25])
+    datum, = part["surfaces"]
+    assert datum["source_surfaces"] == ["Datum sheet"] and datum["triangles"] == (24, 25)
+    assert len(part["vertices_mm"]) == 19
+    assert np.all(part["faces"][12:24] >= 8) and np.all(part["faces"][24:] >= 16)
+
+    nodes[-1]["name"] = "=>[0:1:1:3]"
+    unknown = C.cad_read_step(path, tolerance_mm=0.05)
+    assert unknown["volume_mm3"] is None and unknown["centroid_mm"] is None
+    assert len(unknown["warnings"]) > 0
+    assert any("could not match construction surfaces 'Datum sheet'" in w for w in unknown["warnings"])
 
 
 @pytest.mark.skipif(importlib.util.find_spec("cascadio") is None, reason="the optional package cascadio is not installed")
@@ -336,6 +492,7 @@ def test_step_units_and_size(tmp_path):
     for unit in ("mm", "inch", "m"):
         write(str(tmp_path / "p.step"), unit=unit)
         p = C.cad_read_step(tmp_path / "p.step")
+        assert p["backend"] == "cascadio"
         assert p["unit_in_file"] == unit and p["size_mm"] == pytest.approx([100, 40, 4], rel=1e-5) and not p["warnings"] and p["bodies"] == 1
         assert p["volume_mm3"] == pytest.approx((4000 - np.pi * 25) * 4, rel=1e-3)
     r = C.cad_solve_stress(p, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)

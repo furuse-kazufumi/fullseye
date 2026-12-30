@@ -411,6 +411,36 @@ def render_mesh(V, F, pose=None, intrinsics=None, width: int = 256,
 
 #: Upper bound on flattened (triangle, pixel) pairs held in memory per chunk.
 _RASTER_PAIR_CHUNK = 3_000_000
+_DEPTH_TILE = 32
+
+
+def _visible_after_seed(ids, d, u, v, rows, cols, npx, zbuf):
+    """タイルの奥端が手前にある面を除く。 / Omit faces whose tiles are already entirely nearer."""
+    tile = _DEPTH_TILE
+    keep = np.ones(ids.size, dtype=bool)
+    large = np.flatnonzero(npx >= tile * tile)
+    if not large.size:
+        return keep
+    h, w = zbuf.shape
+    tile_far = np.maximum.reduceat(zbuf, np.arange(0, h, tile), axis=0)
+    tile_far = np.maximum.reduceat(tile_far, np.arange(0, w, tile), axis=1)
+    candidates = ids[large]
+    depths = d[candidates]
+    near = depths.min(axis=1)
+    far = depths.max(axis=1)
+    # 視点近傍や極端な座標は従来どおり画素単位で処理する。 / Keep per-pixel tests for extreme coordinates and depths.
+    eligible = ((near >= 0.5 * far) & (far < 1e100)
+                & (np.abs(u[candidates]) < 1e100).all(axis=1) & (np.abs(v[candidates]) < 1e100).all(axis=1))
+    # 許容される負の重みと丸めの分だけ深度の下限を手前に置く。
+    # Move the lower depth bound forward for tolerated negative weights and rounding.
+    margin = 16 * _BARY_EPS + 64 * np.finfo(np.float64).eps
+    for i in np.flatnonzero(eligible):
+        candidate = candidates[i]
+        r0, r1 = rows[0][candidate] // tile, rows[1][candidate] // tile + 1
+        c0, c1 = cols[0][candidate] // tile, cols[1][candidate] // tile + 1
+        if tile_far[r0:r1, c0:c1].max() < near[i] / (1.0 + margin):
+            keep[large[i]] = False
+    return keep
 
 
 def _raster_all(Ff, su, sv, depth_v, fnorm, w, h, zbuf, sil, normals,
@@ -458,8 +488,31 @@ def _raster_all(Ff, su, sv, depth_v, fnorm, w, h, zbuf, sil, normals,
 
     total_pairs = int(cum[-1])
     base = 0
+    seed = 0
+    # 大きく重なる面で、先頭の面が明確に手前にあるときだけ先に描画する。
+    # Draw a seed only when broad, overlapping faces have nearer faces at the head.
+    if (ids.size >= 12 and min(w, h) >= 2 * _DEPTH_TILE and total_pairs >= 6 * w * h
+            and cum[1] >= w * h and np.abs(denom[ids[:2]] * 0.5).sum() >= w * h
+            and d[ids[:2]].max() < d[ids[4:8]].min()
+            and npx[2:].max() >= _DEPTH_TILE ** 2
+            and all(mode in ("warn", "ignore") for mode in np.geterr().values())):
+        seed = int(cum[1])
     while base < total_pairs:
+        if seed and base == seed:
+            seed = 0
+            visible = _visible_after_seed(ids[2:], d, u, v, (rmin, rmax), (cmin, cmax), npx[2:], zbuf)
+            if not visible.all():
+                ids = ids[2:][visible]
+                if ids.size == 0:
+                    break
+                # 面番号と順序を維持する。 / Preserve original face indices and submission order.
+                bw = bw[2:][visible]
+                cum = np.cumsum(npx[2:][visible], dtype=np.int64)
+                total_pairs = int(cum[-1])
+                base = 0
         stop = min(base + _RASTER_PAIR_CHUNK, total_pairs)
+        if seed:
+            stop = min(stop, seed)
         pair = np.arange(base, stop, dtype=np.int64)
         pos = np.searchsorted(cum, pair, side="right")
         tri = ids[pos]

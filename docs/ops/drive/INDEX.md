@@ -1,4 +1,4 @@
-# DRIVE operator help — 793 ops in 63 categories
+# DRIVE operator help — 797 ops in 64 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/drive/<category>/<op>.md` を走査。
 
@@ -183,6 +183,10 @@
 ### roadjp (7)
 
 [add_sign](roadjp/add_sign.md) · [add_signal_jp](roadjp/add_signal_jp.md) · [plate_mesh_from_image](roadjp/plate_mesh_from_image.md) · [sign_image](roadjp/sign_image.md) · [sign_mesh](roadjp/sign_mesh.md) · [sign_params](roadjp/sign_params.md) · [signal_jp_mesh](roadjp/signal_jp_mesh.md)
+
+### robot_separation (4)
+
+[depth_image](robot_separation/depth_image.md) · [depth_noise](robot_separation/depth_noise.md) · [separation_check](robot_separation/separation_check.md) · [separation_picture](robot_separation/separation_picture.md)
 
 ### roughcontact (2)
 

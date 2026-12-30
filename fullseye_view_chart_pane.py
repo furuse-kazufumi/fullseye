@@ -20,7 +20,7 @@ from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _guard_paint, _on_axes, _seen_at
 
 COUNT_AFTER = 90                                                 # milliseconds without a movement until everything is counted exactly
 
@@ -309,8 +309,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def spot(self, event):
             """The place of the mouse in pixels of the picture; (0, 0) is the middle of the first one."""
-            point = self.canvas.mapToScene(event.position().toPoint())
-            return point.x() - 0.5, point.y() - 0.5
+            x, y = _seen_at(self.canvas, event.position(), short=0)
+            return x - 0.5, y - 0.5
 
         def end_at(self, event):
             """The end of the line under the mouse: 0, 1 or ``None``."""
@@ -439,28 +439,33 @@ def pane_class(QtWidgets, QtGui, QtCore):
             pane.painted.emit(pane.serial)
 
         # -- mouse ---------------------------------------------------------------------- #
+        def place(self, event):
+            """The place of the chart that is seen under the mouse."""
+            frame = getattr(self.pane.model, "frame", None) or {}
+            return _on_axes(self, event.position(), frame.get("plot") or frame.get("bars"))
+
         def mousePressEvent(self, event):
-            model, at = self.pane.model, event.position()
+            model, at = self.pane.model, self.place(event)
             if model is None:
                 return
             if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
                 pan = event.button() == Qt.MouseButton.MiddleButton or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-                if model.press(at.x(), at.y(), pan):
+                if model.press(*at, pan):
                     self.pane.moved()
                 event.accept()
             else:
                 event.ignore()
 
         def mouseMoveEvent(self, event):
-            model, at = self.pane.model, event.position()
+            model, at = self.pane.model, self.place(event)
             if model is None:
                 return
             if model.dragging():
-                if model.drag(at.x(), at.y()):
+                if model.drag(*at):
                     pan = model._drag["part"] == "pan"
                     self.pane.changed(static=pan, selection=not pan)
             else:
-                changed = model.move(at.x(), at.y())
+                changed = model.move(*at)
                 self.sign(at)
                 if model.probe is not None:                      # the mouse is here, not in the picture
                     changed = model.point_at() or changed
@@ -470,7 +475,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         self.pane.link.update()
 
         def sign(self, at):
-            part = self.pane.model.hit(at.x(), at.y())
+            part = self.pane.model.hit(*at)
             shapes = {"low": Qt.CursorShape.SplitHCursor, "high": Qt.CursorShape.SplitHCursor, "left": Qt.CursorShape.SizeHorCursor,
                       "right": Qt.CursorShape.SizeHorCursor, "top": Qt.CursorShape.SizeVerCursor, "bottom": Qt.CursorShape.SizeVerCursor,
                       "move": Qt.CursorShape.SizeAllCursor, "start": Qt.CursorShape.PointingHandCursor, "stop": Qt.CursorShape.PointingHandCursor,
@@ -491,7 +496,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def wheelEvent(self, event):
             model, step = self.pane.model, event.angleDelta().y() or event.pixelDelta().y()
-            if model is not None and step and model.zoom_by(1.25 ** max(-4.0, min(4.0, step / 120)), event.position().x(), event.position().y()):
+            if model is not None and step and model.zoom_by(1.25 ** max(-4.0, min(4.0, step / 120)), *self.place(event)):
                 self.pane.changed(static=True, selection=False)
             event.accept()
 

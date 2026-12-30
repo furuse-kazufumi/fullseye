@@ -195,6 +195,8 @@ What is seen, for the number `v`:
 * `labels`: 0 is black. Number n takes colour `(n - 1) mod 1023 + 1` of a table of 1024. The first ones are (55, 103, 220), (165, 240, 60), (205, 51, 186).
 * `colours` = `{lut, unit, steps, reverse, low, high}`: false colours with a bar. Below `low`, above `high` and NaN have colours of their own.
 * Pixel (x, y) covers the square from (x, y) to (x+1, y+1). At a zoom of 1 and more there is no smoothing; below 1 the mean is taken.
+* A click names what is drawn under the middle of the pixel of the window that the mouse is on: the pixel of a picture, the region, the point of a thing in
+  space. `tests/viewer_contract/pointing.py` measures it from the drawing. (The Python viewer up to 1.4.0 counted from the upper left corner of that pixel.)
 * From 12 screen pixels per pixel there is a grid, from 44 the values are written in. Whole numbers in full, others with 5 digits; colours as `(84, 155, 226)`.
 
 Words for `do`: `lut NAME; range LOW,HIGH; steps N; reverse; unit TEXT; colours`.

@@ -7,7 +7,7 @@ ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spe
 examples: [poc_bearing_diagnosis, poc_rail_corrugation]
 version: 0.1.11
 inputs: [signal]
-pipeline: [bandpass, envelope, envelope_spectrum, find_peaks, bearing_defect_frequencies]
+pipeline: [spectral_kurtosis, envelope_spectrum, bearing_defect_frequencies]
 alternatives: [signal_features, octave_spectrum, spectrum, cepstrum, order_spectrum, rms]
 limits: 弦(versine)で測る波状摩耗のように伝達関数が 0 になる波長は「欠陥なし」と出る(`poc_rail_corrugation`)。束ねても情報が増えない条件がある(`poc_machine_condition_fusion`)。
 calibration: サンプル率 `rate` [Hz] を必ず渡す。軸受の特徴周波数は回転数 [rpm] と幾何から `bearing_defect_frequencies` が先に出す。
@@ -43,9 +43,13 @@ print('主ピーク =', float(f[int(np.argmax(p))]), 'Hz')
 
 ## 推奨パイプライン
 
-`bandpass` → `envelope` → `envelope_spectrum` → `find_peaks` → `bearing_defect_frequencies`
+`spectral_kurtosis` → `envelope_spectrum` → `bearing_defect_frequencies`
 
-`bandpass` で共振帯を切り → `envelope` で包絡 → `envelope_spectrum` で包絡スペクトル → `find_peaks` で峰 → `bearing_defect_frequencies` の予測値と突き合わせる。
+`spectral_kurtosis` で共振の帯域(`band_lo`・`band_hi`)を決め → 元の信号とその帯域を `envelope_spectrum(x, rate, low, high)` に渡して包絡の峰を出し → `bearing_defect_frequencies` の予測値と突き合わせる。
+
+`envelope_spectrum` は帯域通過と包絡を中で行う。先に `bandpass` や `envelope` を通した信号を渡さない(包絡を 2 回とると、欠陥の周波数でない所に峰が出る)。
+
+`envelope_spectrum` does the band-pass and the envelope itself: give it the raw signal and the band. An envelope taken twice puts the peak in the wrong place.
 
 ## 代替
 

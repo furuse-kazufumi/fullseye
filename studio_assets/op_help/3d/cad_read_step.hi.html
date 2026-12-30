@@ -5,25 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>STEP फ़ाइल के पुर्ज़े को मिलीमीटर में त्रिभुजों की आकृति के रूप में पढ़ता है और घोषित इकाई तथा बाहरी माप साथ लौटाता है।</p>
-<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
-<p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Needs the optional package <code style="color:#22d3bf">cascadio</code> (<code style="color:#22d3bf">pip install cascadio</code>).  Curved faces become flat triangles that stay within <code style="color:#22d3bf">tolerance_mm</code>. ★Compare <code style="color:#22d3bf">size_mm</code> with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under a load in MPa then still looks right; only the size and the displacement show the mistake.</p>
+<p>STEP फ़ाइल से part को mm में त्रिभुजों के रूप में पढ़ता है, साथ में फ़ाइल में लिखी इकाई और बाहरी आकार देता है।</p>
+<p><code style="color:#22d3bf">cascadio</code> स्थापित हो (<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>) तो उसका उपयोग होता है, नहीं तो अंतर्निहित <code style="color:#22d3bf">stepmesh</code> reader का। <code style="color:#22d3bf">tolerance_mm</code> एक लक्ष्य है: CAD सतह से mesh की वास्तविक दूरी इससे अधिक हो सकती है, और cascadio के साथ वह दूरी मापी नहीं जाती। mesh के उपयोग से पहले <code style="color:#22d3bf">size_mm</code> को drawing से मिलाएँ।</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
-<p>tolerance_mm: largest distance between a curved face and its triangles.</p>
+<p>path: <code style="color:#22d3bf">.step</code> या <code style="color:#22d3bf">.stp</code> फ़ाइल।</p>
+<p>tolerance_mm: त्रिभुजों की माँगी गई सहनशीलता (mm)।</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file</p>
-<p>names none; mm is then assumed), <code style="color:#22d3bf">bodies</code> (separate pieces), <code style="color:#22d3bf">parts</code> (all part names), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p>Volume and centroid combine the individually checked parts and are both <code style="color:#22d3bf">None</code> if any part fails; <code style="color:#22d3bf">warnings</code> then names the part.</p>
-<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
-<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (फ़ाइल में इकाई न हो तो <code style="color:#22d3bf">None</code>; तब mm माना जाता है), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> और <code style="color:#22d3bf">source</code>। <code style="color:#22d3bf">bodies</code> mesh के अलग-अलग टुकड़ों की संख्या है: साझा कोने वाले त्रिभुज एक ही टुकड़े के हैं। <code style="color:#22d3bf">part_count</code> नाम वाले parts की संख्या है, यानी <code style="color:#22d3bf">parts</code> की प्रविष्टियाँ। एक part में कई टुकड़े हो सकते हैं। <code style="color:#22d3bf">solids</code> फ़ाइल में रखे गए solids की संख्या है, चाहे वे छूते हों या नहीं; reader तय न कर सके तो <code style="color:#22d3bf">None</code>। <code style="color:#22d3bf">parts</code> नाम वाले रखे गए meshes की सूची है, जिसमें vertices और त्रिभुजों की half-open सीमाएँ और local mm से world mm तक के column-vector रूपांतरण हैं। <code style="color:#22d3bf">surfaces</code> स्वतंत्र निर्माण सतहों की सूची है; reader उनके त्रिभुज अलग न कर सके तो सीमाएँ <code style="color:#22d3bf">None</code> होती हैं। mesh में लौटाई गई सभी सीमाएँ शामिल हैं। <code style="color:#22d3bf">sampled_chord_error_mm</code> केवल stepmesh के साथ मिलता है। <code style="color:#22d3bf">tolerance_mm</code> लक्ष्य दर्ज करता है। आयतन और केंद्रक अलग-अलग जाँचे गए ठोस parts को जोड़कर बनते हैं; खुली, उलटी या अस्पष्ट ज्यामिति में <code style="color:#22d3bf">None</code> होते हैं और <code style="color:#22d3bf">mass_properties_reason</code> कारण बताता है। एक-दूसरे पर चढ़े parts दो बार गिने जाते हैं। <code style="color:#22d3bf">cad_solve_stress</code> इस तालिका को सीधे आकार के रूप में लेता है।</p>
 <p>Raises:</p>
-<p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
-<p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>
-<p>呼び出し例 / call example::</p>
-<p>import cadstress</p>
-<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])           # compare with the drawing before anything else</p>
+<p>ValueError: फ़ाइल नहीं है या अमान्य है, reader उसे अस्वीकार करता है, या उसमें उपयोगी त्रिभुज नहीं हैं।</p>
+<p>::</p>
+<p>import cadstress part = cadstress.cad_read_step(&quot;bracket.step&quot;) print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

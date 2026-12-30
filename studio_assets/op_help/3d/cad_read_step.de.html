@@ -5,25 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liest ein Bauteil aus einer STEP-Datei als Dreiecke in mm und gibt die in der Datei angegebene Einheit und die Außenmaße mit zurück.</p>
-<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Needs the optional package <code style="color:#22d3bf">cascadio</code> (<code style="color:#22d3bf">pip install cascadio</code>).  Curved faces become flat triangles that stay within <code style="color:#22d3bf">tolerance_mm</code>. ★Compare <code style="color:#22d3bf">size_mm</code> with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under a load in MPa then still looks right; only the size and the displacement show the mistake.</p>
+<p>Liest ein Teil aus einer STEP-Datei als Dreiecke in mm, mit der in der Datei angegebenen Einheit und den Außenmaßen.</p>
+<p>Verwendet <code style="color:#22d3bf">cascadio</code>, wenn es installiert ist (<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>), sonst den eingebauten Leser <code style="color:#22d3bf">stepmesh</code>. <code style="color:#22d3bf">tolerance_mm</code> ist ein Zielwert: Der tatsächliche Abstand der CAD-Fläche zum Netz kann größer sein, und mit cascadio wird er nicht gemessen. Vergleichen Sie <code style="color:#22d3bf">size_mm</code> mit der Zeichnung, bevor Sie das Netz verwenden.</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
-<p>tolerance_mm: largest distance between a curved face and its triangles.</p>
+<p>path: eine <code style="color:#22d3bf">.step</code>- oder <code style="color:#22d3bf">.stp</code>-Datei.</p>
+<p>tolerance_mm: gewünschte Toleranz der Dreiecke in mm.</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file</p>
-<p>names none; mm is then assumed), <code style="color:#22d3bf">bodies</code> (separate pieces), <code style="color:#22d3bf">parts</code> (all part names), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p>Volume and centroid combine the individually checked parts and are both <code style="color:#22d3bf">None</code> if any part fails; <code style="color:#22d3bf">warnings</code> then names the part.</p>
-<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
-<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code>, wenn die Datei keine Einheit nennt; dann wird mm angenommen), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> und <code style="color:#22d3bf">source</code>. <code style="color:#22d3bf">bodies</code> ist die Zahl der getrennten Stücke des Netzes: Dreiecke mit einer gemeinsamen Ecke gehören zu einem Stück. <code style="color:#22d3bf">part_count</code> ist die Zahl der benannten Teile, also der Einträge in <code style="color:#22d3bf">parts</code>. Ein Teil kann mehrere Stücke enthalten. <code style="color:#22d3bf">solids</code> ist die Zahl der Volumenkörper, die die Datei platziert, ob sie sich berühren oder nicht; <code style="color:#22d3bf">None</code>, wenn der Leser sie nicht bestimmen kann. <code style="color:#22d3bf">parts</code> nennt die benannten platzierten Netze mit halboffenen Bereichen der Ecken und Dreiecke und mit Spaltenvektor-Transformationen von lokalen mm in Welt-mm. <code style="color:#22d3bf">surfaces</code> nennt unabhängige Konstruktionsflächen; ihre Bereiche sind <code style="color:#22d3bf">None</code>, wenn der Leser ihre Dreiecke nicht trennen kann. Das Netz enthält alle zurückgegebenen Bereiche. <code style="color:#22d3bf">sampled_chord_error_mm</code> gibt es nur mit stepmesh. <code style="color:#22d3bf">tolerance_mm</code> hält den Zielwert fest. Volumen und Schwerpunkt fassen die einzeln geprüften Volumenteile zusammen und sind <code style="color:#22d3bf">None</code> bei offener, umgestülpter oder mehrdeutiger Geometrie; <code style="color:#22d3bf">mass_properties_reason</code> nennt den Grund. Überlappende Teile werden doppelt gezählt. <code style="color:#22d3bf">cad_solve_stress</code> nimmt die Tabelle direkt als Form.</p>
 <p>Raises:</p>
-<p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
-<p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>
-<p>呼び出し例 / call example::</p>
-<p>import cadstress</p>
-<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])           # compare with the drawing before anything else</p>
+<p>ValueError: die Datei fehlt oder ist ungültig, der Leser lehnt sie ab, oder sie enthält keine brauchbaren Dreiecke.</p>
+<p>::</p>
+<p>import cadstress part = cadstress.cad_read_step(&quot;bracket.step&quot;) print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

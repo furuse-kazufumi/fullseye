@@ -1698,9 +1698,13 @@ def serve(endpoint):
             self.pane.called = item["label"] or title or ""
             try:
                 self.pane.set_content(item, serial, keep=old is self.pane)
-            except Exception:
+                self.pane.describe(), self.pane.view(), self.pane.overlays(), self.pane.marked()      # every list asks for these: refuse now or never
+                picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
+            except Exception as exc:
                 if self.results:
                     self.turn_to(self.index)
+                if isinstance(exc, KeyError):
+                    raise ValueError("the content cannot be read: meta has no %s" % exc) from exc
                 raise
             self.carry()
             size = sum(a.nbytes for a in item["arrays"])
@@ -1725,7 +1729,6 @@ def serve(endpoint):
                     item["insets"] = old["insets"]
                     self.pane.use_insets(item)
             self.results.append({"item": item, "title": title, "bytes": size, "run": run, "serial": serial})
-            picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
             small = QtGui.QPixmap.fromImage(picture)
             look = QtGui.QIcon(small)
             look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
@@ -2586,10 +2589,12 @@ def serve(endpoint):
                 if desktop.here(window) or front:
                     desktop.front(window)
             except Exception:
-                if fresh:
+                if fresh:                                        # nothing stays of it, not even its number
                     conversation.windows.pop(window.number, None)
                     window.by_call = True
                     window.close()
+                    if conversation.count == window.number:
+                        conversation.count -= 1
                 raise
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
@@ -2631,7 +2636,13 @@ def serve(endpoint):
                 self.serial += 1
                 there = Window(talk, name, talk.count)
                 there.keepers = Keepers.restore(window.keepers.state()) or Keepers()
-                there.add(item, self.serial, item["label"], None)
+                try:
+                    there.add(item, self.serial, item["label"], None)
+                except Exception:
+                    there.by_call = True
+                    there.close()
+                    talk.count -= 1
+                    raise
                 talk.windows[there.number] = there
                 self.open(there, None, {"owner": {}}, desktop.screens())
                 there.pane.look_like(pane, number)

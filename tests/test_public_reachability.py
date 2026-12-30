@@ -66,7 +66,11 @@ _INTERNAL = {
     # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
     # 1.3.6: refuse_masked and no_masked, the check for masked values that the point and camera functions share.
     # 1.3.9: distant_origin, the local origin that the calibration, pose and ICP functions share.
-    "argcheck": 25, "arrayform": 18,
+    # 1.4.1: byte_table (a table over all byte values) and foreground_box (the box around a mask), shared by the operators of ops and imgmetrics.
+    "argcheck": 25, "arrayform": 20,
+    # 1.4.1: the built-in reader of STEP files and its splines. Users reach it through read_mesh and the operator cad_read_step.
+    # 1.4.1: STEP を読む内側の 2 層。利用者は read_mesh・cad_read_step から使う。
+    "stepmesh": 7, "_stepmesh_spline": 5,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
     "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
@@ -676,7 +680,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-29 1.3.12 を合わせた木で数え直した値: 2428 → 2450(+22)。窓の部品だけで、fullseye_plot_more 8・fullseye_view_tour 7・
 #   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
 # 2026-12-30 1.4.0: 2450 → 2451(+1)。examplefig.WorkLimit(例の計算量の上限。例が import examplefig で使う道具で、op ではない)。
-_HIDDEN_FUNCTIONS_TODAY = 2451
+# 2026-12-30 1.4.1: 2451 → 2465(+14)。STEP を読む内側の層 stepmesh 7・_stepmesh_spline 5 と、arrayform の byte_table・foreground_box。どれも op ではない。
+_HIDDEN_FUNCTIONS_TODAY = 2465
 
 
 def _hidden_total():

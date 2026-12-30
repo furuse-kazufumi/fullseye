@@ -29,6 +29,7 @@ from typing import Callable, Optional
 import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
+from arrayform import byte_table, foreground_box
 import normalized_threshold as _normalized_threshold
 import gausskern
 import tilestat as _tilestat
@@ -267,6 +268,54 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
             selected = ndimage.median_filter(byte_samples, size=k, mode=mode)
         return np.divide(selected, 255.0, dtype=np.float64)
     return ndimage.median_filter(v, size=k, mode=mode)
+
+
+_BYTE_UNIT = byte_table(lambda values: np.divide(values, 255.0, dtype=np.float64))
+
+
+def _rank_bytes(source, height, width, *, rank_index=None):
+    """反射境界のバイト順位フィルタ。 / Byte rank filtering with SciPy's reflected boundary."""
+    if source.size < 16384 or min(source.shape) < 32:
+        return None
+    h, w = source.shape
+    sy, sx = h // 32, w // 32
+    sample = source[:-1:sy, :-1:sx]
+    # 平坦な近傍では従来の順位選択が速い。 / The original selection is faster on locally flat data.
+    repeated = (sample == source[:-1:sy, 1::sx]) | (sample == source[1::sy, :-1:sx])
+    if np.count_nonzero(repeated) * 4 >= sample.size * 3:
+        return None
+    try:                                                         # only faster when it is there: the operators of this module do not need it
+        import importlib
+        rank = importlib.import_module("skimage.filters.rank")
+    except (ImportError, OSError, ValueError):
+        return None
+    # 同じ順位を保つ詰めた符号で、明るい少階調画像の空ビン走査を省く。
+    # Keep the same order while removing empty bins in bright, low-contrast images.
+    levels = np.flatnonzero(np.bincount(source.ravel(), minlength=256))
+    values = _BYTE_UNIT
+    if levels.size < _BYTE_UNIT.size:
+        codes = byte_table(lambda byte: np.searchsorted(levels, byte).astype(np.uint8))
+        source = codes[source]
+        values = _BYTE_UNIT[levels]
+    py, px = height // 2, width // 2
+    halo = np.pad(source, ((py, py), (px, px)), mode="symmetric")
+    footprint = np.ones((height, width), np.uint8)
+    if rank_index is None:
+        selected = rank.median(halo, footprint)
+    else:
+        # 分位点を順位の区間中央に置く。 / Place the quantile strictly inside the selected rank's interval.
+        selected = rank.percentile(halo, footprint, p0=(rank_index + 0.5) / footprint.size)
+    return values[selected[py:-py, px:-px]]
+
+
+def _median_rect_bytes(v, a, b, *, byte_samples):
+    """大きな矩形窓でバイト順位を使う。 / Use byte ranking for larger rectangular windows."""
+    height, width = _k(a), _k(b)
+    if height * width < 35:
+        return None
+    return _rank_bytes(byte_samples, height, width)
+
+
 def _min_filter(v, a, b):
     """矩形窓内の最小値フィルタ（グレースケール侵食に相当）。HALCON の ``gray_erosion_rect``（Determine the minimum gray value within a rectangle.）に相当。
 
@@ -282,6 +331,17 @@ def _percentile(v, a, b):
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に、``b`` が抽出するパーセンタイルを ``5〜95%``（``int(5+90b)``）に振る。``b`` が 0 に近いほど ``_min_filter``、1 に近いほど ``_max_filter``、中間で ``_median`` に近づく——3 op を 1 つに統合した一般形。"""
     return ndimage.percentile_filter(v, percentile=int(5 + 90 * b), size=_k(a))
+
+
+def _percentile_bytes(v, a, b, *, byte_samples):
+    """SciPy と同じ順位を選ぶ。 / Select the same integer rank as SciPy."""
+    k = _k(a)
+    if k < 7:
+        return None
+    rank_index = int(k * k * int(5 + 90 * b) / 100.0)
+    return _rank_bytes(byte_samples, k, k, rank_index=rank_index)
+
+
 def _erode_g(v, a, b):
     """グレースケール侵食（暗い側に広げる）。HALCON の ``gray_erosion``（Perform a gray value erosion on an image.）に相当。
 
@@ -1728,7 +1788,20 @@ def _fill_holes(v, a, b):
 ``a``, ``b`` は未使用。前景に完全に囲まれた背景画素（穴）をすべて前景に変える（``scipy.ndimage.binary_fill_holes``）。画像端に接する背景は穴とみなされないため埋まらない。
 
 **連結性**: 穴の判定に使う**背景は 4 連結**(``scipy.ndimage.binary_fill_holes`` の既定)。斜めだけで繋がった背景は繋がっているとみなさないので、市松模様では内側の背景画素がすべて穴として埋まる(8x8 で 32 -> 50 画素。実測して scipy の 4 連結参照と位置まで一致、8 連結とは不一致)。第 2 実装がここで別の連結性を選び、差分検査で露見した。"""
-    return ndimage.binary_fill_holes(_bin(v)).astype(np.float64)
+    m = _bin(v)
+    if m.size >= 65536 and m.ndim == 2:
+        if m[0, 0] and m[-1, -1] and m.all():
+            return np.ones(m.shape, np.float64)
+        box = foreground_box(m)
+        if box is None:
+            return np.zeros(m.shape, np.float64)
+        crop = m[box]
+        if crop.size * 2 <= m.size:
+            # 枠の外の背景はすべて画像端につながる。 / All background outside the box leads to the image edge.
+            out = np.zeros(m.shape, np.float64)
+            out[box] = ndimage.binary_fill_holes(crop)
+            return out
+    return ndimage.binary_fill_holes(m).astype(np.float64)
 
 
 def _select_largest(v, a, b):
@@ -1845,6 +1918,17 @@ Raises:
     m = _bin(v)
     if m.size and m.all():
         return np.ones(m.shape, np.float64)       # 背景なし -> どこも最遠 = 正規化 1.0
+    # タイル統計は元のタイルの座標で集計する。 / Tile statistics use the complete tile's coordinates.
+    if m.size >= 16384 and m.ndim == 2 and not _tilestat.in_tile():
+        box = foreground_box(m, halo=1)
+        if box is None:
+            return np.zeros(m.shape, np.float64)
+        crop = m[box]
+        if crop.size * 2 <= m.size:
+            # 省く背景より手前に余白の背景がある。 / Halo zeros are nearer than the omitted background.
+            out = np.zeros(m.shape, np.float64)
+            out[box] = _norm(ndimage.distance_transform_edt(crop))
+            return out
     return _norm(ndimage.distance_transform_edt(m))
 
 
@@ -2329,7 +2413,7 @@ def _clip_limit_cdf(hist, climit_counts):
     return cdf / cdf[-1] if cdf[-1] > 0 else cdf
 
 
-def _clahe(v, a, b):
+def _clahe(v, a, b, *, byte_samples=None):
     """Contrast-Limited Adaptive Histogram Equalization (tiled, bilinearly blended).
 
     - ``a`` — タイル数 ``nb = 2 + int(3a)`` (画像を nb×nb に分割)
@@ -2359,7 +2443,8 @@ def _clahe(v, a, b):
     """
     nb = 2 + int(a * 3)
     H, W = v.shape
-    x = np.clip(np.asarray(v, np.float64), 0, 1)
+    use_bytes = byte_samples is not None and byte_samples.size >= 16384 and min(byte_samples.shape) >= 32
+    x = byte_samples if use_bytes else np.clip(np.asarray(v, np.float64), 0, 1)
     # clip limit を「その領域の全画素数に対する割合」で持つ。
     #   b=1 -> 256**0 = 1.0 (きっかり) -> climit = n -> どのビンも超えられない = 素の AHE
     #   b=0 -> 256**-1 = 1/256        -> climit = 平均カウント -> 完全平坦 = 強調ゼロ
@@ -2375,7 +2460,8 @@ def _clahe(v, a, b):
 
     # Global CDF: the fallback map for degenerate (empty) tiles, which linspace
     # can produce when nb exceeds the image side.
-    ghist, _ = np.histogram(x, 256, (0, 1))
+    # バイトを 255 で割った各値は対応する等幅ビンに入る。 / Each normalized byte falls in its own uniform bin.
+    ghist = np.bincount(x.ravel(), minlength=256) if use_bytes else np.histogram(x, 256, (0, 1))[0]
     gcdf = _clip_limit_cdf(ghist, clip_frac * float(x.size))
 
     cdfs = np.empty((nb, nb, 256), np.float64)          # per-tile tone maps at bin mids
@@ -2383,7 +2469,8 @@ def _clahe(v, a, b):
         for j in range(nb):
             blk = x[ys[i]:ys[i + 1], xs[j]:xs[j + 1]]
             if blk.size:
-                hist, _ = np.histogram(blk, 256, (0, 1))
+                hist = (np.bincount(blk.ravel(), minlength=256) if use_bytes
+                        else np.histogram(blk, 256, (0, 1))[0])
                 # clip limit はタイルの画素数に対する割合(b=1 で blk.size = 切り取り無効)
                 cdfs[i, j] = _clip_limit_cdf(hist, clip_frac * float(blk.size))
             else:
@@ -2411,7 +2498,7 @@ def _clahe(v, a, b):
         return ws
 
     wy, wx = _tent(cy, H), _tent(cx, W)
-    out = np.zeros_like(x)
+    out = np.zeros_like(x, dtype=np.float64)
     for i in range(nb):
         ri = np.nonzero(wy[i] > 0)[0]
         if ri.size == 0:
@@ -2423,7 +2510,10 @@ def _clahe(v, a, b):
                 continue
             c0, c1 = int(ci[0]), int(ci[-1]) + 1
             sub = x[r0:r1, c0:c1]
-            mapped = np.interp(sub.ravel(), mids, cdfs[i, j]).reshape(sub.shape)
+            if use_bytes:
+                mapped = np.interp(_BYTE_UNIT, mids, cdfs[i, j])[sub]
+            else:
+                mapped = np.interp(sub.ravel(), mids, cdfs[i, j]).reshape(sub.shape)
             out[r0:r1, c0:c1] += (wy[i][r0:r1, None] * wx[j][None, c0:c1]) * mapped
     return np.clip(out, 0.0, 1.0)
 

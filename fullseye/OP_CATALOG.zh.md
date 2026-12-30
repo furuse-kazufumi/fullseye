@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(537 例)
+### 2-D 图像/信号/几何(539 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -145,6 +145,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_thermal_radiometry` — op: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — op: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope`(另有 3 个) `py -3.11 examples/poc_geodetic_height_frames.py`
 - `drop_contact_angle` — op: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
+- `section_dimensions` — op: `mesh_cut_by_plane`, `mesh_extrude_polygon`, `plane_frame`, `section_holes` `py -3.11 examples/section_dimensions.py`
 
 **morphing**
 - `image_morph` — op: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
@@ -218,7 +219,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **depth**
 - `poc_lightfield_depth` — op: `color_bar`, `lf_depth_from_focus`, `lf_disparity_to_depth`, `lf_epi`, `lf_epi_slope`, `lf_refocus`, `lf_to_mla` `py -3.11 examples/poc_lightfield_depth.py`
 - `poc_focus_stacking` — op: `axes_frame`, `axes_transform`, `csi_height_map`, `defocus_blur`, `dilation_circle`, `gauss_filter`, `laplace`, `mean_image`, `optical_camera`, `plot_series`, `psnr`, `rms`(另有 4 个) `py -3.11 examples/poc_focus_stacking.py`
-- `poc_real_stereo_depth` — op:(没有 op 笔记链接到此例) `py -3.11 examples/poc_real_stereo_depth.py`
+- `poc_real_stereo_depth` — op: `section_holes` `py -3.11 examples/poc_real_stereo_depth.py`
 - `poc_real_stereo_multiscanline` — op: `binocular_disparity_ms`, `binocular_distance_ms`, `create_ncc_model`, `crop_rectangle2`, `ellipse`, `find_ncc_models`, `get_circle_pose`, `points_lepetit`, `reconstruct_surface_stereo` `py -3.11 examples/poc_real_stereo_multiscanline.py`
 - `poc_3d_sensor_modalities` — op: `binocular_disparity_ms`, `form_factors_2d`, `groove_profile`, `itof_capture`, `itof_flying_pixel_mask`, `itof_noise_budget`, `itof_phase_amplitude`, `laser_line_center_centroid`, `light_section_speckle_floor`, `photometric_stereo_robust`, `plane_flatness_error`, `sphere_probing_error`(另有 1 个) `py -3.11 examples/poc_3d_sensor_modalities.py`
 
@@ -652,6 +653,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **space**
 - `poc_star_tracker` — op:(没有 op 笔记链接到此例) `py -3.11 examples/poc_star_tracker.py`
 
+**robotics**
+- `robot_cell_separation` — op: `depth_image`, `depth_noise`, `separation_check`, `separation_picture` `py -3.11 examples/robot_cell_separation.py`
+
 ### 3-D 点云/体数据/曲面(135 例)
 
 **registration**
@@ -916,9 +920,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -3825,7 +3829,7 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: 无 — 非极大值抑制(3.39 节)。像素 (x, y) 仅当在窗口内**对前面的邻居(上方各行以及同一行左侧)≥、对后面的邻居 >** 时才保留(REQ-0337)。平坦峰顶只保留 1 个像素正是由于这种不对称。*mask* 的非零像素不参与比较，原样保留 (也不用于其他像素的比较，REQ-0336)。被抑制的像素在 U8 时为 0，S16 时为 INT16_MIN(REQ-0335)。超出窗口的邻居不比较。 · 示例: `gallery_openvx_spec_values`
 
-### drive (793 ops / 63 categories)
+### drive (797 ops / 64 categories)
 
 名字是驾驶，内容却是**物理仿真与机器人 PoC 的台账**: 除驾驶(赛道、交通、决策、CARLA / CommonRoad)外，触觉(tac*)、peg-in-hole(peg*)、抛光(polish)、磨削(grind)、切削(cutting)、粉体(granular / scoop)、粉末 X 射线衍射(pxrd)、球类(ball / puck)等作为类别共存其中。请按类别名查找。
 
@@ -4504,6 +4508,12 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sign_params` `无输入 → table` GPU: 无 — 返回交通标志 ``kind`` 的形状、尺寸和颜色(公开值，需以一手资料核实)。 · 示例: `gallery_drive_japan_roads`
 - `signal_jp_mesh` `无输入 → table` GPU: 无 — 横置的车辆用信号灯具(日本式)。原点 = 灯具底面中心，显示面朝向 −x。 · 示例: `gallery_drive_japan_roads`
 
+#### drive / robot_separation (4)
+- `depth_image` `any → image2d` GPU: 无 — 计算每个像素中心光线到球、胶囊体、长方体和地面的光轴深度(mm)。没有交点或相机在物体内部时为 NaN。 · 示例: `robot_cell_separation`
+- `depth_noise` `any → table` GPU: 无 — 用对静止场景(如墙面)重复拍摄的约 100 张图像测量深度噪声。 · 示例: `robot_cell_separation`
+- `separation_check` `any × any → table` GPU: 无 — 根据深度图像检查是否有物体比所需距离 S 更靠近机器人,或是否存在看不到的区域。用于规划,不是安全装置。 · 示例: `robot_cell_separation`
+- `separation_picture` `table × any → rgb` GPU: 无 — 把 separation_check 的结果画成从上方看的 RGB uint8 图像。 · 示例: `robot_cell_separation`
+
 #### drive / roughcontact (2)
 - `love_kernel` `scalar × scalar × scalar × scalar → matrix` GPU: 无 — 在倍尺寸 FFT 网格上返回正方形像素的弹性半空间柔度。 · 示例: `poc_rough_contact_scratch`
 - `rough_contact` `matrix × scalar → table` GPU: 无 — 求解相对粗糙表面的弹性接触，得到压力、接触面积和间隙。 · 示例: `poc_rough_contact_scratch`
@@ -5031,7 +5041,7 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 ### planeconv (7 ops / 2 categories)
 
 #### planeconv / frame (3)
-- `plane_frame` `points → table` GPU: 无 — 确定一个平面及其上的坐标轴(对点云拟合,或给定点和法线)。
+- `plane_frame` `points → table` GPU: 无 — 确定一个平面及其上的坐标轴(对点云拟合,或给定点和法线)。 · 示例: `section_dimensions`
 - `plane_points_to_xy` `table × points → table` GPU: 无 — 把 3-D 点垂直投到平面上,得到平面坐标和高度。
 - `plane_xy_to_points` `table × matrix → points` GPU: 无 — 由平面坐标 (N,2) 和高度还原 3-D 点 (N,3)。
 
@@ -5041,14 +5051,15 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `plane_polygon_to_region` `table → table` GPU: 无 — 把平面上的多边形(可带孔)变为区域图像。
 - `plane_region_to_polygon` `mask → table` GPU: 无 — 沿像素边缘把区域图像变为带孔多边形(还原时一个像素也不变)。
 
-### solidconv (5 ops / 2 categories)
+### solidconv (6 ops / 2 categories)
 
-#### solidconv / section (2)
-- `mesh_cut_by_plane` `mesh × table → table` GPU: 无 — 用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。
+#### solidconv / section (3)
+- `mesh_cut_by_plane` `mesh × table → table` GPU: 无 — 用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。 · 示例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: 无 — 把网格的影子垂直投到平面上,得到区域图像(平行光,不论面的朝向)。
+- `section_holes` `table → table` GPU: 无 — 测量平面截面中的圆孔和圆头长孔。 · 示例: `poc_real_stereo_depth`, `section_dimensions`
 
 #### solidconv / solid (3)
-- `mesh_extrude_polygon` `table × scalar → mesh` GPU: 无 — 给带孔多边形加上厚度,得到封闭网格(拉伸)。
+- `mesh_extrude_polygon` `table × scalar → mesh` GPU: 无 — 给带孔多边形加上厚度,得到封闭网格(拉伸)。 · 示例: `section_dimensions`
 - `mesh_from_shape` `table → mesh` GPU: 无 — 把长方体、球、圆柱或平板按其位置和朝向变为网格。
 - `mesh_revolve_polygon` `table → mesh` GPU: 无 — 把带孔多边形绕轴旋转,得到封闭网格(旋转体)。
 
