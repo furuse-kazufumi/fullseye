@@ -2524,14 +2524,18 @@ def plan_chain(query: str, start_kind: str, goal_kind: str, k: int = 5, max_dept
             "depth": len(ops), "stages": stages, "plans": r["plans"]}
 
 
-def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
-    """Return complete short cards without splitting a card at the token budget."""
+def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") -> dict:
+    """Return complete cards with acquisition cautions in lang. / 取得上の注意を指定言語で載せたカードを返す。"""
     if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
         raise ValueError("op_cards: names must be a non-empty list of strings")
     if not isinstance(budget_tokens, int) or budget_tokens < 1:
         raise ValueError("op_cards: budget_tokens must be a positive int")
+    if lang not in LANGS:
+        raise ValueError(f"op_cards: lang must be one of {LANGS}")
+    data = _load_data(PKG_CARDS)
+    acquisition_cautions = data.get("acquisition_cautions", {})
     table: dict[str, list[dict]] = {}
-    for row in _load_data(PKG_CARDS)["ops"]:
+    for row in data["ops"]:
         table.setdefault(row["name"], []).append(row)
     try:
         from param_specs import _mcp_physical_param_specs
@@ -2547,17 +2551,25 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
+            caution = acquisition_cautions.get(name)
+            if caution and lang != "en":
+                card["cautions"] = [caution[lang] if text == caution["en"] else text for text in card["cautions"]]
             edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
             # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
             #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
             #   以前の意味は python_executable に残す。型の違う graph edge は混ぜない。
             edge = edge or {}
+            parameters = edge.get("parameter_schema", [])
+            if caution:
+                # Leave room for the caution by dropping placeholders. / 注意のために未記載の項目を省く。
+                parameters = [{key: value for key, value in p.items()
+                               if key not in ("range", "unit") or value != "undocumented"} for p in parameters]
             card.update({"inputs": edge.get("inputs") or [card.get("in_sort")],
                          "output": edge.get("output") or card.get("out_sort"),
                          "executable":bool(edge.get("verified_executable")),
                          "python_executable":bool(edge.get("executable")),
                          "executable_reason":edge.get("executable_reason"),
-                         "parameters":edge.get("parameter_schema",[])})
+                         "parameters":parameters})
             if edge.get("mcp_usage"):
                 card["mcp_usage"] = edge["mcp_usage"]
             if not edge.get("verified_executable"):

@@ -1,6 +1,9 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """MCP cards and CSV-to-answer execution. / MCP カードと CSV から結果までの実行。"""
 
+from html import unescape
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -52,6 +55,8 @@ def test_cards_agree_with_executed_measurements(mcp, tmp_path):
         kinds = KINDS[name]
         assert card["inputs"] == kinds and card["output"] == "table"
         samples, params = opassist.sample_input(name)
+        if name == "waveform_envelope_check":
+            params["adc_step"] = 0.125
         assert params.keys() <= {parameter["name"] for parameter in card["parameters"]}
         handles = []
         for sample, kind in zip(samples, kinds, strict=True):
@@ -80,6 +85,32 @@ def test_sensor_card_reports_floating_open_wire_limit_at_default_budget(mcp):
     summary = result["cards"][0]["summary"]
     assert "In-range open wires can read ok." in summary
     assert "well-conditioned calibration endpoints" in summary
+
+
+@pytest.mark.parametrize(("name", "review_sentence"), [
+    ("waveform_envelope_check",
+     "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, "
+     "where separate grids can turn quantization differences into false alarms."),
+    ("scale_sensor_signal",
+     "When timestamp rounding approaches the sample period, convert integer device ticks "
+     "to elapsed seconds before converting them to floating point."),
+])
+def test_acquisition_caution_in_help_and_card_in_each_language(mcp, name, review_sentence):
+    rpc, _ = mcp
+    help_dir = Path(__file__).resolve().parents[1] / "studio_assets" / "op_help" / "oned"
+    english = rpc("fullseye_op_cards", names=[name])["cards"][0]
+    assert review_sentence in english["cautions"]
+    translations = set()
+    for lang in ("ja", "en", "zh", "tw", "ko", "de", "hi"):
+        card, = rpc("fullseye_op_cards", names=[name], lang=lang)["cards"]
+        note = card["cautions"][-1]
+        help_name = f"{name}.html" if lang == "ja" else f"{name}.{lang}.html"
+        html = unescape((help_dir / help_name).read_text(encoding="utf-8"))
+        assert note in html
+        translations.add(note)
+        if name == "waveform_envelope_check":
+            assert any(parameter["name"] == "adc_step" for parameter in card["parameters"])
+    assert len(translations) == 7
 
 
 @pytest.mark.parametrize("plain", [False, True])

@@ -76,6 +76,8 @@ def test_skill_minimal_profile_sentence_matches_the_server(server):
     assert "budget_tokens" in text
     assert "budget_tokens" not in server._advertised_schema("fullseye_op_cards", "minimal").get("properties", {})
     assert "budget_tokens" in server._advertised_schema("fullseye_op_cards", "full").get("properties", {})
+    assert "lang" not in server._advertised_schema("fullseye_op_cards", "minimal").get("properties", {})
+    assert "lang" in server._advertised_schema("fullseye_op_cards", "full").get("properties", {})
 
 
 def test_skill_list_ops_example_uses_a_real_keyword():

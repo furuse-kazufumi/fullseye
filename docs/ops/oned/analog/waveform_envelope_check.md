@@ -14,10 +14,12 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # waveform_envelope_check — ONED `analog` op
 
 - **データ種**: `table × pairs` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None, max_gap: 'float | None' = None)` (実装を直接呼ぶなら `import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None, max_gap: 'float | None' = None)`、台帳から引くなら `ops1d.get("waveform_envelope_check")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None, max_gap: 'float | None' = None, adc_step: 'float' = 0.0)` (実装を直接呼ぶなら `import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None, max_gap: 'float | None' = None, adc_step: 'float' = 0.0)`、台帳から引くなら `ops1d.get("waveform_envelope_check")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
+
+ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。
 
 Compare an industrial trace to a band learned from accepted records. / 良品の波形から許容帯を作る。
 
@@ -34,6 +36,8 @@ reference grid and the aligned record's interior sample positions against
 the interpolated template. Match the acquisition grids for the rank
 bound. Between different grids the band includes a local chord-error
 allowance estimated from the reference's quadratic curvature.
+With separate grids and a zero calibrated half-width, adc_step adds one
+caller-supplied ADC step in the input value units (default zero).
 The right endpoint closes the last hold
 interval. Returns pass, fail, or cannot_tell, with signed sides and positive
 peak excess for sampled intervals outside the band.
@@ -41,6 +45,9 @@ Candidate and reference coverage must be continuous over the shift search.
 Timestamps within one millionth of the median reference tick plus their
 rounding are treated as equal. A sample interval exceeding max_gap (default 1.5 times the median
 reference spacing, in axis units) is treated as missing support.
+If floating-point rounding exceeds one thirty-second of a sample
+spacing, the comparison gives cannot_tell. For time, subtract the
+starting tick in integer device ticks, then convert elapsed ticks to seconds.
 A nonzero max_shift can absorb a timing fault. Keep it at zero for
 absolute timing. unaligned_peak_excess compares the raw trace with the
 same band for diagnosis, in the input unit. It has no separate calibration.
@@ -55,8 +62,10 @@ rank bound attainable with the available calibration traces, or null.
 一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
 仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
 順位の保証には取得格子をそろえる。異なる格子では基準の局所二次曲率から弦誤差を見込む。
+格子が異なり校正半幅がゼロの場合、adc_step で指定した1カウント分を入力値の単位で加える。既定値はゼロ。
 基準格子に加え、各記録の格子間の標本も検査する。右端は最後の保持区間を閉じる。
 時刻は基準の刻みの百万分の一と丸め幅の範囲で一致とみなす。
+丸めの刻みが標本間隔の32分の1を超えると判定不能。整数の機器ティックから開始値を引き、経過秒に換算する。
 参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
 最大間隔を超す欠測を拒否する。絶対時刻を検査する場合は max_shift をゼロにする。
 

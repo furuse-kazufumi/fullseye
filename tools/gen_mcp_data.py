@@ -67,7 +67,7 @@ CARD_CAUTIONS = {
         "Missing coverage or too few good records gives cannot_tell. min_false_alarm_bound is a marginal rank limit. "
         "Measure the actual rate on unseen good records.",
         "For absolute timing keep max_shift=0. Shifts can hide a timing fault; see unaligned_peak_excess.",
-        "Use matching acquisition grids for the rank bound. Off-grid checks allow for local reference curvature.",
+        "For separate grids with zero calibrated half-width, adc_step adds one ADC count in the input value units.",
     ],
     "align_signals": [
         "Use shared seconds and rates in Hz. Drift hidden by local clocks stays hidden.",
@@ -388,6 +388,10 @@ def card_call(name: str, in_sort, tiers: dict) -> dict:
 
 def build_cards(search: dict, knobs: list) -> dict:
     """Build compact, stable cards for small-context models."""
+    import opdocs as OD
+
+    acquisition_cautions = {name: {lang: OD.T(text, lang) for lang in OD.LANGS}
+                            for name, text in OD.OP_CAUTIONS.items()}
     kt = {r.get("op"): r for r in knobs}
     tiers = _op_tiers()
     rows = []
@@ -413,11 +417,14 @@ def build_cards(search: dict, knobs: list) -> dict:
                             (["knob probe: %s" % kr["status"]] if kr.get("status") not in (None, "determined") else []) +
                             (["op_run returns (result, notes)"] if how["entry"] == "op_run" else []) +
                             CARD_CAUTIONS.get(name, []))
+        if name in acquisition_cautions:
+            card["cautions"].append(acquisition_cautions[name]["en"])
         card.update(how)
         card["tokens"] = max(1, (len(json.dumps(card, ensure_ascii=False)) + 3) // 4)
         rows.append(card)
     n_entry = {e: sum(1 for c in rows if c["entry"] == e) for e in ("apply", "op_run")}
-    return {"generated_by": "tools/gen_mcp_data.py", "n_ops": len(rows), "n_by_entry": n_entry, "ops": rows}
+    return {"generated_by": "tools/gen_mcp_data.py", "n_ops": len(rows), "n_by_entry": n_entry,
+            "acquisition_cautions": acquisition_cautions, "ops": rows}
 
 
 def build_probe(search: dict) -> dict:

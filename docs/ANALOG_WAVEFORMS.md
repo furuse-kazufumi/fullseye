@@ -17,6 +17,13 @@ explicit sample rate, explicit coordinate/value pairs, or a column table as list
 
 The clock comparison for the envelope, stuck timer and alignment uses one millionth of a sample period plus half an ULP for each timestamp. The envelope and timer use the median reference or input spacing, respectively. Alignment uses the declared source period.
 
+The waveform operators that accept timestamps refuse coarse time coordinates when float spacing exceeds one thirty-second of the sample spacing. This can happen when MHz-rate samples are expressed in epoch seconds. Subtract the start tick from integer device ticks, then convert the elapsed ticks to seconds. Alignment accepts adjacent steps within 1% of the declared period plus rounding. Across an omission it also accepts a unique whole number of ticks within that per-tick tolerance.
+
+Use matching acquisition grids for pass/fail decisions at ADC-count resolution, where separate grids can turn quantization differences into false alarms. On separate grids with a zero calibrated half-width, supply `adc_step` in the trace's value units to allow one count. Sensor scaling refuses endpoint cancellation that makes the calibrated high-input endpoint inaccurate.
+
+時刻の浮動小数点の刻みが標本間隔の32分の1を超えると測定を拒む。整数の機器ティックから開始値を引き、経過秒に換算する。
+別々の取得格子で校正半幅がゼロの場合は、`adc_step` に入力値の単位で1カウント分を指定できる。換算の桁落ちで入力上端の精度を失うセンサ校正は拒む。
+
 ## CSV から回答まで / CSV to an answer
 
 In MCP, open a UTF-8 local CSV from an allowed folder using

@@ -19,6 +19,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
+時刻の丸め幅が標本周期に近い場合は、整数の機器ティックで経過時間を求め、秒に換算してから浮動小数点にする。
+
 Convert readings to engineering units and label faults. / 入力を工学単位に換算し異常を示す。
 
 Use (seconds, reading) pairs. Presets take numeric mA or V; two-point
@@ -31,7 +33,11 @@ in range throughout, spans at least stuck_duration seconds and has
 peak-to-peak input <= stuck_tolerance on the supplied readings. The
 timer treats timestamps within one millionth of the median sample
 period plus their rounding as equal. Use well-conditioned calibration
-endpoints so their output span retains the precision you need.
+endpoints. When they cancel in floating point and lose accuracy at
+the high input endpoint, the calibration is refused.
+A rounding step above one thirty-second of the shortest sample
+spacing raises ValueError. Subtract the starting tick in integer
+device ticks, then convert elapsed ticks to seconds.
 Stuck detection requires an operating condition
 in which a flat trace is abnormal. Disable it with duration=None.
 Returns values (out-of-range extrapolations, broken wires null), status
@@ -44,7 +50,9 @@ hardware open-wire diagnostics for that failure mode.
 校正では断線しきい値が必要。断線の換算値は null、範囲外は外挿する。
 平坦が異常な工程でのみ固着判定を有効にする。誤差幅は入力の誤差を線形に伝播する。
 時刻は標本の中央値の刻みの百万分の一と丸め幅の範囲で一致とみなす。
-必要な精度を保てる校正端点を使う。
+浮動小数点の桁落ちで入力上端の換算精度を失う校正端点は拒む。
+時刻の丸め幅が標本周期に近い場合、整数の機器ティックから開始値を引き、経過秒に換算してから浮動小数点にする。
+丸めの刻みが最短標本間隔の32分の1を超えると例外にする。
 入力が範囲内に浮いた断線はこの判定では検出できない。
 
 ## 参考(サンプルデータ・文献)

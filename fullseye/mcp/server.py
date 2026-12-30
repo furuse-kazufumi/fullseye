@@ -340,6 +340,8 @@ TOOLS: dict[str, dict] = {
         "description": "型・引数・実行可否のカードを返す。トークン上限に収まらない名前は missing に書く。",
         "inputSchema": {"type": "object", "properties": {
             "names": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"}},
+            "lang": {"type": "string", "enum": ["ja", "en", "zh", "tw", "ko", "de", "hi"],
+                     "description": "Language for localized acquisition cautions. Default: en."},
             # ★2026-11-13: ハンドラは budget_tokens を読むのに schema に無く、上限を上げる手が無かった
             "budget_tokens": {"type": "integer", "minimum": 1, "maximum": 20000, "default": 500,
                               "description": "token budget for all cards; names that do not fit are listed in missing"}},
@@ -5327,7 +5329,7 @@ MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
     "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
     "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),
-    "fullseye_op_cards": ("budget_tokens",)}
+    "fullseye_op_cards": ("budget_tokens", "lang")}
 
 
 def _advertised_schema(name: str, profile: str) -> dict:
@@ -6278,7 +6280,7 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
     if name == "fullseye_op_cards":
         from fullseye.opsearch import op_cards
         try:
-            r = op_cards(a["names"], a.get("budget_tokens", 500))
+            r = op_cards(a["names"], a.get("budget_tokens", 500), lang=a.get("lang", "en"))
         except ValueError as exc:
             raise ArgError(str(exc)) from exc
         text = json.dumps(r, ensure_ascii=False, indent=2)

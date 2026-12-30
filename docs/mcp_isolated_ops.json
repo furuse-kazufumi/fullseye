@@ -94583,6 +94583,13 @@
      "required": false,
      "unit": null,
      "default": null
+    },
+    {
+     "name": "adc_step",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
     }
    ],
    "example": {

@@ -10,6 +10,22 @@
   "hi": "हिन्दी"
  },
  "strings": {
+  "ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。": {
+   "en": "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, where separate grids can turn quantization differences into false alarms.",
+   "zh": "在 ADC 计数分辨率下进行合格判定时，请使用一致的采样网格。使用不同的采样网格时，量化差异可能引发误报。",
+   "tw": "以 ADC 計數解析度判定合格與否時，請使用一致的取樣網格。取樣網格不同時，量化差異可能引發誤報。",
+   "ko": "ADC 카운트 단위로 합격 여부를 판단할 때는 동일한 취득 격자를 사용하세요. 격자가 다르면 양자화 차이로 오경보가 발생할 수 있습니다.",
+   "de": "Verwenden Sie für Gut-/Schlecht-Entscheidungen mit der Auflösung eines ADC-Schritts übereinstimmende Abtastraster. Bei verschiedenen Rastern können Quantisierungsunterschiede Fehlalarme auslösen.",
+   "hi": "ADC की एक गिनती के स्तर पर पास या फ़ेल तय करने के लिए एक ही नमूनाकरण ग्रिड का इस्तेमाल करें। अलग-अलग ग्रिड में क्वांटीकरण का अंतर झूठी चेतावनी दे सकता है।"
+  },
+  "時刻の丸め幅が標本周期に近い場合は、整数の機器ティックで経過時間を求め、秒に換算してから浮動小数点にする。": {
+   "en": "When timestamp rounding approaches the sample period, convert integer device ticks to elapsed seconds before converting them to floating point.",
+   "zh": "当时间戳的舍入幅度接近采样周期时，请先用设备的整数时钟计数求出经过的秒数，再转换为浮点数。",
+   "tw": "當時間戳記的捨入幅度接近取樣週期時，請先用裝置的整數時鐘計數求出經過的秒數，再轉為浮點數。",
+   "ko": "타임스탬프 반올림 폭이 샘플 주기에 가까우면 장치의 정수 틱으로 경과 초를 구한 뒤 부동소수점으로 변환하세요.",
+   "de": "Wenn die Rundung der Zeitstempel in die Nähe der Abtastperiode kommt, berechnen Sie die verstrichenen Sekunden aus ganzzahligen Gerätetakten, bevor Sie sie in Gleitkommazahlen umwandeln.",
+   "hi": "जब टाइमस्टैम्प की राउंडिंग नमूना अवधि के करीब हो, तो उपकरण के पूर्णांक टिक से पहले बीते हुए सेकंड निकालें और फिर उन्हें फ़्लोटिंग-पॉइंट में बदलें।"
+  },
   "教科書の形(この op の計算とは違う):": {
    "en": "Textbook form (this op computes something different):",
    "zh": "教科书中的形式(与本 op 的计算不同):",

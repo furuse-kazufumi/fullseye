@@ -549,6 +549,13 @@ def T(s, lang="ja"):
     return (_i18n().get(s) or {}).get(lang) or s
 
 
+# The same acquisition guidance appears in help and short cards. / ヘルプと短いカードで同じ取得上の注意を使う。
+OP_CAUTIONS = {
+    "waveform_envelope_check": "ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。",
+    "scale_sensor_signal": "時刻の丸め幅が標本周期に近い場合は、整数の機器ティックで経過時間を求め、秒に換算してから浮動小数点にする。",
+}
+
+
 def fingerprint(text: str) -> str:
     """原文の指紋(先頭 12 桁)。訳が原文に追随しているかの判定にだけ使う。"""
     return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:12]
@@ -1560,6 +1567,8 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     lines.extend(_figure_lines(rec, path, lang))
     lines.append(T("## 使い方", lang))
     lines.append("")
+    if name in OP_CAUTIONS:
+        lines.extend([T(OP_CAUTIONS[name], lang), ""])
     if rec["doc"]:
         # 散文は原文が日本語。要約 1 行だけ対訳表を持ち、残りは**訳したふりをせず**
         # 原文を出したうえで「ここは原文だ」と明示する(黙って日本語が出てくると、

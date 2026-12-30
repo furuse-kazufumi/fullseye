@@ -23,11 +23,19 @@ Place two sampled records on a shared seconds grid. / 二つの記録を共通�
 
 Each input is (seconds, value) pairs on its declared clock. Omit missing
 samples so gaps appear as integer steps on that clock. Rates are in Hz.
+Adjacent intervals may differ from the declared period by up to 1%
+plus timestamp rounding. Across a gap, accept a span with a unique
+whole number of ticks within that per-tick tolerance. Also accept
+spans within 1% of one tick of a whole multiple of the declared or
+median observed adjacent period, plus timestamp rounding.
 Each channel needs an adjacent pair to check the units. Only set
 allow_all_gaps when the units and clock are independently verified.
 Use shared seconds from the same physical clock to account for drift.
 The grid starts at the earlier first sample and uses target_rate_hz
 (default the faster input rate). It stops at or before the latest input.
+If rounding exceeds one thirty-second of an input or output sample
+period, use elapsed seconds from integer device ticks. Subtract the
+starting tick before converting to seconds.
 a_end_offset_s and b_end_offset_s report source time beyond the grid.
 Interpolate linearly only between
 adjacent input samples. At a gap or support boundary, a sample within
@@ -43,6 +51,9 @@ anti-alias filtering before relying on a downsampled trace.
 補間はアンチエイリアス処理を行わず、標本間の値は近似である。
 共通時計の秒単位の時刻を使う。欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
 時刻を一致とみなす。それ以外の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
+隣接標本は指定周期の1%と丸め幅まで許容する。欠測区間は同じ刻みごとの許容幅で
+回数が一意の場合、または指定・観測周期の整数倍から1周期の1%と丸め幅以内なら受け付ける。
+入出力で丸めの刻みが標本周期の32分の1を超える場合は拒む。整数の機器ティックから開始値を引き、経過秒に換算する。
 
 ## 参考(サンプルデータ・文献)
 

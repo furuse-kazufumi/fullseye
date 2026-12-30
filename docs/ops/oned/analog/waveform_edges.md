@@ -49,6 +49,9 @@ approximate uncertainty bounds for resolved, locally smooth edges,
 not confidence intervals or a standards-conformity measurement.
 Ambiguous or absent states raise ValueError. Narrow or clipped peaks,
 ringing outside the observation window, and gaps can defeat measurement.
+Timestamp rounding larger than one thirty-second of the shortest
+sample spacing raises ValueError. Subtract the starting tick from
+integer device ticks, then convert elapsed ticks to seconds.
 入力は時刻とレベル。立上りと立下りは振幅の10–90%間、幅と周期は50%交点間。
 デューティは同一周期の幅の比。行き過ぎは振幅に対する比。整定は50%交点から
 許容帯への最終進入までで、次の遷移との中点までを見る。標本間隔と台地の雑音から
@@ -56,6 +59,7 @@ ringing outside the observation window, and gaps can defeat measurement.
 短いリンギングは遷移に数えず、中間の台地や大きい雑音で状態が曖昧なら拒否する。
 90% に達する前に 10% を下回るランプでは、以前の開始候補も区間に含める。
 複数の ADC コードから刻みを識別できる場合は量子化幅を範囲に加える。
+時刻の丸めの刻みが最短標本間隔の32分の1を超えると拒む。整数の機器ティックから開始値を引き、経過秒に換算する。
 
 ## 参考(サンプルデータ・文献)
 
