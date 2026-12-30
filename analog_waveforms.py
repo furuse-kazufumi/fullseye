@@ -546,7 +546,8 @@ _CONDITION_NOTICES = {
     "ringing": "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.",
     "slow_edge": "An edge longer than its shorter flat part measures {value:.3g} times that part. "
                  "Increase the time spent at each level.",
-    "baseline_drift": "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.",
+    "baseline_drift": "Measured baseline drift is {value:.3%} of the step. The limit is the larger of the noise "
+                      "and 5% of the step ({limit:.3%} here). Measure the baseline independently.",
     "noise": "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.",
 }
 
@@ -557,6 +558,11 @@ def _wave_notice(conditions, count_range, within):
         return msg("Within the two-level measurement conditions. The shortest flat part has {value} samples. "
                    "Use the reported intervals.", value=conditions["short_flat"]["value"])
     prefix = msg(_OUTSIDE_CONDITIONS)
+    shelf = conditions["shelf"]
+    if (conditions["two_levels"]["value"] == 3 and shelf["value"] >= _MIN_FLAT_SAMPLES
+            and not shelf["ambiguous_with_slow_edge"]):
+        detail = msg("The record has three levels. Use the reported levels and signed edges.")
+        return f"{prefix} {detail}"
     for key, template in _CONDITION_NOTICES.items():
         item = conditions[key]
         if item["met"] is False:
@@ -573,6 +579,7 @@ def _wave_assessment(count, levels, flat, edge_ratio, ringing, drift, noise, she
                      flat_uncertainty=0., edge_lower=None):
     """Describe the observed limits and the plausible count. / 観測した限界と遷移数の範囲を記す。"""
     drift_limit = noise if drift_limit is None else drift_limit
+    drift_limit = max(drift_limit, _MAX_PLATEAU_NOISE) if drift_limit is not None else None
     ring_limit = max(noise, _MAX_PLATEAU_NOISE) if noise is not None else None
     conditions = {
         "two_levels": dict(met=None if levels is None else levels == 2, value=levels, limit=2, unit="levels"),
@@ -1219,7 +1226,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     Pass increasing (seconds, level) pairs. The timing conditions require two sustained levels.
     Each flat part has at least 10 samples. Each edge is no longer than the shorter neighboring
     flat part. Ringing after the edge must be no larger than the greater of the noise and
-    5% of the step. Baseline drift must be no larger than the noise.
+    5% of the step. Baseline drift is allowed up to the greater of the noise and 5% of the step.
     ADC quantization and noise up to 5% of the step are supported, as are unequal rise and fall
     times, unequal dwell lengths and edges shorter than a sample interval.
 
@@ -1241,7 +1248,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     A record without two supported levels can raise ValueError.
 
     入力は増加する時刻（秒）とレベル。時間計測の対象は持続する二つのレベル。各平坦部に10標本以上あり、
-    各遷移は前後の短い方の平坦部以下。遷移後のリンギングは雑音と段差の5%の大きい方以下で、基線変動は雑音以下。
+    各遷移は前後の短い方の平坦部以下。遷移後のリンギングと基線変動は、それぞれ雑音と段差の5%の大きい方以下。
     ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。
     立上りと立下りは段差の10–90%と90–10%、幅と周期は50%交点で測り、デューティは幅と周期の比。
     正の遷移時間を識別できない場合は区間の下限をゼロとする。完全な単発負パルスでも幅を測れるが周期は未取得。

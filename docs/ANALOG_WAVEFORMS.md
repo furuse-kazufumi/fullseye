@@ -26,7 +26,7 @@ ADC の刻みが既知なら測定値と同じ単位で `adc_step` を指定す�
 Timing is supported for two sustained levels with at least 10 samples in each flat part.
 Each edge must be no longer than the shorter of its neighboring flats. Ringing after the edge
 must be no larger than the greater of the noise and 5% of the step. Baseline drift must be no
-larger than the noise. ADC quantization,
+larger than the greater of the noise and 5% of the step. ADC quantization,
 noise up to 5% of the step, unequal rise and fall times, unequal flat lengths, and edges
 shorter than one sample interval are supported.
 
@@ -40,7 +40,7 @@ and `edges`, including any fits in `candidate_details`. Outside the conditions, 
 intervals for the available quantities. A lone pulse has no repeat period in the record.
 
 時間計測は持続する二状態が対象。各平坦部に10標本以上あり、各遷移は前後の短い方の平坦部以下で、
-遷移後のリンギングは雑音と段差の5%の大きい方以下で、基線変動は雑音以下であること。ADC の量子化、段差の5%までの雑音、
+遷移後のリンギングと基線変動は、それぞれ雑音と段差の5%の大きい方以下であること。ADC の量子化、段差の5%までの雑音、
 立上りと立下りや平坦部の長さの違い、1標本間隔未満の遷移も対象。
 
 まず `within_contract` と `notice` を確認する。`notice` には測定できた値と次の手順を一つ示す。

@@ -44,10 +44,46 @@ def test_short_shelf_appears_in_conditions_even_when_the_count_competes(samples)
     result = fs.waveform_edges((time, signal), adc_step=.01)
     assert result["conditions"]["shelf"]["met"] is False
     assert result["conditions"]["shelf"]["value"] >= 3
-    assert not result["within_contract"] and "shelf" in result["notice"]
+    assert not result["within_contract"] and "Sample faster to distinguish it from a slow edge." in result["notice"]
     interval = result["transition_count"]
     assert interval["lower"] <= interval["value"] <= interval["upper"]
     assert any(fit["edges"] for fit in result.get("candidate_details", [result]))
+
+
+def test_long_shelf_notice_reports_three_levels():
+    time = np.arange(350.)
+    signal = np.interp(time, [46.4, 56.4, 80.4, 93.4], [-1.8, -.4, -.4, 1.2])
+    result = fs.waveform_edges((time, signal))
+    assert result["shape"] == "three-level waveform"
+    assert result["conditions"]["shelf"]["value"] == 24
+    assert "three levels" in result["notice"]
+    assert "Sample faster" not in result["notice"]
+    assert [edge["change"]["value"] for edge in result["edges"]] == pytest.approx([1.4, 1.6])
+
+
+def test_clean_two_level_pulses_with_settling_are_rarely_marked():
+    rng = np.random.default_rng(38697)
+    marked = 0
+    for index in range(500):
+        before, dwell, after = rng.integers(40, 101, size=3)
+        rise, fall = rng.uniform(1.5, 6., size=2)
+        onset = before + rng.uniform(0., 1.)
+        time = np.arange(before + dwell + after + 13, dtype=float)
+        shape = np.zeros_like(time)
+        # The end of each ramp approaches its plateau exponentially. / 各ランプの終端は台地へ指数的に近づく。
+        for start, length, direction in ((onset, rise, 1), (onset + rise + dwell, fall, -1)):
+            age = np.maximum(time - start - length, 0.)
+            tail = rng.uniform(.025, .12)
+            decay = rng.uniform(3., 13.)
+            ramp = (1 - tail) * np.clip((time - start) / length, 0., 1.)
+            shape += direction * (ramp - tail * np.expm1(-age / decay))
+        baseline = rng.uniform(-2., 2.)
+        step = rng.uniform(.5, 4.) * (-1 if index % 2 else 1)
+        noise = rng.uniform(.0005, .006)
+        signal = baseline + step * (shape + rng.normal(0., noise, time.size))
+        result = fs.waveform_edges((time, signal))
+        marked += not result["within_contract"]
+    assert marked <= 50, f"{marked} of 500 clean records were marked"
 
 
 def test_ringing_reports_noise_and_ambiguous_crossing_count():
@@ -137,14 +173,23 @@ def test_short_flat_notice_gives_measured_length_and_action(monkeypatch, lang, a
 def test_drift_and_high_noise_keep_a_complete_pulse():
     time = np.arange(450.)
     truth = np.interp(time, [125, 129, 306, 313], [-3., -1., -1., -3.])
-    signal = truth + np.linspace(-.18, .18, time.size) + np.random.default_rng(74103).normal(0, .025, time.size)
+    noise = np.random.default_rng(74103).normal(0, .025, time.size)
+    signal = truth + np.linspace(-.12, .12, time.size) + noise
     result = fs.waveform_edges((time, signal))
     drift = result["conditions"]["baseline_drift"]
-    assert drift["met"] is False and drift["value"] > drift["limit"]
-    assert "baseline drift" in result["notice"]
+    assert 0 < drift["value"] < drift["limit"] == .05
+    assert drift["met"] is True and result["within_contract"]
+    assert result["width"]["lower"] <= 182.5 <= result["width"]["upper"]
+
+    signal = truth + np.linspace(-.3, .3, time.size) + noise
+    result = fs.waveform_edges((time, signal))
+    drift = result["conditions"]["baseline_drift"]
+    assert drift["met"] is False and drift["value"] > drift["limit"] == .05
+    assert "baseline drift" in result["notice"] and "larger of the noise and 5% of the step" in result["notice"]
     assert result["width"]["lower"] <= 182.5 <= result["width"]["upper"]
     loud = truth + np.random.default_rng(74103).normal(0, .16, time.size)
     result = fs.waveform_edges((time, loud))
     assert result["conditions"]["noise"]["met"] is False
     assert result["conditions"]["ringing"]["limit"] == result["conditions"]["noise"]["value"] > .05
+    assert result["conditions"]["baseline_drift"]["limit"] > .05
     assert result["width"]["lower"] <= 182.5 <= result["width"]["upper"]
