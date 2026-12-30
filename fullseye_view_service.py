@@ -19,6 +19,9 @@ import os
 import sys
 import time
 import types
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from importlib import import_module
 
 import fullseye_suggest_icon
 import fullseye_view_guide as guide
@@ -478,7 +481,7 @@ class Keepers:
         return now - self.used <= IDLE_SECONDS
 
 
-def serve(endpoint):
+def serve(endpoint, instance=None):
     """Run the viewer until its last window is closed. Returns the exit code of the process."""
     lock = single(endpoint)
     if lock is None:
@@ -489,6 +492,7 @@ def serve(endpoint):
     if os.environ.get("DISPLAY") and os.environ.get("WAYLAND_DISPLAY") and os.environ.get("QT_QPA_PLATFORM", "wayland").startswith("wayland"):
         os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"            # only through XWayland can a program say where its windows go
     from PySide6 import QtCore, QtGui, QtNetwork, QtWidgets
+    from shiboken6 import isValid
 
     import fullseye_time_widget
     import fullseye_view
@@ -520,11 +524,19 @@ def serve(endpoint):
     app.setWindowIcon(program_icon(QtGui, QtCore))
     pane_classes = {}
 
+    def load_pane(kind):
+        """ペインの依存を読み込む。Qt のクラスと部品は GUI 側で作る。 / Import dependencies, leaving Qt object creation on the GUI thread."""
+        module = import_module(fullseye_view.KINDS[kind].pane)
+        if kind == "3d":
+            for name in ("studio", "fullseye_view_cube", "fullseye_view_nook"):
+                import_module(name)
+        return module
+
     def pane_class(kind):
         if kind not in pane_classes:
             if kind not in fullseye_view.KINDS:
                 raise ValueError("this viewer does not know content of the kind %r" % (kind,))
-            module = __import__(fullseye_view.KINDS[kind][1])
+            module = modules[kind].result() if kind in modules else load_pane(kind)
             make = getattr(module, kind + "_pane", None) or module.pane_class      # a module with several kinds has text_pane, table_pane ...
             pane_classes[kind] = make(QtWidgets, QtGui, QtCore)
         return pane_classes[kind]
@@ -2288,14 +2300,19 @@ def serve(endpoint):
     NO_WORK = [getattr(Qt.Key, "Key_" + name) for name in "Shift Control Alt AltGr Meta CapsLock Tab Backtab Escape F1 F10 Menu Print".split()]          # only the way to something
 
     class Service(QtCore.QObject):
+        loaded = QtCore.Signal()
+
         def __init__(self):
             super().__init__()
             self.conversations, self.waiting = {}, []
+            self.deferred = deque()
+            self.loaded.connect(self.show_loaded, Qt.ConnectionType.QueuedConnection)
             self.serial, self.used, self.warm = 0, False, False
             self.telling = None                                  # the window that says one thing by itself now
             self.edges = rows.chosen()                           # where the buttons and the small pictures are and whether they hide, in every window
             self.unhidden = self.edges["list"]["show"] if self.edges["list"]["show"] != "near" else "auto"
             self.past, self.noted, self.started = {}, None, time.monotonic()     # past: conversations that go on, but have no window
+            self.identity = owners._viewer_identity(instance)
             self.take_over(fullseye_view.read_state(endpoint))
             self.trouble = None                                  # (time, text) of the last error that Python could give to nobody
             self.server = QtNetwork.QLocalServer(self)
@@ -2336,12 +2353,13 @@ def serve(endpoint):
             one.restore(talk)
             return one
 
-        def note(self):
+        def note(self, heartbeat=False):
             """Write down numbers and names when they have changed. Never a reason to fail: without notes only a crash is not explained."""
-            state = {"pid": os.getpid(), "start": owners.myself()["start"] if self.noted is None else self.noted["start"], "v": 1,
+            state = {"pid": os.getpid(), **self.identity, "v": 1,
                      "talks": [c.state() for c in self.conversations.values()] + list(self.past.values())}
-            if state == self.noted:
+            if not heartbeat and self.noted is not None and state == {k: v for k, v in self.noted.items() if k != "heartbeat"}:
                 return
+            state["heartbeat"] = time.monotonic()
             path = fullseye_view.state_file(endpoint)
             try:
                 handle = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -2413,14 +2431,43 @@ def serve(endpoint):
                 if state["size"] >= state["need"]:
                     header, body = state["header"], b"".join(state["parts"])
                     state.update(parts=[], size=0, need=None, header=None)
-                    try:
-                        result = self.handle(header, body, socket)
-                    except (ValueError, OSError, MemoryError) as exc:
-                        result = {"error": str(exc) or type(exc).__name__}
-                    except Exception as exc:                     # noqa: BLE001 - one bad call must not end the windows of others
-                        result = {"error": "%s: %s" % (type(exc).__name__, exc)}
-                    if result is not None:
-                        self.reply(socket, result)
+                    if header.get("do") == "show":
+                        self.used = True
+                        self.deferred.append((header, body, socket))
+                        self.show_loaded()
+                    else:
+                        self.dispatch(header, body, socket)
+
+        def show_loaded(self):
+            """表示要求の順序を保ち、読み込み中も一覧などに答える。 / Keep show requests ordered while serving lists during imports."""
+            while self.deferred:
+                header, body, socket = self.deferred[0]
+                item = header.get("item")
+                kind = item.get("kind") if isinstance(item, dict) else None
+                if isinstance(kind, str) and kind in fullseye_view.KINDS:
+                    if kind not in modules:
+                        modules[kind] = loader.submit(load_pane, kind)
+                        modules[kind].add_done_callback(lambda _: self.loaded.emit())
+                    if not modules[kind].done():
+                        return
+                self.deferred.popleft()
+                if not isValid(socket) or socket.state() != QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
+                    continue
+                self.dispatch(header, body, socket)
+                if self.deferred:
+                    QtCore.QTimer.singleShot(0, self.show_loaded)
+                return
+
+        def dispatch(self, header, body, socket):
+            """要求の結果を返す。 / Reply to a request."""
+            try:
+                result = self.handle(header, body, socket)
+            except (ValueError, OSError, MemoryError) as exc:
+                result = {"error": str(exc) or type(exc).__name__}
+            except Exception as exc:                             # noqa: BLE001 - one bad call must not end the other windows / 他の窓は残す
+                result = {"error": "%s: %s" % (type(exc).__name__, exc)}
+            if result is not None:
+                self.reply(socket, result)
 
         def refuse(self, socket, state, reason):
             state.update(refused=True, parts=[], size=0)
@@ -2448,6 +2495,8 @@ def serve(endpoint):
             conversation = self.conversation(header)
             action, self.used = header.get("do"), True
             if action == "show":
+                if not conversation.windows:
+                    self.note()                                 # 最初の描画の前に会話を記録 / Record the conversation before its first draw.
                 return self.show(conversation, header, body, socket)
             if action == "windows":
                 return self.change(conversation, header)
@@ -3030,10 +3079,7 @@ def serve(endpoint):
             if self.warm or any(c.windows for c in self.conversations.values()):
                 return
             self.warm = True
-            for kind in fullseye_view.KINDS:                     # their modules are then there when the first content comes
-                pane_class(kind)
             import numpy as np
-            from PIL import PngImagePlugin  # noqa: F401 - for save and copy
             window = Window(Conversation("", "Fullseye", COLORS[0]), "main", 0)
             try:
                 rows.side("auto", "text", (1, 1), None, BAR, BAR)      # loads the rule for all but pictures
@@ -3107,7 +3153,7 @@ def serve(endpoint):
             for key, talk in list(self.past.items()):
                 if Keepers.restore(talk.get("keep") or {}) is None:
                     del self.past[key]
-            self.note()
+            self.note(heartbeat=bool(self.conversations))
             if self.conversations:
                 self.quit_timer.stop()
             elif self.used and self.quit_timer.remainingTime() not in range(STAY_SECONDS * 1000 + 1):
@@ -3140,11 +3186,13 @@ def serve(endpoint):
             return False
 
         def leave(self):
-            if not any(c.windows for c in self.conversations.values()):
+            if not self.deferred and not any(c.windows for c in self.conversations.values()):
                 self.server.close()
                 self.forget()
                 app.quit()
 
+    modules = {}
+    loader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="viewer-import")
     service = Service()
 
     def trouble(kind, value, where, *, report=True):
@@ -3162,6 +3210,7 @@ def serve(endpoint):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
     with _paint_error_reporter(trouble):
         code = app.exec()
+    loader.shutdown()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)
@@ -3251,7 +3300,8 @@ def release(lock):
 
 def main():
     try:
-        return serve(sys.argv[1])
+        instance = sys.argv[3] if len(sys.argv) == 4 and sys.argv[2] == "--instance" else None
+        return serve(sys.argv[1], instance)
     except Exception:                                            # noqa: BLE001 - the reason goes where the caller can read it
         import traceback
         text = traceback.format_exc()

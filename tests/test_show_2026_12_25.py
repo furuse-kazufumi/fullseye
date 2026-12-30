@@ -365,8 +365,11 @@ def test_a_window_that_is_not_drawn_repairs_itself_and_a_refused_picture_stays_o
 def test_only_a_viewer_that_does_nothing_is_ended(monkeypatch):
     """A slow viewer holds the windows of other conversations, too: 45 seconds without an answer are not enough to end it."""
     ended, seconds = [], iter([1.0, 3.0] + [3.0] * 6)
-    monkeypatch.setattr(view, "_connect", lambda *a, **k: SimpleNamespace(server=lambda: 4711, send=lambda *a: None, close=lambda: None, receive=late))
-    monkeypatch.setattr(view, "_end_hung", ended.append)
+    state = {"pid": 4711}
+    monkeypatch.setattr(view, "_connect", lambda *a, **k: SimpleNamespace(name="viewer", server=lambda: 4711,
+                                                                         send=lambda *a: None, close=lambda: None, receive=late))
+    monkeypatch.setattr(view, "read_state", lambda _: state)
+    monkeypatch.setattr(view, "_end_hung", lambda name, saved: ended.append((name, saved)))
     assert owners.processor_seconds(os.getpid()) is None or owners.processor_seconds(os.getpid()) > 0
     monkeypatch.setattr(owners, "processor_seconds", lambda pid: next(seconds))
 
@@ -377,7 +380,7 @@ def test_only_a_viewer_that_does_nothing_is_ended(monkeypatch):
     assert ended == []
     with pytest.raises(view.ViewError, match="does not answer"):
         view.request({"do": "windows"})
-    assert ended == [4711] * 3
+    assert ended == [("viewer", state)] * 3
 
 
 def test_what_the_person_has_closed_is_said_with_the_whole_processing(monkeypatch):

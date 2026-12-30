@@ -28,11 +28,12 @@ PROTOCOL = 1
 CAN = ("files",)
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
-ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays")
+ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays", "force-close")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
 CHANGE_SECONDS = 15.0                                            # an open window is changed, saved or read
 LIST_SECONDS = 4.0                                               # the list: the AI must not wait for it
+UNRESPONSIVE_SECONDS = 10.0                                      # 操作を待つ猶予 / grace period for the GUI heartbeat
 MESSAGE_BYTES = 1 << 30                                          # the largest picture that goes to a window
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -598,7 +599,8 @@ def _held():
 def _start(name):
     """Start the viewer process: no handle, no folder and no console of the caller goes with it."""
     import subprocess
-    command = [_python(), "-P", "-m", "fullseye_view_service", name]
+    import uuid
+    command = [_python(), "-P", "-m", "fullseye_view_service", name, "--instance", uuid.uuid4().hex]
     options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True,
                "env": _environment(), "cwd": os.path.expanduser("~") if os.path.isdir(os.path.expanduser("~")) else _ROOT}
     if os.name != "nt":
@@ -721,6 +723,8 @@ def request(header, arrays=(), start=True, seconds=None):
             return None
         server = connection.server()
         worked = processor_seconds(server) if server else None
+        name = getattr(connection, "name", None)
+        state = read_state(name) if patient and name else {}
         try:
             connection.send(line, seconds)
             for body in bodies:
@@ -743,7 +747,8 @@ def request(header, arrays=(), start=True, seconds=None):
             now = processor_seconds(server) if server else None
             if None not in (worked, now) and now - worked > 0.02 * ANSWER_SECONDS:
                 raise ViewError("the viewer is busy and has not answered yet; try again in a moment") from None
-            _end_hung(server)                                    # it does nothing at all: it hangs, and the windows with it
+            if now is not None and state.get("pid") == server:
+                _end_hung(name, state)
             if last:
                 raise ViewError("the viewer does not answer") from None
         except OSError as exc:                                   # it was just closing: once more with a new one
@@ -761,32 +766,115 @@ def request(header, arrays=(), start=True, seconds=None):
 
 def _end_idle(key):
     """No call gets through to the viewer: end it when it does nothing at all for ten seconds. ``True`` when it was ended."""
-    from fullseye_view_owner import alive, processor_seconds
-    names = ([own_endpoint(key)] if key and os.name == "nt" else []) + [endpoint()]
-    state = next((s for s in map(read_state, names) if s.get("pid") and alive(s)), None)
-    before = processor_seconds(state["pid"]) if state else None
-    if before is None:
-        return False
-    time.sleep(10)
-    now = processor_seconds(state["pid"])
-    if now is None or now - before > 0.02:
-        return False
-    _end_hung(state["pid"])
-    return True
+    from fullseye_view_owner import _viewer_target, processor_seconds
+    for name in _viewer_endpoints(key):
+        state = read_state(name)
+        with _viewer_target(name, state) as terminate:
+            if terminate is None:
+                continue
+            before = processor_seconds(state["pid"])
+            if before is None:
+                return False
+            time.sleep(UNRESPONSIVE_SECONDS)
+            now = processor_seconds(state["pid"])
+            return now is not None and now - before <= 0.02 and _end_hung(name, state)
+    return False
 
 
-def _end_hung(number):
-    """End a viewer process that does not answer any more, so that the next one can start."""
-    from fullseye_view_owner import chain, process
-    if not number or number in [e["pid"] for e in chain()]:
-        return
-    entry = process(number)
-    if entry and entry["name"].startswith(("python", "pypy")):
+def _end_hung(name, state):
+    """同一の停止したビューアーのみ終了する。 / End only the same stalled viewer."""
+    from fullseye_view_owner import _viewer_target
+    with _viewer_target(name, state) as terminate:
+        latest = read_state(name)
+        return bool(terminate and latest == state and _stalled(latest) is not None and terminate())
+
+
+def _viewer_endpoints(key, everyone=False):
+    """このデスクトップのビューアーの記録名。 / Viewer state names on this desktop."""
+    shared = endpoint()
+    if key and os.name == "nt":
+        yield own_endpoint(key)
+    yield shared
+    if everyone and os.name == "nt":
+        folder = os.path.dirname(state_file(shared))
         try:
-            os.kill(number, 9)
+            names = os.listdir(folder)
         except OSError:
             return
-        time.sleep(0.3)
+        for name in names:
+            if re.fullmatch(re.escape(shared) + r"-[0-9a-f]{8}\.state", name) and name[:-6] != own_endpoint(key):
+                yield name[:-6]
+
+
+def _stalled(state):
+    """GUI が最後に応答した時刻からの秒数。 / Seconds since the GUI last serviced its timer."""
+    beat = state.get("heartbeat")
+    now = time.monotonic()
+    if type(beat) in (int, float) and 0 < beat <= now - UNRESPONSIVE_SECONDS:
+        return int(now - beat)
+    return None
+
+
+def _remembered_talks(state, key=None, *, include_empty=False):
+    """停止したビューアーが最後に記録した会話と窓。 / Last recorded conversations and windows in a stalled viewer."""
+    clients = []
+    for talk in state.get("talks", ()):
+        if not isinstance(talk, dict) or not isinstance(talk.get("name"), str) or not isinstance(talk.get("open"), list):
+            continue
+        if key is not None and str(talk.get("key", "")).partition("/")[0] != key:
+            continue
+        windows = [{"window": "W%d" % row[0], "name": row[1]} for row in talk["open"]
+                   if isinstance(row, list) and len(row) == 4 and type(row[0]) is int and isinstance(row[1], str)]
+        if windows or include_empty:
+            clients.append({"client": talk["name"], "windows": windows})
+    return clients
+
+
+def _unresponsive(key, everyone=False):
+    """接続せずに停止中の窓を探す。 / Find stopped windows without opening a connection."""
+    from fullseye_view_owner import _viewer_target
+    for name in _viewer_endpoints(key, everyone):
+        state = read_state(name)
+        seconds = _stalled(state)
+        if seconds is None:
+            continue
+        clients = _remembered_talks(state, None if everyone else key, include_empty=True)
+        if not clients:
+            continue
+        with _viewer_target(name, state) as terminate:
+            if terminate is not None and read_state(name) == state:
+                yield {"pid": state["pid"], "seconds": seconds, "clients": clients}
+
+
+def _force_close(pid, confirm, owner, server):
+    """IPC を使わず影響を確認し、同じ停止中のプロセスを明示的に終了する。 / Preview or explicitly end the same stalled process without IPC."""
+    import hashlib
+    import hmac
+
+    from fullseye_view_owner import _viewer_target
+
+    if type(pid) is not int or not 0 < pid < 2**32:
+        raise ValueError("force-close needs a viewer PID from the window list")
+    key = owner["key"]
+    for name in _viewer_endpoints(key, everyone=server is None):
+        state = read_state(name)
+        if state.get("pid") != pid or _stalled(state) is None:
+            continue
+        if server is not None and not _remembered_talks(state, key, include_empty=True):
+            continue
+        with _viewer_target(name, state) as terminate:
+            if terminate is None or read_state(name) != state:
+                continue
+            clients = _remembered_talks(state)
+            token = hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
+            if confirm is not None:
+                if not isinstance(confirm, str) or re.fullmatch(r"[0-9a-f]{64}", confirm) is None or not hmac.compare_digest(token, confirm):
+                    raise ViewError("the viewer or its windows changed. Preview force-close again")
+                if read_state(name) != state or not terminate():
+                    raise ViewError("the viewer could not be closed. List the windows again")
+            return Answer(force_close={"pid": pid, "clients": clients, "closed": confirm is not None,
+                                       **({"confirm": token} if confirm is None else {})})
+    raise ViewError("no verified unresponsive viewer with PID %d was found" % pid)
 
 
 # --------------------------------------------------------------------------- #
@@ -1326,7 +1414,7 @@ def action_word(text):
 
 
 def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, view=None, yaw=None, pitch=None, pivot=None,
-            name=None, path=None, what=None, on=None, everyone=False, server=None):
+            name=None, path=None, what=None, on=None, everyone=False, server=None, pid=None, confirm=None):
     """List, move, arrange, zoom, rename and close the windows that ``show`` has opened in this conversation.
 
     ``windows()`` lists them with place, size and zoom, and the screens. ``windows("close", "before")`` closes one,
@@ -1372,6 +1460,9 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         For ``front``: always in front from now on, or no longer.
     everyone : bool, optional
         List the windows of the other conversations, too. They can be looked at in the list, never changed.
+    pid, confirm : optional
+        ``force-close`` previews the windows of a stalled viewer by PID. Ending the viewer requires the preview's confirmation token.
+        停止中の PID を指定して窓を確認し、終了には確認結果のトークンを渡す。
 
     Returns
     -------
@@ -1379,6 +1470,12 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         ``answer["windows"]`` lists the windows that are open now. ``str()`` of the list is an ini text with one section for the
         conversation (``W1=before - scene.png``, ``W1.place=0,0,1920,2064`` ...) and one for the screens.
     """
+    if action is not None and action_word(action) == "force-close":
+        if everyone or any(v is not None for v in (window, place, screen, zoom, at, area, view, yaw, pitch, pivot, name, path, what, on)):
+            raise ValueError("force-close accepts only a PID and a confirmation token")
+        return _force_close(pid, confirm, _owner(), server)
+    if pid is not None or confirm is not None:
+        raise ValueError("pid and confirm belong to force-close")
     window = [source_window(w) or w for w in window] if isinstance(window, (list, tuple)) else source_window(window) or window
     if action is not None:
         asked, action = action, action_word(action)
@@ -1438,18 +1535,22 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
             raise ValueError("the open windows belong to an older version of Fullseye, which does not check the names of files in a command. Ask the person to "
                              "close them, then show the picture again%s" % (". News: %s" % news if news else ""))
     asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area, view, yaw, pitch, pivot))
+    stalled = list(_unresponsive(header["owner"]["key"], everyone)) if asks else []
+    if stalled and not everyone:
+        return Answer(windows=[], unknown=True, reason=NO_ANSWER, unresponsive=stalled)
     try:                                                         # the list tells the size of the screens, also before the first window
-        answer = request(header, start=asks, seconds=LIST_SECONDS if asks else CHANGE_SECONDS)
+        answer = request(header, start=asks and not stalled, seconds=LIST_SECONDS if asks else CHANGE_SECONDS)
     except ViewError as exc:
         if not asks:
             raise
-        return Answer(windows=[], unknown=True, reason=str(exc))
+        return Answer(windows=[], unknown=True, reason=str(exc),
+                      unresponsive=stalled or list(_unresponsive(header["owner"]["key"], everyone)))
     if answer is None:                                           # the viewer does not run: nothing is open
         named = window if isinstance(window, str) and plain(window) not in ("all", "*", "every", "everything") else None
         if named or action not in (None, "list", "close"):
             raise ValueError("there is no window %s: no window is open" % named if named else "no window is open")
-        return Answer(windows=[], **({"done": "no window was open"} if action == "close" else {}))
-    return Answer({**news, **answer})
+        return Answer(windows=[], **({"unresponsive": stalled} if stalled else {}), **({"done": "no window was open"} if action == "close" else {}))
+    return Answer({**news, **answer, **({"unresponsive": stalled} if stalled else {})})
 
 
 def _save_list(path, answer):
@@ -1538,7 +1639,7 @@ def list_text(answer):
     clients = answer["clients"] if "clients" in answer else [answer]
     for client in clients:
         lines += ["[%s]" % client["client"]] + [line for facts in client["windows"] for line in window_lines(facts)]
-    if not any(client["windows"] for client in clients):
+    if not any(client["windows"] for client in clients) and not answer.get("unresponsive"):
         lines.append("; no window is open")
     lines.append("[screens]")
     for screen in answer["screens"]:
@@ -1548,6 +1649,7 @@ def list_text(answer):
         lines += ["%s.main=yes" % number] if screen["main"] else []
     viewer = answer.get("viewer") or {}
     lines += ["[fullseye]", "version=%s" % viewer.get("version", version()), "kinds=%s" % ",".join(viewer.get("kinds") or KINDS)]
+    lines.extend("; " + line for line in _unresponsive_lines(answer))
     return "\n".join(lines)
 
 
@@ -1557,6 +1659,24 @@ def lost_text(answer):
             "the numbers go on, and no old number stands for a new picture" % ", ".join(answer["lost"]))
 
 
+def _talk_lines(clients):
+    """会話ごとに影響を受ける窓。 / Affected windows grouped by conversation."""
+    return ["%s: %s" % (one_line(client["client"]), ", ".join("%s: %s" % (w["window"], one_line(w["name"])) for w in client["windows"])
+                        or "no windows recorded")
+            for client in clients]
+
+
+def _unresponsive_lines(answer):
+    """一覧に停止時刻と確認方法を表示する。 / Show the stalled time and how to preview recovery."""
+    lines = []
+    for viewer in answer.get("unresponsive", ()):
+        pid = viewer["pid"]
+        lines.append("Viewer PID %d does not answer since %d s." % (pid, viewer["seconds"]))
+        lines.append("Preview with fullseye windows force-close %d" % pid)
+        lines.extend(_talk_lines(viewer["clients"]))
+    return lines
+
+
 _RAW = re.compile(r"(?<![\w(])[ab]=(?!0\.50*(?!\d))\d")        # "canny a=0.6", but not "median 9 px (a=0.8)" nor a value nobody chose (0.5)
 
 
@@ -1564,6 +1684,14 @@ def sentence(answer):
     """The answer in words: shown or not, why, where the file is. Below it the windows that are open now, as in the list."""
     if "screens" in answer:
         return list_text(answer)
+    if "force_close" in answer:
+        result = answer["force_close"]
+        lines = ["Closed viewer PID %d and the windows listed below." % result["pid"] if result["closed"]
+                 else "Force-closing viewer PID %d will close the windows listed below." % result["pid"]]
+        lines.extend(_talk_lines(result["clients"]) or ["No windows were recorded."])
+        if not result["closed"]:
+            lines.append("Confirm on request with fullseye windows force-close %d --confirm %s" % (result["pid"], result["confirm"]))
+        return "\n".join(lines)
     text = [lost_text(answer) + "."] if answer.get("lost") else []
     size = " (%d x %d, %s)" % (*answer["picture"], answer["type"]) if answer.get("picture") else " (%s)" % answer["content"] if answer.get("content") else ""
     size = " (%s)" % answer["data"] if answer.get("data") else size
@@ -1606,11 +1734,12 @@ def sentence(answer):
     if answer.get("closed_by_person"):
         text.append("Closed by the person: %s." % ", ".join(answer["closed_by_person"]))
     open_now = answer.get("windows")
-    if open_now == [] and not answer.get("reason"):
+    if open_now == [] and not (answer.get("reason") or answer.get("unresponsive")):
         text.append("No window is open now.")
     lines = [" ".join(text)]
     if open_now:
         lines += ["[%s]" % answer.get("client", "windows")] + [line for facts in open_now for line in window_lines(facts, full=False)]
+    lines.extend(_unresponsive_lines(answer))
     return "\n".join(lines)
 
 
@@ -1743,8 +1872,13 @@ def cli_show(argv, prog="fullseye show"):
 
 def windows_parser(prog="fullseye windows"):
     import argparse
+
+    from fsi18n import get_language
+    from fullseye_view_words import ABOUT
+
+    help_words = ABOUT["windows"][3]
     parser = argparse.ArgumentParser(
-        prog=prog, description="List, move, arrange, zoom and close the windows of this conversation.",
+        prog=prog, description=help_words.get(get_language(), help_words["en"]),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="examples\n  fullseye windows                       list the windows and the screens\n"
                "  fullseye windows place before left     move one (also: x,y,width,height)\n"
@@ -1760,7 +1894,9 @@ def windows_parser(prog="fullseye windows"):
                "  fullseye windows do plan find camera   what the mouse can do in a diagram, a chart, a lens ... (do plan help lists it)\n"
                "  fullseye windows overlays W1 none      hide what is laid over the content (back, all, tidy, legend off ...)\n"
                "  fullseye windows rename W2 result\n"
-               "  fullseye windows close before          or: close all (pinned windows stay)")
+               "  fullseye windows close before          or: close all (pinned windows stay)\n"
+               "  fullseye windows force-close PID       preview the windows of an unresponsive viewer\n"
+               "  fullseye windows force-close PID --confirm TOKEN   end that viewer when requested")
     parser.add_argument("action", nargs="?", metavar="ACTION", help=", ".join(ACTIONS))
     parser.add_argument("words", nargs="*", metavar="NAME", help='number (W2) or name of the window, "all" for every one; then the place, zoom, file or new name')
     parser.add_argument("--place", metavar="PLACE", help=PLACE_HELP)
@@ -1771,6 +1907,7 @@ def windows_parser(prog="fullseye windows"):
     parser.add_argument("--view", metavar="VIEW", help="3-D: oblique, front, back, left, right, top, bottom, or yaw,pitch[,roll] in degrees")
     parser.add_argument("--pivot", metavar="POINT", help="3-D: turn around view (what is seen in the middle), object, origin, mark or x,y,z")
     parser.add_argument("--all", action="store_true", help="list the windows of the other conversations, too")
+    parser.add_argument("--confirm", metavar="TOKEN", help="confirmation token from a force-close preview")
     parser.add_argument("--json", action="store_true", help="answer as JSON")
     return parser
 
@@ -1781,8 +1918,13 @@ def cli_windows(argv, prog="fullseye windows"):
     words, action = list(args.words), (args.action or "list").lower()
     name = path = new = on = what = None
     place, zoom = args.place, args.zoom
+    pid = None
     try:
-        if action in ("place", "move", "resize"):
+        if action == "force-close":
+            if len(words) != 1 or re.fullmatch(r"[0-9]{1,10}", words[0]) is None:
+                raise ValueError("use force-close PID to preview, then force-close PID --confirm TOKEN")
+            pid = int(words[0])
+        elif action in ("place", "move", "resize"):
             name = words.pop(0) if len(words) > 1 or (words and place) else None
             place = place or (",".join(words) if words else None)
         elif action == "zoom":
@@ -1817,7 +1959,7 @@ def cli_windows(argv, prog="fullseye windows"):
         if action_word(action) not in (*ACTIONS, "unpin"):
             raise ValueError("unknown action %r: use %s" % (action, ", ".join(ACTIONS)))
         answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, view=args.view, pivot=args.pivot, name=new, path=path, on=on, what=what,
-                         everyone=args.all)
+                         everyone=args.all, pid=pid, confirm=args.confirm)
     except (OSError, ValueError, TypeError, ViewError) as exc:
         return _fail(prog, exc)
     _print(answer, args.json)

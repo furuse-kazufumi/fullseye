@@ -480,12 +480,20 @@ TOOLS: dict[str, dict] = {
             "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
             "do は窓の中の操作を what の文で行う(図・グラフ・レンズ・動画など、\"help\" で一覧)。"
             "overlays は中身に重ねた物(印・番号・凡例・色の帯・目盛の棒など)を what で出し隠し: none、back、all、tidy(画面を撮る用)、\"legend off\"。"
+            "応答しないビューアーは一覧の unresponsive に出る。人に頼まれた時だけ、force-close と pid を指定して閉じる窓を確認し、"
+            "返された confirm を同じ pid と渡して終了する。同じプロセスの全会話の窓が閉じる。"
+            "For an unresponsive viewer, preview force-close with its PID, then pass its confirm token with the same PID only at the person's request. "
+            "This closes every window of that process across conversations. "
             "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays", "force-close"]},
+                "pid": {"type": "integer", "minimum": 1, "maximum": 4294967295,
+                        "description": "force-close: the unresponsive viewer PID from the list"},
+                "confirm": {"type": "string", "minLength": 64, "maxLength": 64,
+                            "description": "force-close: confirmation token from a preview for this PID"},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
@@ -5326,6 +5334,9 @@ def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = Non
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
     options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "view", "pivot", "name", "what", "on")}
+    options.update({k: a[k] for k in ("pid", "confirm") if k in a})
+    if a.get("action") == "force-close" and "path" in a:
+        raise ArgError("force-close accepts only a PID and a confirmation token")
     real = _save_path(a.get("path"), store) if a.get("action") == "save" else None
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)
@@ -5340,7 +5351,13 @@ def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = Non
         answer["done"] = str(answer.get("done", "")).replace(real, store.display_path(real))
     answer.update(_shown_facts(answer, store))
     result = tool_result("windows", dict(answer), max_structured_bytes=max_structured_bytes)
-    result["content"][0]["text"] = str(answer) + result["content"][0]["text"][len("windows"):]   # an ini text begins with [ like JSON
+    text = str(answer)
+    for viewer in answer.get("unresponsive", ()):
+        text += '\nPreview with fullseye_windows(action="force-close", pid=%d).' % viewer["pid"]
+    preview = answer.get("force_close")
+    if preview is not None and not preview["closed"]:
+        text += '\nConfirm with fullseye_windows(action="force-close", pid=%d, confirm="%s").' % (preview["pid"], preview["confirm"])
+    result["content"][0]["text"] = text + result["content"][0]["text"][len("windows"):]   # an ini text begins with [ like JSON
     return result
 
 
