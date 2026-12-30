@@ -27,6 +27,60 @@ import tilestat as _tilestat
 # 生成器は optional package を import せず、この宣言を静的に読む。
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
+# Closest Fullseye operations for wrappers with different algorithms or results.
+# アルゴリズムや出力が異なる OpenCV ラッパーに最も近い Fullseye 演算。
+_CV_ONLY_ALTERNATIVES = {
+    "cv_adaptive_gauss": "adaptive_gauss_thresh",
+    "cv_bilateral": "bilateral_filter",
+    "cv_blackhat": "gray_bothat",
+    "cv_canny": "canny",
+    "cv_clahe": "clahe",
+    "cv_close": "gray_closing_shape",
+    "cv_corner_harris": "points_harris_binomial",
+    "cv_dilate": "gray_dilation_shape",
+    "cv_dist": "dist_transform_abs",
+    "cv_erode": "gray_erosion_shape",
+    "cv_good_features": "harris_corners",
+    "cv_gradient": "morph_grad",
+    "cv_hough_circles": "hough_circle_trans",
+    "cv_hough_lines": "hough_line_trans",
+    "cv_min_eigen": "corner_response",
+    "cv_nlmeans": "bilateral_filter",
+    "cv_open": "gray_opening_shape",
+    "cv_precorner": "corner_response",
+    "cv_tophat": "gray_tophat",
+    "xcv2_fast_count": "fast_corners",
+    "xcv2_meanshift": "statistical_region_merging",
+    "xcv2_warp_logpolar": "tf_log_polar",
+    "xcv3_agast_count": "fast_corners",
+    "xcv3_brisk_count": "features_orb",
+    "xcv3_denoise_tvl1": "dc_structure_texture",
+    "xcv3_inpaint_ns": "iv_gradient_inpaint",
+    "xcv3_lsd_count": "hough_line_trans",
+    "xcv3_pyr_laplacian": "unsharp",
+    "xcv3_sift_count": "features_sift",
+    "xcv_detail_enhance": "xpil_detail",
+    "xcv_edge_preserving": "bilateral_filter",
+    "xcv_grabcut": "graph_cut_binary",
+    "xcv_inpaint": "iv_gradient_inpaint",
+    "xcv_orb_count": "features_orb",
+    "xcv_pencil_sketch": "xpil_edge_enhance",
+    "xcv_stylization": "bilateral_filter",
+    "xcv_watershed_markers": "sg_watershed_gradient",
+}
+
+
+def opencv_unavailable_hint(name):
+    """Explain a missing OpenCV wrapper / OpenCV が無い場合の案内を返す。"""
+    if not isinstance(name, str):
+        return None
+    alternative = _CV_ONLY_ALTERNATIVES.get(name.strip().lower().replace("-", "_"))
+    if alternative is not None and not module_available("cv2"):
+        return (f"Operator {name!r} needs OpenCV. Install it with pip install \"fullseye[opencv]\". "
+                f"The closest Fullseye alternative is {alternative}. Results can differ.")
+    return None
+
+
 # ★The _safe fallback is a LAST RESORT and it can MASK A DEAD OP. For
 # out_sort=="image" `backend_safe.fallback` returns the clipped INPUT, so a
 # wrapper whose library call raises on every input looks to evolution / difftest
@@ -941,6 +995,71 @@ def _slic_range(v):
     return v
 
 
+def _own_otsu(v, a, b):
+    """Maximise between-class variance on byte levels / バイト階調のクラス間分散を最大化する。"""
+    byte = _u8(v)
+    counts = np.bincount(byte.ravel(), minlength=256).tolist()
+    size = byte.size
+    total = sum(level * count for level, count in enumerate(counts))
+    weight = moment = threshold = best_num = 0
+    best_den = 1
+    for level, count in enumerate(counts):
+        if not count:
+            continue
+        weight += count
+        if weight == size:
+            break
+        moment += level * count
+        num = (size * moment - weight * total)**2
+        den = weight * (size - weight)
+        if num * best_den > best_num * den:
+            best_num, best_den, threshold = num, den, level
+    # A single occupied bin leaves threshold zero. / 単一階調ではしきい値はゼロのまま。
+    return (byte > threshold).astype(np.float64)
+
+
+def _own_cv_filters(norm, binm):
+    """Fullseye implementations of the matching wrapper formulas / 互換演算の自前実装。"""
+    from scipy import ndimage as ndi
+
+    from gausskern import _gaussian_filter
+
+    def side(a):
+        return 3 + 2 * int(a * 3)
+
+    def adaptive_mean(v, a, b):
+        byte = _u8(v).astype(np.float64)
+        mean = ndi.uniform_filter(byte, size=3 + 2 * int(a * 6), mode="nearest")
+        return (byte > np.floor(mean + 0.5) - int(b * 10)).astype(np.float64)
+
+    def gaussian(v, a, b):
+        sigma = 0.3 + 2.7 * a
+        radius = (round(8 * sigma + 1) | 1) // 2
+        return _gaussian_filter(v, sigma, mode="mirror", radius=radius)
+
+    def scharr(v, a, b):
+        # Differentiate first to avoid cancelling weighted intensities on flat patches.
+        # 平坦部で重み付き輝度が相殺するのを避けるため、微分を先に計算する。
+        dx = ndi.correlate1d(v, (-1., 0., 1.), axis=1, mode="mirror")
+        dy = ndi.correlate1d(v, (-1., 0., 1.), axis=0, mode="mirror")
+        dx = ndi.correlate1d(dx, (3., 10., 3.), axis=0, mode="mirror")
+        dy = ndi.correlate1d(dy, (3., 10., 3.), axis=1, mode="mirror")
+        return norm(np.abs(dx) + np.abs(dy))
+
+    return {
+        "cv_adaptive_mean": adaptive_mean,
+        "cv_box": lambda v, a, b: ndi.uniform_filter(v, size=side(a), mode="mirror"),
+        "cv_cc_count": lambda v, a, b: np.float64(ndi.label(binm(v), structure=np.ones((3, 3)))[1]),
+        "cv_gaussian": gaussian,
+        "cv_laplacian": lambda v, a, b: norm(np.abs(ndi.laplace(v, mode="mirror"))),
+        "cv_median": lambda v, a, b: ndi.median_filter(_u8(v), size=side(a), mode="nearest").astype(np.float64) / 255,
+        "cv_otsu": _own_otsu,
+        "cv_scharr": scharr,
+        "cv_sharpen": lambda v, a, b: np.clip(v - a * ndi.laplace(v, mode="mirror"), 0, 1),
+        "cv_trunc": lambda v, a, b: np.minimum(v, a),
+    }
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     ops_out = []
 
@@ -1128,9 +1247,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # ---- OpenCV -------------------------------------------------------------- #
     try:
-        if not module_available("cv2"):
-            raise ImportError("cv2 is not installed")
-        cv2 = lazy_module("cv2")
+        has_cv = module_available("cv2")
+        cv2 = lazy_module("cv2") if has_cv else None
 
         def _se(a):
             k = 3 + 2 * int(a * 3)
@@ -1218,6 +1336,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 return _f(np.asarray(v, np.float64), a, b)
             _g.__doc__ = getattr(f, "__doc__", None)
             return _g
+        if not has_cv:
+            own = _own_cv_filters(norm, binm)
+            cv = [(n, c, h, i, o, own[n]) for n, c, h, i, o, _ in cv if n in own]
         ops_out += [Op(n, c, h, i, o, _safe(_f64_first(f), o)) for (n, c, h, i, o, f) in cv]
     except ImportError:
         pass                                              # cv2 absent: documented optional

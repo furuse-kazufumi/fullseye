@@ -5,7 +5,7 @@ import pytest
 
 import backends_auto
 import fullseye as fs
-from backend_safe import FullseyeFallbackWarning
+from backend_safe import FullseyeFallbackWarning, events_since, mark
 
 
 @pytest.fixture(params=["own", "opencv"])
@@ -50,6 +50,25 @@ def test_polygon_moments_and_rectangle(backend):
                                [30 / np.sqrt(3), 12 / np.sqrt(3), 0], atol=1e-12, rtol=0)
     assert float(_apply(rect, "rectangularity_xld")) == 1.0
     np.testing.assert_array_equal(_apply(_contour(np.empty((0, 2))), "eccentricity_xld"), [1, 1, 0])
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.int64])
+def test_own_exact_zero_signed_area(monkeypatch, dtype):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    # fresh-cross-044: the two signed lobes cancel on the original coordinates.
+    # 元の座標では二つの有向面積が相殺する。
+    points = np.array([[83, 93], [206, 214], [219, 110], [70, 197], [83, 93]], dtype=dtype)
+    if dtype is np.float64:
+        points /= 8
+    else:
+        points += 2**60
+    c = _contour(points)
+    before = mark()
+    np.testing.assert_array_equal(_apply(c, "eccentricity_xld"), [1, 1, 0])
+    assert _apply(c, "moments_xld") == 0
+    assert {event["name"] for event in events_since(before) if "zero area" in event["error"]} == {
+        "eccentricity_xld", "moments_xld",
+    }
 
 
 def test_hull_preserves_extreme_points(backend):

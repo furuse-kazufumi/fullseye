@@ -2623,6 +2623,32 @@ def _ridge_band_contours(labels, count):
     return contours
 
 
+def _own_zero_signed_area(points, local):
+    """Test exact cancellation of the original shoelace sum / 元の座標の靴紐和が厳密にゼロか調べる。"""
+    y, x = local.T
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+        forward = x[:-1] * y[1:]
+        backward = y[:-1] * x[1:]
+        total = np.sum(forward - backward)
+        magnitude = np.sum(np.abs(forward) + np.abs(backward))
+    # Bound rounding in subtraction, products and summation, including subnormals.
+    # 座標差・積・和の丸めを、非正規数も含めて上から抑える。
+    limits = np.finfo(np.float64)
+    bound = (len(local) * 8 * limits.eps) * magnitude + len(local) * limits.tiny
+    if np.isfinite(total) and abs(total) > bound and points.dtype.itemsize <= 8:
+        return False
+
+    from fractions import Fraction
+
+    if points.dtype.kind in "iu":
+        exact = points.tolist()
+    else:
+        exact = [(Fraction(*r.as_integer_ratio()), Fraction(*c.as_integer_ratio()))
+                 for r, c in points.tolist()]
+    return sum(x0 * y1 - y0 * x1 for (y0, x0), (y1, x1) in
+               zip(exact, exact[1:] + exact[:1])) == 0
+
+
 def _own_polygon_covariance(local):
     """Area and (column, row) covariance via signed triangle integrals.
 
@@ -2757,8 +2783,11 @@ def _own_xld_measure(c, shape, kind, name):
         step = max(1, (1 << 20) // len(hull))
         return np.float64(max(cdist(hull[i:i + step], hull).max() for i in range(0, len(hull), step)))
 
-    frame = _own_contour_frame(points, local)
     fit_boundary = kind in ("orientation", "elliptic_axis")
+    if not fit_boundary and _own_zero_signed_area(c, local):
+        measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
+        return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
+    frame = _own_contour_frame(points, local)
     if frame is None:
         area = 0
     else:
@@ -2771,8 +2800,7 @@ def _own_xld_measure(c, shape, kind, name):
     if area == 0:
         if fit_boundary:
             raise ValueError(f"{name}: collinear points or zero enclosed area cannot define an ellipse")
-        measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
-        return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
+        raise ValueError(f"{name}: nonzero signed area was lost at working precision")
     if area is not None:
         area *= scale[0] * scale[1]
         if kind == "moment_xld":
@@ -3502,7 +3530,7 @@ SEED: list[tuple] = [
     ("compactness_xld", "features", CON, FEA, "xld", {"kind": "compactness"},
      '最大の輪郭についてコンパクトさ ``max(1, 周囲長²/(4π・面積))`` を計算する\n(``compactness`` の輪郭版)。円で 1、細長い/ぎざぎざなほど大きく、**上限は無い**。\nHALCON の ``compactness_xld``（Shape factor for the compactness of contours\nor polygons.）**と同じ式**。\n\n**周囲長の規約:** ここではトレース済み XLD の隣接点どうしのユークリッド弧長を\n足す。領域版 ``compactness`` / ``contlength`` が使う ``skimage.measure.perimeter``\nとは別の推定量であり、同じ形でも絶対値を直接比べない。region の\n``perimeter`` と ``perimeter_crofton`` の実測バイアス表は ``compactness`` /\n``contlength`` の説明と ``docs/KNOWN_ISSUES.md`` §50 を参照。\n\n★2026-09-26 まで ``/10`` して 1 で頭打ちしていた —— **領域版と同じ欠陥が輪郭版\nにも在った**。直した op の双子を見落とすと穴が半分残る\n(``docs/hardening/compactness-saturated-at-one.md``)。\n\n``a``, ``b`` は未使用。'),
     ("convexity_xld", "features", CON, FEA, "xld", {"kind": "convexity"},
-     '最も点数の多い輪郭の面積を凸包の面積で割る。 / Divide the area of the contour with the most points by its convex hull area.\n\nOpenCV が無い場合は倍精度の凸包と靴紐公式を使う。両経路とも凸包面積の下限は 1e-6 px²。a、b は未使用。点が 3 個未満、または囲む面積がゼロの場合は警告して 0 を返す。\n\n解析 L 字では OpenCV、Fullseye ともに凸性 0.75 を厳密に返した。 / Both OpenCV and Fullseye returned the exact convexity of 0.75 on the analytic L shape.'),
+     '最も点数の多い輪郭の面積を凸包の面積で割る。 / Divide the area of the contour with the most points by its convex hull area.\n\nOpenCV が無い場合は倍精度の凸包と靴紐公式を使う。両経路とも凸包面積の下限は 1e-6 px²。a、b は未使用。点が 3 個未満、または囲む面積がゼロの場合は警告して 0 を返す。\n\n解析 L 字では OpenCV、Fullseye ともに凸性 0.75 を厳密に返した。 / Both OpenCV and Fullseye returned the exact convexity of 0.75 on the analytic L shape.\n\nOpenCV の凸包は単精度で計算され、細い輪郭などでは凸性が変わる。比較した 205 件で両経路の差は最大 0.01044。厳密な多角形面積比との差は Fullseye が最大 1.42e-10、OpenCV が最大 0.01044 で、Fullseye が真値に近かった。いずれの出力も [0,1] に収まり、一般の差の上限は 1。 / OpenCV uses a single-precision hull, which can change the score for thin contours. Across 205 comparisons the difference was at most 0.01044. Against exact polygon area ratios the maximum errors were 1.42e-10 for Fullseye and 0.01044 for OpenCV, so Fullseye was closer. The general absolute bound is 1 since both scores lie in [0,1].'),
     # XLD contour -> contour (transforms / closing)
     ("close_contours_xld", "contour", CON, CON, "xld", {"kind": "close"},
      '各輪郭の始点を末尾に複製して追加し、開いた折れ線を閉じたループにする\n(点数 2 以上の輪郭のみ)。HALCON の ``close_contours_xld``（Close an XLD\ncontour.）に相当。\n\n``a``, ``b`` は未使用。'),
@@ -3547,7 +3575,7 @@ SEED: list[tuple] = [
     ("diameter_xld", "features", CON, FEA, "xld", {"kind": "diameter"},
      '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\nOpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。\n\n極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("rectangularity_xld", "features", CON, FEA, "xld", {"kind": "rectangularity"},
-     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\nOpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。\n\n自己交差でも Fullseye は偶奇塗りを評価し、符号付き面積が相殺する輪郭の内側を含める。一直線の輪郭は 0 を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
+     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\nOpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。\n\n自己交差でも Fullseye は偶奇塗りを評価し、符号付き面積が相殺する輪郭の内側を含める。一直線の輪郭は 0 を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。\n\n比較した 732 件で両経路の差は最大 1。一直線の輪郭で、Fullseye は 0、OpenCV は 1 を返した。厳密な画素中心の塗りと独立したモーメント矩形を基準にすると、最大誤差は Fullseye が 0.05715、OpenCV が 1 で、Fullseye が基準に近かった。 / Across 732 comparisons the largest gap was 1, which is also the absolute bound. On a collinear contour, Fullseye gave 0 and OpenCV gave 1. Fullseye was closer to the exact pixel-centre fill scored against an independent moment rectangle. The maximum errors were 0.05715 for Fullseye and 1 for OpenCV.'),
     ("moments_xld", "features", CON, FEA, "xld", {"kind": "moment_xld"},
      '最多点の輪郭の面積中央モーメントから (mu20 + mu02) / 面積² のスカラー近似を返す。\n\nOpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。\n\n互換性のため両経路の分母は面積² + 1e-6 px⁴。ごく小さな輪郭ではこの項が支配し、結果が倍率に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("shape_trans_xld", "contour", CON, CON, "xld", {"kind": "convex"},

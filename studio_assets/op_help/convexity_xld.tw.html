@@ -14,6 +14,7 @@
 <p>用點數最多的輪廓面積除以其凸包面積。</p>
 <p>沒有 OpenCV 時使用雙精度凸包與鞋帶公式。兩條路徑均將凸包面積下限設為 1e-6 px²。a 和 b 未使用。輪廓少於三個點或面積為零時回傳 0，並發出警告。</p>
 <p>在解析 L 形上，OpenCV 與 Fullseye 的凸性均精確等於 0.75。</p>
+<p>OpenCV 使用單精度凸包，細輪廓的分數可能不同。205 個樣本中兩種結果的最大差為 0.01044。與精確多邊形面積比相比，Fullseye 的最大誤差為 1.42e-10，OpenCV 為 0.01044，Fullseye 更接近真值。兩個分數均在 [0,1] 內，因此差值的一般上界為 1。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

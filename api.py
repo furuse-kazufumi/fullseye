@@ -2169,6 +2169,11 @@ def knob_summary(name: str) -> dict | None:
 
 def _explain_unregistered(name: str) -> str | None:
     """*name* が索引に在るのに登録されていない理由を 1 文で。索引に無ければ None。"""
+    from backends import opencv_unavailable_hint
+
+    hint = opencv_unavailable_hint(name)
+    if hint is not None:
+        return hint
     row = _shipped_index().get(name)
     if row is None:
         return None

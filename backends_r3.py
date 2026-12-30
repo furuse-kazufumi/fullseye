@@ -1016,11 +1016,29 @@ def _probe_cache_write(key, passed):
         pass
 
 
+def _own_gray_hu1(v, a, b):
+    """First intensity-weighted Hu moment, capped at one / 濃淡重み付き第1 Hu モーメントを1で制限する。"""
+    image = np.clip(np.asarray(v, np.float64), 0, 1)
+    mass = image.sum()
+    if mass <= np.finfo(np.float64).eps:
+        return 0.0
+    inertia = 0.0
+    for axis in (0, 1):
+        weights = image.sum(axis=axis)
+        coords = np.arange(len(weights), dtype=np.float64)
+        center = np.dot(weights, coords) / mass
+        inertia += np.dot(weights, (coords - center)**2)
+    return float(min(1.0, inertia / mass**2))
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     key = _probe_key()
     remembered = _probe_cache_read(key)
     out, probed = [], False
     for name, r in RECIPES.items():
+        if name == "xcv3_gray_hu1" and "cv2" not in _NS:
+            out.append(Op(name, r["cat"], "", r["in"], r["out"], _own_gray_hu1))
+            continue
         try:
             fn = _make(r["recipe"], r.get("out"))
             raw = _make_raw(r["recipe"])

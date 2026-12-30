@@ -26,12 +26,8 @@ def _safe(fn, out_sort=None):
 
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
-    try:
-        if not module_available("cv2"):
-            raise ImportError("cv2 is not installed")
-        cv2 = lazy_module("cv2")
-    except Exception:
-        return []
+    has_cv = module_available("cv2")
+    cv2 = lazy_module("cv2") if has_cv else None
 
     def _u8(v):
         return (np.clip(np.asarray(v, np.float64), 0, 1) * 255).astype(np.uint8)
@@ -79,6 +75,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         """
         m = (np.asarray(v) > 0.5).astype(np.uint8)
         ker = np.array([[0, 1, 0], [1, -1, 1], [0, 1, 0]], np.int8)
+        if not has_cv:
+            from scipy.ndimage import binary_hit_or_miss
+
+            return binary_hit_or_miss(m, ker == 1, ker == -1).astype(np.float64)
         return (
             cv2.morphologyEx(
                 m,
@@ -99,7 +99,12 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         古典的なオートフォーカス評価指標。倍率 20 は経験的なスケーリングで、
         絶対的なボケ量ではなく相対比較に向く。
         """
-        lv = float(cv2.Laplacian(np.clip(np.asarray(v, np.float64), 0, 1), cv2.CV_64F).var())
+        if not has_cv:
+            from scipy.ndimage import laplace
+
+            lv = float(laplace(np.clip(np.asarray(v, np.float64), 0, 1), mode="mirror").var())
+        else:
+            lv = float(cv2.Laplacian(np.clip(np.asarray(v, np.float64), 0, 1), cv2.CV_64F).var())
         return np.float64(min(1.0, lv * 20))          # focus / blur measure
 
     def _fast_count(v, a, b):
@@ -120,4 +125,5 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         ("xcv2_lap_var", "features", "", IMAGE, FEATURE, _lap_var),
         ("xcv2_fast_count", "features", "", IMAGE, FEATURE, _fast_count),
     ]
-    return [Op(n, c, h, i, o, _safe(f, o)) for (n, c, h, i, o, f) in defs]
+    return [Op(n, c, h, i, o, _safe(f, o)) for n, c, h, i, o, f in defs
+            if has_cv or f in (_hitmiss, _lap_var)]

@@ -1614,6 +1614,16 @@ def find(query: str, limit: int = 20) -> list[dict]:
     q = str(query).strip().lower()
     if not q:
         raise ValueError("opassist.find: query must not be empty")
+    from backends import opencv_unavailable_hint
+
+    exact_name = q.replace("-", "_")
+    if (hint := opencv_unavailable_hint(exact_name)) is not None:
+        from api import _shipped_index
+
+        row = _shipped_index().get(exact_name, {})
+        return [{"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
+                 "category": row.get("category"), "doc": hint, "call": hint,
+                 "score": 100, "match": "exact", "next_call": hint}]
     q_tokens = _WORD_RE.findall(q)
     hits = []
     for mod_name, table in _LEDGERS:

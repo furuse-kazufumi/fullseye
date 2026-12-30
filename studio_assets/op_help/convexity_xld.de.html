@@ -14,6 +14,7 @@
 <p>Teilt die Fläche der Kontur mit den meisten Punkten durch die Fläche ihrer konvexen Hülle.</p>
 <p>Ohne OpenCV verwendet Fullseye eine Hülle in doppelter Genauigkeit und die Gaußsche Trapezformel. Die Hüllenfläche hat in beiden Varianten die Untergrenze 1e-6 px². a und b bleiben unbenutzt. Weniger als drei Punkte oder Fläche null ergeben 0 mit Warnung.</p>
 <p>Für die analytische L-Form lieferten OpenCV und Fullseye exakt 0,75.</p>
+<p>OpenCV berechnet die Hülle in einfacher Genauigkeit. Bei dünnen Konturen kann sich dadurch der Wert ändern. Die größte Differenz in 205 Vergleichen betrug 0,01044. Beim exakten Polygonflächenverhältnis war Fullseye näher am Sollwert, mit maximalen Fehlern von 1,42e-10 gegenüber 0,01044 bei OpenCV. Beide Werte liegen in [0,1], also beträgt die allgemeine Obergrenze der absoluten Differenz 1.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
