@@ -149,7 +149,13 @@ def test_catalog_distinguishes_sdk_presence_and_implementation(monkeypatch):
 
 def test_cli_catalog_and_simulated_json(tmp_path, capsys):
     assert main(["catalog"]) == 0
-    assert json.loads(capsys.readouterr().out)[0]["name"] == "simulated"
+    catalog = json.loads(capsys.readouterr().out)
+    assert catalog[0]["name"] == "simulated"
+    cards = {card["name"]: card for card in catalog}
+    for name, limit in {"serial": "whole row", "modbus": "timeout changes", "ni-daqmx": "host estimates",
+                        "sound": "AC-coupled", "contec": "close can raise"}.items():
+        assert cards[name]["validation"] == "Not yet tried on real hardware"
+        assert limit in cards[name]["limits"]
     config = tmp_path / "simulation.json"
     config.write_text('{"rate_hz":8,"block_samples":4,"voltage_scale":{"kind":"shunt","ohms":2}}',
                       encoding="utf-8")

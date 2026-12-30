@@ -424,6 +424,30 @@ def test_invalid_returned_scan_count_is_never_read_from_buffer(caio):
             source.read()
 
 
+def test_contec_flushes_a_partial_block_by_age(caio, monkeypatch):
+    from fullseye import _contec_signal
+
+    now = 1000.0
+    get_count = _CAIO._AioGetAiSamplingCount
+    read_scans = _CAIO._AioGetAiSamplingDataEx
+
+    def count(device, output):
+        nonlocal now
+        now += 0.01
+        return get_count(device, output)
+
+    def read(device, samples, data):
+        assert 1000.19 <= now <= 1000.23
+        return read_scans(device, samples, data)
+
+    monkeypatch.setattr(_contec_signal, "monotonic", lambda: now)
+    monkeypatch.setattr(_CAIO, "_AioGetAiSamplingCount", count)
+    monkeypatch.setattr(_CAIO, "_AioGetAiSamplingDataEx", read)
+    caio.fifo.append((-1.5, 4.0))
+    with _open() as source:
+        assert source.read().raw.tolist() == [[-1.5, 4.0]]
+
+
 def test_catalog_discovery_has_no_sdk_import_and_interface_names_its_drivers(monkeypatch):
     monkeypatch.setattr(si, "find_spec", lambda name: object() if name == "caio" else None)
     monkeypatch.setattr(si, "platform", "win32")

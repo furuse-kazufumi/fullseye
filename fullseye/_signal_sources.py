@@ -19,6 +19,7 @@ from .signal_input import (
 _MAX_INDEX = 10**16 - 1
 _IO_POLL = 0.1
 _BUFFER_POLL = 0.01
+_BLOCK_FLUSH = 0.2
 _USB_FLUSH = 0.016
 _USB_PACKET_BYTES = 64
 
@@ -28,6 +29,24 @@ def _wait_until(stop, deadline):
         if stop.wait(min(remaining, TIMEOUT_MAX)):
             return True
     return stop.is_set()
+
+
+class _BufferedBlock:
+    """Bound the wait for a partial device buffer. / 機器バッファーの部分読み取りを待つ上限。"""
+
+    def __init__(self, size):
+        self.size = size
+        self.deadline = None
+
+    def ready(self, available, now):
+        if available >= self.size:
+            return True
+        if available <= 0:
+            self.deadline = None
+            return False
+        if self.deadline is None:
+            self.deadline = now + _BLOCK_FLUSH
+        return now >= self.deadline
 
 
 class _Driver:
@@ -160,18 +179,20 @@ class _Rows:
     連続する行をまとめ、欠落直後の行は次のブロックに渡す。
     """
 
-    def __init__(self, size, read_row, packet):
+    def __init__(self, size, read_row, packet, *, row_deadline=None):
         self.size = size
         self.read_row = read_row
         self.packet = packet
+        self.row_deadline = row_deadline
         self.next_index = 0
         self.pending = None
 
     def read(self, stop):
         values = []
         start = lost = 0
+        deadline = math.inf
         while len(values) < self.size and not stop.is_set():
-            row = self.pending if self.pending is not None else self.read_row(stop)
+            row = self.pending if self.pending is not None else self.read_row(stop, deadline)
             self.pending = None
             if row is None or row is _IDLE or isinstance(row, _Packet):
                 if not values:
@@ -186,6 +207,8 @@ class _Rows:
                 break
             if not values:
                 start, lost = index, index - self.next_index
+                if self.row_deadline is not None:
+                    deadline = self.row_deadline(raw)
             values.append(raw)
             self.next_index = index + 1
         return self.packet(stop, values, start, lost) if values else None
@@ -208,7 +231,7 @@ def replay(size, *, path, realtime=False, rate_hz=None, channels=None, start_tim
             file.close()
             raise
 
-        def row(stop):
+        def row(stop, _deadline):
             line = file.readline(_MAX_LINE + 1)
             return parse_serial_line(line, len(channels)) if line else None
 
@@ -302,12 +325,13 @@ def serial(size, *, port, baudrate, rate_hz, channels):
     rate = _RecordingClock(rate_hz, 0.0, False).rate
     wire_byte = 10 / baudrate
     byte_gap = 2 * _USB_FLUSH + _USB_PACKET_BYTES * wire_byte
-    line = _open_serial_passive(_require("serial"), port, baudrate=baudrate, timeout=min(_IO_POLL, byte_gap))
+    line = _open_serial_passive(_require("serial"), port, baudrate=baudrate, timeout=min(_BUFFER_POLL, byte_gap))
     buffer = bytearray()
     discard = True
     started = False
-    arrival = last_row = monotonic()
-    last_length = 0
+    arrival = monotonic()
+    bytes_without_lf = 0
+    forward = following = lower = None
     rejection = block_note = None
     clock = _ArrivalClock(rate)
 
@@ -316,19 +340,22 @@ def serial(size, *, port, baudrate, rate_hz, channels):
         rejection = block_note = f"Serial input rejected a malformed row: {reason}"
         return _IDLE
 
-    def row(stop):
-        nonlocal discard, started, arrival, last_row, last_length, rejection, block_note
+    def read_frame(stop, deadline):
+        nonlocal discard, arrival, bytes_without_lf
         while not stop.is_set():
             newline = buffer.find(b"\n")
             if newline >= 0:
                 data = bytes(buffer[:newline + 1])
                 del buffer[:newline + 1]
+                bytes_without_lf = len(buffer)
                 if discard:
                     discard = False
                     continue
                 if data in (b"\n", b"\r\n"):
                     continue
                 break
+            if monotonic() >= deadline:
+                return _IDLE
             if len(buffer) >= _MAX_LINE:
                 buffer.clear()
                 if not discard:
@@ -347,17 +374,15 @@ def serial(size, *, port, baudrate, rate_hz, channels):
             if chunk:
                 buffer.extend(chunk)
                 arrival = now
+                bytes_without_lf += len(chunk)
             elif buffer and now - arrival >= byte_gap:
                 buffer.clear()
                 if not discard:
                     discard = True
                     return reject("incomplete row after a gap in bytes")
-            elif now - last_row >= 1 / rate + byte_gap + last_length * wire_byte:
-                return _IDLE
         else:
             return None
 
-        last_row, last_length = arrival, len(data)
         if any(byte not in b"\t\r\n" and not 32 <= byte <= 126 for byte in data):
             return reject("unreadable bytes (check the baud rate)")
         count = data.count(b",")
@@ -368,14 +393,47 @@ def serial(size, *, port, baudrate, rate_hz, channels):
             index, values = parse_serial_line(data, len(channels))
         except ValueError:
             return reject("invalid sample index or decimal value")
-        if not started:
-            rows.next_index = index
-            started = True
-        if index < rows.next_index:
-            return _Packet(None, None, None, detail=f"Serial sequence restarted or moved backwards "
-                           f"(got {index}, expected at least {rows.next_index}). Possible board reset")
+        return index, (values, arrival)
+
+    def row(stop, deadline):
+        nonlocal started, forward, following, lower, rejection, block_note
+        # 飛んだ番号は次の行を待って確かめる。 / Check a forward jump against the next row.
+        expected = rows.next_index
+        while True:
+            if forward is not None:
+                limit = forward[1][1] + _BLOCK_FLUSH
+                frame = read_frame(stop, min(deadline, limit))
+                if frame is None or (frame is _IDLE and monotonic() < limit):
+                    return frame
+                if isinstance(frame, tuple) and expected <= frame[0] < forward[0]:
+                    reject(f"isolated forward sequence number {forward[0]}")
+                else:
+                    following, frame = frame, forward
+                    expected = frame[0]
+                forward = None
+            elif following is not None:
+                frame, following = following, None
+            else:
+                frame = read_frame(stop, deadline)
+            if not isinstance(frame, tuple):
+                return frame
+            index, (values, receipt) = frame
+            if not started:
+                rows.next_index = index
+                started = True
+            elif index < expected:
+                if lower is not None and index == lower + 1:
+                    return _Packet(None, None, None, detail=f"Serial sequence restarted or moved backwards "
+                                   f"(got {lower} then {index}, expected at least {expected}). Possible board reset")
+                lower = index
+                return reject(f"unexpected lower sequence number {index} (expected at least {expected})")
+            elif index > expected:
+                forward = frame
+                continue
+            break
+        lower = None
         note, rejection, block_note = rejection, None, None
-        return index, (values, arrival, note)
+        return index, (values, receipt, note)
 
     def packet(stop, values, index, lost):
         nonlocal block_note
@@ -391,8 +449,12 @@ def serial(size, *, port, baudrate, rate_hz, channels):
         return clock.packet(raw, arrival, lost=lost, detail=". ".join(notes) or None, first_limit=first_limit)
 
     def cancel_pending():
-        count = int(isinstance(rows.pending, tuple))
-        next_index = rows.pending[0] + 1 if count else rows.next_index
+        count = 0
+        next_index = rows.next_index
+        for frame in (rows.pending, forward, following):
+            if isinstance(frame, tuple) and frame[0] >= next_index:
+                next_index = frame[0] + 1
+                count += 1
         complete = bytes(buffer).split(b"\n")[:-1]
         for data in complete[int(discard):]:
             try:
@@ -400,15 +462,22 @@ def serial(size, *, port, baudrate, rate_hz, channels):
             except ValueError:
                 continue
             if index < next_index:
-                break
+                continue
             next_index = index + 1
             count += 1
         return count
 
-    rows = _Rows(size, row, packet)
+    def diagnostic():
+        detail = rejection
+        if count := bytes_without_lf:
+            hint = f"Received {count} bytes but no complete row. A baud rate mismatch is probable"
+            return f"{detail}. {hint}" if detail else hint
+        return detail
+
+    rows = _Rows(size, row, packet, row_deadline=lambda raw: raw[1] + _BLOCK_FLUSH)
     driver = _Driver(channels, rate, "host_monotonic_serial_arrival_upper_estimate", rows.read,
                      close=line.close, cancel_pending=cancel_pending)
-    driver.read_diagnostic = lambda: rejection
+    driver.read_diagnostic = diagnostic
     return driver
 
 
@@ -508,18 +577,20 @@ def sound(size, *, device, rate_hz, channel_count, channels=None):
             raise SignalInputError("could not open the requested sounddevice input through PortAudio") from exc
         raise
     clock = _ArrivalClock(rate)
+    batch = _BufferedBlock(size)
 
     def read(stop):
         try:
             if not stream.active:
                 return _Packet(None, None, None, disconnected=True, detail="Sound input inactive")
             available = stream.read_available
-            if available <= 0:
+            if not batch.ready(available, monotonic()):
                 stop.wait(_BUFFER_POLL)
                 return _IDLE
             wanted = min(available, size)
             raw, overflowed = stream.read(wanted)
             arrival = monotonic()
+            batch.deadline = None
         except (sdk.PortAudioError, OSError):
             return _Packet(None, None, None, disconnected=True, detail="Sound input unavailable")
         if not isinstance(raw, np.ndarray) or raw.shape != (wanted, count):
@@ -575,6 +646,7 @@ def ni_daqmx(size, *, physical_channels, rate_hz, channels):
             raise SignalInputError("NI analog input requires nidaqmx and the NI-DAQmx driver, plus a valid task") from exc
         raise
     clock = _ArrivalClock(rate, start)
+    batch = _BufferedBlock(size)
     terminal = None
     partial_error = getattr(errors, "DaqReadError", ())
 
@@ -585,9 +657,10 @@ def ni_daqmx(size, *, physical_channels, rate_hz, channels):
         try:
             available = task.in_stream.avail_samp_per_chan
             wanted = min(size, available)
-            if wanted <= 0:
+            if not batch.ready(available, monotonic()):
                 stop.wait(_BUFFER_POLL)
                 return _IDLE
+            batch.deadline = None
         except errors.DaqError as exc:
             return fault(exc, 0)
         raw = np.full((len(channels), wanted), np.nan, dtype=np.float64)

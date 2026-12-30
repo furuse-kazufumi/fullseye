@@ -10,7 +10,7 @@ from time import monotonic
 
 import numpy as np
 
-from ._signal_sources import _BUFFER_POLL, _ArrivalClock, _Driver
+from ._signal_sources import _BUFFER_POLL, _ArrivalClock, _BufferedBlock, _Driver
 from .signal_input import (
     _BYTES_PER_VALUE, _IDLE, _MAX_RING_BYTES, SignalInputError, _Packet, _channels, _real, _require, _text,
 )
@@ -294,6 +294,7 @@ def _reader(task, size, count, rate, start, device):
     buffer = (ct.c_float * (size * count))()
     rows = np.ctypeslib.as_array(buffer).reshape(size, count)
     clock = _ArrivalClock(rate, start)
+    batch = _BufferedBlock(size)
     overflow = remaining = None
     poll_interval = min(_BUFFER_POLL, size / rate)
 
@@ -314,7 +315,8 @@ def _reader(task, size, count, rate, start, device):
                 remaining = available if remaining is None else min(remaining, available)
                 available = remaining
             requested = min(available, size)
-            if requested:
+            draining = overflow is not None or not status & _BUSY
+            if batch.ready(available, monotonic()) or (draining and requested):
                 samples = ct.c_long(requested)
                 rows[:requested].fill(np.nan)
                 code = task.call("AioGetAiSamplingDataEx", ct.byref(samples), buffer,
@@ -328,6 +330,7 @@ def _reader(task, size, count, rate, start, device):
                 if code != _FIFO_EMPTY and (samples.value != 0 or code not in _REDUCED_READ):
                     if not 1 <= samples.value <= requested:
                         raise SignalInputError("CONTEC returned an invalid number of scans read")
+                    batch.deadline = None
                     packet = clock.packet(rows[:samples.value], arrival, available=available)
                     if remaining is not None:
                         remaining -= samples.value

@@ -103,6 +103,8 @@ def test_serial_keeps_all_rows_across_usb_chunks(monkeypatch, baud, flush):
 @pytest.mark.parametrize(("payload", "message"), [
     (b"\n1,2,3\n", "got 3, expected 2"),
     (b"\n1,\xff\n", "check the baud rate"),
+    (b"\xfe\x80\xf1", "no complete row.*baud rate"),
+    (b"\n\xfe\x80\xf1", "no complete row.*baud rate"),
 ])
 def test_serial_reports_why_every_row_is_unusable(monkeypatch, payload, message):
     with _serial(monkeypatch, ByteWire([(1000.02, payload)], unplug=False)) as source:
@@ -112,12 +114,43 @@ def test_serial_reports_why_every_row_is_unusable(monkeypatch, payload, message)
 
 def test_serial_joins_at_newline_and_reports_reset(monkeypatch):
     wire = ByteWire([(1000.01, b"23,9\n"), (1000.1, b"5024,1\n"),
-                     (1000.2, b"5025,2\n"), (1000.3, b"0,3\n")])
+                     (1000.2, b"5025,2\n"), (1000.3, b"0,3\n"), (1000.4, b"1,4\n")])
     with _serial(monkeypatch, wire, block_samples=2) as source:
         block, reset = list(source.stream(timeout=1))
     assert block.raw.tolist() == [[1], [2]] and block.lost_samples == 0
     assert block.start_time == pytest.approx(1000.1)
     assert reset.lost_samples is None and "Possible board reset" in reset.detail
+
+
+@pytest.mark.parametrize(("size", "expected"), [(None, [1, 2, 3]), (2, [1, 2])])
+def test_serial_block_fills_or_flushes_from_first_row(monkeypatch, size, expected):
+    wire = ByteWire([(1000.02, b"\n"), (1000.1, b"10,1\n"), (1000.19, b"11,2\n"),
+                     (1000.28, b"12,3\n"), (1000.4, b"13,4\n")], unplug=False)
+    monkeypatch.setattr(sources, "monotonic", lambda: wire.now)
+    monkeypatch.setattr(sources, "_require", lambda name: SimpleNamespace(Serial=wire.sdk))
+    driver = sources.serial(size or 128, port="fake", baudrate=9600, rate_hz=10,
+                            channels=[si.SignalChannel("a0", "count", (0, 1023))])
+    try:
+        block = driver.read(Event())
+        assert [row[0] for row in block.values] == expected
+        assert wire.now == pytest.approx(1000.3 if size is None else 1000.19, abs=0.015)
+    finally:
+        driver.close()
+
+
+@pytest.mark.parametrize(("disturbed", "expected_raw", "lost"), [
+    (b"1213,99\n", [1, 3, 4], 1),
+    (b"12,99\n", [1, 3, 4], 1),
+    (b"0,99\n", [1, 3, 4], 1),
+])
+def test_serial_survives_one_disturbed_sequence_number(monkeypatch, disturbed, expected_raw, lost):
+    wire = ByteWire([(1000.02, b"\n"), (1000.1, b"12,1\n"), (1000.2, disturbed),
+                     (1000.3, b"14,3\n"), (1000.4, b"15,4\n")])
+    with _serial(monkeypatch, wire) as source:
+        blocks = list(source.stream(timeout=1))
+    assert [value for block in blocks for value in block.raw[:, 0]] == expected_raw
+    assert sum(block.lost_samples or 0 for block in blocks) == lost
+    assert blocks[-1].disconnected and all("Possible board reset" not in (b.detail or "") for b in blocks)
 
 
 @pytest.mark.parametrize("boot", [False, True])
@@ -267,3 +300,34 @@ def test_default_sound_ring_keeps_a_high_rate_burst(monkeypatch):
     positions = np.arange(samples) / samples
     np.testing.assert_array_equal(np.concatenate([block.raw for block in blocks]),
                                   np.column_stack((positions, -positions)))
+
+
+def test_sound_flushes_a_partial_block_by_age(monkeypatch):
+    class Input:
+        active = True
+        samplerate = 10
+        now = 1000.0
+        remaining = 1
+
+        def start(self):
+            pass
+
+        def close(self):
+            pass
+
+        @property
+        def read_available(self):
+            self.now += 0.01
+            return self.remaining
+
+        def read(self, wanted):
+            assert wanted == 1 and 1000.19 <= self.now <= 1000.23
+            self.remaining = 0
+            return np.array([[-0.5]]), False
+
+    stream = Input()
+    monkeypatch.setattr(sources, "monotonic", lambda: stream.now)
+    monkeypatch.setattr(sources, "_require", lambda name: SimpleNamespace(
+        InputStream=lambda **options: stream, PortAudioError=OSError))
+    with si.open_source("sound", device="fake", rate_hz=10, channel_count=1) as source:
+        assert source.read().raw.tolist() == [[-0.5]]

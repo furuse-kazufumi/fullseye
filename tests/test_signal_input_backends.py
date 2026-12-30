@@ -284,11 +284,14 @@ def test_sounddevice_reads_input_only_and_marks_unknown_overflow(monkeypatch):
     assert end.disconnected and closed == [True]
 
 
-@pytest.mark.parametrize("partial", [None, "short", "timeout"])
+@pytest.mark.parametrize("partial", [None, "short", "timeout", "batch_deadline"])
 def test_ni_reads_voltage_and_current_using_the_hardware_reported_rate(monkeypatch, partial):
     from enum import Enum
 
+    from fullseye import _signal_sources
+
     events = []
+    now = 1000.0
     constants = SimpleNamespace(VoltageUnits=Enum("VoltageUnits", "VOLTS"),
                                 CurrentUnits=Enum("CurrentUnits", "AMPS"),
                                 AcquisitionType=Enum("AcquisitionType", "CONTINUOUS"))
@@ -304,12 +307,19 @@ def test_ni_reads_voltage_and_current_using_the_hardware_reported_rate(monkeypat
         events.append((kind, physical, options))
         return SimpleNamespace(ai_min=options["min_val"], ai_max=options["max_val"])
 
+    class Stream:
+        @property
+        def avail_samp_per_chan(self):
+            nonlocal now
+            now += 0.01
+            return 2
+
     class Task:
         ai_channels = SimpleNamespace(add_ai_voltage_chan=lambda *a, **k: add_chan("V", *a, **k),
                                       add_ai_current_chan=lambda *a, **k: add_chan("A", *a, **k))
         timing = SimpleNamespace(cfg_samp_clk_timing=lambda *a, **k: events.append((a, k)),
                                  samp_clk_rate=501)
-        in_stream = SimpleNamespace(avail_samp_per_chan=2)
+        in_stream = Stream()
 
         def start(self):
             events.append("start")
@@ -327,7 +337,9 @@ def test_ni_reads_voltage_and_current_using_the_hardware_reported_rate(monkeypat
             if self.done:
                 raise DaqError()
             self.done = True
-            if partial:
+            if partial == "batch_deadline":
+                assert 1000.19 <= now <= 1000.23
+            if partial in ("short", "timeout"):
                 data[:, 0] = [-3, 0.005]
                 if partial == "timeout":
                     raise DaqReadError()
@@ -339,20 +351,23 @@ def test_ni_reads_voltage_and_current_using_the_hardware_reported_rate(monkeypat
     monkeypatch.setitem(sys.modules, "nidaqmx.constants", constants)
     monkeypatch.setitem(sys.modules, "nidaqmx.errors", SimpleNamespace(DaqError=DaqError, DaqReadError=DaqReadError))
     monkeypatch.setitem(sys.modules, "nidaqmx.stream_readers", SimpleNamespace(AnalogMultiChannelReader=Reader))
+    monkeypatch.setattr(_signal_sources, "monotonic", lambda: now)
     channels = [si.SignalChannel("voltage", "V", (-2, 2)), si.SignalChannel("current", "A", (-0.1, 0.1))]
+    size = 4 if partial == "batch_deadline" else 2
     with si.open_source("ni-daqmx", physical_channels=["Dev1/ai0", "Dev1/ai1"], rate_hz=500,
-                        channels=channels, block_samples=2) as source:
+                        channels=channels, block_samples=size) as source:
         block, end = list(source.stream(timeout=2))
-    expected = [[-3, 0.005]] if partial else [[-3, 0.005], [2, -0.02]]
+    expected = [[-3, 0.005]] if partial in ("short", "timeout") else [[-3, 0.005], [2, -0.02]]
     assert block.rate_hz == 501 and block.values.tolist() == expected
     assert block.overrange.tolist() == [[True, False]] * len(expected)
     assert end.lost_samples is None and end.detail == {
         None: "NI-DAQmx input buffer overrun", "short": "NI-DAQmx returned a partial read",
         "timeout": "NI-DAQmx read timed out",
+        "batch_deadline": "NI-DAQmx input buffer overrun",
     }[partial]
     assert events == [("V", "Dev1/ai0", dict(min_val=-2, max_val=2, units=constants.VoltageUnits.VOLTS)),
                       ("A", "Dev1/ai1", dict(min_val=-0.1, max_val=0.1, units=constants.CurrentUnits.AMPS)),
-                      ((500,), dict(sample_mode=constants.AcquisitionType.CONTINUOUS, samps_per_chan=2)),
+                      ((500,), dict(sample_mode=constants.AcquisitionType.CONTINUOUS, samps_per_chan=size)),
                       "start", "close"]
 
 

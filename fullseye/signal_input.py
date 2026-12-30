@@ -460,17 +460,25 @@ class _Backend:
     packages: tuple[tuple[str, str], ...] = ()
     driver: str | None = None
     platforms: tuple[str, ...] = ()
+    limits: str | None = None
 
 
 _BACKENDS = {
     "simulated": _Backend("simulated"),
     "replay": _Backend("replay"),
-    "serial": _Backend("serial", (("serial", "pyserial"),)),
-    "modbus": _Backend("modbus"),
-    "sound": _Backend("sound", (("sounddevice", "sounddevice"),), "PortAudio"),
-    "ni-daqmx": _Backend("ni_daqmx", (("nidaqmx", "nidaqmx"),), "NI-DAQmx driver"),
+    "serial": _Backend("serial", (("serial", "pyserial"),),
+                       limits="Prepare values before sending the whole row. A long gap within a row discards it. "
+                              "Valid-looking corruption may escape detection. A confirmed lower count ends capture."),
+    "modbus": _Backend("modbus", limits="RTU frame settling can limit fast polls. Repeated pySerial timeout changes "
+                                      "can reconfigure the port. Same-signature late RTU replies are indistinguishable."),
+    "sound": _Backend("sound", (("sounddevice", "sounddevice"),), "PortAudio",
+                      limits="Inputs may be AC-coupled. Voltage requires calibration. Timestamps are host estimates."),
+    "ni-daqmx": _Backend("ni_daqmx", (("nidaqmx", "nidaqmx"),), "NI-DAQmx driver",
+                         limits="Timestamps are host estimates. Check device wiring, input mode and ranges."),
     "contec": _Backend("contec", (("caio", "caio.py"),),
-                       "CONTEC API-AIO(WDM) or API-AIO(LNX)", ("win32", "linux")),
+                       "CONTEC API-AIO(WDM) or API-AIO(LNX)", ("win32", "linux"),
+                       limits="After a delayed stop or USB disconnect, settings restoration can fail and close can raise. "
+                              "Unread loss reports are unavailable after close."),
     "interface": _Backend(None, driver="Interface Corporation GPC-3100 (Windows) or GPG-3100 (Linux)"),
     "picoscope": _Backend(None, (("picosdk", "picosdk"),), "PicoSDK driver"),
     "mcc": _Backend(None, (("mcculw", "mcculw"), ("uldaq", "uldaq")), "MCC Universal Library"),
@@ -494,11 +502,16 @@ def capabilities() -> list[dict]:
         except (ImportError, ValueError):
             return False
 
-    return [dict(name=name, implemented=backend.opener is not None,
-                 available=(not backend.platforms or platform in backend.platforms) and (
-                     any(installed(m) for m, _ in backend.packages) if backend.packages else backend.driver is None),
-                 tested_on_real_hardware=False, packages=[p for _, p in backend.packages],
-                 driver=backend.driver) for name, backend in _BACKENDS.items()]
+    cards = []
+    for name, backend in _BACKENDS.items():
+        card = dict(name=name, implemented=backend.opener is not None,
+                    available=(not backend.platforms or platform in backend.platforms) and (
+                        any(installed(m) for m, _ in backend.packages) if backend.packages else backend.driver is None),
+                    tested_on_real_hardware=False, packages=[p for _, p in backend.packages], driver=backend.driver)
+        if backend.limits is not None:
+            card.update(validation="Not yet tried on real hardware", limits=backend.limits)
+        cards.append(card)
+    return cards
 
 
 def _require(name):
