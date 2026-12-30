@@ -92,7 +92,7 @@ Save this as `arduino.json` and set `port` to the board's port as shown in the I
 }
 ```
 
-Run `python -m fullseye.signal_input_cli read serial --config arduino.json --timeout 4`. Expect a JSON block with the received ADC counts under `raw` and `values`. The offline example sender returned `[[512.0], [513.0]]`. A grounded input should read near the low end of the ADC range. If the board is already streaming, capture starts with the first full row after synchronization. `lost_samples` counts gaps after that row.
+Run `python -m fullseye.signal_input_cli read serial --config arduino.json --timeout 4`. Expect a JSON block with the received ADC counts under `raw` and `values`. The offline example sender returned `[[512.0], [513.0], [514.0]]`. A grounded input should read near the low end of the ADC range. If the board is already streaming, capture starts with the first full row after synchronization. `lost_samples` counts gaps after that row.
 
 Collect all sensor values before sending the row. A pause between fields can cause the receiver to discard the row. Serial bridges that pause mid-row can cause the same symptom.
 

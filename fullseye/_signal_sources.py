@@ -34,8 +34,9 @@ def _wait_until(stop, deadline):
 class _BufferedBlock:
     """Bound the wait for a partial device buffer. / 機器バッファーの部分読み取りを待つ上限。"""
 
-    def __init__(self, size):
+    def __init__(self, size, *, max_wait=_BLOCK_FLUSH):
         self.size = size
+        self.max_wait = max_wait
         self.deadline = None
 
     def ready(self, available, now):
@@ -45,7 +46,7 @@ class _BufferedBlock:
             self.deadline = None
             return False
         if self.deadline is None:
-            self.deadline = now + _BLOCK_FLUSH
+            self.deadline = now + self.max_wait
         return now >= self.deadline
 
 
@@ -333,11 +334,13 @@ def serial(size, *, port, baudrate, rate_hz, channels):
     bytes_without_lf = 0
     forward = following = lower = None
     rejection = block_note = None
+    check_baud = False
     clock = _ArrivalClock(rate)
 
-    def reject(reason):
-        nonlocal rejection, block_note
+    def reject(reason, *, unreadable=False):
+        nonlocal rejection, block_note, check_baud
         rejection = block_note = f"Serial input rejected a malformed row: {reason}"
+        check_baud = unreadable
         return _IDLE
 
     def read_frame(stop, deadline):
@@ -384,7 +387,7 @@ def serial(size, *, port, baudrate, rate_hz, channels):
             return None
 
         if any(byte not in b"\t\r\n" and not 32 <= byte <= 126 for byte in data):
-            return reject("unreadable bytes (check the baud rate)")
+            return reject("unreadable bytes", unreadable=True)
         count = data.count(b",")
         if count != len(channels):
             return reject(f"wrong number of columns (got {count + 1}, expected {len(channels) + 1}, "
@@ -467,8 +470,12 @@ def serial(size, *, port, baudrate, rate_hz, channels):
             count += 1
         return count
 
-    def diagnostic():
+    def diagnostic(*, startup_only=False):
         detail = rejection
+        if started:
+            return None if startup_only else detail
+        if detail and check_baud:
+            detail += " (check the baud rate)"
         if count := bytes_without_lf:
             hint = f"Received {count} bytes but no complete row. A baud rate mismatch is probable"
             return f"{detail}. {hint}" if detail else hint
@@ -570,6 +577,7 @@ def sound(size, *, device, rate_hz, channel_count, channels=None):
         stream = sdk.InputStream(device=device, samplerate=rate, channels=count, dtype="float32")
         stream.start()
         rate = _real(stream.samplerate, "actual sound rate", positive=True)
+        latency = getattr(stream, "latency", 0.0)
     except BaseException as exc:
         if stream is not None:
             stream.close()
@@ -577,15 +585,20 @@ def sound(size, *, device, rate_hz, channel_count, channels=None):
             raise SignalInputError("could not open the requested sounddevice input through PortAudio") from exc
         raise
     clock = _ArrivalClock(rate)
-    batch = _BufferedBlock(size)
+    # ため時間と未読量を制限し、PortAudio のバッファーに余裕を残す。
+    # Bound the dwell time and unread frames to leave headroom in PortAudio.
+    max_wait = min(_BLOCK_FLUSH, max(0.0, latency) / 2)
+    poll = min(_BUFFER_POLL, max_wait) if max_wait else _BUFFER_POLL
+    batch = _BufferedBlock(min(size, max(1, rate * max_wait)), max_wait=max_wait)
 
     def read(stop):
         try:
             if not stream.active:
                 return _Packet(None, None, None, disconnected=True, detail="Sound input inactive")
             available = stream.read_available
-            if not batch.ready(available, monotonic()):
-                stop.wait(_BUFFER_POLL)
+            now = monotonic()
+            if not batch.ready(available, now):
+                stop.wait(poll if batch.deadline is None else min(poll, batch.deadline - now))
                 return _IDLE
             wanted = min(available, size)
             raw, overflowed = stream.read(wanted)

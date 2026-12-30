@@ -418,7 +418,7 @@ class SignalSource:
                 block = self.read(timeout=min(remaining, limit))
             except TimeoutError:
                 if (monotonic() >= deadline
-                        and not (self._read_diagnostic is not None and self._read_diagnostic())):
+                        and not (self._read_diagnostic is not None and self._read_diagnostic(startup_only=True))):
                     return
                 raise
             if block is None:
