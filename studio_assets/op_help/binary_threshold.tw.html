@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">binary_threshold — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">region</code></p>
-<p style="margin:2px 0 2px 12px">• <b>呼叫</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;binary_threshold&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一張圖 + 兩個純量旋鈕 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON 對應</b>:<code style="color:#22d3bf">binary_threshold</code>(其含義與參數可參考 HALCON 手冊)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
-<p><img src="fig/binary_threshold.png" alt="binary_threshold: input → output"></p>
-<p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/binary_threshold.inputs.jpg">binary_threshold: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">otsu — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">otsu</code> 的相容別名是 <code style="color:#22d3bf">binary_threshold</code>。</p>
+<p><a style="color:#22d3bf" href="op:otsu"><code style="color:#22d3bf">otsu</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>使用大津判別分析法(Otsu&#x27;s method)進行自動閾值二值化(與核心的 <code style="color:#22d3bf">otsu</code> 為同一函式：將資料的實際範圍分成 256 個 bin，在 argmax bin 的上端切分)。從影像直方圖自動決定能使類間變異數最大化的閾值。相當於HALCON的<code style="color:#22d3bf">binary_threshold</code>(Segment an image using binary thresholding.)(HALCON可在Otsu之外選擇多種演算法,此處固定使用Otsu)。</p>
-<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用 ―― 閾值由直方圖自動決定，因此沒有可調整之處。</p>
-<p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
-<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
-<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
-<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">在 Studio 中試試</h3>
-<p>下面的程式已確認可以執行(與圖相同的輸入)。在 Studio 說明中，此區塊會變成按鈕，可當場載入並執行。</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">binary_threshold 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:binary_threshold%200.50%200.50">▸ 載入此管線</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:binary_threshold%200.50%200.50">載入並執行</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_segmentation">gallery2d_segmentation</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_segmentation.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:threshold_family_agreement">threshold_family_agreement</a> — <code style="color:#22d3bf">py -3.11 examples/threshold_family_agreement.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">region</code> 作為輸入)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:reg_erode">reg_erode</a> · <a style="color:#22d3bf" href="op:reg_dilate">reg_dilate</a> · <a style="color:#22d3bf" href="op:reg_open">reg_open</a> · <a style="color:#22d3bf" href="op:reg_close">reg_close</a> · <a style="color:#22d3bf" href="op:fill_holes">fill_holes</a> · <a style="color:#22d3bf" href="op:select_largest">select_largest</a> · <a style="color:#22d3bf" href="op:remove_small">remove_small</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">segmentation</code>)</h3>
-<p><a style="color:#22d3bf" href="op:threshold">threshold</a> · <a style="color:#22d3bf" href="op:ptile_threshold">ptile_threshold</a> · <a style="color:#22d3bf" href="op:sigma_threshold">sigma_threshold</a> · <a style="color:#22d3bf" href="op:otsu">otsu</a> · <a style="color:#22d3bf" href="op:canny">canny</a> · <a style="color:#22d3bf" href="op:adaptive_gauss_thresh">adaptive_gauss_thresh</a> · <a style="color:#22d3bf" href="op:sk_otsu">sk_otsu</a> · <a style="color:#22d3bf" href="op:sk_li">sk_li</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

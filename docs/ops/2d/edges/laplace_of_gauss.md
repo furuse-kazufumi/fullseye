@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # laplace_of_gauss — 2D `edges` op
 
-- `laplace_of_gauss` の互換別名は `dots_image`。
+- ここに統合: `dots_image`（1.4.4 以降）。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "laplace_of_gauss", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

@@ -18,6 +18,80 @@ notebooks and saved JSON. A dash marks a missing suggested name.
 欠損値処理、Notebook、保存 JSON は `look yourself` と表示します。候補名が
 ない場合はダッシュを表示します。
 
+## Merged names / 統合した名前
+
+The arrows point from permanent aliases to the preferred names. Use
+`fullseye has otsu --history` to see the decisions, reasons and evidence for
+one name. The dates and version numbers are recorded in the
+[operator-name history](../fullseye/data/OP_NAME_UPGRADE_HISTORY.json).
+
+矢印は恒久的な互換別名から推奨名を指します。`fullseye has otsu --history` で
+指定した名前の判断、理由、根拠を確認できます。版と日付は
+[演算子名の履歴](../fullseye/data/OP_NAME_UPGRADE_HISTORY.json)に記録しています。
+
+<!-- op-names-merge:start -->
+
+```mermaid
+flowchart LR
+    %% 1.4.4
+    add_noise_distribution --> add_gaussian_noise
+    add_noise_white --> add_gaussian_noise
+    affine_trans_image_size --> affine_trans_image
+    affine_trans_polygon_xld --> affine_trans_contour_xld
+    auto_threshold --> otsu
+    bin_threshold --> otsu
+    binary_threshold --> otsu
+    bit_not --> invert_image
+    closing_golay --> closing_circle
+    connect_and_holes --> count_obj
+    dots_image --> laplace_of_gauss
+    dual_rank --> rank_image
+    erosion_golay --> erosion_circle
+    fast_threshold --> band_threshold
+    fft_generic --> fft_log_magnitude
+    fft_image --> fft_log_magnitude
+    fill_holes --> fill_up
+    gen_region_polygon_xld --> gen_region_contour_xld
+    get_region_contour --> boundary
+    get_region_convex --> convex_fill_mask
+    guided_filter --> bilateral_filter
+    h_threshold --> band_threshold
+    lines_facet --> lines_gauss
+    mean_sp --> percentile_midpoint
+    morph_skeleton --> skeleton
+    nonmax_suppression_amp --> local_max
+    opening_golay --> opening_circle
+    phase_deg --> fft_phase_display
+    phase_rad --> fft_phase_display
+    polar_trans_image_ext --> polar_trans_image
+    pouring --> watersheds
+    power_byte --> fft_log_magnitude
+    power_ln --> fft_log_magnitude
+    power_real --> fft_real_magnitude
+    projective_trans_image_size --> projective_trans_image
+    rank_rect --> rank_image
+    reg_dilate --> dilation_seq
+    reg_erode --> erosion_seq
+    region_boundary --> boundary
+    regiongrowing_mean --> regiongrowing
+    remove_noise_region --> opening_circle
+    rft_generic --> fft_real_magnitude
+    rgb3_to_gray --> rgb1_to_gray
+    shape_trans --> convex_fill_mask
+    sk_convex --> convex_fill_mask
+    sk_find_contours --> threshold_sub_pix
+    sk_hysteresis --> hysteresis_threshold
+    sk_meijering --> meijering
+    sk_skeleton --> skeleton
+    sk_thin --> thinning
+    thinning_golay --> thinning
+    thinning_seq --> thinning
+    trimmed_mean --> percentile_midpoint
+    watersheds_threshold --> watersheds
+```
+
+<!-- op-names-merge:end -->
+
 ## Maintainers / 保守担当者
 
 `fullseye/data/OP_NAME_UPGRADES.json` is the source of truth. A row gives `old`,
@@ -59,40 +133,11 @@ Regenerate with `tools/regen_all.py` and run the name-upgrade gate.
 有無の両方で、値のビット列・データ型・形状・例外型・診断文の一致を確認します。
 診断文の比較では演算子自身の名前と候補一覧を置き換えます。
 
-## Open pairs / 保留中の組
+Append each decision to the history with its version, date, event, pair, reason
+and evidence. Use `merged`, `kept apart`, `split again` or `renamed`. Preserve
+the published entries in order. A later decision gets its own row. Operators
+still kept apart are deferred to 2.0.0 for review.
 
-The [name table](../fullseye/data/OP_NAME_UPGRADES.json) records the held pairs.
-Batch execution keeps the existing Gaussian border behavior and the existing
-availability of Otsu under each spelling. The table below records additional
-input-profile differences.
-
-保留した組は移行表に記録しています。バッチ実行では既存のガウス処理の境界条件と、
-大津法を呼べる各綴りの既存の範囲を維持します。入力条件による追加の差を以下に示します。
-
-| Old name | Candidate | Reason |
-| --- | --- | --- |
-| `adaptive_gauss_thresh` | `local_threshold` | Signed and stored integer inputs change values; longdouble acceptance differs. |
-| `affine_warp` | `affine_trans_image` | Longdouble acceptance differs. |
-| `bothat` | `gray_bothat` | RGB fallback and longdouble acceptance differ. |
-| `dog` | `diff_of_gauss` | Longdouble acceptance differs. |
-| `equalize` | `equ_histo_image` | Signed and stored integer inputs change values. |
-| `gen_gabor` | `gabor` | Signed and stored integer inputs change values; longdouble acceptance differs. |
-| `grad_dir` | `sobel_dir` | Longdouble acceptance differs. |
-| `gray_dilation` | `gray_dilation_rect` | RGB fallback changes values. |
-| `gray_erosion` | `gray_erosion_rect` | RGB acceptance and fallback differ. |
-| `invert` | `invert_image` | PrecisionUnion inputs change return values or representation. |
-| `max_filter` | `gray_dilation_rect` | Longdouble acceptance differs. |
-| `min_filter` | `gray_erosion_rect` | Longdouble acceptance differs. |
-| `morph_grad` | `gray_range_rect` | Longdouble acceptance differs. |
-| `percentile` | `rank_image` | Longdouble acceptance differs. |
-| `prewitt_mag` | `prewitt_amp` | Longdouble acceptance differs. |
-| `r2_smallest_rectangle1` | `smallest_rectangle1` | RGB acceptance and fallback differ. |
-| `rotate_img` | `rotate_image` | Longdouble acceptance differs. |
-| `scale_clip` | `scale_image` | Signed and PrecisionUnion inputs change values. |
-| `sk_canny` | `edges_image` | Signed input changes edge values; longdouble acceptance differs. |
-| `sk_entropy` | `entropy_image` | Signed and stored integer inputs change values. |
-| `sk_euler` | `euler_number` | RGB acceptance and fallback differ. |
-| `sobel_mag` | `sobel_amp` | Longdouble acceptance differs. |
-| `tophat` | `gray_tophat` | RGB and longdouble acceptance differ. |
-| `xsk_meijering` | `meijering` | Signed and stored integer inputs change values. |
-| `xsp_gauss_grad_mag` | `derivate_gauss` | RGB, signed and stored integer values differ; longdouble acceptance differs. |
+判断ごとに版、日付、事象、名前の組、理由、根拠を履歴へ追記します。事象は
+`merged`、`kept apart`、`split again`、`renamed` のいずれかです。公開済みの
+記録は順序ごと保存し、後の判断は別の行に追記します。保留中の組は 2.0.0 で再検討します。

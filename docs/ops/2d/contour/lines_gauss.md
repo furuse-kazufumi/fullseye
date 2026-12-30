@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # lines_gauss — 2D `contour` op
 
-- `lines_gauss` の互換別名は `lines_facet`。
+- ここに統合: `lines_facet`（1.4.4 以降）。
 
 - **データ種**: `image` → `contour`
 - **呼び出し**: `fullseye.apply(img, "lines_gauss", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

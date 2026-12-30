@@ -228,12 +228,13 @@ def test_reviewed_names_keep_their_own_entries():
     rows, _ = names.shipped()
     retained = {row["name"] for row in fs.list_ops()}
     for old in ("blob_count", "cv_cc_count", "dist_transform", "select_shape_std", "cv_bilateral",
-                "moments_region_2nd_invar"):
+                "moments_region_2nd_invar", "pow_image", "std_filter", "dilation_golay",
+                "coherence_enhancing_diff", "highpass", "roberts_mag"):
         assert names.canonical(old) == old
         assert next(row for row in rows if row.old == old).status == "proposed"
         if api._find_original_op(old):
             assert old in retained
-    assert Catalog.load().search("binary_threshold", limit=1)["ops"][0]["name"] == "binary_threshold"
+    assert Catalog.load().search("binary_threshold", limit=1)["ops"][0]["name"] == "otsu"
     assert op_cards(["band_threshold"])["cards"][0]["name"] == "band_threshold"
     assert fs.search_ops("fill_holes", k=1, dim="3d")["ops"][0]["name"] == "fill_holes"
 

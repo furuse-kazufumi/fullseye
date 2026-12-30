@@ -14,8 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # boundary — 2D `region` op
 
-- `boundary` の互換別名は `get_region_contour`。
-- `boundary` の互換別名は `region_boundary`。
+- ここに統合: `get_region_contour`（1.4.4 以降）。
+- ここに統合: `region_boundary`（1.4.4 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "boundary", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

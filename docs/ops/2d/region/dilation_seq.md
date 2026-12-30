@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # dilation_seq — 2D `region` op
 
-- `dilation_seq` の互換別名は `reg_dilate`。
+- ここに統合: `reg_dilate`（1.4.4 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "dilation_seq", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

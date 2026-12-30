@@ -548,7 +548,7 @@ class Catalog:
         total = len(hits)
         rows = [v.row(name, e.sources) for _, e, v, name in hits[:limit]]
         for row in rows:
-            if row.get("dim") == "2d" and (label := alias_text(row["name"])):
+            if row.get("dim") == "2d" and (label := alias_text(row["name"], query=q)):
                 row["alias_note"] = label
         by_sources: dict[str, int] = {}
         for _, e, v, _ in hits:

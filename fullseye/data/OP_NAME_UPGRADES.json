@@ -1,8 +1,8 @@
 [
   {"old": "gauss_image", "keep": "gauss_filter", "same_answer": false, "arguments": "identity", "since": "1.4.4", "status": "proposed", "reason": "Batch execution yields different values or refusals."},
-  {"old": "auto_threshold", "keep": "otsu", "same_answer": false, "arguments": "identity", "since": "1.4.4", "status": "proposed", "reason": "Batch execution yields different values or refusals."},
-  {"old": "bin_threshold", "keep": "otsu", "same_answer": false, "arguments": "identity", "since": "1.4.4", "status": "proposed", "reason": "Batch execution yields different values or refusals."},
-  {"old": "binary_threshold", "keep": "otsu", "same_answer": false, "arguments": "identity", "since": "1.4.4", "status": "proposed", "reason": "Batch execution yields different values or refusals."},
+  {"old": "auto_threshold", "keep": "otsu", "same_answer": true, "arguments": "identity", "since": "1.4.4", "status": "approved"},
+  {"old": "bin_threshold", "keep": "otsu", "same_answer": true, "arguments": "identity", "since": "1.4.4", "status": "approved"},
+  {"old": "binary_threshold", "keep": "otsu", "same_answer": true, "arguments": "identity", "since": "1.4.4", "status": "approved"},
   {"old": "blob_count", "keep": "count_obj", "same_answer": false, "arguments": "identity", "since": "1.4.4", "status": "proposed", "reason": "All-NaN input with allow_nonfinite differs."},
   {"old": "connect_and_holes", "keep": "count_obj", "same_answer": true, "arguments": "identity", "since": "1.4.4", "status": "approved"},
   {"old": "cv_cc_count", "keep": "count_obj", "same_answer": false, "arguments": "identity", "since": "1.4.4", "status": "proposed", "reason": "All-NaN input and the OpenCV requirement differ."},

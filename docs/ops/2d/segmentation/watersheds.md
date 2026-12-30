@@ -14,8 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # watersheds — 2D `segmentation` op
 
-- `watersheds` の互換別名は `pouring`。
-- `watersheds` の互換別名は `watersheds_threshold`。
+- ここに統合: `pouring`（1.4.4 以降）。
+- ここに統合: `watersheds_threshold`（1.4.4 以降）。
 
 - **データ種**: `image` → `region`
 - **呼び出し**: `fullseye.apply(img, "watersheds", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

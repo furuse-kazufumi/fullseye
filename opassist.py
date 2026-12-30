@@ -1834,7 +1834,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
             seen_registry.add(row["op"])
             if row["match"] == "exact" and row["op"] != preferred:
                 row = dict(row, match="name")
-            if label := alias_text(row["op"]):
+            if label := alias_text(row["op"], query=q):
                 row = dict(row, alias_note=label)
             shown.append(row)
     if preferred != q:

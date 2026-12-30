@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 import fullseye as fs
-from fullseye._name_upgrades import routes, source_name
+from fullseye._name_upgrades import canonical, routes, source_name
 from precision_union import PrecisionUnion
 
 
@@ -84,7 +84,9 @@ def _observe(image, name, a, b, policy, mode, allow_nonfinite):
     random.seed(56323)
     np.random.seed(79611)
     fs.clear_fallbacks(reset_warnings=True)
-    labels = "|".join(map(re.escape, sorted({name, source_name(name)}, key=len, reverse=True)))
+    # 共有本体の診断名も同じ演算子を指す。 / The shared implementation's label also names this operator.
+    keep = canonical(name)
+    labels = "|".join(map(re.escape, sorted({name, keep, source_name(keep)}, key=len, reverse=True)))
 
     def diagnostic(text):
         text = re.sub(r"(?<!\w)(?:" + labels + r")(?!\w)", "<operator>", str(text))

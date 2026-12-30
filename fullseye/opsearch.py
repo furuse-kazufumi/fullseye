@@ -2430,7 +2430,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         same = [name for name in groups.get(ident, ()) if name != r["n"] and visible(name)]
         if same:
             row["same_as"] = same
-        if r.get("d") == "2d" and (label := alias_text(r["n"])):
+        if r.get("d") == "2d" and (label := alias_text(r["n"], query=query)):
             row["alias_note"] = label
         out.append(row)
         if len(out) == k:

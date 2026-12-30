@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # local_max — 2D `segmentation` op
 
-- `local_max` の互換別名は `nonmax_suppression_amp`。
+- ここに統合: `nonmax_suppression_amp`（1.4.4 以降）。
 
 - **データ種**: `image` → `region`
 - **呼び出し**: `fullseye.apply(img, "local_max", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

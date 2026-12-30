@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # affine_trans_contour_xld — 2D `contour` op
 
-- `affine_trans_contour_xld` の互換別名は `affine_trans_polygon_xld`。
+- ここに統合: `affine_trans_polygon_xld`（1.4.4 以降）。
 
 - **データ種**: `contour` → `contour`
 - **呼び出し**: `fullseye.apply(img, "affine_trans_contour_xld", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

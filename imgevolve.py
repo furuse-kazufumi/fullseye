@@ -488,7 +488,18 @@ def _disposition(op):
 
 
 def cmd_has(a):
-    from fullseye._name_upgrades import canonical, discovery_rows, notes
+    from fullseye._name_upgrades import canonical, discovery_rows, history_for, notes
+
+    if getattr(a, "history", False):
+        history = history_for(a.op)
+        if not history:
+            print("No operator-name history for %r." % a.op)
+            return 1
+        for row in history:
+            evidence = row["evidence"]
+            print("{version} {date} | {event} | {old} → {keep} | {reason}".format(**row)
+                  + " | {probes} probes, {differences} differences, {commit}".format(**evidence))
+        return 0
 
     for line in notes(a.op, mark=""):
         print(line)
@@ -1328,6 +1339,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
     p.add_argument("op")
+    p.add_argument("--history", action="store_true", help="show the operator's name history")
     p.set_defaults(fn=cmd_has)
 
     p = sub.add_parser("guide", help="first-run guide, agent instructions and MCP configuration")

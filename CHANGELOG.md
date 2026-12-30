@@ -9,6 +9,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `fullseye upgrade PATH` lists migration candidates and their confidence. The scan is read-only.
 - Equivalent operators now share an implementation and a public name. Existing spellings remain permanent aliases.
+- `otsu` is the preferred name for `auto_threshold`, `bin_threshold` and `binary_threshold`. Those spellings also work in batch calls.
+- See the [merge diagram and name history](docs/OPERATOR_NAME_UPGRADES.md) or run `fullseye has otsu --history`.
 - Operator pairs with different answers, refusal types or diagnostic wording retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.
 
 ## 1.4.2 — unreleased

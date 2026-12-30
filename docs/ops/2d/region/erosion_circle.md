@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # erosion_circle — 2D `region` op
 
-- `erosion_circle` の互換別名は `erosion_golay`。
+- ここに統合: `erosion_golay`（1.4.4 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "erosion_circle", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

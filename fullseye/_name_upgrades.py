@@ -218,10 +218,28 @@ def names_for(name):
     return " ".join((name, *aliases_for(name)))
 
 
-def alias_text(name):
+def alias_text(name, *, query=""):
     """検索結果に表示する別名。 / Alias label for search results."""
     aliases = aliases_for(name)
-    return "also known as " + ", ".join(aliases) if aliases else ""
+    if not aliases:
+        return ""
+    label = "also known as " + ", ".join(aliases)
+    old = normalize(query)
+    if old in aliases:
+        label += f" ({old} → {name}, same answer: yes)"
+    return label
+
+
+@lru_cache(maxsize=1)
+def _history():
+    path = Path(__file__).with_name("data") / "OP_NAME_UPGRADE_HISTORY.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def history_for(name):
+    """指定名の判断履歴を返す。 / Return the decision history for a spelling."""
+    key = normalize(name)
+    return [row for row in _history() if key in (row["old"], row["keep"])]
 
 
 _WARNED = set()
@@ -307,6 +325,16 @@ _NOTES = {
     "hi": ("{old} → {keep} ({since} से)", "आर्ग्युमेंट a और b की जगह बदलें।", "नतीजे अलग हैं। स्वयं जाँचें।"),
 }
 
+_MERGED_HERE = {
+    "en": "Merged here: {old} (since {since}).",
+    "ja": "ここに統合: {old}（{since} 以降）。",
+    "zh": "已合并到此处：{old}（自 {since} 起）。",
+    "tw": "已合併至此處：{old}（自 {since} 起）。",
+    "ko": "여기에 병합됨: {old} ({since}부터).",
+    "de": "Hier zusammengeführt: {old} (seit {since}).",
+    "hi": "यहाँ विलय हुआ: {old} ({since} से)।",
+}
+
 
 def notes(name, lang="en", *, mark="`"):
     """指定言語で移行案内を作る。 / Render migration notes in the requested help language."""
@@ -318,7 +346,10 @@ def notes(name, lang="en", *, mark="`"):
         if route.future:
             result.append(future.format(old=before) + " " + (recovery.format(keep=keep) if route.rewriteable else missing))
         elif route.same_answer:
-            result.append(alias.format(old=before, keep=keep) + (f" {swap}" if route.swap else ""))
+            text = (_MERGED_HERE.get(lang, _MERGED_HERE["en"]).format(old=before, since=route.steps[0].since)
+                    if name == route.keep
+                    else alias.format(old=before, keep=keep))
+            result.append(text + (f" {swap}" if route.swap else ""))
         else:
             result.append(heading.format(old=before, keep=keep, since=route.steps[0].since) + f" {review}")
     return result
