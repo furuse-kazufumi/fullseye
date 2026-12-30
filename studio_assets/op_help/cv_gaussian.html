@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_gaussian.inputs.jpg">cv_gaussian: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>既定の境界は端画素を重ねない <code style="color:#22d3bf">mirror</code>。ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、box filter よりリンギングが出にくい。</p>
+<p>ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、box filter よりリンギングが出にくい。</p>
 <p>HALCON の <code style="color:#22d3bf">gauss_filter</code>(Smooth using discrete Gauss functions.)に相当。実装は <code style="color:#22d3bf">cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)</code> —— カーネルサイズを指定せず <code style="color:#22d3bf">(0,0)</code> にすることで OpenCV に σ から自動算出させている。a は σ を0.3〜3.0 に振る。b は未使用。</p>
 <p>境界の既定は端画素を重ねない <code style="color:#22d3bf">mirror</code>。<code style="color:#22d3bf">border</code> には <code style="color:#22d3bf">constant</code> (ゼロ)、<code style="color:#22d3bf">nearest</code>、<code style="color:#22d3bf">reflect</code>、<code style="color:#22d3bf">mirror</code> を指定できる。<code style="color:#22d3bf">wrap</code> には <code style="color:#22d3bf">gaussian</code> を使う。The default border is <code style="color:#22d3bf">mirror</code> (without repeating the edge). Supported borders are <code style="color:#22d3bf">constant</code> (zero), <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">reflect</code> and <code style="color:#22d3bf">mirror</code>. Use <code style="color:#22d3bf">gaussian</code> for <code style="color:#22d3bf">wrap</code>.</p>
 <p>しきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。</p>

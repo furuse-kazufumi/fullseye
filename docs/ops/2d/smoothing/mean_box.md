@@ -41,7 +41,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-既定は境界 ``reflect``。矩形窓の単純平均（box）フィルタ。
+矩形窓の単純平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
 
 濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
 Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.

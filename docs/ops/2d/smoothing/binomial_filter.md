@@ -39,7 +39,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。二項係数(パスカルの三角形)を重みとする分離型平滑化フィルタ。
+二項係数(パスカルの三角形)を重みとする分離型平滑化フィルタ。
 ``ndimage.correlate1d`` を縦・横に順に掛けることでガウシアンを離散二項核で
 近似する ―― HALCON の ``binomial_filter``（Smooth an image using the
 binomial filter.）が使う核と同じ発想の実装。
@@ -47,7 +47,9 @@ binomial filter.）が使う核と同じ発想の実装。
 ``a`` が核サイズを ``{3,5,7,9}`` の 4 段階(``_k(a)``)で振る。``b`` は
 未使用。ガウシアンぼかしより計算が軽く、リンギングも出にくい。
 
-``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。既定は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
+
+**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
 
 ## 詳しい使い方ガイド
 

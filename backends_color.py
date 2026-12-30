@@ -296,8 +296,11 @@ def _principal_comp(v, a, b):                     # color -> color : PCA over th
 
 
 def _rgb_to_gray(v, a, b, *, method=None, weights=None):
-    """BT.601: 0.299 R + 0.587 G + 0.114 B（既定の濃淡変換）。
+    """RGB 画像を輝度（グレースケール）に変換する。HALCON の ``rgb1_to_gray`` /
+    ``rgb3_to_gray``（RGB 画像をグレースケール画像に変換する）の両方が、
+    このひとつの実装に割り当てられている。
 
+    既定の濃淡変換は BT.601: 0.299 R + 0.587 G + 0.114 B。
     ``fullseye.apply(rgb, name, method="bt709")`` は RGB 順に (0.2126, 0.7152, 0.0722)、
     ``method="mean"`` は各 1/3。RGB 係数 ``weights`` を指定するときは非負で合計 1。
     Set ``method="bt709"`` for (0.2126, 0.7152, 0.0722), ``method="mean"`` for

@@ -667,7 +667,7 @@ DOCS: dict[str, str] = {
         "3, 5, 7, 9 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_gaussian": (
-        "既定の境界は端画素を重ねない ``mirror``。ガウス平滑化(OpenCV 実装)。"
+        "ガウス平滑化(OpenCV 実装)。"
         "ガウスカーネルによる標準的なぼかしで、"
         "box filter よりリンギングが出にくい。\n\n"
         "HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。"
@@ -836,13 +836,12 @@ DOCS: dict[str, str] = {
         "を 3〜9 に振る。b は未使用。"
     ),
     "cv_erode": (
-        "境界は範囲内の最小値（この楕円窓では ``reflect`` と同じ）。"
-        "例 `2 1 | 1 2 3 4 5 | 5 4`。\n\n"
         "グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換え"
         "る操作で、明るい領域を縮小・暗い領域を拡大する。\n\n"
         "HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に"
         "相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ "
         "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。"
+        "境界は範囲内の最小値（この楕円窓では ``reflect`` と同じ。例 `2 1 | 1 2 3 4 5 | 5 4`）。"
         " OpenCV uses its neutral erosion padding. For this centred ellipse, "
         "reflected samples repeat values already in the window and preserve its minimum."
     ),

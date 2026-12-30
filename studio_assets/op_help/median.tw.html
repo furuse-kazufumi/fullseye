@@ -15,7 +15,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/median.inputs.jpg">median: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 中值濾波器。相當於 HALCON 的 <code style="color:#22d3bf">median_image</code>（Compute a median filter with various masks.）。</p>
+<p>中值濾波器。相當於 HALCON 的 <code style="color:#22d3bf">median_image</code>（Compute a median filter with various masks.）。</p>
 <p><code style="color:#22d3bf">a</code> 將視窗大小在 <code style="color:#22d3bf">3,5,7,9</code>（<code style="color:#22d3bf">_k(a)</code>）之間調整。<code style="color:#22d3bf">b</code> 選擇<b>邊界處理</b>：<code style="color:#22d3bf">b &lt;= 0.5</code> 時為 <code style="color:#22d3bf">reflect</code>（複製邊界像素並折返。scipy 的預設，也是 2026-09-17 之前的行為），之後依序為 <code style="color:#22d3bf">nearest</code> / <code style="color:#22d3bf">constant</code>（以 0 填補）/ <code style="color:#22d3bf">wrap</code>（從另一側捲繞過來）。★<b>視窗為 3 時 <code style="color:#22d3bf">reflect</code> 與 <code style="color:#22d3bf">nearest</code> 在原理上一致</b>（超出範圍只有 1 個像素，複製來源相同）—— 改了邊界處理結果卻不變時，應先懷疑視窗大小（視窗為 9 時 3 種方式結果都不同）。對椒鹽雜訊等離群值穩健，比高斯平滑更容易保留邊緣。</p>
 <p>???? NaN ????scipy ???????? NaN ???????????</p>
 <p>border=&#x27;constant&#x27; 補零，&#x27;nearest&#x27; 重複邊緣，&#x27;reflect&#x27; 鏡射包含邊緣，&#x27;mirror&#x27; 鏡射不包含邊緣。</p>

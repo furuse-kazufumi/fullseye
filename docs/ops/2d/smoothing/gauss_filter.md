@@ -39,7 +39,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。ガウシアンぼかし(``scipy.ndimage.gaussian_filter``、シグマ ``0.3+2.7*a``)
+ガウシアンぼかし(``scipy.ndimage.gaussian_filter``、シグマ ``0.3+2.7*a``)
 による平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss
 functions.）の代役 ―― HALCON は離散ガウス核(整数演算)、こちらは連続ガウス核
 の scipy 実装で、近似ではあるが結果は非常に近い。
@@ -47,7 +47,9 @@ functions.）の代役 ―― HALCON は離散ガウス核(整数演算)、こ�
 ``a`` がシグマを 0.3〜3.0 の範囲で振る。``b`` は未使用。実装は
 ``gauss_image`` と同一。
 
-``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。既定は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
+
+**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
 
 ## 詳しい使い方ガイド
 

@@ -39,7 +39,9 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-境界は 0 (0 0 | 1 2 3 4 5 | 0 0)。正方形窓の二値収縮。
+正方形構造要素による二値収縮。``erosion_circle`` との違いは構造要素の
+形のみ(円ではなく正方形)。HALCON の ``erosion_rectangle1``（Erode a
+region with a rectangular structuring element.）に相当。
 
 画像外は背景。``reflect`` と呼ぶ折り返しの例は 2 1 | 1 2 3 4 5 | 5 4。 a は窓の一辺を {3,5,7,9} から選ぶ。b は未使用。 Square binary erosion uses zero outside the image.
 

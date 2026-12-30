@@ -213,7 +213,7 @@ def _identity(v, a, b):
 ``a``, ``b`` は未使用。データ種が ``ANY``（image/region/feature いずれの入力にも一致）なのはこの op だけの特別扱いで、パイプラインの型を変えずに「何もしない」スロットを置くために使う（進化がスロット数を埋めたいだけのとき等）。値を作り直さず入力をそのまま返すため、呼び出し側で戻り値を書き換えると入力の配列も一緒に変わる点に注意。"""
     return v
 def _gaussian(v, a, b, *, border=None):
-    """既定は境界 ``reflect``。等方ガウシアン平滑化（σ = 0.3 + 2.7a）。
+    """等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。
 
 ``a`` が標準偏差 σ を ``0.3〜3.0`` に線形に振る（``σ = 0.3 + 2.7a``）。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**σ が 0.375 未満(``a`` が約 0.028 未満)だと ``reflect`` と ``nearest`` が原理的に一致する**(``scipy`` の窓の半径は ``int(4σ + 0.5)`` で、ここでは 1 画素。はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず σ の小ささを疑うこと(σ = 1 では最大 0.05 程度変わる)。実装は ``scipy.ndimage.gaussian_filter``。ノイズ除去や後段のエッジ検出前のぼかしに使う。σ が大きいほど細部が失われる。"""
     native = _try_native_filter("gauss_filter", v, a, b) if border is None else None
@@ -221,7 +221,7 @@ def _gaussian(v, a, b, *, border=None):
         return native
     return ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b) if border is None else border)
 def _mean_box(v, a, b, *, border=None):
-    """既定は境界 ``reflect``。矩形窓の単純平均（box）フィルタ。
+    """矩形窓の単純平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
 
 濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
 Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
@@ -236,7 +236,7 @@ Stage records show the grey formula for colour conversion and the border rule fo
 
 
 def _mean_box_wh(v, a, b, *, border="reflect"):
-    """既定は境界 ``reflect``。幅と高さを独立に選ぶ平均（box）フィルタ。
+    """幅と高さを独立に選ぶ平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
 
 濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
 Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
@@ -256,7 +256,7 @@ non-finite outputs are recorded and filled from the corresponding pixels of the 
     height = 1 + 2 * min(7, int(8 * np.clip(b, 0.0, 1.0)))
     return _tilestat.uniform_filter(v, size=(height, width), mode=border)
 def _median(v, a, b, *, byte_samples=None, border=None):
-    """既定は境界 ``reflect``。メディアン（中央値）フィルタ。
+    """メディアン（中央値）フィルタ。HALCON の ``median_image``（Compute a median filter with various masks.）に相当。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に振る。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。塩胡椒ノイズなど外れ値に強く、ガウシアン平滑よりエッジを保ちやすい。
 

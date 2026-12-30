@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_gaussian.inputs.jpg">cv_gaussian: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>默认边界为 <code style="color:#22d3bf">mirror</code>（不重复边缘像素）。高斯平滑（OpenCV 实现）。使用高斯核进行的标准模糊处理，比 box filter 更不容易产生振铃（ringing）。</p>
+<p>高斯平滑（OpenCV 实现）。使用高斯核进行的标准模糊处理，比 box filter 更不容易产生振铃（ringing）。</p>
 <p>相当于 HALCON 的 <code style="color:#22d3bf">gauss_filter</code>(Smooth using discrete Gauss functions.)。实现为 <code style="color:#22d3bf">cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)</code> —— 不指定核大小而传入 <code style="color:#22d3bf">(0,0)</code>，让 OpenCV 根据 σ 自动计算。a 将 σ 在 0.3〜3.0 间调节。b 未使用。</p>
 <p>默认边界为 <code style="color:#22d3bf">mirror</code>（不重复边缘像素）。支持 <code style="color:#22d3bf">constant</code>（补零）、<code style="color:#22d3bf">nearest</code>、<code style="color:#22d3bf">reflect</code> 和 <code style="color:#22d3bf">mirror</code>。如需 <code style="color:#22d3bf">wrap</code>，请使用 <code style="color:#22d3bf">gaussian</code>。</p>
 <p>默认边界为 <code style="color:#22d3bf">mirror</code>，不重复边缘像素。<code style="color:#22d3bf">border</code> 可取 <code style="color:#22d3bf">constant</code>(零)、<code style="color:#22d3bf">nearest</code>、<code style="color:#22d3bf">reflect</code>、<code style="color:#22d3bf">mirror</code>。需要 <code style="color:#22d3bf">wrap</code> 时请用 <code style="color:#22d3bf">gaussian</code>。</p>

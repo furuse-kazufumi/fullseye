@@ -14,9 +14,11 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/smooth_image.inputs.jpg">smooth_image: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Allgemeine Glättung, angenähert durch eine einzelne Gauß-Weichzeichnung (Sigma <code style="color:#22d3bf">0.5+2.0*a</code>). HALCONs <code style="color:#22d3bf">smooth_image</code> (Smooth an image using various filters.) ist ein vielseitiger Operator, der die Wahl zwischen mehreren Filtertypen wie Deriche/Gauss/Mean erlaubt, hier jedoch auf einen einzigen Gauß-Typ vereinfacht wird (eine Grenze dieser Näherung).</p>
+<p>Allgemeine Glättung, angenähert durch eine einzelne Gauß-Weichzeichnung (Sigma <code style="color:#22d3bf">0.5+2.0*a</code>). HALCONs <code style="color:#22d3bf">smooth_image</code> (Smooth an image using various filters.) ist ein vielseitiger Operator, der die Wahl zwischen mehreren Filtertypen wie Deriche/Gauss/Mean erlaubt, hier jedoch auf einen einzigen Gauß-Typ vereinfacht wird (eine Grenze dieser Näherung).</p>
 <p><code style="color:#22d3bf">a</code> variiert sigma im Bereich 0.5–2.5. <code style="color:#22d3bf">b</code> wird nicht verwendet.</p>
 <p>border=&#x27;constant&#x27; füllt mit Null, &#x27;nearest&#x27; wiederholt den Rand, &#x27;reflect&#x27; spiegelt mit und &#x27;mirror&#x27; ohne Randpixel.</p>
+<p>Voreinstellung ist <code style="color:#22d3bf">reflect</code> (2 1 | 1 2 3 4 5 | 5 4).</p>
+<p><b>Randbehandlung</b>: mit Wiederholung des Randpixels spiegeln (d c b a | a b c d — scipys Standard <code style="color:#22d3bf">reflect</code>) (gemessen; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">Leitfaden zur Familie gallery2d_smoothing_rank</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

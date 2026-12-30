@@ -2890,7 +2890,7 @@ SEED: list[tuple] = [
      '20 パーセンタイルと 80 パーセンタイルのフィルタ結果の平均を返すことで\nトリム平均を近似する。外れ値(最小・最大側)の影響を除いた平均に近い値になる\nが、真の「中央 60% を平均する」トリム平均とは計算方法が異なる近似である点に\n注意。HALCON の ``trimmed_mean``（Smooth an image with an arbitrary rank\nmask.）の代役。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用(トリム比率は 20/80\nに固定)。'),
     # ---- Morphology: gray -------------------------------------------------
     ("gray_erosion", "morphology", IMG, IMG, "graymorph", {"op": "erosion"},
-     '境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。矩形窓の最小値を返す。\n\n'
+     'グレースケール収縮(``ndimage.grey_erosion``)。矩形構造要素(既定\nshape="rect")内の最小値で画素を置き換え、明るい細部を侵食する。HALCON の\n``gray_erosion``（Perform a gray value erosion on an image.）に相当。\n\n境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。'
      'a は矩形窓の一辺を {3,5,7,9} から選ぶ。b は未使用。'
      ' Rectangular grey erosion mirrors with the edge sample repeated. a selects the window size.'),
     ("gray_dilation", "morphology", IMG, IMG, "graymorph", {"op": "dilation"},
@@ -3015,7 +3015,7 @@ SEED: list[tuple] = [
     ("closing_circle", "region", REG, REG, "binmorph", {"op": "closing", "shape": "disk"},
      '円盤形構造要素による二値クロージング(膨張の後に収縮)。小さな穴や\nくびれを埋める、``opening_circle`` と対の演算。HALCON の\n``closing_circle``（Close a region with a circular structuring\nelement.）に相当。\n\n``a`` が構造要素の半径を 1〜4 の範囲で振る。``b`` は未使用。'),
     ("erosion_rectangle1", "region", REG, REG, "binmorph", {"op": "erosion", "shape": "rect"},
-     '境界は 0 (0 0 | 1 2 3 4 5 | 0 0)。正方形窓の二値収縮。\n\n'
+     '正方形構造要素による二値収縮。``erosion_circle`` との違いは構造要素の\n形のみ(円ではなく正方形)。HALCON の ``erosion_rectangle1``（Erode a\nregion with a rectangular structuring element.）に相当。\n\n'
      '画像外は背景。``reflect`` と呼ぶ折り返しの例は 2 1 | 1 2 3 4 5 | 5 4。'
      ' a は窓の一辺を {3,5,7,9} から選ぶ。b は未使用。'
      ' Square binary erosion uses zero outside the image.'),
@@ -3390,9 +3390,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         kind = params.get("kind")
         if opname in {"gauss_filter", "gauss_image", "mean_image", "binomial_filter",
                       "smooth_image", "median_image", "median_rect", "median_separate"}:
-            _op.doc = ("既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。" + _op.doc
+            _op.doc = (_op.doc
                        + "\n\n``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、"
                        "``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。"
+                       "既定は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。"
                        " Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.")
         if shape == "region_feat" and metric == "count":
             _op.doc += "\n\n" + _CHECK_CONNECTIVITY_DOC

@@ -5,7 +5,7 @@ category: texture
 in: image
 out: image
 gpu: あり(許可リスト)
-examples: [degenerate_inputs, gallery2d_texture_freq]
+examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.4.3  # fullseye lib version this note was generated for
@@ -82,7 +82,6 @@ structure_tensor_orientation 0.50 0.50
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- [degenerate_inputs](../../../../examples/degenerate_inputs.py) — `py -3.11 examples/degenerate_inputs.py`
 - [gallery2d_texture_freq](../../../../examples/gallery2d_texture_freq.py) — `py -3.11 examples/gallery2d_texture_freq.py`
 
 ## 型が繋がる次の op(`image` を入力に取れる)

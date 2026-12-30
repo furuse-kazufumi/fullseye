@@ -14,9 +14,11 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/binomial_filter.inputs.jpg">binomial_filter: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Binomial coefficients (Pascal का त्रिभुज) को weight बनाने वाला separable smoothing filter। <code style="color:#22d3bf">ndimage.correlate1d</code> को खड़ी और आड़ी दिशा में क्रम से लगाकर Gaussian को discrete binomial kernel से approximate करता है ―― HALCON के <code style="color:#22d3bf">binomial_filter</code> (Smooth an image using the binomial filter.) में इस्तेमाल होने वाले kernel जैसे ही विचार का implementation।</p>
+<p>Binomial coefficients (Pascal का त्रिभुज) को weight बनाने वाला separable smoothing filter। <code style="color:#22d3bf">ndimage.correlate1d</code> को खड़ी और आड़ी दिशा में क्रम से लगाकर Gaussian को discrete binomial kernel से approximate करता है ―― HALCON के <code style="color:#22d3bf">binomial_filter</code> (Smooth an image using the binomial filter.) में इस्तेमाल होने वाले kernel जैसे ही विचार का implementation।</p>
 <p><code style="color:#22d3bf">a</code> kernel size को 4 चरणों <code style="color:#22d3bf">{3,5,7,9}</code> पर sweep करता है (<code style="color:#22d3bf">_k(a)</code>)। <code style="color:#22d3bf">b</code> उपयोग नहीं होता। Gaussian blur से गणना में सस्ता और ringing की संभावना कम।</p>
 <p>border=&#x27;constant&#x27; शून्य भरता है, &#x27;nearest&#x27; किनारे को दोहराता है, &#x27;reflect&#x27; किनारे समेत और &#x27;mirror&#x27; किनारे को छोड़कर प्रतिबिंबित करता है।</p>
+<p>डिफ़ॉल्ट <code style="color:#22d3bf">reflect</code> है (2 1 | 1 2 3 4 5 | 5 4)।</p>
+<p><b>Border handling</b>: किनारे के pixel को दोहराकर mirror होता है (d c b a | a b c d, scipy का default <code style="color:#22d3bf">reflect</code>) (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

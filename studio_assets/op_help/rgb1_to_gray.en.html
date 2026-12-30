@@ -14,9 +14,9 @@
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb1_to_gray.inputs.jpg">rgb1_to_gray: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>BT.601 (0.299 R + 0.587 G + 0.114 B). Choose method=&#x27;bt709&#x27; (0.2126, 0.7152, 0.0722), &#x27;mean&#x27; (1/3 each), or custom RGB weights (nonnegative, sum 1).</p>
+<p>Converts an RGB image to luminance (grayscale). Both HALCON&#x27;s <code style="color:#22d3bf">rgb1_to_gray</code> and <code style="color:#22d3bf">rgb3_to_gray</code> (convert an RGB image to a grayscale image) are mapped to this single implementation.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p><code style="color:#22d3bf">fullseye.apply(rgb, name, method=&quot;bt709&quot;)</code> は RGB 順に (0.2126, 0.7152, 0.0722)、<code style="color:#22d3bf">method=&quot;mean&quot;</code> は各 1/3。RGB 係数 <code style="color:#22d3bf">weights</code> を指定するときは非負で合計 1。Set <code style="color:#22d3bf">method=&quot;bt709&quot;</code> for (0.2126, 0.7152, 0.0722), <code style="color:#22d3bf">method=&quot;mean&quot;</code> for 1/3 each, or pass three nonnegative RGB <code style="color:#22d3bf">weights</code> summing to 1. a and b are unused.</p>
+<p>既定の濃淡変換は BT.601: 0.299 R + 0.587 G + 0.114 B。<code style="color:#22d3bf">fullseye.apply(rgb, name, method=&quot;bt709&quot;)</code> は RGB 順に (0.2126, 0.7152, 0.0722)、<code style="color:#22d3bf">method=&quot;mean&quot;</code> は各 1/3。RGB 係数 <code style="color:#22d3bf">weights</code> を指定するときは非負で合計 1。Set <code style="color:#22d3bf">method=&quot;bt709&quot;</code> for (0.2126, 0.7152, 0.0722), <code style="color:#22d3bf">method=&quot;mean&quot;</code> for 1/3 each, or pass three nonnegative RGB <code style="color:#22d3bf">weights</code> summing to 1. a and b are unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_gaussian.inputs.jpg">cv_gaussian: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>기본 경계는 가장자리 화소를 반복하지 않는 <code style="color:#22d3bf">mirror</code>이다. 가우시안 평활화(OpenCV 구현). 가우시안 커널을 사용한 표준 블러 처리로, box filter보다 링잉(ringing)이 덜 발생한다.</p>
+<p>가우시안 평활화(OpenCV 구현). 가우시안 커널을 사용한 표준 블러 처리로, box filter보다 링잉(ringing)이 덜 발생한다.</p>
 <p>HALCON의 <code style="color:#22d3bf">gauss_filter</code>(Smooth using discrete Gauss functions.)에 해당한다. 구현은 <code style="color:#22d3bf">cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)</code> —— 커널 크기를 지정하지 않고 <code style="color:#22d3bf">(0,0)</code>으로 두어 OpenCV가 σ로부터 자동 산출하게 한다. a는 σ를 0.3~3.0으로 바꾼다. b는 사용하지 않는다.</p>
 <p>기본 경계는 가장자리 화소를 반복하지 않는 <code style="color:#22d3bf">mirror</code>이다. <code style="color:#22d3bf">constant</code>(0 채움), <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">reflect</code>, <code style="color:#22d3bf">mirror</code>를 지원한다. <code style="color:#22d3bf">wrap</code>은 <code style="color:#22d3bf">gaussian</code>을 사용한다.</p>
 <p>기본 경계는 가장자리 화소를 반복하지 않는 <code style="color:#22d3bf">mirror</code>이다. <code style="color:#22d3bf">border</code>에는 <code style="color:#22d3bf">constant</code>(0), <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">reflect</code>, <code style="color:#22d3bf">mirror</code>를 줄 수 있다. <code style="color:#22d3bf">wrap</code>에는 <code style="color:#22d3bf">gaussian</code>을 쓴다.</p>

@@ -1429,7 +1429,7 @@
    "hi": "HALCON के `gray_bothat` (Perform a gray value bottom hat transformation on an image.) के समकक्ष है। Implementation normalised ``cv2.morphologyEx(v, MORPH_BLACKHAT, se)`` है; se दीर्घवृत्ताकार है जिसका आकार ``3+2*int(a*3)`` है —— a structuring element के आकार को 3–9 पर sweep करता है। b उपयोग नहीं होता।"
   },
   "2d/cv_erode": {
-   "fp": "ea474157e73d",
+   "fp": "d2ff60b814aa",
    "en": "Corresponds to HALCON's `gray_erosion` (Perform a gray value erosion on an image.). The implementation is ``cv2.erode(v, se)``; se is elliptical with size ``3+2*int(a*3)`` —— a sweeps the structuring element size over 3–9. b is unused.\n\nNeutral padding. The ellipse gives the same minimum as reflect (2 1 | 1 2 3 4 5 | 5 4).",
    "zh": "相当于 HALCON 的 `gray_erosion`(Perform a gray value erosion on an image.)。实现为 ``cv2.erode(v, se)``，se 为椭圆形，尺寸 ``3+2*int(a*3)`` —— a 将结构元素尺寸在 3~9 之间调节。b 未使用。\n\n边界填充采用中性值。椭圆窗口的最小值等同于 reflect（2 1 | 1 2 3 4 5 | 5 4）。",
    "tw": "相當於 HALCON 的 `gray_erosion`(Perform a gray value erosion on an image.)。實作為 ``cv2.erode(v, se)``，se 為橢圓形，尺寸 ``3+2*int(a*3)`` —— a 將結構元素尺寸在 3~9 之間調節。b 未使用。\n\n邊界填充採用中性值。橢圓視窗的最小值等同於 reflect（2 1 | 1 2 3 4 5 | 5 4）。",
@@ -1474,49 +1474,49 @@
    "hi": "Edge बचाने वाली smoothing जो स्थानीय window के भीतर linear regression ``q = a_lin*I + b_lin`` को box filters से हल करती है।\n``a`` window radius ``r`` को 1–5 पर sweep करता है (``r = 1 + int(a*4)``), और ``b`` regularisation पद\n``eps`` को 0.001–0.051 पर sweep करता है (``eps = 0.001 + 0.05*b``; यह जितना बड़ा, smoothing उतनी तेज़\nऔर edge का बचाव उतना कमज़ोर)। Bilateral filter के तेज़ विकल्प के रूप में जानी जाने वाली विधि;\nचूँकि guide image स्वयं इनपुट है, यह self-guided edge बचाने वाली smoothing के रूप में काम करती है।\nHALCON के ``guided_filter`` (image की guided filtering करता है) के समकक्ष है, लेकिन\nयह एक सन्निकट implementation है जो ज़रूरी नहीं कि समान परिणाम दे।"
   },
   "2d/gauss_filter": {
-   "fp": "fab873181f38",
-   "en": "``a`` sweeps sigma over the range 0.3–3.0. ``b`` is unused. The implementation is\nidentical to ``gauss_image``.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 将 sigma 在 0.3〜3.0 范围内调节。``b`` 未使用。实现与\n``gauss_image`` 相同。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 將 sigma 在 0.3〜3.0 範圍內調整。``b`` 未使用。實作與\n``gauss_image`` 相同。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 시그마를 0.3~3.0 범위에서 바꾼다. ``b``는 사용하지 않는다. 구현은\n``gauss_image``와 동일.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert sigma im Bereich 0.3–3.0. ``b`` wird nicht verwendet. Die Implementierung ist\nidentisch mit ``gauss_image``.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` sigma को 0.3–3.0 की सीमा में sweep करता है। ``b`` उपयोग नहीं होता। Implementation\n``gauss_image`` के समान है।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "0f2d1acbb1ab",
+   "en": "``a`` sweeps sigma over the range 0.3–3.0. ``b`` is unused. The implementation is\nidentical to ``gauss_image``.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 将 sigma 在 0.3〜3.0 范围内调节。``b`` 未使用。实现与\n``gauss_image`` 相同。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 將 sigma 在 0.3〜3.0 範圍內調整。``b`` 未使用。實作與\n``gauss_image`` 相同。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 시그마를 0.3~3.0 범위에서 바꾼다. ``b``는 사용하지 않는다. 구현은\n``gauss_image``와 동일.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert sigma im Bereich 0.3–3.0. ``b`` wird nicht verwendet. Die Implementierung ist\nidentisch mit ``gauss_image``.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` sigma को 0.3–3.0 की सीमा में sweep करता है। ``b`` उपयोग नहीं होता। Implementation\n``gauss_image`` के समान है।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/gauss_image": {
-   "fp": "2c30651ff7c9",
-   "en": "``a`` sweeps sigma over the range 0.3–3.0. ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 将 sigma 在 0.3〜3.0 范围内调节。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 將 sigma 在 0.3〜3.0 範圍內調整。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 시그마를 0.3~3.0 범위에서 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert sigma im Bereich 0.3–3.0. ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` sigma को 0.3–3.0 की सीमा में sweep करता है। ``b`` उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "c7fc05dd793d",
+   "en": "``a`` sweeps sigma over the range 0.3–3.0. ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 将 sigma 在 0.3〜3.0 范围内调节。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 將 sigma 在 0.3〜3.0 範圍內調整。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 시그마를 0.3~3.0 범위에서 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert sigma im Bereich 0.3–3.0. ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` sigma को 0.3–3.0 की सीमा में sweep करता है। ``b`` उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/mean_image": {
-   "fp": "9c2f4bd5bd03",
-   "en": "``a`` sweeps the window side length k over the 4 steps ``{3,5,7,9}`` (``_k(a)``). ``b`` is\nunused. Faster than a Gaussian, but rather than blurring edges it tends to leave angular,\nblocky artefacts.\n\nFor an image containing NaN, NaN propagates to the output of averaging windows that reference that pixel.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\n``border`` chooses ``constant`` (0), ``nearest`` (repeat the edge), ``reflect`` (mirror with the edge pixel) or ``mirror`` (mirror without it).\n\nThe record of each stage keeps the grey formula used for a colour picture and the border rule of a smoothing. No warning is given for them.",
-   "zh": "``a`` 将窗口边长 k 在 ``{3,5,7,9}`` 这 4 档(``_k(a)``)间调节。``b``\n未使用。比高斯快，但边缘不会变模糊，而是容易留下棱角分明的块状\n伪影。\n\n???? NaN ????NaN ?????????????????\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n``border`` 可选 ``constant``(0)、``nearest``(重复边缘)、``reflect``(含边缘的镜像)、``mirror``(不含边缘的镜像)。\n\n各处理阶段的记录会保留彩色图像所用的灰度公式和平滑的边界规则，不会给出警告。",
-   "tw": "``a`` 將視窗邊長 k 在 ``{3,5,7,9}`` 這 4 段(``_k(a)``)間調整。``b``\n未使用。比高斯快，但邊緣不會變模糊，而是容易留下稜角分明的區塊狀\n假影。\n\n???? NaN ????NaN ?????????????????\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n``border`` 可選 ``constant``(0)、``nearest``(重複邊緣)、``reflect``(含邊緣的鏡射)、``mirror``(不含邊緣的鏡射)。\n\n各處理階段的紀錄會保留彩色影像所用的灰階公式和平滑的邊界規則，不會給出警告。",
-   "ko": "``a``가 창의 한 변의 길이 k를 ``{3,5,7,9}``의 4단계(``_k(a)``)로 바꾼다. ``b``는\n사용하지 않는다. 가우시안보다 빠르지만, 에지가 흐려지지 않는 대신 각진 블록 모양의\n아티팩트를 남기기 쉽다.\n\nNaN? ??? ????? ?? ??? ???? ?? ?? ???? NaN? ????.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n``border``로 ``constant``(0), ``nearest``(가장자리 반복), ``reflect``(가장자리 포함 반사), ``mirror``(가장자리 제외 반사)를 고른다.\n\n각 처리 단계의 기록에 컬러 영상의 회색 변환식과 평활화의 경계 규칙이 남으며, 경고는 나오지 않는다.",
-   "de": "``a`` variiert die Fensterseitenlänge k in den 4 Stufen ``{3,5,7,9}`` (``_k(a)``). ``b`` wird\nnicht verwendet. Schneller als ein Gauß, doch statt Kanten zu verwischen, hinterlässt es leicht kantige,\nblockartige Artefakte.\n\nBei einem Bild mit NaN breitet sich NaN auf die Ausgabe der Mittelwertfenster aus, die dieses Pixel einbeziehen.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\n``border`` wählt ``constant`` (0), ``nearest`` (Rand wiederholen), ``reflect`` (Spiegelung mit Randpixel) oder ``mirror`` (ohne Randpixel).\n\nDas Protokoll jeder Stufe hält die Grauformel für ein Farbbild und die Randregel einer Glättung fest. Eine Warnung erscheint dafür nicht.",
-   "hi": "``a`` window की भुजा की लंबाई k को 4 चरणों ``{3,5,7,9}`` पर sweep करता है (``_k(a)``)। ``b``\nउपयोग नहीं होता। Gaussian से तेज़ है, लेकिन edges धुंधले करने के बजाय यह कोणीय,\nblocky artefacts छोड़ने की ओर झुकता है।\n\nNaN ???? image ??? ?? pixel ?? ???????? ???? ???? averaging windows ?? output ?? NaN ????? ???\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\n``border`` से ``constant`` (0), ``nearest`` (किनारा दोहराना), ``reflect`` (किनारे समेत प्रतिबिंब) या ``mirror`` (किनारे के बिना) चुनें।\n\nहर चरण के रिकॉर्ड में रंगीन इमेज का ग्रे सूत्र और स्मूदिंग का किनारा नियम रहता है। इसके लिए कोई चेतावनी नहीं आती।"
+   "fp": "409e5b9376f9",
+   "en": "``a`` sweeps the window side length k over the 4 steps ``{3,5,7,9}`` (``_k(a)``). ``b`` is\nunused. Faster than a Gaussian, but rather than blurring edges it tends to leave angular,\nblocky artefacts.\n\nFor an image containing NaN, NaN propagates to the output of averaging windows that reference that pixel.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\n``border`` chooses ``constant`` (0), ``nearest`` (repeat the edge), ``reflect`` (mirror with the edge pixel) or ``mirror`` (mirror without it).\n\nThe record of each stage keeps the grey formula used for a colour picture and the border rule of a smoothing. No warning is given for them.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 将窗口边长 k 在 ``{3,5,7,9}`` 这 4 档(``_k(a)``)间调节。``b``\n未使用。比高斯快，但边缘不会变模糊，而是容易留下棱角分明的块状\n伪影。\n\n???? NaN ????NaN ?????????????????\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n``border`` 可选 ``constant``(0)、``nearest``(重复边缘)、``reflect``(含边缘的镜像)、``mirror``(不含边缘的镜像)。\n\n各处理阶段的记录会保留彩色图像所用的灰度公式和平滑的边界规则，不会给出警告。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 將視窗邊長 k 在 ``{3,5,7,9}`` 這 4 段(``_k(a)``)間調整。``b``\n未使用。比高斯快，但邊緣不會變模糊，而是容易留下稜角分明的區塊狀\n假影。\n\n???? NaN ????NaN ?????????????????\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n``border`` 可選 ``constant``(0)、``nearest``(重複邊緣)、``reflect``(含邊緣的鏡射)、``mirror``(不含邊緣的鏡射)。\n\n各處理階段的紀錄會保留彩色影像所用的灰階公式和平滑的邊界規則，不會給出警告。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 창의 한 변의 길이 k를 ``{3,5,7,9}``의 4단계(``_k(a)``)로 바꾼다. ``b``는\n사용하지 않는다. 가우시안보다 빠르지만, 에지가 흐려지지 않는 대신 각진 블록 모양의\n아티팩트를 남기기 쉽다.\n\nNaN? ??? ????? ?? ??? ???? ?? ?? ???? NaN? ????.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n``border``로 ``constant``(0), ``nearest``(가장자리 반복), ``reflect``(가장자리 포함 반사), ``mirror``(가장자리 제외 반사)를 고른다.\n\n각 처리 단계의 기록에 컬러 영상의 회색 변환식과 평활화의 경계 규칙이 남으며, 경고는 나오지 않는다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert die Fensterseitenlänge k in den 4 Stufen ``{3,5,7,9}`` (``_k(a)``). ``b`` wird\nnicht verwendet. Schneller als ein Gauß, doch statt Kanten zu verwischen, hinterlässt es leicht kantige,\nblockartige Artefakte.\n\nBei einem Bild mit NaN breitet sich NaN auf die Ausgabe der Mittelwertfenster aus, die dieses Pixel einbeziehen.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\n``border`` wählt ``constant`` (0), ``nearest`` (Rand wiederholen), ``reflect`` (Spiegelung mit Randpixel) oder ``mirror`` (ohne Randpixel).\n\nDas Protokoll jeder Stufe hält die Grauformel für ein Farbbild und die Randregel einer Glättung fest. Eine Warnung erscheint dafür nicht.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` window की भुजा की लंबाई k को 4 चरणों ``{3,5,7,9}`` पर sweep करता है (``_k(a)``)। ``b``\nउपयोग नहीं होता। Gaussian से तेज़ है, लेकिन edges धुंधले करने के बजाय यह कोणीय,\nblocky artefacts छोड़ने की ओर झुकता है।\n\nNaN ???? image ??? ?? pixel ?? ???????? ???? ???? averaging windows ?? output ?? NaN ????? ???\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\n``border`` से ``constant`` (0), ``nearest`` (किनारा दोहराना), ``reflect`` (किनारे समेत प्रतिबिंब) या ``mirror`` (किनारे के बिना) चुनें।\n\nहर चरण के रिकॉर्ड में रंगीन इमेज का ग्रे सूत्र और स्मूदिंग का किनारा नियम रहता है। इसके लिए कोई चेतावनी नहीं आती।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/binomial_filter": {
-   "fp": "cc52c05c13af",
-   "en": "``a`` sweeps the kernel size over the 4 steps ``{3,5,7,9}`` (``_k(a)``). ``b`` is\nunused. Cheaper to compute than a Gaussian blur and less prone to ringing.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 将核大小在 ``{3,5,7,9}`` 这 4 档(``_k(a)``)间调节。``b``\n未使用。计算比高斯模糊轻，也不易出现振铃。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 將核大小在 ``{3,5,7,9}`` 這 4 段(``_k(a)``)間調整。``b``\n未使用。計算比高斯模糊輕，也不易出現振鈴。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 커널 크기를 ``{3,5,7,9}``의 4단계(``_k(a)``)로 바꾼다. ``b``는\n사용하지 않는다. 가우시안 블러보다 계산이 가볍고 링잉도 잘 생기지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert die Kerngröße in den 4 Stufen ``{3,5,7,9}`` (``_k(a)``). ``b`` wird\nnicht verwendet. Rechnerisch leichter als eine Gaußsche Weichzeichnung und weniger anfällig für Ringing.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` kernel size को 4 चरणों ``{3,5,7,9}`` पर sweep करता है (``_k(a)``)। ``b``\nउपयोग नहीं होता। Gaussian blur से गणना में सस्ता और ringing की संभावना कम।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "b5a11d3b04fc",
+   "en": "``a`` sweeps the kernel size over the 4 steps ``{3,5,7,9}`` (``_k(a)``). ``b`` is\nunused. Cheaper to compute than a Gaussian blur and less prone to ringing.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 将核大小在 ``{3,5,7,9}`` 这 4 档(``_k(a)``)间调节。``b``\n未使用。计算比高斯模糊轻，也不易出现振铃。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 將核大小在 ``{3,5,7,9}`` 這 4 段(``_k(a)``)間調整。``b``\n未使用。計算比高斯模糊輕，也不易出現振鈴。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 커널 크기를 ``{3,5,7,9}``의 4단계(``_k(a)``)로 바꾼다. ``b``는\n사용하지 않는다. 가우시안 블러보다 계산이 가볍고 링잉도 잘 생기지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert die Kerngröße in den 4 Stufen ``{3,5,7,9}`` (``_k(a)``). ``b`` wird\nnicht verwendet. Rechnerisch leichter als eine Gaußsche Weichzeichnung und weniger anfällig für Ringing.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` kernel size को 4 चरणों ``{3,5,7,9}`` पर sweep करता है (``_k(a)``)। ``b``\nउपयोग नहीं होता। Gaussian blur से गणना में सस्ता और ringing की संभावना कम।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/smooth_image": {
-   "fp": "476676414c83",
-   "en": "``a`` sweeps sigma over the range 0.5–2.5. ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 将 sigma 在 0.5〜2.5 范围内调节。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 將 sigma 在 0.5〜2.5 範圍內調整。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 시그마를 0.5~2.5 범위에서 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert sigma im Bereich 0.5–2.5. ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` sigma को 0.5–2.5 की सीमा में sweep करता है। ``b`` उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "d761a32c1d08",
+   "en": "``a`` sweeps sigma over the range 0.5–2.5. ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 将 sigma 在 0.5〜2.5 范围内调节。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 將 sigma 在 0.5〜2.5 範圍內調整。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 시그마를 0.5~2.5 범위에서 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert sigma im Bereich 0.5–2.5. ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` sigma को 0.5–2.5 की सीमा में sweep करता है। ``b`` उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/derivate_gauss": {
    "fp": "c76a9b8d4301",
@@ -1564,7 +1564,7 @@
    "hi": "``a`` window की भुजा की लंबाई को ``{3,5,7,9}`` पर sweep करता है (अंदरूनी mean की गणना में भी उपयोग होता है)। ``b``\nसहनशीलता band (sigma, 0.05–0.4) को sweep करता है। दोनों उपयोग होते हैं। जिन pixels का पूरा पड़ोस band से बाहर है\nवे अपना मूल मान रखते हैं।"
   },
   "2d/gray_erosion": {
-   "fp": "74a38cd3c7ff",
+   "fp": "3c8fec75cc1f",
    "en": "``a`` sweeps the structuring element size over ``{3,5,7,9}`` (``_k(a)``, rectangular). ``b`` is,\nas for every grey morphology op of this backend, **unused**. If you want a circular\nstructuring element, use not ``gray_erosion`` but the variant with a shape argument\n(``*_shape``).\n\nBorder is reflect (2 1 | 1 2 3 4 5 | 5 4).",
    "zh": "``a`` 将结构元素尺寸在 ``{3,5,7,9}``(``_k(a)``，矩形)中切换。``b`` 与\n本后端所有灰度形态学 op 一样**未使用**。需要圆形\n结构元素时，请不要用 ``gray_erosion``，而用带形状参数的派生版本\n(``*_shape``)。\n\n边界为 reflect (2 1 | 1 2 3 4 5 | 5 4).",
    "tw": "``a`` 將結構元素尺寸在 ``{3,5,7,9}``(``_k(a)``，矩形)中切換。``b`` 與\n本後端所有灰階形態學 op 一樣**未使用**。需要圓形\n結構元素時，請不要用 ``gray_erosion``，而用帶形狀參數的衍生版本\n(``*_shape``)。\n\n邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4).",
@@ -4957,31 +4957,31 @@
    "hi": "``a``, ``b`` का उपयोग नहीं होता। यह पूरी image के आँकड़ों से अपने-आप तय होता है, इसलिए समायोजन की\nगुंजाइश नहीं है।"
   },
   "2d/median_image": {
-   "fp": "fcc9ed5424be",
-   "en": "``a`` sweeps the window side length over ``{3,5,7,9}`` (``_k(a)``). ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 在 ``{3,5,7,9}``(``_k(a)``) 中调节窗口边长。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 在 ``{3,5,7,9}``(``_k(a)``) 中調整視窗邊長。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 창의 한 변의 길이를 ``{3,5,7,9}``(``_k(a)``)로 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert die Seitenlänge des Fensters über ``{3,5,7,9}`` (``_k(a)``). ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` window की side length को ``{3,5,7,9}`` (``_k(a)``) में बदलता है। ``b`` का उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "b83cad2c6a85",
+   "en": "``a`` sweeps the window side length over ``{3,5,7,9}`` (``_k(a)``). ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 在 ``{3,5,7,9}``(``_k(a)``) 中调节窗口边长。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 在 ``{3,5,7,9}``(``_k(a)``) 中調整視窗邊長。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 창의 한 변의 길이를 ``{3,5,7,9}``(``_k(a)``)로 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert die Seitenlänge des Fensters über ``{3,5,7,9}`` (``_k(a)``). ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` window की side length को ``{3,5,7,9}`` (``_k(a)``) में बदलता है। ``b`` का उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/median_rect": {
-   "fp": "c035f3140768",
-   "en": "``a`` sweeps the window height and ``b`` the window width, each in the 4 steps\n``{3,5,7,9}`` (``_k``). Both are used.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 调节窗口高度、``b`` 调节窗口宽度,各自在 ``{3,5,7,9}``(``_k``)的 4 档\n中调节。两者都会使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 調整視窗高度、``b`` 調整視窗寬度,各自在 ``{3,5,7,9}``(``_k``)的 4 檔\n中調整。兩者都會使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 창의 높이, ``b``가 창의 너비를 각각 ``{3,5,7,9}``(``_k``)의 4단계\n로 바꾼다. 둘 다 사용된다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert die Fensterhöhe, ``b`` die Fensterbreite, jeweils in den 4 Stufen\n``{3,5,7,9}`` (``_k``). Beide werden verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` window की ऊँचाई को और ``b`` window की चौड़ाई को, दोनों को ``{3,5,7,9}`` (``_k``) के 4 चरणों\nमें बदलते हैं। दोनों का उपयोग होता है।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "3099c86285c8",
+   "en": "``a`` sweeps the window height and ``b`` the window width, each in the 4 steps\n``{3,5,7,9}`` (``_k``). Both are used.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 调节窗口高度、``b`` 调节窗口宽度,各自在 ``{3,5,7,9}``(``_k``)的 4 档\n中调节。两者都会使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 調整視窗高度、``b`` 調整視窗寬度,各自在 ``{3,5,7,9}``(``_k``)的 4 檔\n中調整。兩者都會使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 창의 높이, ``b``가 창의 너비를 각각 ``{3,5,7,9}``(``_k``)의 4단계\n로 바꾼다. 둘 다 사용된다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert die Fensterhöhe, ``b`` die Fensterbreite, jeweils in den 4 Stufen\n``{3,5,7,9}`` (``_k``). Beide werden verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` window की ऊँचाई को और ``b`` window की चौड़ाई को, दोनों को ``{3,5,7,9}`` (``_k``) के 4 चरणों\nमें बदलते हैं। दोनों का उपयोग होता है।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/median_separate": {
-   "fp": "5dbcdae03643",
-   "en": "``a`` sweeps the window side length over ``{3,5,7,9}``. ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.",
-   "zh": "``a`` 在 ``{3,5,7,9}`` 中调节窗口边长。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。",
-   "tw": "``a`` 在 ``{3,5,7,9}`` 中調整視窗邊長。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。",
-   "ko": "``a``가 창의 한 변의 길이를 ``{3,5,7,9}``로 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.",
-   "de": "``a`` variiert die Seitenlänge des Fensters über ``{3,5,7,9}``. ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.",
-   "hi": "``a`` window की side length को ``{3,5,7,9}`` में बदलता है। ``b`` का उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।"
+   "fp": "c26ad3b95938",
+   "en": "``a`` sweeps the window side length over ``{3,5,7,9}``. ``b`` is unused.\n\nPass border='constant' for zero fill, 'nearest' to repeat the edge, 'reflect' to mirror including the edge, or 'mirror' to mirror excluding it.\n\nThe default is ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "zh": "``a`` 在 ``{3,5,7,9}`` 中调节窗口边长。``b`` 未使用。\n\nborder='constant' 补零，'nearest' 重复边缘，'reflect' 镜像包含边缘，'mirror' 镜像不包含边缘。\n\n默认为 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "tw": "``a`` 在 ``{3,5,7,9}`` 中調整視窗邊長。``b`` 未使用。\n\nborder='constant' 補零，'nearest' 重複邊緣，'reflect' 鏡射包含邊緣，'mirror' 鏡射不包含邊緣。\n\n預設為 ``reflect``（2 1 | 1 2 3 4 5 | 5 4）。",
+   "ko": "``a``가 창의 한 변의 길이를 ``{3,5,7,9}``로 바꾼다. ``b``는 사용하지 않는다.\n\nborder='constant'는 0으로 채우고, 'nearest'는 가장자리를 반복하고, 'reflect'는 가장자리를 포함해 반사하고, 'mirror'는 제외하고 반사합니다.\n\n기본값은 ``reflect``(2 1 | 1 2 3 4 5 | 5 4)이다.",
+   "de": "``a`` variiert die Seitenlänge des Fensters über ``{3,5,7,9}``. ``b`` wird nicht verwendet.\n\nborder='constant' füllt mit Null, 'nearest' wiederholt den Rand, 'reflect' spiegelt mit und 'mirror' ohne Randpixel.\n\nVoreinstellung ist ``reflect`` (2 1 | 1 2 3 4 5 | 5 4).",
+   "hi": "``a`` window की side length को ``{3,5,7,9}`` में बदलता है। ``b`` का उपयोग नहीं होता।\n\nborder='constant' शून्य भरता है, 'nearest' किनारे को दोहराता है, 'reflect' किनारे समेत और 'mirror' किनारे को छोड़कर प्रतिबिंबित करता है।\n\nडिफ़ॉल्ट ``reflect`` है (2 1 | 1 2 3 4 5 | 5 4)।"
   },
   "2d/gray_erosion_rect": {
    "fp": "4320d362eb91",
