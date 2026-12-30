@@ -13,6 +13,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   whether a place that size is unseen. It is for planning a cell; it is not a safety device. It answers `nothing_found_nearer` only when the age of
   the pictures, the time between the cameras and `raw_depth` are declared. `separation_picture` draws the answer from above, `depth_noise` measures
   the noise of a camera, and `depth_image` renders depth for a planned cell.
+- `section_holes` measures the bores and slots of a part from a cut through its mesh: diameters, widths, lengths and the wall left between holes, each
+  with its uncertainty.
 - `cad_read_step` keeps the placed parts of an assembly apart. Each entry of `parts` now has its place, its ranges of points and triangles and its
   solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result.
 - `angular_resample` and `order_spectrum` warn when content above order `samples_per_rev / 2` would appear at a wrong lower order, and name the
@@ -50,7 +52,7 @@ zooms (1, 2, 3 ...) on a screen at 100 % were right and are unchanged. These num
 - An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved by up to half a pixel of the screen.
 - The suggestion box takes private names, paths and secrets out of a long text without spaces in milliseconds; 16,000 characters took about 10
   seconds. What is taken out is the same.
-- A joint or scatter chart with `zoom` of a picture that holds only NaN says that there is no finite number. It ended with an `AttributeError`.
+- A chart of a picture that holds only NaN or infinity opens and says that there is no finite number. Showing it ended with an `AttributeError`.
 - The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30
