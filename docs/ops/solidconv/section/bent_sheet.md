@@ -41,7 +41,9 @@ closures give ``None`` for their leg lengths and developed length. Supply the
 untrimmed outline or leave crop closures open. A square crop with the same
 samples as a cut end is geometrically indistinguishable from it.
 Thickness remains available for a resolved outline. Invalid or ambiguous
-geometry, including a 180-degree return, raises ``ValueError``.
+geometry, including an unresolved sharp bend or a 180-degree return, raises
+``ValueError``. Sample opposing leg faces over a shared span and the curved
+face away from both flats.
 Large searches can refuse within the 5 s work limit.
 
 一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
@@ -51,6 +53,7 @@ Large searches can refuse within the 5 s work limit.
 同方向の二つの曲げの間には観測した直線部が必要。端面は面上の実測点、または両側の直線と二つの鋭い角から求める。
 角だけから求めた端面は誤差幅を広げる。丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
 同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
+向かい合う平面の観測区間が重ならない場合や、鋭い角と円弧を区別できない場合は ``ValueError``。
 雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
 
 ## 参考(サンプルデータ・文献)

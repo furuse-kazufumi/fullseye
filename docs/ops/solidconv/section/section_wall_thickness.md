@@ -20,6 +20,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 ## 使い方
 
 断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm.
+点雑音が標本間隔に近いときは測定精度を上げる。 / Improve point accuracy if jitter is comparable to sample spacing.
 
 Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. The two
 contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
@@ -46,8 +47,10 @@ positive ``step_mm`` argument is accepted for compatibility. ``samples`` and
 ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
 noise or set it to zero for exact points. A cut with insufficient data to
 estimate noise requires a declaration. ``chord_error_mm`` is a maximum sag
-per boundary for mesh cuts. At a missed corner the adjacent flats bound the
-location of the sharp and the result covers the chord and material envelopes.
+per boundary for mesh cuts. Independent jitter averages down on a resolved
+flat plate. Burrs, correlated error and unresolved corners can limit accuracy.
+At a missed corner the adjacent flats bound the location of the sharp and
+the result covers the chord and material envelopes.
 The point noise and chord sag contribute separately. The interval includes
 sag inferred from supported minor arcs on outer boundaries, holes, islands,
 and rounded ends. Bounds are applied to each component before combining
@@ -72,6 +75,7 @@ cannot reveal features entirely between samples.
 点雑音と、外周・穴・島・丸い端部の円弧から得た弦の矢高を、成分ごとの誤差幅に別々に含める。
 円弧の間隔を解像できない場合や小円弧の仮定が使えない場合は ``chord_error_mm`` を指定する。
 バリの側面が解像しない場合は最小値の下限にゼロを含める。
+解像した平板では独立な点雑音を平均する。バリ、相関する誤差、未解像の角は精度を制限する。
 長く欠けた角の推定には隣接する両方の平面の標本が必要。最小・最大の接点を支える角が未確定なら
 ``ValueError``。対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
 

@@ -13216,13 +13216,13 @@
    "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
   },
   "solidconv/section_wall_thickness": {
-   "fp": "5eff56c51f37",
-   "en": "Measures the smallest and largest diameters of disks inscribed between opposing faces of a section.",
-   "zh": "测量截面相对边界之间内切圆的最小和最大直径。",
-   "tw": "量測截面相對邊界之間內切圓的最小和最大直徑。",
-   "ko": "단면에서 마주 보는 경계에 접하는 내접원의 최소 및 최대 지름을 측정합니다.",
-   "de": "Misst den kleinsten und größten Durchmesser von Kreisen, die an gegenüberliegenden Rändern eines Querschnitts anliegen.",
-   "hi": "अनुप्रस्थ काट की आमने-सामने की सीमाओं को छूने वाले अंतःवृत्तों के न्यूनतम और अधिकतम व्यास मापता है।"
+   "fp": "73f3e9bc558e",
+   "en": "Measures the smallest and largest diameters of disks inscribed between opposing faces of a section. Improve point accuracy if jitter is comparable to sample spacing.",
+   "zh": "测量截面相对边界之间内切圆的最小和最大直径。当点的抖动与采样间距相近时，请提高点的测量精度。",
+   "tw": "量測截面相對邊界之間內切圓的最小和最大直徑。當點的抖動與取樣間距相近時，請提高點的量測精度。",
+   "ko": "단면에서 마주 보는 경계에 접하는 내접원의 최소 및 최대 지름을 측정합니다. 점의 흔들림이 샘플 간격과 비슷하면 점의 측정 정밀도를 높이세요.",
+   "de": "Misst den kleinsten und größten Durchmesser von Kreisen, die an gegenüberliegenden Rändern eines Querschnitts anliegen. Erhöhen Sie die Messgenauigkeit, wenn das Rauschen etwa so groß wie der Punktabstand ist.",
+   "hi": "अनुप्रस्थ काट की आमने-सामने की सीमाओं को छूने वाले अंतःवृत्तों के न्यूनतम और अधिकतम व्यास मापता है। यदि बिंदुओं में उतार-चढ़ाव नमूना अंतराल के बराबर हो, तो मापन की सटीकता बढ़ाएँ।"
   },
   "solidconv/section_holes": {
    "fp": "90108970bf25",

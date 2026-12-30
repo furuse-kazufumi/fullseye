@@ -189,3 +189,65 @@ def test_unresolved_corner_burr_has_a_separate_plate_interval():
     assert out["burrs"][0]["kind"] == "possible_corner"
     assert abs(out["min_with_burr_mm"]) <= u["min_with_burr_mm"]
     assert abs(out["min_without_burr_mm"]-t) <= u["min_without_burr_mm"] < t/2
+
+
+@pytest.mark.parametrize("step", [None, .27])
+def test_sharp_l_corner_diagonal_is_not_a_leg_face(step):
+    """A sharp corner can suggest a diagonal width of sqrt(2). / 鋭い角の対角長は sqrt(2) になり得る。"""
+    outline = np.array([[-1.2, 0.], [1., 0.], [1., 2.2], [0., 2.2], [0., 1.], [-1.2, 1.]])
+    ring = outline if step is None else _sample_polygon(outline, step)
+    a = .38
+    ring = np.roll(ring[::-1] @ [[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]], 3, axis=0)
+    wall = fs.section_wall_thickness([ring], noise_mm=0.)
+    assert wall["dimension"] == "shape_width"
+    assert wall["min_mm"] == pytest.approx(1.)
+    assert wall["max_mm"] == pytest.approx(2*(2-math.sqrt(2)))
+    with pytest.raises(ValueError, match="opposing leg faces|sharp corner"):
+        fs.bent_sheet([ring], noise_mm=0.)
+
+
+def test_independent_flat_face_noise_averages_down():
+    """Denser flat samples improve the gap interval. / 平面の標本を密にすると隙間の区間が狭まる。"""
+    sigma, t = .005, .4
+    plate = [[0, 0], [14, 0], [14, t], [0, t]]
+    theta = .383
+    basis = [[math.cos(theta), math.sin(theta)], [-math.sin(theta), math.cos(theta)]]
+    widths = []
+    for step in (.1, .05):
+        ring = _sample_polygon(plate, step) @ basis
+        ring += np.random.default_rng(13).normal(0., sigma, ring.shape)
+        result = fs.section_wall_thickness([ring], noise_mm=sigma)
+        for k in ("min_mm", "max_mm"):
+            assert abs(result[k]-t) < result["uncertainty"][k]
+        widths.append(result["uncertainty"]["min_mm"])
+    assert widths[1] < widths[0] < .05*t
+
+
+def test_dense_flat_faces_do_not_certify_a_blurred_corner_burr():
+    """Close corner samples can hide burr flanks. / 角の近接標本ではバリの両側が解像しないことがある。"""
+    w, t, h, sigma = 12., .5, .01, .002
+    d = h*.2
+    ring = _sample_polygon([[0., 0.], [w, 0.], [w, t-d], [w+.35*h, t+h], [w-d, t], [0., t]], .05)
+    rng = np.random.default_rng([812631, 9])
+    theta = rng.uniform(-math.pi, math.pi)
+    c, s = math.cos(theta), math.sin(theta)
+    ring = ring @ [[c, s], [-s, c]]+rng.uniform(-25., 25., 2)
+    ring = np.roll(ring, rng.integers(len(ring)), axis=0)[::rng.choice([-1, 1])]
+    ring += rng.normal(0., sigma, ring.shape)
+    out = fs.section_wall_thickness([ring], noise_mm=sigma)
+    u = out["uncertainty"]
+    assert out["min_mm"] <= u["min_mm"]
+    assert abs(out["max_mm"]-t) <= u["max_mm"]
+
+
+@pytest.mark.parametrize("offset", [0., .23])
+def test_dense_round_tube_bounds_are_independent_of_sample_phase(offset):
+    """The circular shell has closed-form extrema. / 円管の肉厚の極値は解析的に求まる。"""
+    t, r, n = .83, 3.4, 640
+    a = (np.arange(n)+.37*np.sin(np.arange(n)))*2*math.pi/n
+    outer = (r+t)*np.c_[np.cos(a), np.sin(a)]
+    inner = r*np.c_[np.cos(a+.13), np.sin(a+.13)]+[offset, 0.]
+    out = fs.section_wall_thickness([inner[::-1], outer], noise_mm=0.)
+    assert out["dimension"] == "wall_thickness"
+    for k, truth in zip(("min_mm", "max_mm"), (t-offset, t+offset)):
+        assert abs(out[k]-truth) <= out["uncertainty"][k] < .002

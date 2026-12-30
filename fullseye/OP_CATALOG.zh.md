@@ -5028,7 +5028,7 @@ _共 4061 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `mesh_cut_by_plane` `mesh × table → table` GPU: 无 — 用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。 · 示例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: 无 — 把网格的影子垂直投到平面上,得到区域图像(平行光,不论面的朝向)。
 - `section_holes` `table → table` GPU: 无 — 测量平面截面中的圆孔和圆头长孔。 · 示例: `poc_real_stereo_depth`, `section_dimensions`
-- `section_wall_thickness` `table → table` GPU: 无 — 测量截面相对边界之间内切圆的最小和最大直径。 · 示例: `section_dimensions`
+- `section_wall_thickness` `table → table` GPU: 无 — 测量截面相对边界之间内切圆的最小和最大直径。当点的抖动与采样间距相近时，请提高点的测量精度。 · 示例: `section_dimensions`
 
 #### solidconv / solid (3)
 - `mesh_extrude_polygon` `table × scalar → mesh` GPU: 无 — 给带孔多边形加上厚度,得到封闭网格(拉伸)。 · 示例: `section_dimensions`

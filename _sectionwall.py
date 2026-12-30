@@ -248,7 +248,7 @@ def _annulus(disks, outer, centre, inner, outermost, outer_only, hole):
     eccentricity = float(_norm(centre-hole_c))
     high = (outermost-hole_inner+eccentricity)/2
     low = (inner-hole_outer+eccentricity)/2
-    if hole_inner <= 0 or high >= outer_only or high-low > 5e-7:
+    if hole_inner <= 0 or high >= outer_only:
         return None
 
     # 最小隙間は各外側辺の半平面と内側の支持点で求める。
@@ -260,7 +260,9 @@ def _annulus(disks, outer, centre, inner, outermost, outer_only, hole):
     gaps = np.sum((closest-outer)*n[:count], axis=1)
     j = int(gaps.argmin())
     r = float(gaps[j]/2)
-    if r <= _EPS:
+    # 円の包絡が薄肉の尺度で十分狭い場合だけ使用する。
+    # Use this shortcut only when the circular enclosures resolve the wall gap.
+    if r <= _EPS or high-low >= r:
         return None
     q = closest[j]
     c = q-r*n[j]
@@ -285,18 +287,18 @@ def _annulus(disks, outer, centre, inner, outermost, outer_only, hole):
             b = middle
     radius = float(min(outer_d[k], inner_d[m]))
     contact = hole[m]+foot[m]*u[count+m]
-    if (radius <= _EPS or high-radius > 5e-7 or
+    if (radius <= _EPS or high-radius >= r or
             np.dot(p-contact, n[k]) > radius*(disks.cos+_EPS)):
         return None
     disks.record(r, c, q, q-2*r*n[j])
     disks.record(radius, p, p-radius*n[k], contact)
-    return 0., 2*max(0., high-radius)
+    return (0., 2*max(0., high-radius)) if disks.accepted == 2 else None
 
 
 def _dense_round(disks, rings):
     """Bound all opposing disks between concentric enclosures. / 同心円の上下界で全対向円を囲む。"""
     a, n = disks.a, disks.n
-    if len(rings) > 2 or len(a) < 1024:
+    if len(rings) > 2 or len(a) < (256 if len(rings) == 2 else 1024):
         return None
     outer = rings[0]
     count = len(outer)
@@ -310,7 +312,7 @@ def _dense_round(disks, rings):
     # (R_in-r) <= cos(angle/2)*(R_out-r) for two outer contacts.
     # 外側二接触の半径 r は上の不等式を満たす。
     low = outermost - (outermost-inner)/factor
-    if low <= 0 or outermost-low > 5e-7:
+    if low <= 0 or (len(rings) == 1 and outermost-low > 5e-7):
         return None
     if len(rings) == 2:
         return _annulus(disks, outer, c, inner, outermost, low, rings[1])
@@ -350,6 +352,7 @@ def _dense_round(disks, rings):
         j, k = contacts[list(pair)]
         disks.record(inner, c, c-inner*n[j], c-inner*n[k])
         return 2*(inner-low), 2*(outermost-inner)
+
 
 def _extrema(rings, angle):
     """Return diameter extrema with contacts and numerical bounds. / 接点付きの最小・最大直径と数値幅。"""

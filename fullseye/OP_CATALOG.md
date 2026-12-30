@@ -5026,7 +5026,7 @@ _計 4061 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `mesh_cut_by_plane` `mesh × table → table` GPU: なし — メッシュを好きな平面で切り、閉じた輪(穴つきの多角形)と、閉じない線を分けて返す。 · 例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: なし — メッシュを平面へまっすぐ写した影を、領域の画像にする(平行な光、面の向きは問わない)。
 - `section_holes` `table → table` GPU: なし — 丸穴と長穴の寸法を測る / Measure round bores and rounded-end slots in mm. · 例: `poc_real_stereo_depth`, `section_dimensions`
-- `section_wall_thickness` `table → table` GPU: なし — 断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm. · 例: `section_dimensions`
+- `section_wall_thickness` `table → table` GPU: なし — 断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm. 点雑音が標本間隔に近いときは測定精度を上げる。 / Improve point accuracy if jitter is comparable to sample spacing. · 例: `section_dimensions`
 
 #### solidconv / solid(3)
 - `mesh_extrude_polygon` `table × scalar → mesh` GPU: なし — 穴つきの多角形に厚みを付けて、閉じたメッシュにする(押し出し)。 · 例: `section_dimensions`

@@ -172,6 +172,16 @@ def test_gapped_arc_chord_does_not_become_an_extra_bend():
     assert result["flat_length_mm"] == pytest.approx(a+b+np.pi/2*(radius+.4*thickness))
 
 
+def test_chord_allowance_does_not_hide_observed_bend_departures():
+    """Point samples still show the arc. / 矢高の許容値が大きくても実測点は円弧を示す。"""
+    thickness = 2.5
+    ring, *_ = bent_sheet_ring([12., 15.], [35.], thickness, 1.8, step=.3)
+    out = fs.section_wall_thickness([ring], noise_mm=0., chord_error_mm=.25)
+    assert out["dimension"] == "wall_thickness"
+    for key in ("min_mm", "max_mm"):
+        assert abs(out[key]-thickness) <= out["uncertainty"][key]
+
+
 def test_developed_length_covers_noise_in_shared_end_samples():
     ring, _, _, flat = bent_sheet_ring([8., 10.], [75.], 1.6, 2.4, step=.62)
     sigma, k = .011, .38
