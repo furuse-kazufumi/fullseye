@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes as ct
+from contextlib import closing
 import math
 from sys import platform
 from threading import Lock
@@ -32,7 +33,11 @@ _STATUS_FAULTS = {
     0x100000: "reference clock synchronization error (AIS_REFERENCE_CLOCK_ERROR)",
 }
 _BUSY = 0x1
+_WAITING_FOR_START = 0x2
+_OVERFLOW = 0x10000
+_FAULT_MASK = sum(_STATUS_FAULTS)
 _FIFO_EMPTY = 21885
+_REDUCED_READ = (21881, 21886)
 _LINK_ERRORS = {64, 29064, 29065}
 _ERROR_MESSAGES = {
     7: "device resumed from standby and requires recovery in the vendor utility",
@@ -67,16 +72,19 @@ _ERROR_MESSAGES = {
     29065: "wireless device is absent",
 }
 
+_SETTINGS = (
+    ("TransferMode", ct.c_short, 0), ("MemoryType", ct.c_short, 0), ("ClockType", ct.c_short, 0),
+    ("SamplingClock", ct.c_float, None), ("StartTrigger", ct.c_short, 0), ("StopTrigger", ct.c_short, 4),
+)
+
 # 入力タスクに必要な関数だけを呼び出す。 / Restrict SDK calls to the input task.
 _ALLOWED_CALLS = frozenset({
     "AioInit", "AioQueryDeviceName", "AioExit",
     "AioGetAiInputMethod", "AioSetAiInputMethod", "AioGetAiMaxChannels",
-    "AioSetAiChannels", "AioGetAiChannels", "AioGetAiRange", "AioSetAiRangeAll",
-    "AioSetAiTransferMode", "AioSetAiMemoryType", "AioSetAiStartTrigger", "AioSetAiStopTrigger",
-    "AioSetAiClockType", "AioSetAiSamplingClock", "AioGetAiSamplingClock",
+    "AioSetAiChannels", "AioGetAiChannels", "AioGetAiRange", "AioSetAiRangeAll", "AioSetAiRange",
     "AioResetAiStatus", "AioResetAiMemory", "AioStartAi", "AioStopAi",
     "AioGetAiStatus", "AioGetAiSamplingCount", "AioGetAiSamplingDataEx",
-})
+}) | frozenset(f"Aio{verb}Ai{name}" for name, _, _ in _SETTINGS for verb in ("Get", "Set"))
 _active_devices = set()
 _device_lock = Lock()
 
@@ -120,10 +128,12 @@ def _range_name(code):
 
 
 class _InputTask:
-    def __init__(self, sdk, device, encoding):
+    def __init__(self, sdk, device, encoding, key):
         self.sdk = sdk
+        self.key = key
         self.id = ct.c_short()
         self.started = False
+        self.restore = []
         code = _call(sdk, "AioInit", device.encode(encoding), ct.byref(self.id), accept=(10000,))
         if code:
             try:
@@ -140,14 +150,49 @@ class _InputTask:
         self.call(function, *args, ct.byref(value))
         return value.value
 
+    def _previous_setting(self, name, kind):
+        getter = f"AioGetAi{name}"
+        if callable(getattr(self.sdk, getter, None)):
+            try:
+                return self.get(getter, kind=kind)
+            except _CAIOError as exc:
+                if exc.code != 20001:
+                    raise
+        return None
+
     def configure(self, method, count, requested_range, period):
         maximum = self.get("AioGetAiMaxChannels")
-        if maximum == 0:
+        if maximum <= 0:
             raise SignalInputError(f"CONTEC requested {count} channels. Board reports no analog input channels")
-        if self.get("AioGetAiStatus", kind=ct.c_long) & _BUSY:
+        if self.get("AioGetAiStatus", kind=ct.c_long) & (_BUSY | _WAITING_FOR_START):
             raise SignalInputError("CONTEC analog input is already running")
         active = self.get("AioGetAiInputMethod")
-        if active != _METHODS[method]:
+        if active not in _METHOD_NAMES:
+            raise SignalInputError(f"CONTEC reported an unknown input method {active}")
+        previous_count = self.get("AioGetAiChannels")
+        if not 1 <= previous_count <= maximum:
+            raise SignalInputError("CONTEC reported an invalid active channel count")
+        previous_ranges = self.ranges(maximum)
+        range_code = next((code for code, bounds in _RANGES.items() if bounds == requested_range), None)
+        if range_code is None:
+            unit, low, high = requested_range
+            raise SignalInputError(f"CONTEC has no CAIO range code for {low:g} to {high:g} {unit}. "
+                                   f"Board currently reports {self.describe_ranges(previous_ranges)}")
+        settings = [(name, kind, self._previous_setting(name, kind), target) for name, kind, target in _SETTINGS]
+        change_method = active != _METHODS[method]
+        if not change_method and count > maximum:
+            raise SignalInputError(f"CONTEC requested {count} channels. Board reports {maximum} for {method}")
+
+        # 入力方式、チャンネル数、レンジの順に戻す。 / Restore method, channel count and ranges in order.
+        if change_method:
+            self.restore.append((self._restore_setting, ("InputMethod", ct.c_short, active)))
+        if change_method or previous_count != count:
+            self.restore.append((self._restore_setting, ("Channels", ct.c_short, previous_count)))
+        self.restore.append((self._restore_ranges, (previous_ranges,)))
+        self.restore.extend((self._restore_setting, (name, kind, previous))
+                            for name, kind, previous, _ in settings if previous is not None)
+
+        if change_method:
             self.call("AioSetAiInputMethod", _METHODS[method],
                       detail=f". Active input method: {_METHOD_NAMES.get(active, active)}")
             active = self.get("AioGetAiInputMethod")
@@ -156,17 +201,13 @@ class _InputTask:
             raise SignalInputError(f"CONTEC requested {method}. Active input method: {_METHOD_NAMES.get(active, active)}")
         if not 1 <= count <= maximum:
             raise SignalInputError(f"CONTEC requested {count} channels. Board reports {maximum} for {method}")
-        self.call("AioSetAiChannels", count, detail=f". Board reports up to {maximum} channels for {method}")
+        if change_method or previous_count != count:
+            self.call("AioSetAiChannels", count, detail=f". Board reports up to {maximum} channels for {method}")
         actual = self.get("AioGetAiChannels")
         if actual != count:
             raise SignalInputError(f"CONTEC requested {count} channels. Board configured {actual} (maximum {maximum})")
 
         active_ranges = self.ranges(count)
-        range_code = next((code for code, bounds in _RANGES.items() if bounds == requested_range), None)
-        if range_code is None:
-            unit, low, high = requested_range
-            raise SignalInputError(f"CONTEC has no CAIO range code for {low:g} to {high:g} {unit}. "
-                                   f"Board currently reports {self.describe_ranges(active_ranges)}")
         expected_ranges = [range_code] * count
         if active_ranges != expected_ranges:
             self.call("AioSetAiRangeAll", range_code,
@@ -177,21 +218,39 @@ class _InputTask:
             raise SignalInputError(f"CONTEC requested {_range_name(range_code)}. "
                                    f"Board reports {self.describe_ranges(active_ranges)}")
 
-        self.call("AioSetAiTransferMode", 0)  # デバイスバッファ / device buffer
-        self.call("AioSetAiMemoryType", 0)  # 先入れ先出し / FIFO
-        self.call("AioSetAiClockType", 0)  # 内部クロック / internal clock
-        self.call("AioSetAiSamplingClock", period)
+        # デバイス FIFO、内部クロック、ソフトウェア開始、コマンド停止。
+        # Device FIFO, internal clock, software start and command stop.
+        for name, _, _, target in settings:
+            self.call(f"AioSetAi{name}", period if name == "SamplingClock" else target)
         actual = self.get("AioGetAiSamplingClock", kind=ct.c_float)
         if not math.isfinite(actual) or actual <= 0:
             raise SignalInputError("CONTEC reported an invalid sampling period")
-        self.call("AioSetAiStartTrigger", 0)  # ソフトウェア開始 / software start
-        self.call("AioSetAiStopTrigger", 4)  # コマンド停止 / stop by command
         self.call("AioResetAiStatus")
         self.call("AioResetAiMemory")
         return 1e6 / actual
 
     def ranges(self, count):
         return [self.get("AioGetAiRange", i) for i in range(count)]
+
+    def _restore_setting(self, name, kind, previous):
+        getter = f"AioGetAi{name}"
+        if self.get(getter, kind=kind) != previous:
+            self.call(f"AioSetAi{name}", previous)
+            if self.get(getter, kind=kind) != previous:
+                raise SignalInputError(f"CONTEC could not restore {name} to {previous}")
+
+    def _restore_ranges(self, previous):
+        current = self.ranges(len(previous))
+        if current == previous:
+            return
+        if len(set(previous)) == 1:
+            self.call("AioSetAiRangeAll", previous[0])
+        else:
+            for index, (old, new) in enumerate(zip(previous, current)):
+                if old != new:
+                    self.call("AioSetAiRange", index, old)
+        if self.ranges(len(previous)) != previous:
+            raise SignalInputError("CONTEC could not restore prior analog input ranges")
 
     @staticmethod
     def describe_ranges(codes):
@@ -204,20 +263,23 @@ class _InputTask:
         return start
 
     def close(self):
-        error = None
+        commands = [(self.call, ("AioStopAi",))] if self.started else []
+        commands.extend(self.restore)
+        commands.append((self.call, ("AioExit",)))
+        errors = []
         try:
-            if self.started:
-                self.call("AioStopAi")
-        except Exception as exc:
-            error = exc
-        try:
-            self.call("AioExit")
-        except Exception as exc:
-            if error is None:
-                raise
-            error.add_note(str(exc))
-        if error is not None:
-            raise error
+            for action, args in commands:
+                try:
+                    action(*args)
+                except Exception as exc:
+                    errors.append(exc)
+        finally:
+            with _device_lock:
+                _active_devices.remove(self.key)
+        if errors:
+            for exc in errors[1:]:
+                errors[0].add_note(str(exc))
+            raise errors[0]
 
 
 def _status_fault(status):
@@ -231,31 +293,46 @@ def _reader(task, size, count, rate, start, device):
     buffer = (ct.c_float * (size * count))()
     rows = np.ctypeslib.as_array(buffer).reshape(size, count)
     index = 0
+    overflow = remaining = None
     poll_interval = min(_BUFFER_POLL, size / rate)
 
     def read(stop):
-        nonlocal index
+        nonlocal index, overflow, remaining
         try:
             status = task.get("AioGetAiStatus", kind=ct.c_long)
-            if fault := _status_fault(status):
-                return fault
+            if status & (_FAULT_MASK ^ _OVERFLOW):
+                return _status_fault(status)
+            if status & _OVERFLOW and overflow is None:
+                overflow = _status_fault(status)
+            if remaining == 0:
+                return overflow
             available = task.get("AioGetAiSamplingCount", kind=ct.c_long)
             if available < 0:
                 raise SignalInputError("CONTEC returned an invalid FIFO sample count")
+            if overflow is not None:
+                remaining = available if remaining is None else min(remaining, available)
+                available = remaining
             requested = min(available, size)
             if requested:
                 samples = ct.c_long(requested)
                 rows[:requested].fill(np.nan)
-                code = task.call("AioGetAiSamplingDataEx", ct.byref(samples), buffer, accept=(_FIFO_EMPTY,))
+                code = task.call("AioGetAiSamplingDataEx", ct.byref(samples), buffer,
+                                 accept=(_FIFO_EMPTY, *_REDUCED_READ))
                 status = task.get("AioGetAiStatus", kind=ct.c_long)
-                if fault := _status_fault(status):
-                    return fault
-                if code != _FIFO_EMPTY:
+                if status & (_FAULT_MASK ^ _OVERFLOW):
+                    return _status_fault(status)
+                if status & _OVERFLOW and overflow is None:
+                    overflow = _status_fault(status)
+                if code != _FIFO_EMPTY and (samples.value != 0 or code not in _REDUCED_READ):
                     if not 1 <= samples.value <= requested:
                         raise SignalInputError("CONTEC returned an invalid number of scans read")
                     packet = _Packet(rows[:samples.value], start + index / rate)
                     index += samples.value
+                    if remaining is not None:
+                        remaining -= samples.value
                     return packet
+            if overflow is not None:
+                return overflow
             if not status & _BUSY:
                 return _Packet(None, None, None, detail=f"CONTEC analog input {device!r} stopped unexpectedly")
         except _CAIOError as exc:
@@ -266,15 +343,54 @@ def _reader(task, size, count, rate, start, device):
     return read
 
 
-def open_contec(size, *, device, rate_hz, channels, input_method="single-ended"):
-    """Read contiguous AI channels with a shared range and an internal sampling clock.
-
-    連続したアナログ入力チャンネルを共通レンジと内部クロックで読み取る。
-    """
+def _claim_task(device):
+    if platform not in ("win32", "linux"):
+        raise SignalInputError("CONTEC requires API-AIO(WDM) or API-AIO(LNX) on Windows or Linux")
     device = _text(device, "CONTEC device name")
     encoding = "mbcs" if platform == "win32" else "utf-8"
     if len(device.encode(encoding)) >= 256:
         raise ValueError("CONTEC device name must fit in the driver name buffer")
+    key = device.casefold() if platform == "win32" else device
+    with _device_lock:
+        if key in _active_devices:
+            raise SignalInputError(f"CONTEC device {device!r} already has an open Fullseye input task")
+        _active_devices.add(key)
+    try:
+        return _InputTask(_require("contec"), device, encoding, key)
+    except BaseException:
+        with _device_lock:
+            _active_devices.remove(key)
+        raise
+
+
+def describe_contec(device):
+    """Read the board's active method and per-channel range settings.
+
+    ボードの現在の入力方式とチャンネルごとのレンジ設定を取得する。
+    """
+    with closing(_claim_task(device)) as task:
+        method = task.get("AioGetAiInputMethod")
+        maximum = task.get("AioGetAiMaxChannels")
+        count = task.get("AioGetAiChannels") if maximum > 0 else 0
+        if not 0 <= count <= maximum:
+            raise SignalInputError("CONTEC reported an invalid active or maximum channel count")
+        channels = []
+        for index, code in enumerate(task.ranges(maximum)):
+            unit, low, high = _RANGES.get(code, (None, None, None))
+            channels.append(dict(name=f"ai{index}", raw_unit=unit, raw_range=[low, high] if unit else None,
+                                 range_code=code))
+        return dict(device=device, input_method=_METHOD_NAMES.get(method), active_channel_count=count,
+                    channels=channels)
+
+
+def open_contec(size, *, device, rate_hz, channels, input_method="single-ended", allow_reconfigure=False):
+    """Read contiguous AI channels with a shared range and an internal sampling clock.
+
+    連続したアナログ入力チャンネルを共通レンジと内部クロックで読み取る。
+    """
+    if allow_reconfigure is not True:
+        raise SignalInputError("CONTEC acquisition requires allow_reconfigure=true. It changes analog input "
+                               "settings and clears the board FIFO and status. Close other programs first.")
     if not isinstance(input_method, str) or input_method not in _METHODS:
         raise ValueError("CONTEC input_method must be single-ended or differential")
     channels = _channels(channels)
@@ -286,30 +402,15 @@ def open_contec(size, *, device, rate_hz, channels, input_method="single-ended")
     period = ct.c_float(1e6 / _real(rate_hz, "rate_hz", positive=True)).value
     if not math.isfinite(period) or period <= 0:
         raise ValueError("CONTEC sampling period cannot be represented by API-AIO")
-    key = device.casefold() if platform == "win32" else device
-    with _device_lock:
-        if key in _active_devices:
-            raise SignalInputError(f"CONTEC device {device!r} already has an open Fullseye input task")
-        _active_devices.add(key)
-    task = None
-
-    def close():
-        try:
-            if task is not None:
-                task.close()
-        finally:
-            with _device_lock:
-                _active_devices.remove(key)
-
+    task = _claim_task(device)
     try:
-        task = _InputTask(_require("contec"), device, encoding)
         rate = task.configure(input_method, len(channels), ranges.pop(), period)
         start = task.start()
         return _Driver(channels, rate, "host_monotonic_contec_start_estimate",
-                       _reader(task, size, len(channels), rate, start, device), close=close, rails=True)
-    except Exception as exc:
+                       _reader(task, size, len(channels), rate, start, device), close=task.close, rails=True)
+    except BaseException as exc:
         try:
-            close()
+            task.close()
         except Exception as close_error:
             exc.add_note(str(close_error))
         raise

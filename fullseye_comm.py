@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import socket
 import struct
+from math import isfinite
+from time import monotonic, sleep
 
 __all__ = [
     "Channel", "open_channel", "protocols", "capabilities", "register", "unregister_protocol",
@@ -530,6 +532,18 @@ _RTU_FIXED_TAIL = {_FC_WRITE_COIL: 4, _FC_WRITE_REGISTER: 4,
                    _FC_WRITE_COILS: 4, _FC_WRITE_REGISTERS: 4}
 
 
+def _open_serial_passive(sdk, port, **options):
+    line = sdk.Serial(port=None, **options)
+    try:
+        line.dtr = line.rts = False
+        line.port = port
+        line.open()
+    except BaseException:
+        line.close()
+        raise
+    return line
+
+
 class ModbusRtuChannel(Channel):
     """A built-in Modbus **RTU** client — the same PDU as :class:`ModbusTcpChannel`,
     framed with a unit address and a CRC-16 for a serial line.
@@ -543,32 +557,77 @@ class ModbusRtuChannel(Channel):
     :class:`ModbusRtuLoopback` for tests and dry runs. Without it the port is
     opened with ``pyserial``, whose absence is reported by name.
 
-    The answer has to repeat the unit, function, address and value of a write, and the length asked for of a read. After a
-    failure the next call first waits until the line is quiet for one *timeout* and throws away what came late. A serial
-    frame has no transaction number, so an answer to a **read** that comes even later cannot be told from the right one:
-    choose *timeout* longer than the device ever takes.
+    The client drains the line on open and after a failed transaction before
+    sending again. A same-unit, same-function, same-width read reply has no
+    address or transaction number. Set *timeout* to cover the device and bridge
+    latency. The first reply after the drain can still be ambiguous.
+
+    開始時と通信失敗後に受信を捨てて待機する。同じ局番・機能・長さの
+    読み取り応答は区別できないため、機器と変換器の遅延を考慮して待ち時間を設定する。
     """
 
     def __init__(self, port="COM1", baudrate=9600, unit=1, timeout=1.0,
                  transport=None, **kw):
         self.unit = int(unit)
         self.timeout = float(timeout)
-        self._late = False                             # the last request failed: its answer may still come
+        self._late = False
+        self._next_send = 0.0
+        baudrate = int(baudrate)
+        if baudrate <= 0 or not isfinite(self.timeout) or self.timeout <= 0:
+            raise ValueError("Modbus RTU baudrate and timeout must be finite and positive")
+        bits = max(11, 1 + kw.get("bytesize", 8) + (kw.get("parity", "N") != "N") + kw.get("stopbits", 1))
+        self._frame_time = 256 * bits / baudrate
+        self._silence = 0.00175 if baudrate > 19200 else 3.5 * bits / baudrate
+        self._serial_port = transport is None
         if transport is not None:
             self._t = transport
-            return
+        else:
+            try:
+                import serial
+            except Exception as e:
+                raise CommError(
+                    "protocol 'modbus-rtu' needs 'serial' (pip install pyserial): %s" % e)
+            self._t = _open_serial_passive(serial, port, baudrate=baudrate, timeout=self.timeout, **kw)
         try:
-            import serial
-        except Exception as e:
-            raise CommError(
-                "protocol 'modbus-rtu' needs 'serial' (pip install pyserial): %s" % e)
-        self._t = serial.Serial(port=port, baudrate=int(baudrate),
-                                timeout=self.timeout, **kw)
+            self._drain()
+        except BaseException:
+            self.close()
+            raise
+
+    def _drain(self):
+        # 最大応答時間とフレームの終了を待つ。 / Allow a full late ADU and final frame silence.
+        guard = self.timeout + self._frame_time + self._silence
+        earliest = monotonic() + guard
+        quiet_until = earliest
+        reset = getattr(self._t, "reset_input_buffer", None)
+        if reset is not None:
+            reset()
+        if self._serial_port:
+            self._t.timeout = self._silence
+        try:
+            while True:
+                chunk = self._t.read(256)
+                now = monotonic()
+                if chunk:
+                    quiet_until = max(earliest, now + self._silence)
+                elif now >= quiet_until:
+                    return
+                if now >= earliest + guard:
+                    raise CommError("the Modbus line does not get quiet; nothing was sent")
+                if not chunk and not self._serial_port:
+                    sleep(min(self._silence, quiet_until - now))
+        finally:
+            if self._serial_port:
+                self._t.timeout = self.timeout
 
     def close(self):
         if getattr(self, "_t", None) is not None:
             try:
-                self._t.close()
+                try:
+                    if self._late and self._next_send:
+                        self._drain()
+                finally:
+                    self._t.close()
             finally:
                 self._t = None
 
@@ -586,17 +645,17 @@ class ModbusRtuChannel(Channel):
         if self._t is None:
             raise CommError("the Modbus line is not open")
         if self._late:
-            for _ in range(64):
-                if not self._t.read(256):              # nothing for one timeout: the line is quiet
-                    break
-            else:
-                raise CommError("the Modbus line does not get quiet; nothing was sent")
+            self._drain()
+        elif (remaining := self._next_send - monotonic()) > 0:
+            sleep(remaining)
         self._late = True
         try:
             resp = self._exchange(pdu)
             _check_reply(pdu, resp)
         except CommError as e:
             raise CommError("%s; %s" % (e, _unknown_whether(pdu))) from e
+        finally:
+            self._next_send = monotonic() + self._silence
         self._late = False
         return resp
 

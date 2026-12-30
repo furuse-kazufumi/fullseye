@@ -76,7 +76,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Read signal input and print JSON")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("catalog", help="List adapters without probing hardware")
-    channels = sub.add_parser("channels", help="Open a named source and list its channels")
+    channels = sub.add_parser("channels", help="List channels. CONTEC reports the board's current settings")
     read = sub.add_parser("read", help="Read one block or a time-limited stream")
     for command in (channels, read):
         command.add_argument("source", help="Source name from the catalogue")
@@ -88,7 +88,13 @@ def main(argv=None):
         _print(capabilities())
         return 0
     try:
-        with open_source(args.source, **_options(args.config)) as source:
+        options = _options(args.config)
+        if args.command == "channels" and args.source == "contec":
+            from ._contec_signal import describe_contec
+
+            _print(describe_contec(options.get("device")))
+            return 0
+        with open_source(args.source, **options) as source:
             if args.command == "channels":
                 _print([_channel(channel) for channel in source.list_channels()])
                 return 0
@@ -96,11 +102,11 @@ def main(argv=None):
                 block = source.read(timeout=args.timeout)
                 if block is not None:
                     _print(_block(block))
-                    return int(block.detail is not None)
+                    return int(not len(block.raw) and block.detail is not None)
             else:
                 for block in source.stream(timeout=args.duration, read_timeout=args.timeout):
                     _print(_block(block))
-                    if block.detail is not None:
+                    if not len(block.raw) and block.detail is not None:
                         return 1
     except (OSError, ValueError, TypeError, SignalInputError, RecursionError) as exc:
         parser.exit(1, f"Signal input error: {exc}\n")

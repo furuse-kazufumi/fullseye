@@ -28,7 +28,7 @@ def _wait_until(stop, deadline):
 
 
 class _Driver:
-    def __init__(self, channels, rate, clock, read, *, close=None, live=True, rails=False):
+    def __init__(self, channels, rate, clock, read, *, close=None, live=True, rails=False, cancel_pending=None):
         self.channels = channels
         self.rate = rate
         self.clock = clock
@@ -36,6 +36,7 @@ class _Driver:
         self.close = close if close is not None else lambda: None
         self.live = live
         self.rails = rails
+        self.cancel_pending = cancel_pending if cancel_pending is not None else lambda: 0
 
 
 def contec(size, **options):
@@ -247,43 +248,67 @@ def _wav(size, path, start, realtime, clock_name):
 
 
 def serial(size, *, port, baudrate, rate_hz, channels):
+    from fullseye_comm import _open_serial_passive
+
     port = _text(port, "serial port")
     baudrate = _integer(baudrate, "baudrate", 1, 2**31 - 1)
     channels = _channels(channels)
     rate = _RecordingClock(rate_hz, 0.0, False).rate
-    sdk = _require("serial")
-    line = sdk.Serial(port=None, baudrate=baudrate, timeout=_IO_POLL)
-    try:
-        line.dtr = line.rts = False
-        line.port = port
-        line.open()
-    except BaseException:
-        line.close()
-        raise
-    partial = b""
-    anchor = None
+    line = _open_serial_passive(_require("serial"), port, baudrate=baudrate, timeout=_IO_POLL)
+    cut = False
+    rejected = 0
+
+    def diagnostic(count):
+        return f"Serial input rejected {count} malformed or cut rows"
 
     def row(stop):
-        nonlocal partial, anchor
+        nonlocal cut, rejected
         try:
-            partial += line.read_until(expected=b"\n", size=_MAX_LINE + 1 - len(partial))
+            data = line.read_until(expected=b"\n", size=_MAX_LINE + 1)
         except OSError:
-            return _Packet(None, None, None, disconnected=True, detail="Serial input unavailable")
-        if len(partial) > _MAX_LINE:
-            raise ValueError("serial input row exceeds the line length limit")
-        if not partial.endswith(b"\n"):
+            detail = "Serial input unavailable"
+            if rejected:
+                detail += f". {diagnostic(rejected)}"
+            return _Packet(None, None, None, disconnected=True, detail=detail)
+        arrival = monotonic()
+        if not data:
             return _IDLE
-        index, values = parse_serial_line(partial, len(channels))
-        partial = b""
-        if anchor is None:
-            anchor = monotonic() - index / rate
-        return index, values
+        if cut:
+            cut = not data.endswith(b"\n")
+            return _IDLE
+        if not data.endswith(b"\n"):
+            # read_until の未完行はタイムアウトか長さ制限。 / A partial read_until hit timeout or size limit.
+            cut = True
+            rejected += 1
+            return _IDLE
+        try:
+            index, values = parse_serial_line(data, len(channels))
+            if not rows.next_index <= index <= _MAX_INDEX:
+                raise ValueError("serial sample indices must be strictly increasing")
+        except ValueError:
+            rejected += 1
+            return _IDLE
+        detail = diagnostic(rejected) if rejected else None
+        rejected = 0
+        return index, (values, arrival, detail)
 
     def packet(stop, values, index, lost):
-        return _Packet(values, anchor + index / rate, lost)
+        nonlocal rejected
+        raw, arrival, details = zip(*values)
+        # 各行の受信時刻を上限にする。 / Bound every estimated sample time by its host receipt.
+        start = min(received - offset / rate for offset, received in enumerate(arrival))
+        if isinstance(rows.pending, tuple):
+            next_index, (_, received, _) = rows.pending
+            start = min(start, received - (next_index - index) / rate)
+        notes = [detail for detail in details if detail]
+        if rejected:
+            notes.append(diagnostic(rejected))
+            rejected = 0
+        return _Packet(raw, start, lost, detail=". ".join(notes) or None)
 
-    return _Driver(channels, rate, "host_monotonic_serial_estimate", _Rows(size, row, packet).read,
-                   close=line.close)
+    rows = _Rows(size, row, packet)
+    return _Driver(channels, rate, "host_monotonic_serial_arrival_upper_estimate", rows.read,
+                   close=line.close, cancel_pending=lambda: int(isinstance(rows.pending, tuple)))
 
 
 def modbus(size, *, address, rate_hz, channels, host=None, port=None, baudrate=9600,
@@ -314,9 +339,10 @@ def modbus(size, *, address, rate_hz, channels, host=None, port=None, baudrate=9
                                    timeout=timeout, transport=transport)
     epoch = monotonic()
     next_index = 0
+    first_rtu_reply = host is None
 
     def read(stop):
-        nonlocal next_index
+        nonlocal next_index, first_rtu_reply
         if _wait_until(stop, epoch + next_index / rate):
             return None
         index = max(next_index, int((monotonic() - epoch) * rate))
@@ -339,6 +365,11 @@ def modbus(size, *, address, rate_hz, channels, host=None, port=None, baudrate=9
         words = [_integer(word, "register value", 0, 65535) for word in registers]
         if signed:
             words = [word - 65536 if word >= 32768 else word for word in words]
+        if first_rtu_reply:
+            first_rtu_reply = False
+            return _Packet([words], monotonic(), None,
+                           detail="First RTU reply after line drain: a late reply with the same unit, "
+                                  "function and width is indistinguishable")
         return _Packet([words], monotonic(), lost)
 
     return _Driver(channels, rate, "host_monotonic_receipt", read, close=client.close)
@@ -441,30 +472,51 @@ def ni_daqmx(size, *, physical_channels, rate_hz, channels):
             raise SignalInputError("NI analog input requires nidaqmx and the NI-DAQmx driver, plus a valid task") from exc
         raise
     index = 0
+    terminal = None
+    partial_error = getattr(errors, "DaqReadError", ())
 
     def read(stop):
-        nonlocal index
+        nonlocal index, terminal
+        if terminal is not None:
+            return terminal
         try:
             wanted = min(size, task.in_stream.avail_samp_per_chan)
             if wanted <= 0:
                 stop.wait(_BUFFER_POLL)
                 return _IDLE
-            raw = np.full((len(channels), wanted), np.nan, dtype=np.float64)
+        except errors.DaqError as exc:
+            return fault(exc, 0)
+        raw = np.full((len(channels), wanted), np.nan, dtype=np.float64)
+        try:
             n = reader.read_many_sample(raw, number_of_samples_per_channel=wanted, timeout=_IO_POLL)
         except errors.DaqError as exc:
-            if exc.error_code == -200284:
-                return _Packet(None, None, None, detail="NI-DAQmx read timed out")
-            if exc.error_code in (-200279, -200361):
-                return _Packet(None, None, None, detail="NI-DAQmx input buffer overrun")
-            elif exc.error_code == -88705:
-                return _Packet(None, None, None, disconnected=True, detail="NI-DAQmx device unavailable")
-            else:
-                raise SignalInputError(f"NI-DAQmx read failed with error {exc.error_code}") from exc
-        if n != wanted:
-            return _Packet(None, None, None, detail="NI-DAQmx returned a partial read")
-        packet = _Packet(raw.T, start + index / rate)
+            n = exc.samps_per_chan_read if isinstance(exc, partial_error) else 0
+            terminal = fault(exc, n)
+        if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or not 0 <= n <= wanted:
+            raise SignalInputError("NI-DAQmx returned an invalid sample count")
+        if n < wanted and terminal is None:
+            terminal = _Packet(None, None, None, detail="NI-DAQmx returned a partial read")
+        if not n:
+            return terminal
+        # NI のチャンネル優先配列では各行の有効部分だけを返す。
+        # Keep only the valid prefix of each channel in NI's channel-major array.
+        packet = _Packet(raw[:, :n].T, start + index / rate,
+                         detail=terminal.detail if terminal is not None else None)
         index += n
         return packet
+
+    def fault(exc, n):
+        code = exc.error_code
+        if code == -200284:
+            return _Packet(None, None, None, detail="NI-DAQmx read timed out")
+        if code in (-200279, -200361):
+            return _Packet(None, None, None, detail="NI-DAQmx input buffer overrun")
+        if code in (-200045, -88705):
+            return _Packet(None, None, None, disconnected=True, detail="NI-DAQmx device unavailable")
+        message = f"NI-DAQmx read failed with error {code}"
+        if n:
+            return _Packet(None, None, None, detail=message)
+        raise SignalInputError(message) from exc
 
     return _Driver(actual_channels, rate, "host_monotonic_ni_start_estimate", read, close=task.close,
                    rails=True)

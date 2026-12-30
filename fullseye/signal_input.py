@@ -231,6 +231,7 @@ class SignalSource:
         self._open_error = None
         self._close_error = None
         self._dropped = self._lost = 0
+        self._cancelled = 0
         self._thread = Thread(target=self._run, args=(factory,), name="fullseye-signal", daemon=True)
         self._thread.start()
         try:
@@ -264,6 +265,8 @@ class SignalSource:
             # 読み手に先に通知する。close が止まっても読み取りは終わる。
             # Notify the reader before teardown, which can itself block in a driver.
             with self._condition:
+                if self._stop.is_set() and driver is not None:
+                    self._cancelled += getattr(driver, "cancel_pending", lambda: 0)()
                 self._done = True
                 if not self._ready.is_set():
                     self._open_error = self._error
@@ -292,6 +295,7 @@ class SignalSource:
             block = self._make_block(packet, driver.rails)
             with self._condition:
                 if self._stop.is_set():
+                    self._cancelled += len(block.raw)
                     return
                 if len(self._ring) == self._ring.maxlen:
                     evicted = self._ring.popleft()
@@ -336,6 +340,15 @@ class SignalSource:
     def list_channels(self) -> tuple[SignalChannel, ...]:
         """Return channels in array-column order. / 配列の列順にチャンネル情報を返す。"""
         return self._channels
+
+    @property
+    def cancelled_samples(self) -> int:
+        """Count acquired samples discarded by close, final after teardown.
+
+        終了時に破棄した取得済みサンプル数。ワーカーの終了後に確定する。
+        """
+        with self._condition:
+            return self._cancelled
 
     def read(self, *, timeout=1.0) -> SignalBlock | None:
         """Wait up to ``timeout`` seconds, return a block or None at EOF, or raise TimeoutError.
@@ -397,8 +410,9 @@ class SignalSource:
         読み取りを止め、ドライバーの終了を指定秒数まで待つ。
         """
         limit = _timeout(timeout, "close timeout")
-        self._stop.set()
         with self._condition:
+            self._stop.set()
+            self._cancelled += sum(len(block.raw) for block in self._ring)
             self._ring.clear()
             self._condition.notify_all()
         self._thread.join(limit)

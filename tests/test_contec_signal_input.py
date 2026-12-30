@@ -2,6 +2,8 @@
 from collections import deque
 import ctypes as ct
 import json
+from pathlib import Path
+import re
 import sys
 from threading import Event
 
@@ -10,16 +12,6 @@ import pytest
 from fullseye import signal_input as si
 from fullseye._contec_signal import _ALLOWED_CALLS, _call
 from fullseye.signal_input_cli import main
-
-
-_OPEN_CALLS = (
-    "AioInit", "AioGetAiMaxChannels", "AioGetAiStatus", "AioGetAiInputMethod", "AioSetAiInputMethod",
-    "AioGetAiInputMethod", "AioGetAiMaxChannels", "AioSetAiChannels", "AioGetAiChannels",
-    "AioGetAiRange", "AioGetAiRange", "AioSetAiRangeAll", "AioGetAiRange", "AioGetAiRange",
-    "AioSetAiTransferMode", "AioSetAiMemoryType", "AioSetAiClockType", "AioSetAiSamplingClock",
-    "AioGetAiSamplingClock", "AioSetAiStartTrigger", "AioSetAiStopTrigger", "AioResetAiStatus",
-    "AioResetAiMemory", "AioStartAi",
-)
 
 
 def _write(pointer, kind, value):
@@ -37,25 +29,26 @@ class _CAIO:
         self.configured = 1
         self.range_code = 0
         self.keep_range = False
-        self.period = 10_000.0
+        self.period = 20_000.0
+        self.period_override = None
+        self.settings = dict(TransferMode=1, MemoryType=1, ClockType=1, StartTrigger=1, StopTrigger=0)
         self.fifo = deque()
+        self.stored = deque()
         self.running = False
         self.status = 0
+        self.status_on_start = 0
         self.status_on_read = 0
         self.read_count = None
+        self.read_code = 0
         self.empty_once = False
         self.idle = Event()
         self.stall = None
 
     def __getattr__(self, function):
-        args_by_setter = {
-            "AioSetAiTransferMode": (0,), "AioSetAiMemoryType": (0,),
-            "AioSetAiClockType": (0,), "AioSetAiSamplingClock": (10_000.0,),
-            "AioSetAiStartTrigger": (0,), "AioSetAiStopTrigger": (4,),
-            "AioResetAiStatus": (), "AioResetAiMemory": (), "AioExit": (),
-        }
+        simples = {"AioExit"}
+        setting = function[8:]
         implementation = getattr(type(self), f"_{function}", None)
-        if implementation is None and function not in args_by_setter:
+        if implementation is None and function not in simples and setting not in self.settings:
             raise AttributeError(function)
 
         def entry(*args):
@@ -67,7 +60,13 @@ class _CAIO:
                 return self.errors[function]
             if implementation is not None:
                 return implementation(self, *args)
-            assert tuple(args) == args_by_setter[function]
+            if setting in self.settings:
+                if function.startswith("AioGet"):
+                    _write(args[0], ct.c_short, self.settings[setting])
+                else:
+                    self.settings[setting] = args[0]
+            else:
+                assert not args
             return 0
 
         return entry
@@ -92,7 +91,7 @@ class _CAIO:
         return 0
 
     def _AioSetAiInputMethod(self, method):
-        assert method == 1
+        assert method in (0, 1)
         self.method = method
         return 0
 
@@ -110,12 +109,12 @@ class _CAIO:
         return 0
 
     def _AioGetAiRange(self, channel, output):
-        assert 0 <= channel < self.configured
+        assert 0 <= channel < (self.maximum if self.method else self.maximum * 2)
         _write(output, ct.c_short, self.range_code)
         return 0
 
     def _AioSetAiRangeAll(self, value):
-        assert value in (1, 101)
+        assert value in (0, 1, 101)
         if not self.keep_range:
             self.range_code = value
         return 0
@@ -124,8 +123,21 @@ class _CAIO:
         _write(output, ct.c_float, self.period)
         return 0
 
+    def _AioSetAiSamplingClock(self, period):
+        self.period = self.period_override if period == 10_000 and self.period_override else period
+        return 0
+
+    def _AioResetAiMemory(self):
+        self.stored.clear()
+        return 0
+
+    def _AioResetAiStatus(self):
+        self.status = 0
+        return 0
+
     def _AioStartAi(self):
         self.running = True
+        self.status = self.status_on_start
         return 0
 
     def _AioStopAi(self):
@@ -137,7 +149,6 @@ class _CAIO:
         return 0
 
     def _AioGetAiSamplingCount(self, output):
-        assert self.running
         if not self.fifo:
             self.idle.set()
             if self.stall is not None:
@@ -152,12 +163,13 @@ class _CAIO:
         if self.empty_once:
             self.empty_once = False
             return 21885
-        for row in range(count):
+        actual = min(count, self.read_count) if self.read_count is not None else count
+        for row in range(actual):
             for channel, value in enumerate(self.fifo.popleft()):
                 data[row * self.configured + channel] = value
         _write(samples, ct.c_long, count if self.read_count is None else self.read_count)
         self.status = self.status_on_read
-        return 0
+        return self.read_code
 
 
 @pytest.fixture
@@ -168,24 +180,119 @@ def caio(monkeypatch):
     return sdk
 
 
-def _open(*, count=2, **options):
+def _open(*, count=2, allow_reconfigure=True, **options):
     config = dict(device="AIO_TEST", rate_hz=100, input_method="differential", block_samples=2,
-                  channels=[si.SignalChannel(f"ai{i}", "V", (-5, 5)) for i in range(count)])
+                  channels=[si.SignalChannel(f"ai{i}", "V", (-5, 5)) for i in range(count)],
+                  allow_reconfigure=allow_reconfigure)
     return si.open_source("contec", **(config | options))
+
+
+def test_review_contec_channels_does_not_configure_start_or_consume(caio, tmp_path, capsys):
+    caio.stored.append((1.5,))
+    options = tmp_path / "board.json"
+    options.write_text(json.dumps({"device": "AIO_TEST", "rate_hz": 100, "channels": [
+        {"name": "battery", "raw_unit": "V", "raw_range": [-5, 5]}]}), encoding="utf-8")
+    assert main(["channels", "contec", "--config", str(options)]) == 0
+    calls = caio.calls
+    assert not any(call.startswith(("AioSet", "AioReset", "AioStart", "AioStop")) for call in calls)
+    assert caio.range_code == 0 and list(caio.stored) == [(1.5,)]
+    assert json.loads(capsys.readouterr().out)["channels"][0]["raw_range"] == [-10, 10]
+
+
+def test_review_contec_read_requires_consent_before_any_mutation(caio):
+    with pytest.raises(si.SignalInputError, match="allow_reconfigure"):
+        with _open(allow_reconfigure=False):
+            pass
+    assert not any(call.startswith(("AioSet", "AioReset", "AioStart", "AioStop")) for call in caio.calls)
+
+
+def test_review_contec_restores_previous_settings(caio):
+    settings = caio.settings.copy()
+    caio.stored.append((1.5,))
+    with _open():
+        assert (caio.method, caio.configured, caio.range_code) == (1, 2, 1)
+        assert caio.period == 10_000 and caio.settings != settings
+    assert (caio.method, caio.configured, caio.range_code) == (0, 1, 0)
+    assert caio.period == 20_000 and caio.settings == settings and not caio.stored
+
+
+@pytest.mark.parametrize("code", [21881, 21886])
+def test_review_contec_reduced_read_preserves_scan_and_count(caio, code):
+    caio.fifo.extend([(-1.5, 2), (3, -4)])
+    caio.read_count, caio.read_code = 1, code
+    with _open() as source:
+        first, second = source.read(), source.read()
+    assert first.raw.tolist() == [[-1.5, 2]]
+    assert second.raw.tolist() == [[3, -4]]
+    assert first.lost_samples == second.lost_samples == 0
+
+
+@pytest.mark.parametrize("when", ["start", "read"])
+def test_review_contec_overflow_drains_valid_fifo_before_marking_loss(caio, when):
+    setattr(caio, f"status_on_{when}", 0x10000)
+    caio.fifo.extend([(-1.5, 2), (3, -4), (-5, 4)])
+    with _open() as source:
+        first, second, fault = source.read(), source.read(), source.read()
+        assert source.read() is None
+    assert first.raw.tolist() == [[-1.5, 2], [3, -4]]
+    assert second.raw.tolist() == [[-5, 4]]
+    assert fault.raw.shape == (0, 2) and fault.lost_samples is None and "AIS_OFERR" in fault.detail
+
+
+def test_contec_refuses_busy_or_armed_board_even_with_consent(caio):
+    caio.status = 0x2
+    with pytest.raises(si.SignalInputError, match="already running"):
+        _open()
+    assert caio.calls == ["AioInit", "AioGetAiMaxChannels", "AioGetAiStatus", "AioExit"]
+
+
+def test_contec_restores_settings_when_open_fails_after_changes(caio):
+    caio.errors["AioResetAiStatus"] = 20003
+    settings = caio.settings.copy()
+    with pytest.raises(si.SignalInputError, match="20003.*another process"):
+        _open()
+    assert (caio.method, caio.configured, caio.range_code, caio.period) == (0, 1, 0, 20_000)
+    assert caio.settings == settings
+    assert "AioStartAi" not in caio.calls and caio.calls[-1] == "AioExit"
+
+
+def test_review_contec_guide_discovers_ranges_then_reads(caio, tmp_path, capsys):
+    guide = (Path(__file__).resolve().parents[1] / "docs/SIGNAL_INPUT.md").read_text(encoding="utf-8")
+    section = guide.split("## CONTEC board checklist")[1]
+    assert "python -m fullseye.signal_input_cli channels contec --config board.json" in section
+    discovery, battery = re.findall(r"```json\n(.*?)\n *```", section, re.S)
+    caio.name = b"AIO000"
+    caio.errors["AioSetAiRangeAll"] = 21060
+    board = tmp_path / "board.json"
+    board.write_text(discovery, encoding="utf-8")
+    assert main(["channels", "contec", "--config", str(board)]) == 0
+    reported = json.loads(capsys.readouterr().out)
+    assert reported["channels"][0]["raw_range"] == json.loads(battery)["channels"][0]["raw_range"]
+    config = tmp_path / "battery.json"
+    config.write_text(battery, encoding="utf-8")
+    caio.fifo.append((1.5,))
+    assert main(["read", "contec", "--config", str(config)]) == 0
+    assert json.loads(capsys.readouterr().out)["values"] == [[1.5]]
 
 
 @pytest.mark.parametrize("platform", ["win32", "linux"])
 def test_fifo_call_order_scan_layout_rate_and_teardown(caio, monkeypatch, platform):
+    from fullseye import _contec_signal
+
     monkeypatch.setattr(si, "platform", platform)
-    caio.period = 10_240.0
+    if platform == "linux" or sys.platform == "win32":
+        monkeypatch.setattr(_contec_signal, "platform", platform)
+    caio.period_override = 10_240.0
     caio.empty_once = True
     caio.fifo.extend([(-1.5, 4.0), (5.0, -2.5), (-5.0, 2.0)])
     with _open() as source:
         first = source.read()
         tail = source.read()
         assert tuple(channel.name for channel in source.list_channels()) == ("ai0", "ai1")
-    assert tuple(caio.calls[:len(_OPEN_CALLS)]) == _OPEN_CALLS
-    assert caio.calls[-2:] == ["AioStopAi", "AioExit"]
+    order = ["AioInit", "AioGetAiStatus", "AioSetAiInputMethod", "AioSetAiChannels", "AioSetAiRangeAll",
+             "AioSetAiTransferMode", "AioSetAiMemoryType", "AioSetAiSamplingClock",
+             "AioResetAiStatus", "AioResetAiMemory", "AioStartAi", "AioGetAiSamplingDataEx", "AioStopAi", "AioExit"]
+    assert [caio.calls.index(call) for call in order] == sorted(caio.calls.index(call) for call in order)
     assert first.raw.tolist() == [[-1.5, 4.0], [5.0, -2.5]]
     assert first.overrange.tolist() == [[False, False], [True, False]]
     assert tail.values.tolist() == [[-5.0, 2.0]] and tail.overrange.tolist() == [[True, False]]
@@ -195,8 +302,12 @@ def test_fifo_call_order_scan_layout_rate_and_teardown(caio, monkeypatch, platfo
 
 
 def test_read_only_sdk_allowlist(caio):
-    expected = set(_OPEN_CALLS) | {"AioQueryDeviceName", "AioGetAiSamplingCount",
-                                   "AioGetAiSamplingDataEx", "AioStopAi", "AioExit"}
+    expected = {"AioInit", "AioExit", "AioQueryDeviceName", "AioGetAiMaxChannels", "AioGetAiStatus",
+                "AioGetAiSamplingCount", "AioGetAiSamplingDataEx", "AioStopAi", "AioStartAi",
+                "AioResetAiStatus", "AioResetAiMemory", "AioSetAiRangeAll"}
+    expected.update(f"Aio{verb}Ai{setting}" for verb in ("Get", "Set") for setting in
+                    ("InputMethod", "Channels", "Range", "TransferMode", "MemoryType", "ClockType",
+                     "SamplingClock", "StartTrigger", "StopTrigger"))
     assert _ALLOWED_CALLS == expected
     for disallowed in ("AioSingleAoEx", "AioOutputDoByte", "AioResetDevice", "AioSetEcuSignal"):
         with pytest.raises(si.SignalInputError, match="outside the input allowlist"):
@@ -213,7 +324,7 @@ def test_missing_name_lists_registered_names_without_opening_them(caio):
 def test_channel_limit_comes_from_selected_input_method(caio):
     with pytest.raises(si.SignalInputError, match="requested 3 channels.*reports 2 for differential"):
         _open(count=3)
-    assert "AioSetAiChannels" not in caio.calls
+    assert "AioStartAi" not in caio.calls and caio.configured == 1 and caio.method == 0
     assert caio.calls[-1] == "AioExit"
 
 
@@ -251,7 +362,7 @@ def test_range_without_an_sdk_code_reports_board_range(caio):
     assert "AioSetAiRangeAll" not in caio.calls and caio.calls[-1] == "AioExit"
 
 
-@pytest.mark.parametrize("status,label", [(0x10000, "FIFO overflow"), (0x20000, "sampling clock period error"),
+@pytest.mark.parametrize("status,label", [(0x20000, "sampling clock period error"),
                                           (0x40000, "analog conversion error")])
 def test_terminal_status_discards_unverified_samples_and_marks_unknown_loss(caio, status, label):
     caio.status_on_read = status
@@ -269,8 +380,8 @@ def test_link_failure_and_close_errors_keep_vendor_codes(caio):
         with _open() as source:
             block = source.read()
             assert block.disconnected and block.lost_samples is None and "64: USB communication" in block.detail
-    assert "10004" in failure.value.__notes__[0]
-    assert caio.calls[-2:] == ["AioStopAi", "AioExit"]
+    assert any("10004" in note for note in failure.value.__notes__)
+    assert caio.calls[-1] == "AioExit" and "AioStopAi" in caio.calls
 
 
 def test_fifo_empty_respects_timeout_and_open_task_is_exclusive(caio):
@@ -285,7 +396,7 @@ def test_fifo_empty_respects_timeout_and_open_task_is_exclusive(caio):
         finally:
             caio.stall.set()
     assert caio.calls.count("AioInit") == 1
-    assert caio.calls[-2:] == ["AioStopAi", "AioExit"]
+    assert caio.calls[-1] == "AioExit" and "AioStopAi" in caio.calls
 
 
 def test_invalid_returned_scan_count_is_never_read_from_buffer(caio):
@@ -321,6 +432,7 @@ def test_battery_cli_config(caio, tmp_path, capsys):
     caio.fifo.append((1.5,))
     config = tmp_path / "battery.json"
     config.write_text(json.dumps({"device": "AIO000", "rate_hz": 100, "input_method": "single-ended",
+                                  "allow_reconfigure": True,
                                   "channels": [{"name": "battery", "raw_unit": "V", "raw_range": [-5, 5]}]}),
                       encoding="utf-8")
     assert main(["read", "contec", "--config", str(config)]) == 0
