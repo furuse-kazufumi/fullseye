@@ -63,18 +63,8 @@ def convex_hull_object_model_3d(points) -> np.ndarray:
 
 
 def moments_object_model_3d(points):
-    """3D 点群の重心と共分散(2 次中心モーメント)を返す。NaN・inf の点は ValueError。
-
-    Two points are needed for sample covariance. Fewer points trigger a warning and
-    leave the undefined entries as NaN. Centroid units follow the coordinates.
-    共分散は座標単位の二乗。二点未満では知らせを出し、未定義の値は NaN。
-    """
+    """3D 点群の重心と共分散(2 次中心モーメント)を返す(moments_object_model_3d)。NaN・inf の点は ValueError。"""
     p = _finite_pts(points, "moments_object_model_3d")
-    if len(p) < 2:
-        from fullseye.misfit import measurement
-
-        measurement("moments_object_model_3d", "there are fewer than two points for sample covariance",
-                    "標本共分散を求める点が二つ未満です")
     c = p.mean(0)
     cov = np.cov((p - c).T)
     return {"centroid": c, "covariance": cov}
@@ -112,15 +102,9 @@ def _farthest_pair(p) -> float:
 def max_diameter_object_model_3d(points) -> float:
     """点群の最大差し渡し径(convex 包上で最遠 2 点、max_diameter_object_model_3d)。
 
-    厳密。2 点未満は 0、空の点群なら知らせを出す。NaN・inf の点は ValueError。
-    The diameter uses the input coordinate units. An empty point set returns zero with a warning.
-    """
+    厳密。2 点未満は 0。NaN・inf の点は ValueError。"""
     p = _finite_pts(points, "max_diameter_object_model_3d")
     if len(p) < 2:
-        if len(p) == 0:
-            from fullseye.misfit import measurement
-
-            measurement("max_diameter_object_model_3d", "the point set is empty", "点の集合が空です")
         return 0.0
     try:
         from scipy.spatial import ConvexHull
@@ -136,14 +120,10 @@ def max_diameter_object_model_3d(points) -> float:
 def smallest_sphere_object_model_3d(points):
     """全部の点を含む最小の球(smallest_sphere_object_model_3d)。``{"center", "radius"}``。
 
-    厳密解(``measure3d.smallest_sphere3``)。空の点群は知らせを出して中心 NaN・半径 0。NaN・inf の点は ValueError。
-    Radius and centre use input coordinate units. An empty point set triggers a warning.
+    厳密解(``measure3d.smallest_sphere3``)。空の点群は中心 NaN・半径 0。NaN・inf の点は ValueError。
     """
     p = _finite_pts(points, "smallest_sphere_object_model_3d")
     if len(p) == 0:
-        from fullseye.misfit import measurement
-
-        measurement("smallest_sphere_object_model_3d", "the point set is empty", "点の集合が空です")
         return {"center": np.full(3, np.nan), "radius": 0.0}
     from measure3d import smallest_sphere3
     ball = smallest_sphere3(p)
@@ -151,16 +131,11 @@ def smallest_sphere_object_model_3d(points):
 
 
 def distance_object_model_3d(points_a, points_b) -> float:
-    """2 つの 3D モデル間の最小点間距離(入力座標単位)。空の点群との距離は知らせを出して ``inf``。
-
-    The minimum distance uses input coordinate units. An empty set returns infinity with a warning.
-    """
+    """2 つの 3D モデル間の最小点間距離(distance_object_model_3d)。空の点群との距離は ``inf``。"""
     from scipy.spatial import cKDTree
     a, b = _pts(points_a), _pts(points_b)
     if len(a) == 0 or len(b) == 0:          # 0 は「接触」の意味になるので返さない
-        from fullseye.misfit import measurement
 
-        measurement("distance_object_model_3d", "at least one point set is empty", "少なくとも一方の点の集合が空です")
         return float("inf")
     return float(cKDTree(b).query(a, k=1)[0].min())
 

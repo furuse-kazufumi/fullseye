@@ -37,8 +37,7 @@ import numpy as np
 from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
-from backend_safe import current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
-from backend_safe import measurement_notice as measurement
+from backend_safe import current_op, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from lazy_scipy import ndimage, special
 import gausskern
 from lazy_optional import lazy_module, module_available
@@ -231,7 +230,7 @@ def _ellipse_axes(pr):
     """
     ra = float(pr.axis_major_length) / 2.0
     rb = float(pr.axis_minor_length) / 2.0
-    phi = _region_angle(pr, "elliptic_axis", radians=True)
+    phi = _region_angle(pr, radians=True)
     return np.array([ra, rb, phi], np.float64)
 
 
@@ -1103,17 +1102,17 @@ def _sh_threshold(p):
 
 
 #: 向きの op の説明に足す文(領域、輪郭) / Added to the help of the operators that give a direction (regions, contours).
-_NEARLY_ROUND = (" 二次モーメントが等しく主軸の無い形(正方形など)では知らせを出す。円に近い形の角度は画素の並びで決まる。"
+_NEARLY_ROUND = ("\n\n二次モーメントが等しい形(正方形など)には主軸が無い。円に近い形の角度は画素の並びで決まる。"
                  "短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。"
-                 " A shape without an axis, such as a square, triggers a warning. The angle of a nearly round shape depends on the pixels:"
+                 " A shape with equal second moments, such as a square, has no axis. The angle of a nearly round shape depends on the pixels:"
                  " for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.")
-_NEARLY_ROUND_XLD = (" 円や正方形の輪郭には主軸が無く、角度は頂点の並びだけで決まる。二つの半径が近い時は角度を使わない。"
+_NEARLY_ROUND_XLD = ("\n\n円や正方形の輪郭には主軸が無く、角度は頂点の並びだけで決まる。二つの半径が近い時は角度を使わない。"
                      " The outline of a disc or a square has no main axis: its angle comes from the order and position of the vertices alone."
                      " Do not use the angle when the two radii are nearly equal.")
 
 
-def _region_angle(pr, name, *, radians=False):
-    """Principal angle, with a notice when the shape has none. / 主軸の角度。主軸の無い形では知らせる。
+def _region_angle(pr, *, radians=False):
+    """Principal angle. / 主軸の角度。
 
     A square, a cross and other shapes with equal second moments have no axis: the value is then the one of 1.4.x, 45 degrees
     for ``elliptic_axis`` and 0.5 for ``orientation_region``. 二次モーメントが等しい形の値は 1.4.x の決まりのまま。
@@ -1129,16 +1128,12 @@ def _region_angle(pr, name, *, radians=False):
     else:
         value = (pr.orientation + np.pi / 2) / np.pi
         value = 0.0 if value >= 1.0 else float(value)      # 0 と 1 は同じ横向き / 0 and 1 are the same direction
-    if even:
-        from fullseye.misfit import uncertain_axis
-
-        uncertain_axis(name, "region", "領域", value, radians=radians, placeholder=True)
     return value
 
 
 def _orientation01(pr):
     """Principal angle as a fraction of 180 degrees. / 主軸の向き θ を 180 度で割った値。"""
-    return _region_angle(pr, "orientation_region")
+    return _region_angle(pr)
 
 
 def _sh_segment(p):
@@ -1334,7 +1329,6 @@ def _sh_region_feat(p, name=None):
             H, W = m.shape[:2]
             area = float(m.sum())
             if area <= 0:
-                empty_region_notice(name)
                 return np.array([0.0, (H - 1) / 2.0, (W - 1) / 2.0])
             ys, xs = np.nonzero(m)
             return np.array([area, float(ys.mean()), float(xs.mean())])
@@ -1342,8 +1336,6 @@ def _sh_region_feat(p, name=None):
         if metric == "area":
             return np.float64(np.mean(m))
         if big is None:
-            if metric != "euler":
-                empty_region_notice(name)
             # ★3 成分を返す op は、空でも 3 成分を返す(スカラーに落ちると
             #   受け取る側の形が入力で変わる)。円の値 (1, 1, 0) を既定にする。
             if metric == "eccentricity":
@@ -1379,8 +1371,6 @@ def _sh_region_feat(p, name=None):
             # (HALCON は 0.998 のまま)。docs/hardening/halcon-named-shape-factors.md
             return np.float64(_halcon_rectangularity(big))
         if metric == "eccentricity":
-            if pr.axis_minor_length == 0:
-                measurement(name, "the region has zero moment width", "領域のモーメント短軸長がゼロです")
             return _halcon_eccentricity(pr.axis_major_length / 2.0,
                                         pr.axis_minor_length / 2.0, pr.area)
         if metric == "roundness":
@@ -2549,7 +2539,6 @@ def _sh_xld(p, name=None):
         if kind in ("area", "circularity", "compactness", "convexity", "num_points"):
             cs = [c for c in cv["cs"] if len(c) >= 3]
             if not cs:
-                measurement(name, "the contour is empty or has fewer than three points", "輪郭が空か点が三つ未満です")
                 return np.float64(0.0)
             c = np.asarray(max(cs, key=len))
             if kind == "num_points":
@@ -2558,8 +2547,6 @@ def _sh_xld(p, name=None):
                 return np.float64(min(1.0, len(c) / 500.0))
             a2, y, x, y1, x1, y0, x0 = _polygon_terms(c)
             area = 0.5 * abs(a2)
-            if area == 0:
-                measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
             if kind == "area":
                 # ★画素で返す(2026-09-26)。HALCON の `area_center_xld` は
                 # (Area, Row, Column, PointOrder)。面積と重心を画素で返す
@@ -2594,7 +2581,6 @@ def _sh_xld(p, name=None):
             _require_dep(_HAS_CV, "cv2", "cv2.fitEllipse / cv2.moments on the contour points")
             cs = [c for c in cv["cs"] if len(c) >= 5]
             if not cs:
-                measurement(name, "the contour is empty or has fewer than five points", "輪郭が空か点が五つ未満です")
                 return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
             c = max(cs, key=len)
             if kind == "diameter":
@@ -2624,10 +2610,8 @@ def _sh_xld(p, name=None):
                     local = np.column_stack((rows, cols))
                     # 直線の向きは決まるので orientation は 1.4.1 と同じ値を返す。楕円の半軸は決まらない。
                     # A line has a direction, so orientation answers as in 1.4.1. It has no ellipse.
-                    if kind == "elliptic_axis" and np.linalg.matrix_rank(local - local[0]) < 2:
+                    if kind == "elliptic_axis" and np.linalg.matrix_rank(local - local[0]) == 1:
                         raise ValueError(f"{name}: collinear points cannot define an ellipse")
-            elif _polygon_terms(c)[0] == 0:
-                measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
             pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
             if kind == "rectangularity":
                 # ★HALCON は最小外接矩形ではなく**同じモーメントを持つ矩形**で測る。
@@ -2657,10 +2641,6 @@ def _sh_xld(p, name=None):
                 phi = -0.5 * float(np.arctan2(2.0 * c11, c20 - c02))     # 画面上で反時計回り
                 radians = kind == "elliptic_axis"
                 angle = _signed_axis(phi) if radians else np.float64((phi / np.pi) % 1.0)
-                if root <= np.finfo(pts.dtype).eps * (c20 + c02):
-                    from fullseye.misfit import uncertain_axis
-
-                    uncertain_axis(name, "contour", "輪郭", angle, radians=radians)
                 if kind == "orientation":
                     return angle
                 return np.array([np.sqrt(2.0 * (c20 + c02 + root)),
@@ -2693,11 +2673,6 @@ def _sh_xld(p, name=None):
             radians = kind == "elliptic_axis"
             angle = (_signed_axis(np.deg2rad(deg) % np.pi) if radians
                      else np.float64((deg % 180.0) / 180.0))
-            gap = abs(d1 - d2)
-            if gap <= np.finfo(pts.dtype).eps * major:
-                from fullseye.misfit import uncertain_axis
-
-                uncertain_axis(name, "contour", "輪郭", angle, radians=radians)
             if kind == "orientation":
                 # 領域版 orientation_region と同じ規約: 主軸の角 θ(度、[0, 180))/ 180。
                 return angle
@@ -3369,22 +3344,12 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         _op.doc = (s.get("doc") or "").strip()
         metric = params.get("metric")
         kind = params.get("kind")
-        if shape == "region_feat" and metric not in ("area", "count", "euler"):
-            _op.doc += ("\n\n空の領域では知らせを出し、従来の代替値を返す。"
-                        " An empty region triggers a warning and returns the legacy placeholder.")
-            if metric in ("orientation", "anisometry"):
-                _op.doc += _NEARLY_ROUND
-            if metric == "eccentricity":
-                _op.doc += " 短軸がゼロの場合も知らせを出す。 A zero minor axis also triggers a warning."
-        if shape == "xld" and out_sort in (FEATURE, "match") and kind != "length":
-            _op.doc += ("\n\n空または点数不足なら知らせを出し、従来の代替値を返す。"
-                        " An empty contour or too few points triggers a warning and returns the legacy placeholder.")
-            if kind in ("orientation", "elliptic_axis"):
-                if kind == "elliptic_axis":
-                    _op.doc += " 一直線上の点は ValueError。 Collinear points raise ValueError."
-                _op.doc += _NEARLY_ROUND_XLD
-            elif kind not in ("diameter", "num_points"):
-                _op.doc += " 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning."
+        if shape == "region_feat" and metric in ("orientation", "anisometry"):
+            _op.doc += _NEARLY_ROUND
+        if shape == "xld" and kind in ("orientation", "elliptic_axis"):
+            _op.doc += _NEARLY_ROUND_XLD
+            if kind == "elliptic_axis":
+                _op.doc += " 一直線上の点は ValueError。 Collinear points raise ValueError."
         ops_out.append(_op)
         # Keep the implementation function before wrapping it in ``Op``.  ``Op``
         # is a public constructor contract, and callers may supply a compatible

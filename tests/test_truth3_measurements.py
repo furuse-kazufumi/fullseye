@@ -29,28 +29,3 @@ def test_sampled_ellipse_retains_the_measured_angle():
     axes = fs.apply(mask.astype(float), "elliptic_axis", on_error="raise")
     assert measured == pytest.approx(expected / math.pi, rel=2.3e-10)
     assert axes[2] == pytest.approx(expected, rel=2.3e-10)
-
-
-def test_xld_disc_notice_gives_returned_angle_and_recovery():
-    t = np.arange(64) * np.pi / 32
-    contour = {"shape": (19, 31), "cs": [np.column_stack((2 * np.sin(t) + 8, 2 * np.cos(t) + 12))]}
-    start = mark()
-    with pytest.warns(FullseyeFallbackWarning, match="no identifiable principal direction"):
-        measured = fs.apply(contour, "xg_orientation", on_error="raise")
-    message = events_since(start)[0]["notice"]["en"]
-    assert f"Returned the measured angle {float(measured)}" in message
-    assert "Use" in message
-
-
-@pytest.mark.parametrize("op", ["orientation_region", "classify_shape"])
-def test_empty_region_warns_once_per_site_and_keeps_events(op):
-    image = np.zeros((31, 53))
-    start = mark()
-    with warnings.catch_warnings(record=True) as logs:
-        warnings.simplefilter("always", FullseyeFallbackWarning)
-        values = [fs.apply(image, op, on_error="raise") for _ in range(20)]
-        values.append(fs.apply(image, op, on_error="raise"))
-    assert values == [0.0] * 21
-    assert len(logs) == 2
-    assert all("foreground" in str(log.message) for log in logs)
-    assert len(events_since(start)) == len(values)

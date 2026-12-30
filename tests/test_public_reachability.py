@@ -681,8 +681,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
 # 2026-12-30 1.4.0: 2450 → 2451(+1)。examplefig.WorkLimit(例の計算量の上限。例が import examplefig で使う道具で、op ではない)。
 # 2026-12-30 1.4.1: 2451 → 2465(+14)。STEP を読む内側の層 stepmesh 7・_stepmesh_spline 5 と、arrayform の byte_table・foreground_box。どれも op ではない。
-# 2026-12-30 1.4.2: 2465 → 2472(+7)。command の fullseye search 1(cmd_search)と、窓の長い行を分ける部品 4(in_pieces・html_in_pieces・html_whole・mark_for)と、測れない時に知らせる backend_safe 2(empty_region_notice・measurement_notice)。どれも op ではない。
-_HIDDEN_FUNCTIONS_TODAY = 2472
+# 2026-12-30 1.4.2: 2465 → 2470(+5)。command の fullseye search 1(cmd_search)と、窓の長い行を分ける部品 4(in_pieces・html_in_pieces・html_whole・mark_for)。どれも op ではない。
+_HIDDEN_FUNCTIONS_TODAY = 2470
 
 
 def _hidden_total():

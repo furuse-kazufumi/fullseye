@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 import fullseye as fs
+import ops
 from backend_safe import events_since, mark
 from contourfeat import contour_features
 from converge import mc_sequential_mean
@@ -74,11 +75,9 @@ def test_bit_depth_of_two_levels_follows_the_formula():
 @pytest.mark.parametrize("side", [4, 8, 9, 16, 31])
 def test_axis_of_a_square_keeps_its_value(side):
     square = block(side, side).astype(float)
-    start = mark()
     ra, rb, phi = fs.apply(square, "elliptic_axis")
     assert ra == rb and phi == pytest.approx(math.pi / 4, **CLOSE)
     assert fs.apply(square, "orientation_region") == 0.5
-    assert [e["name"] for e in events_since(start)] == ["elliptic_axis", "orientation_region"]
 
 
 @pytest.mark.parametrize("side", range(5, 25))
@@ -166,14 +165,33 @@ def test_help_says_where_the_statistics_fall_short():
     assert "82.5" in pod_decision_tradeoff.__doc__
 
 
-# --- notices of ordinary input --------------------------------------------------------------------------------------- #
-def test_ordinary_input_is_not_told_that_2_0_0_will_raise(recwarn):
-    import image_gray
-    import regionprops3d
+# --- nothing found ---------------------------------------------------------------------------------------------------- #
+def measuring(kind):
+    return [o.name for o in ops.REGISTRY if o.in_kind == kind and o.out_kind in ("feature", "match") and not o.name.startswith("tb_")]
 
-    image_gray.gray_projections(np.random.default_rng(0).random((60, 60)), block(9, 14) > 0)
-    volume = np.zeros((12, 12, 12), bool)
-    volume[1:3, 1:3, 1:3] = volume[5:11, 5:9, 5:8] = True        # a cube beside a longer part
-    assert len(regionprops3d.region_props(volume)) == 2
-    texts = [str(w.message) for w in recwarn]
-    assert len(texts) == 1 and "Use its lengths and volume, not its axes" in texts[0] and "2.0.0" not in texts[0], texts
+
+def shapes_of_nothing():
+    """What a picture without a part gives, and parts too small to have a shape. / 何も写っていない画像と、形の無い小さな部分。"""
+    spot, row = np.zeros((32, 32)), np.zeros((32, 32))
+    spot[9, 9] = row[9, 4:20] = 1
+    regions = [np.zeros((32, 32)), spot, row]
+    points = [[], [[5, 6]], [[5, 6], [9, 12]]]
+    contours = [{"shape": (32, 32), "cs": [np.array(p, float)] if p else []} for p in points]
+    return {"region": regions, "contour": contours}
+
+
+@pytest.mark.parametrize("kind", ["region", "contour"])
+def test_measuring_nothing_answers_as_before_without_a_word(kind, recwarn):
+    names = measuring(kind)
+    assert len(names) > 30
+    start = mark()
+    for name in names:
+        for shape in shapes_of_nothing()[kind]:
+            assert np.isfinite(fs.apply(shape, name)).all(), name
+    assert [e["name"] for e in events_since(start)] == []
+    assert [str(w.message) for w in recwarn if "fullseye" in str(w.message)] == []
+
+
+@pytest.mark.parametrize("name, value", [("area_center_xld", 0), ("convexity_xld", 0), ("diameter_xld", 0), ("contour_point_num_xld", 0), ("xg_elliptic_axis", 1)])
+def test_a_picture_without_contours_measures_as_before(name, value):
+    assert fs.apply({"shape": (32, 32), "cs": []}, name, on_error="raise") == value

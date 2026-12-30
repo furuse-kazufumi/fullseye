@@ -266,7 +266,7 @@ def current_op(name):
         _TL.op = prev
 
 
-def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None) -> dict:
+def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -282,8 +282,6 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
     slot = slot or getattr(_TL, "slot", "")
     ev = {"name": key, "source": source, "out_sort": out_sort,
           "error": _fmt_exc(exc), "thread": threading.get_ident()}
-    if notice is not None:
-        ev["notice"] = notice
     with _LEDGER_LOCK:
         _SEQ += 1
         ev["seq"] = _SEQ
@@ -298,7 +296,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
         first = once not in _WARNED
         if first:
             _WARNED.add(once)
-    if notice is None and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
+    if first and _WARN_ONCE and not getattr(_TL, "quiet", False):
         if _is_dtype_conversion(ev["error"]):
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
@@ -321,20 +319,6 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
                 text += " fullseye 2.0.0 will raise an error here; on_error='fallback' keeps today's result."
             texts.append(text)
     return ev
-
-
-def measurement_notice(name, why, why_ja):
-    """Delegate after the flat backend registry has loaded. / 登録の読み込み後に知らせを出す。"""
-    from fullseye.misfit import measurement
-
-    measurement(name, why, why_ja)
-
-
-def empty_region_notice(name, *reason):
-    """Report an empty foreground after registry loading. / 登録の読み込み後に空領域を知らせる。"""
-    from fullseye.misfit import empty_region
-
-    empty_region(name, *reason)
 
 
 def _notice(name, text) -> None:

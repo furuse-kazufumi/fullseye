@@ -69,3 +69,4 @@ they are announced in another way.
 - `sequential_mean_coverage`: Sequential Monte Carlo mean with small batches
 - `pod_small_sample_bound`: a90/95 with few parts
 - `table_unresolved_direction`: Table angles of shapes that a pixel grid cannot tell from a disc or a square
+- `undefined_measurements`: Measurements that are not defined for the input

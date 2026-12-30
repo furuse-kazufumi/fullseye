@@ -1495,26 +1495,20 @@ def _effective_bit_depth(v, a, b):
 ここでは占有している階調の**実際の間隔**から実効ビット数を推定する:
 出現した画素値を並べ、隣り合う値の差の**最頻値**を刻み ``Δ`` とみて
 ``bits = log2(1 + 1/Δ)``。返り値は ``bits / 16`` (``a``/``b`` は未使用)。
-画素値を [0, 1] に収め、``Δ <= 1e-12`` の差を除く。推定は 1〜16 ビットに収めるので、
-値の範囲は ``1/16`` から ``1`` まで。刻みが 16 ビットより細かい画像は 1 になる。
-階調の刻みが得られない画像では、知らせを出して従来の 1/16 を返す。
-The estimate is limited to 1 to 16 bits, so the range is 1/16 to 1.
-Images without a measurable spacing warn and return 1/16.
 
-ほぼ連続で全範囲に広がる階調では、切り抜きの画素数によって代表的な間隔が変わる。
-非線形変換の後は階調間隔が一定ではないので、最頻値は代表値になる。
-ディザで間隔が埋まると、推定値が増えることがある。
-For near-continuous levels spread over the full range, cropping can change the typical spacing.
-Nonlinear transforms can make the spacing nonuniform, and dithering can raise the estimate."""
+**適用条件と外れ方**: (1) ★**画素数が上限を決める**。階調がほぼ連続(浮動小数の
+まま処理した画像)では、最小の刻みは「値が N 個あるときの平均間隔 ~1/N」なので、
+推定は ``log2(N)`` 付近で頭打ちになる —— 128x128(N=16384)の連続画像で実測
+**13.7 bit**。16 に飽和するわけではないので、**「これ以上は測れない」線を
+画素数から先に引いておくこと**(小さな切り抜きで測ると低く出る)。(2) 非線形な変換(ガンマ・対数)を通った後は
+刻みが場所によって違うので、最頻値は「代表的な刻み」であって一様な刻みではない。
+(3) ディザが掛かっている画像では階調が埋まるので、実効ビット数は**高く**出る ——
+それは「情報として何ビット分あるか」ではなく「何段使っているか」の答え。"""
     x = np.clip(np.asarray(v, np.float64), 0.0, 1.0)
     u = np.unique(x)
     d = np.diff(u)
     d = d[d > 1e-12]
     if d.size == 0:
-        from fullseye.misfit import measurement
-
-        measurement("effective_bit_depth", "the image has no measurable grey-level spacing",
-                    "画像の階調の刻みを測れません")
         return 1.0 / 16.0
     # 最頻の刻み: 差を対数ビンに落として一番混んでいる所の中央値を取る
     lo = float(d.min())
@@ -2575,13 +2569,9 @@ def _shape_locate(v, a, b):
 def _classify_shape(v, a, b):
     """最大の連結領域について円形度（circularity）を計算する形状分類の基礎特徴量。対応する単体の HALCON op は指定されていない。
 
-``a``, ``b`` は未使用。最大面積の連結成分（前景は 8 連結、2026-11-05 まで 4 連結）について ``4π×面積 / 周長²`` を計算し、理想円で 1 になるよう ``min(1.0, ...)`` で頭打ちにする（数値誤差で 1 をわずかに超えるのを防ぐ）。周長は領域からその侵食を引いた境界画素数（``_region_boundary`` と同じ考え方）で近似するため、輪郭ベースの周長より粗い。前景が無ければ知らせを出して 0 を返す。コード中のコメントの通り、OCR・良否判定など「形状で分類する」処理の土台として使うことを想定している。
-An empty foreground cannot have a circularity score and returns zero with a warning."""
+``a``, ``b`` は未使用。最大面積の連結成分（前景は 8 連結、2026-11-05 まで 4 連結）について ``4π×面積 / 周長²`` を計算し、理想円で 1 になるよう ``min(1.0, ...)`` で頭打ちにする（数値誤差で 1 をわずかに超えるのを防ぐ）。周長は領域からその侵食を引いた境界画素数（``_region_boundary`` と同じ考え方）で近似するため、輪郭ベースの周長より粗い。前景が無ければ 0 を返す。コード中のコメントの通り、OCR・良否判定など「形状で分類する」処理の土台として使うことを想定している。"""
     lab, n = ndimage.label(_bin(v), structure=np.ones((3, 3), bool))
     if n == 0:
-        from fullseye.misfit import empty_region
-
-        empty_region("classify_shape")
         return np.float64(0.0)
     sizes = ndimage.sum(np.ones_like(lab), lab, index=range(1, n + 1))
     mask = lab == (int(np.argmax(sizes)) + 1)

@@ -8,15 +8,13 @@ import ops
 from backend_safe import events_since, mark
 
 
-def test_only_a_shape_without_an_axis_is_reported():
-    """Equal second moments leave no axis; a disc between the pixels keeps its measured angle. / 等方な形だけを知らせる。"""
+def test_the_angle_of_a_disc_on_and_between_the_pixel_centres():
+    """Equal second moments give the fixed value; a disc between the pixels keeps its measured angle. / 円の角度の値。"""
     yy, xx = np.ogrid[:100, :140]
     centred, between = np.hypot(yy - 47, xx - 88) <= 21.2, np.hypot(yy - 47.3, xx - 88.6) <= 21.2
     start = mark()
     assert ops.RT["orientation_region"](centred, 0.5, 0.5) == 0.5
     assert ops.RT["elliptic_axis"](centred, 0.5, 0.5)[2] == pytest.approx(np.pi / 4)
-    assert [e["name"] for e in events_since(start)] == ["orientation_region", "elliptic_axis"]
-    start = mark()
     measured = auto._region_props(between).orientation + np.pi / 2
     assert ops.RT["orientation_region"](between, 0.5, 0.5) == pytest.approx(measured / np.pi)
     assert ops.RT["elliptic_axis"](between, 0.5, 0.5)[2] == pytest.approx(measured - np.pi if measured > np.pi / 2 else measured)

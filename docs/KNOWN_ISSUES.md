@@ -2735,20 +2735,3 @@ sinogram は元の画像の大きさを持っていない。47 本からは 32 �
 撮影対かどうかは API だけでは証明できないため、呼び出し側が対を保持する。回帰試験は
 32×32 → 47 検出器 → 既定 33×33 と、`size=32` および新 op による 32×32 復元を検査する
 (`tests/test_known_issues_fixes.py`)。
-
-## §54 Undefined measurements with compatibility placeholders in 1.4.x
-
-The fallback ledger records each call. An empty region warns once per call site and asks the caller to check the threshold or selection. Other repeated notices use the shared warning counts. When a shape has no main axis, as a square, the warning says which angle was returned. The angle of a nearly round or nearly square shape comes from its pixels and gives no warning; the help of `orientation_region` says how far it can be off. Undefined measurements still use compatibility placeholders in 1.4.x and are planned to raise an error in 2.0.0. An empty result from an operation that lists regions or contours can be the complete answer.
-
-| Condition | Operators |
-|---|---|
-| Empty region or foreground | `area_center`, `area_holes`, `circularity`, `classify_shape`, `compactness`, `contlength`, `convexity`, `diameter_region`, `eccentricity`, `elliptic_axis`, `get_region_thickness`, `height_width_ratio`, `moments_region_2nd`, `moments_region_2nd_invar`, `moments_region_2nd_rel_invar`, `moments_region_3rd`, `moments_region_3rd_invar`, `moments_region_central`, `moments_region_central_invar`, `orientation_region`, `rectangularity`, `roundness`, `hx_distance_pr`, `r2_runlength_features`, `r3_region_features` (compactness mode), `r3_runlength_distribution` |
-| Too few contour points | `area_center_xld`, `circularity_xld`, `compactness_xld`, `convexity_xld`, `diameter_xld`, `eccentricity_xld`, `elliptic_axis_xld`, `moments_xld`, `contour_point_num_xld`, `orientation_xld`, `rectangularity_xld` |
-| Empty or too few points to form the measurement | `hx_smallest_circle_xld`, `hx_smallest_rect1_xld`, `hx_smallest_rect2_xld`, `hx_test_closed_xld`, `hx_test_self_intersect`, `hx_regress_contours`, `hx_moments_any_xld`, `hx_fit_circle_contour`, `hx_fit_ellipse_contour`, `hx_fit_rectangle2_contour`, `hx_dist_ellipse_contour`, `hx_dist_ellipse_points`, `hx_dist_rect2_points`, `hx_distance_pc`, `hx_distance_sc`, `xg_moments`, `xg_orientation`, `xg_eccentricity`, `xg_elliptic_axis`, `xg_height_width_ratio`, `xg_regress_contours`, `moments_object_model_3d`, `max_diameter_object_model_3d`, `smallest_sphere_object_model_3d`, `distance_object_model_3d` |
-| Zero area, zero width, zero spread, or unresolved axis | `area_center_xld`, `circularity_xld`, `compactness_xld`, `convexity_xld`, `eccentricity_xld`, `moments_xld`, `rectangularity_xld`, `eccentricity`, `elliptic_axis`, `orientation_region`, `elliptic_axis_xld`, `orientation_xld`, `hx_fit_circle_contour`, `hx_fit_ellipse_contour`, `hx_fit_rectangle2_contour`, `hx_dist_ellipse_contour`, `hx_dist_ellipse_points`, `xg_orientation`, `xg_eccentricity`, `xg_elliptic_axis`, `xg_height_width_ratio`, `procrustes_distance`, `region_props` |
-| Undefined line, plane or angle | `line_from_2points`, `plane_from_3points`, `angle_3points`, `angle_between_lines`, `angle_between_planes`, `angle_line_plane`, `distance_point_plane`, `distance_point_line`, `distance_line_line` |
-| No measurable grey-level spacing | `effective_bit_depth` |
-| Empty or degenerate grey-weighted measurement | `area_center_gray`, `moments_gray_plane`, `elliptic_axis_gray`, `gray_histo`, `gray_features`, `gray_projections`, `gen_cooc_matrix`, `cooc_feature_matrix`, `fuzzy_entropy` |
-| Zero total weight or equal principal variances in a point cloud | `moment_axes` |
-
-For table outputs, `object_table` already gives NaN and a reason under `missing` for unresolved directions and unmeasurable fields. `contour_features` uses NaN when its selected column cannot be measured. Sums such as `length_xld`, `total_length`, and `xg_area_center` give zero on empty inputs.

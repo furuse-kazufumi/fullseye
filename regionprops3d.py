@@ -201,8 +201,6 @@ def region_props(vol, connectivity: int = 26) -> list[dict]:
     補足:
     - 全量はボクセル単位(スペーシング補正なし)。実寸が要るなら ``volume`` に voxel 体積、``centroid`` / ``bbox`` / ``principal_lengths`` に各軸のスペーシングを掛ける(非等方だと主軸方向は歪む)。
     - ``principal_lengths`` は座標の母共分散(N で割る)の固有値の平方根で、成分の半径ではなく座標の標準偏差。1 ボクセルの成分は ``principal_axes`` が単位行列、``principal_lengths`` が全 0。
-    - 主軸長が等しく向きが決まらない成分では知らせを出す。軸長が近い場合、標本化や丸めの影響を受ける。
-      Equal principal lengths trigger a warning about the arbitrary axes. Nearly equal lengths are sensitive to sampling and roundoff.
     - ``surface_area`` は配列端に接する面も数える(ゼロ padding)。``sphericity`` は離散化のため球でも約 0.66 が上限(モジュール docstring 参照)。
     - ラベルは 1..n の順(``label_components`` と同じ scipy の走査順)で、体積順ではない。並べ替えは呼び手で行う。
     - 入力は 0 以外を前景として bool 化する(NaN も前景)。Raises ``ValueError``: 3 次元でない入力、``connectivity`` が 6/18/26 以外。
@@ -241,15 +239,6 @@ def region_props(vol, connectivity: int = 26) -> list[dict]:
         centroid = tuple(float(c) for c in coords.mean(axis=0))
 
         axes, lengths = _principal_analysis(coords)
-        first, second, third = (float(x) for x in lengths)
-        if min(abs(first - second), abs(second - third)) <= 8 * 2.0 ** -52 * first:      # 2**-52 = float64 の eps
-            from fullseye.misfit import measurement
-
-            measurement("region_props", "a component has equal principal lengths, so some axes are arbitrary",
-                        "主軸長が等しく、一部の軸の向きが決まらない成分があります",
-                        returned=("The axes of such a component are one of several possible choices.",
-                                  "その成分の軸は、いくつもある取り方の 1 つです。"),
-                        recovery=("Use its lengths and volume, not its axes.", "長さと体積は使えますが、軸の向きは使わないでください。"))
 
         equivalent_radius = float((3.0 * volume / (4.0 * np.pi)) ** (1.0 / 3.0))
 

@@ -583,6 +583,16 @@
       "warn_in": null,
       "notice": "Undated: orientation_region and elliptic_axis already warn in 1.4.2. The tables give the number of 1.4.1 without a notice.",
       "announced": "needs_another_way"
+    },
+    {
+      "id": "undefined_measurements",
+      "item": "Measurements that are not defined for the input",
+      "change": "In 2.0.0, a measurement of an empty region, of a contour with too few points or of a shape without area raises an error or gives NaN with a reason, instead of a stand-in such as 0.",
+      "affected": "Callers that measure pictures in which nothing was found, and read the stand-in as a number",
+      "replacement": "Check the number of regions or contour points before measuring.",
+      "warn_in": null,
+      "notice": "Undated: 1.4.2 gives the values and the warnings of 1.4.1. The advance notice comes in 1.4.3 or later: once per process, not in the ledger of fallbacks, and with the number of pictures it concerned.",
+      "announced": "needs_another_way"
     }
   ]
 }

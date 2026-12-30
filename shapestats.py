@@ -248,11 +248,6 @@ def procrustes_distance(source, target, scaling: bool = True,
 
     ``normalize=True``(既定)は *target* の重心距離 RMS で割った**無次元**の値。
     形どうしを大きさに依らず比べるならこちら。生の距離が要るなら False。
-
-
-    Unnormalized distance uses the input coordinate units.
-    A target with no spread returns zero with a warning if normalization is requested.
-    正規化を要求し、比較対象に広がりがない場合は知らせを出して 0 を返す。
     """
     a = _as_shape(source, "source")
     b = _as_shape(target, "target")
@@ -261,11 +256,6 @@ def procrustes_distance(source, target, scaling: bool = True,
     if not normalize:
         return rms
     size = float(np.sqrt(np.mean(np.sum((b - b.mean(0)) ** 2, axis=1))))
-    if size == 0.0:
-        from fullseye.misfit import measurement
-
-        measurement("procrustes_distance", "the target point set has no spread for normalization",
-                    "比較対象の点群に正規化に使える広がりがありません")
     return rms / size if size > 0.0 else 0.0
 
 

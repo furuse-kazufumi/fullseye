@@ -95,13 +95,9 @@ def notes(events, lang="ja"):
 _BURST = 2.0                       # seconds: calls from the same line closer than this belong together
 _LOCK = threading.Lock()
 _LINES: dict = {}                  # (file, line, (op, channels)) -> [calls, time of the last call, calls already reported, text]
-_ONCE_LINES: set = set()
 _LIBRARY = os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _OWN = frozenset(("api.py", "engine.py", "backend_safe.py", "unified.py", "tiled.py", "studio.py", "fullseye_time.py",
-                  "misfit.py", "opassist.py", "ops.py", "backends_auto.py", "backends_xldgeom.py",
-                  "backends_halcon_ext.py", "accel_label.py", "match3d.py", "objmodel3d.py", "regionprops3d.py",
-                  "measure3d.py", "objtable.py", "contourfeat.py", "backends_regions2.py", "backends_regions3.py",
-                  "shapestats.py", "image_gray.py"))
+                  "misfit.py", "opassist.py"))
 
 
 def _caller():
@@ -118,30 +114,24 @@ def _caller():
     return frame
 
 
-def tell(name, text, form=None, *, once=False):
-    """Warn at the caller's line, with optional repeat counts. / 呼び出し元に通知し、必要に応じて回数も知らせる。"""
+def tell(name, text, form=None):
+    """Warn at the caller's line. In a loop: the 1st, 10th, 100th, ... call, and the total at the end."""
     if not _bs._WARN_ONCE:                                   # FULLSEYE_QUIET_FALLBACK
         return
     frame, now = _caller(), time.monotonic()
     key = (frame.f_code.co_filename, frame.f_lineno, (name, form))
     with _LOCK:
-        if once:
-            if key in _ONCE_LINES:
-                return
-            _ONCE_LINES.add(key)
-            count = since = 1
-        else:
-            if not _LINES:
-                atexit.register(_totals)
-            elif len(_LINES) > 4096 and key not in _LINES:   # 生成コードでの肥大化を抑える / Bound generated call sites
-                _LINES.pop(next(iter(_LINES)))
-            row = _LINES.setdefault(key, [0, -_BURST, 0, text])
-            burst = now - row[1] < _BURST
-            row[0], row[1], row[3] = row[0] + 1, now, text
-            count = row[0]
-            if burst and str(count).strip("0") != "1":
-                return
-            since, row[2] = count - row[2], count
+        if not _LINES:
+            atexit.register(_totals)
+        elif len(_LINES) > 4096 and key not in _LINES:       # generated code: do not grow without end
+            _LINES.pop(next(iter(_LINES)))
+        row = _LINES.setdefault(key, [0, -_BURST, 0, text])
+        burst = now - row[1] < _BURST
+        row[0], row[1], row[3] = row[0] + 1, now, text
+        count = row[0]
+        if burst and str(count).strip("0") != "1":
+            return
+        since, row[2] = count - row[2], count
     more = "" if count == 1 else " (call %d of this line%s)" % (count, ", %d since the last notice" % since if since > 1 else "")
     warnings.warn_explicit("fullseye: %s%s" % (text, more), _bs.FullseyeFallbackWarning, key[0], key[1],
                            module=frame.f_globals.get("__name__"), registry=frame.f_globals.setdefault("__warningregistry__", {}))
@@ -155,37 +145,3 @@ def _totals():
                                        _bs.FullseyeFallbackWarning, file, line)
             except Exception:                                # noqa: BLE001 - a filter "error" must not break the exit
                 pass
-
-
-def measurement(name, why, why_ja, *, returned=None, recovery=None, once=False):
-    """Record each measurement notice. / 計測上の注意を毎回記録する。"""
-    name = getattr(_bs._TL, "op", None) or name
-    if returned is None:
-        returned = ("The returned value includes a placeholder.", "返り値には代わりの値が含まれます。")
-    if recovery is None:
-        recovery = ("Fullseye 2.0.0 will raise an error here.", "2.0.0 ではここでエラーになります。")
-    notice = {
-        "en": f"{name}: {why}. {returned[0]} {recovery[0]}",
-        "ja": f"{name}: {why_ja}。{returned[1]}{recovery[1]}",
-    }
-    _bs.record(name, why, source="measurement", slot="measurement", notice=notice)
-    tell(name, notice["en"], why, once=once)
-
-
-def empty_region(name, why="the region is empty", why_ja="領域が空です"):
-    """Report a mask with no foreground. / 前景のないマスクを知らせる。"""
-    measurement(name, why, why_ja, once=True,
-                recovery=("Check the threshold or selection and pass a mask with foreground pixels.",
-                          "しきい値や選択範囲を確認し、前景画素のあるマスクを渡してください。"))
-
-
-def uncertain_axis(name, source, source_ja, angle, *, radians=False, placeholder=False):
-    """Report the angle actually returned. / 実際に返した角度を知らせる。"""
-    unit, unit_ja = ("radians", "ラジアン") if radians else ("in units of 180 degrees", "（角度を180度で割った値）")
-    kind, kind_ja = ("placeholder", "代替の") if placeholder else ("measured", "計測した")
-    measurement(name, f"the {source} has no identifiable principal direction",
-                f"{source_ja}の主軸の向きを決められません",
-                returned=(f"Returned the {kind} angle {float(angle)} ({unit}).",
-                          f"{kind_ja}角度 {float(angle)} {unit_ja} を返しました。"),
-                recovery=("Use a higher-resolution image or an independent direction reference.",
-                          "解像度の高い画像を使うか、別の基準で向きを決めてください。"))
