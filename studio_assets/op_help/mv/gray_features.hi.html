@@ -6,7 +6,11 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>एक ग्रेस्केल क्षेत्र का माध्य, मानक विचलन, न्यूनतम, अधिकतम, माध्यिका और पिक्सेल संख्या मापता है।</p>
-<p>full_scale संग्रहित नमूना इकाइयों में सफ़ेद स्तर है। सूचना सीमा पर पहुँचे नमूनों की संख्या और अनुपात और सीमा से ऊपर के मान बताती है। प्रति भाग माध्य और योग के लिए object_table का उपयोग करें।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>面積は画素数。空の領域では知らせを出して全て 0 を返す。Area is the pixel count. An empty region returns zeros with a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。At 2% or more at the upper rail, warn that the mean may be clipped. See <code style="color:#22d3bf">area_center_gray</code> for the synthetic bias behind this threshold. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale. 部品ごとの表には <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code> を使う。For multiple labeled parts, use <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])</p>
+<p>&gt;&gt;&gt; assert result[&quot;mean&quot;] == 3.0 and result[&quot;area&quot;] == 2.0</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

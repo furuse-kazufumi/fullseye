@@ -82,7 +82,8 @@ def test_mcp_count_checks_connectivity():
     from api import find_op
 
     with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1"):
-        value, events, error = _run_op(np.eye(4), find_op("count_obj"), .5, .5, False)
+        value, events, error = _run_op(np.eye(4), find_op("count_obj"), .5, .5, False,
+                                       options={"check_connectivity": True})
     assert error is None and value == 1
     assert len(events) == 1
     assert events[0]["notice"]["en"].startswith("count_obj: 4-connected count is 4, 8-connected count is 1.")
@@ -93,7 +94,8 @@ def test_mcp_pipeline_keeps_the_connectivity_notice():
     from fullseye.mcp.handles import HandleStore
 
     store = HandleStore(roots=[], max_bytes=1_000_000, thumb_dir=None)
-    handle = store.put(np.eye(4), data_kind="region", provenance=[])["handle"]
+    mask = np.kron(np.eye(2), np.ones((5, 5)))
+    handle = store.put(mask, data_kind="region", provenance=[])["handle"]
     result = call_tool("fullseye_pipeline", {
         "handle": handle, "stages": [{"op": "count_obj"}], "vision": "none",
     }, Catalog.load(), store)
@@ -102,7 +104,7 @@ def test_mcp_pipeline_keeps_the_connectivity_notice():
     assert payload["value"] == 1
     notices = payload["stages"][0]["degraded"]
     assert len(notices) == 1
-    assert notices[0]["notice"]["en"].startswith("count_obj: 4-connected count is 4, 8-connected count is 1.")
+    assert notices[0]["notice"]["en"].startswith("count_obj: 4-connected count is 2, 8-connected count is 1.")
 
 
 def test_connection_check_preserves_selected_neighborhood():
@@ -137,7 +139,7 @@ def test_picture_warning_budget_and_complete_notices(op, pictures):
     messages = [str(note.message) for note in notes]
     assert all("lower bound" in message for message in messages[:3])
     assert "more pictures of this kind follow" in messages[3]
-    assert "fullseye.fallback_counts()" in messages[3]
+    assert "fullseye.fallback_counts(by_kind=True)" in messages[3]
     assert backend_safe.fallback_counts()[op.__name__] == pictures
     if pictures == 5:
         assert len(set(messages[:3])) == 1

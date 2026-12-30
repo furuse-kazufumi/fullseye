@@ -7,9 +7,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>ग्रे मान से भारित द्रव्यमान और केंद्रक <code style="color:#22d3bf">(row, col)</code> लौटाता है।</p>
-<p>चुने गए कम से कम 2% नमूने ऊपरी सीमा तक पहुँचें तो योग क्लिप हो सकता है और संतृप्ति में यह निचली सीमा है। full_scale नमूना इकाइयों में सीमा तय करता है। इससे ऊपर के मान पर चेतावनी मिलती है।</p>
-<p>कृत्रिम भाग में, जब 2% नमूनों का वास्तविक मान ऊपरी सीमा से पूर्ण पैमाने के 25% अधिक है, तो क्लिपिंग से माध्य में पूर्ण पैमाने के 0.5% का पक्षपात आता है।</p>
-<p>कुल भार शून्य होने पर मूल बिंदु मिलता है। चयन जाँचें और धनात्मक कुल तीव्रता वाले अग्रभूमि पिक्सेल दें।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p><code style="color:#22d3bf">region</code> を渡すとその画素だけを数える。質量が 0 なら <code style="color:#22d3bf">area</code> が 0.0 で重心は原点を返すとともに知らせを出す。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。The centroid is in pixels. A zero or negligible total weight triggers a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale bias in the mean. Actual bias depends on the unknown values above the rail. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

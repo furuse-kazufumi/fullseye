@@ -624,6 +624,8 @@ class FullseyeEngine:
         prefix = (_input_hash(img), policy, fast,
                   None if template is None else _input_hash(template),
                   repr(sorted(fssystem.system_snapshot().items())))
+        if samples := api._op_options.file_samples(img):
+            prefix += (repr(samples),)
         prev = v0
         for i, st in enumerate(norm):
             prefix = prefix + (tuple(st[:3]) + (_input_hash(st[3]),) if len(st) > 3 else tuple(st),)
@@ -658,7 +660,9 @@ class FullseyeEngine:
         file is read as RGB, and one with an alpha channel is refused."""
         import imgio
         color = api._check_channel_mode(channel_mode) and imgio._file_is_color(os.fspath(in_path))
-        img = imgio.load(os.fspath(in_path), color=color)
+        samples = {}
+        img = imgio.load(os.fspath(in_path), color=color, _sample_info=samples)
+        api._op_options.remember_samples(img, samples)
         result = self.run(img, upto=upto, channel_mode=channel_mode)
         if out_path is not None and isinstance(result, np.ndarray) and result.ndim in (2, 3):
             imgio.save(os.fspath(out_path), result)

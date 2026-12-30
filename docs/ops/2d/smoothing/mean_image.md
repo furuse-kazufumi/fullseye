@@ -50,6 +50,9 @@ NaN を含む画像では NaN がその画素を参照する平均窓の出力�
 
 ``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_smoothing_rank ファミリ ガイド](../guides/gallery2d_smoothing_rank.md)

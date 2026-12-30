@@ -3898,7 +3898,7 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     続きの案内 1 回に限る。
     Grey measurement and connectivity notices are recorded on every occurrence. Python warnings
     for each operator and notice kind show the first three distinct pictures, then one summary.
-    Use ``fullseye.fallback_counts()`` to count the recorded occurrences.
+    Use ``fullseye.fallback_counts(by_kind=True)`` to count the recorded occurrences by kind.
     """
     if check_connectivity is False:
         check_connectivity = None
@@ -5025,6 +5025,9 @@ def read_image(path: str, data_kind: str = "image", *, method=None, weights=None
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
+    ファイルの格納型と上限を灰色計測に引き継ぐ。
+    Grey measurements can use the stored sample type and ceiling of the returned image.
+
     ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
     same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
 
@@ -5051,6 +5054,7 @@ def read_image(path: str, data_kind: str = "image", *, method=None, weights=None
     import imgio
     explicit = method is not None or weights is not None
     color = data_kind == "color"
+    samples = {}
     if explicit and color:
         raise ValueError("read_image: grey method and weights require a grayscale result")
     if isinstance(path, str) and path[:8].lower().startswith("window:"):
@@ -5060,12 +5064,12 @@ def read_image(path: str, data_kind: str = "image", *, method=None, weights=None
         else:
             g = window_image(source_window(path), "color" if color else "image")[0]
     elif explicit:
-        g = imgio.load(path, method=method, weights=weights)
+        g = imgio.load(path, method=method, weights=weights, _sample_info=samples)
     else:
-        g = imgio.load(path, color=color)
+        g = imgio.load(path, color=color, _sample_info=samples)
     if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
-    return np.asarray(g, np.float64)
+    return _op_options.remember_samples(np.asarray(g, np.float64), samples)
 
 
 def write_image(path: str, v, depth=None) -> None:

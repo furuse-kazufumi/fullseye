@@ -43,6 +43,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 既定は境界 ``reflect``。幅と高さを独立に選ぶ平均（box）フィルタ。
 
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
+
 ``a`` が窓の幅、``b`` が窓の高さで、各ノブは ``1 + 2 * min(7, int(8 * clip(knob, 0, 1)))`` で
 奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界の既定は
 ``reflect``。幅と高さが同じなら、同じ窓・``reflect`` の ``mean_box`` とビット一致する。

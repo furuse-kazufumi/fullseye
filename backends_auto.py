@@ -1324,9 +1324,11 @@ def _sh_region_feat(p, name=None):
             _require_finite_image(v, "area_center")
         m = _bin(v)
         if metric == "count":
-            count = ndimage.label(m, structure=structure)[1]
             if check_connectivity:
-                _check_component_count(m, count, connectivity, name)
+                labels, count = ndimage.label(m, structure=structure)
+                _check_component_count(m, count, connectivity, name, labels=labels)
+            else:
+                count = ndimage.label(m, structure=structure)[1]
             return np.float64(count)
         if metric == "area_center":
             # HALCON area_center = (Area, Row, Column)。1 スカラでは表せないので
@@ -3387,6 +3389,12 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                        " Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.")
         if shape == "region_feat" and metric == "count":
             _op.doc += "\n\n" + _CHECK_CONNECTIVITY_DOC
+        if opname in {"count_obj", "mean_image"}:
+            _op.doc += ("\n\n濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。\n"
+                        "Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.")
+        if opname == "count_obj":
+            _op.doc += ("\n\nMCP は両方の個数を記録し、既定では 20 画素未満の成分を除いても差がある場合に知らせる。"
+                        " MCP records both counts and, by default, warns if they still differ after excluding parts under 20 pixels.")
         if shape == "region_feat" and metric not in ("area", "count", "euler"):
             _op.doc += ("\n\n空の領域では知らせを出し、従来の代替値を返す。"
                         " An empty region triggers a warning and returns the legacy placeholder.")

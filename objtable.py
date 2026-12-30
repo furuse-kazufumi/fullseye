@@ -576,14 +576,15 @@ def _grey_rails(job, values, first, sizes, part, runs, maxima):
     counts = np.add.reduceat(values == ceiling, first)
     over = np.add.reduceat(values > ceiling, first) if explicit else None
     labels = job.r.labels[part]
-    rows = job.kept.setdefault("saturation", [])
+    rows = job.kept.setdefault("saturation", {})
     for k in hits:
         at, size = int(counts[k]), int(sizes[k])
         above = int(over[k]) if over is not None else 0
         clipped = at * _CLIPPED_FRACTION_DENOMINATOR >= size
         if clipped or above:
-            rows.append({"label": int(labels[k]), "at_full_scale": at, "pixels": size,
-                         "above_full_scale": above, "clipped": clipped})
+            label = int(labels[k])
+            rows[label] = {"label": label, "at_full_scale": at, "pixels": size,
+                           "above_full_scale": above, "clipped": clipped}
 
 
 _RING = 3
@@ -1184,9 +1185,10 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
         raise ValueError("object_table: full_scale requires a grayscale image")
     cols, lost = _measure(job, names + [n for n in extra if n not in names])
     table = _as_table(job, cols, lost, sort)
-    if rows := job.kept.get("saturation"):
+    if saturation := job.kept.get("saturation"):
         from image_gray import _report_full_scale
 
+        rows = list(saturation.values())
         scale = job.kept["grey_rail"][1]
         table["saturation"] = rows
         table["full_scale"] = scale

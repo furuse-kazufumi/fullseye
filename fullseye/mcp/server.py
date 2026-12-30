@@ -2068,6 +2068,15 @@ def _check_by_default(op, options):
     return options
 
 
+def _count_obj_record(op, options):
+    """MCP の個数を記録する。 / Collect MCP counts and apply the area cutoff to automatic notices."""
+    if op != "count_obj" or options.get("check_connectivity") is False:
+        return contextlib.nullcontext()
+    from backend_safe import component_count_record
+
+    return component_count_record(min_area=0 if options.get("check_connectivity") else 20)
+
+
 #: 数 1 個を受ける入力(``measurement``)に繋げる型。registry の計測 op は ``feature`` で数を返す。
 _SCALAR_INPUT_SORTS = frozenset({"measurement", "scalar"})
 _SCALAR_COMPATIBLE_SORTS = frozenset({"measurement", "scalar", "feature"})
@@ -3389,7 +3398,8 @@ def _told_first(text: str, notices) -> str:
     return "".join("注意: %s\n" % n for n in dict.fromkeys(notices)) + text
 
 
-def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None, options=None):
+def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *,
+            roots=(), channel_mode=None, options=None, connectivity=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
     import fullseye
@@ -3399,6 +3409,7 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
     #   印(mark)からこのスレッドの記録だけを読む(台帳は消さない)。
     mark = backend_safe.mark()
     warning_records = []
+    options = dict(options or {})
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("always", fullseye.FullseyeFallbackWarning)
@@ -3413,10 +3424,10 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
                     original_showwarning(message, category, filename, lineno, file, line)
 
             warnings.showwarning = capture_warning
-            with fullseye_time.step(op.name):
+            with fullseye_time.step(op.name), _count_obj_record(op.name, options) as counts:
                 out = fullseye.apply(arr, op.name, ka, kb, device=device,
                                      on_error=("fallback" if allow else "raise"), channel_mode=channel_mode,
-                                     params=_check_by_default(op.name, dict(options or {})))
+                                     params=_check_by_default(op.name, options))
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -3427,6 +3438,8 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
         }
     _reemit_redacted_fallback_warnings(warning_records, roots)
     degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
+    if connectivity is not None and counts:
+        connectivity.update(counts)
     return out, degraded, None
 
 
@@ -3436,13 +3449,16 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
     返り値 = (record, links, out_meta | None, out_value)。out_meta は配列のときだけ。"""
     import numpy as np
     import ops
+    counts = {} if op.name == "count_obj" else None
     out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots,
-                                 channel_mode=channel_mode, options=options)
+                                 channel_mode=channel_mode, options=options, connectivity=counts)
     split = channel_mode is not None and meta.get("sort") in _COLOUR_SORTS
     out_sort = meta["sort"] if split and op.out_kind == "image" else _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
                  "in_sort": op.in_kind, "out_sort": out_sort,
                  "degraded": degraded, "strict": not allow}
+    if counts:
+        rec["connectivity"] = counts
     choices = operator_options.choice_record(op.name, kb, options)
     if choices:
         rec["choices"] = choices
@@ -4115,7 +4131,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         isolated_info = None
         coordinates = metas[0].get("coordinates") if metas else None
         told = []
-        options = _check_by_default(edge["op"], _public_options(edge["op"], params))
+        counts = None
+        options = _public_options(edge["op"], params)
+        count_record = _count_obj_record(edge["op"], options)
+        _check_by_default(edge["op"], options)
         try:
             executor=edge["executor"]
             if edge["op"] == "mesh_unfold_raster" and coordinates and coordinates["unit"] not in ("mm", "unknown"):
@@ -4220,7 +4239,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           "path":stage_decision.get("path") if stage_device == "cuda" else "cpu",
                                           "reason":stage_decision.get("reason")})
                     stage_mark = backend_safe.mark()
-                    with fullseye_time.step(edge["op"]):
+                    with fullseye_time.step(edge["op"]), count_record as counts:
                         out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
                                            float(normalized_spec["b"]),
                                            device=(stage_device if len(args) == 1 else "cpu"),
@@ -4329,6 +4348,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
              "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
              "status":"ok",
              "params":spec.get("params",{}),"out_sort":out_sort,"handle":handle,"stats":st,**vd,"degraded":told}
+        if counts:
+            rec["connectivity"] = counts
         choices = operator_options.choice_record(edge["op"], normalized_spec.get("b", 0.5), options)
         if choices:
             rec["choices"] = choices

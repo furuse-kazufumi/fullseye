@@ -15,9 +15,11 @@
 <p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形均值濾波(box filter)。這是相當於 HALCON 的 <code style="color:#22d3bf">mean_image</code>(Smooth by averaging.)的一種近似,以邊長為 k 的視窗平均值取代目標像素。</p>
-<p><code style="color:#22d3bf">a</code> 將視窗邊長 k 在 <code style="color:#22d3bf">{3,5,7,9}</code> 這 4 段(<code style="color:#22d3bf">_k(a)</code>)間調整。<code style="color:#22d3bf">b</code> 未使用。比高斯快，但邊緣不會變模糊，而是容易留下稜角分明的區塊狀假影。</p>
-<p>???? NaN ????NaN ?????????????????</p>
-<p>border=&#x27;constant&#x27; 補零，&#x27;nearest&#x27; 重複邊緣，&#x27;reflect&#x27; 鏡射包含邊緣，&#x27;mirror&#x27; 鏡射不包含邊緣。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">a</code> が窓の一辺 k を <code style="color:#22d3bf">{3,5,7,9}</code> の 4 段階(<code style="color:#22d3bf">_k(a)</code>)で振る。<code style="color:#22d3bf">b</code> は未使用。ガウシアンより速いが、エッジがぼやけずに角ばったブロック状のアーティファクトを残しやすい。</p>
+<p>NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。</p>
+<p><code style="color:#22d3bf">border</code> で <code style="color:#22d3bf">constant</code> (0)、<code style="color:#22d3bf">nearest</code> (端の繰り返し)、<code style="color:#22d3bf">reflect</code> (端を含む鏡映)、<code style="color:#22d3bf">mirror</code> (端を含まない鏡映) を指定できる。 Set <code style="color:#22d3bf">border</code> to choose zero fill, repetition, or reflection with or without the edge sample.</p>
+<p>濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

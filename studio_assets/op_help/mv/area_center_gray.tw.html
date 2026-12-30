@@ -7,9 +7,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>回傳以灰度為權的質量與重心 <code style="color:#22d3bf">(row, col)</code>。</p>
-<p>所選像素有至少 2% 達到上限時，總和可能被截斷，飽和時為下界。full_scale 按樣本單位指定上限，超限值也會觸發提示。</p>
-<p>在合成部件上，若飽和樣本超出上限的量為滿量程的 25%，2% 的樣本被截斷時平均值偏差為滿量程的 0.5%。</p>
-<p>總權重為零時傳回原點。檢查選區，並傳入總灰階為正的前景像素。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">region</code> を渡すとその画素だけを数える。質量が 0 なら <code style="color:#22d3bf">area</code> が 0.0 で重心は原点を返すとともに知らせを出す。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。The centroid is in pixels. A zero or negligible total weight triggers a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale bias in the mean. Actual bias depends on the unknown values above the rail. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

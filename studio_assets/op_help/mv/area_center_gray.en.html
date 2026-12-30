@@ -7,9 +7,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Return the gray-weighted mass and centroid <code style="color:#22d3bf">(row, col)</code>.</p>
-<p>When 2% or more of the selected samples reach the upper rail, the measured sum may be clipped and is a lower bound under saturation. full_scale sets the rail in sample units. Values above it trigger a warning.</p>
-<p>On the synthetic part, samples 25% of full scale over the rail cause a bias of 0.5% of full scale in the mean when 2% of the samples clip.</p>
-<p>Zero total weight returns the origin. Check the selection and pass foreground pixels with positive total intensity.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p><code style="color:#22d3bf">region</code> を渡すとその画素だけを数える。質量が 0 なら <code style="color:#22d3bf">area</code> が 0.0 で重心は原点を返すとともに知らせを出す。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。The centroid is in pixels. A zero or negligible total weight triggers a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale bias in the mean. Actual bias depends on the unknown values above the rail. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

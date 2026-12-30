@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
+import weakref
 
 import numpy as np
 
@@ -33,6 +34,7 @@ _CHOICES = {
     "connectivity": {"kind": "int", "choices": [4, 8], "default": 8},
 }
 _SAMPLE_FORMAT = ContextVar("grey_sample_format", default=None)
+_FILE_SAMPLES = {}
 
 
 def schema(op):
@@ -125,6 +127,25 @@ def sample_format(dtype, *, normalized):
             "black_level": int(info.min) if info else None, "normalized": normalized}
 
 
+def remember_samples(image, info):
+    """配列の型を保ったまま格納情報を関連付ける。 / Associate storage info with an unchanged ndarray."""
+    if info:
+        key = id(image)
+
+        def forget(reference):
+            if (entry := _FILE_SAMPLES.get(key)) is not None and entry[0] is reference:
+                _FILE_SAMPLES.pop(key, None)
+
+        _FILE_SAMPLES[key] = (weakref.ref(image, forget), dict(info))
+    return image
+
+
+def file_samples(image):
+    """元の配列だけが格納情報を持つ。 / Only the associated array carries its storage info."""
+    entry = _FILE_SAMPLES.get(id(image))
+    return entry[1] if entry is not None and entry[0]() is image else None
+
+
 @contextmanager
 def sample_units(info):
     """計測中だけファイル単位を参照する。 / Make file sample units available during measurement."""
@@ -141,10 +162,13 @@ def rail(raw, full_scale, name):
     if explicit:
         full_scale_value(full_scale, name)
     info = _SAMPLE_FORMAT.get()
+    if info is None and _FILE_SAMPLES:
+        info = file_samples(raw)
     if info and info["normalized"] and info["full_scale"] is not None:
         top, low = info["full_scale"], info["black_level"]
         stored = full_scale if explicit else top
         return (stored - low) / (top - low), stored, explicit
-    if not explicit and raw.dtype.kind in "iu":
-        full_scale = np.iinfo(raw.dtype).max
+    if not explicit and (kind := raw.dtype.kind) in "iu":
+        value_bits = raw.dtype.itemsize * 8 - (kind == "i")
+        full_scale = (1 << value_bits) - 1
     return full_scale, full_scale, explicit

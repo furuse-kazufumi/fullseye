@@ -942,7 +942,7 @@ def _pil_to01(im, color: bool, stored=None, sample_info=None):
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
-def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>"):
+def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *, _sample_info=None):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
     This is the consent path used by Studio: the caller hashes and passes the
@@ -968,8 +968,10 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
                 raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
                                  % (source, exc)) from exc
     import raster
-    planar = raster._deep_planar_tiff(data, source)
+    planar = raster._deep_planar_tiff(data, source, sample_info=_sample_info)
     if planar is not None:
+        if _sample_info is not None and not color:
+            _sample_info["grey_method"] = "bt601"
         return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
@@ -979,10 +981,14 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         if im is not None:
             if color:
                 im = im[:, :, ::-1]
+            if _sample_info is not None:
+                _remember_sample_format(_sample_info, im.dtype)
+                if not color:
+                    _sample_info["grey_method"] = "decoder_luma" if data.startswith(_JPEG_MAGIC) else "bt601_opencv"
             return _to01_by_depth(im)
     try:
         from PIL import Image, ImageOps
-        return _pil_read01(io.BytesIO(data), color)
+        return _pil_read01(io.BytesIO(data), color, _sample_info)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 

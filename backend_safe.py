@@ -149,6 +149,7 @@ _LEDGER_LOCK = threading.Lock()
 _EVENT_MAX = 256
 _EVENTS = deque(maxlen=_EVENT_MAX)  # bounded ring, oldest first (O(1) append, drops the oldest)
 _COUNTS: dict = {}                  # name -> number of fallbacks since clear
+_KIND_COUNTS: dict = {}             # 演算子と種類ごとの累計 / Totals by operator and event kind
 _WARNED: set = set()                # names that already emitted their one warning
 _NOTICED: set = set()               # names that already emitted their one notice (see ``_notice``)
 _SEQ = 0                            # monotonically increasing event counter (never reset)
@@ -275,7 +276,7 @@ def current_op(name):
         _TL.op = prev
 
 
-def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None) -> dict:
+def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None, kind=None) -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -285,6 +286,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
     ``"input"`` (the facade was handed an array that does not match the op's
     declared input data kind).  *slot* gives a kind of event its own once-per-name warning,
     so that it neither hides nor is hidden by the warning of another kind.
+    *kind* は集計用。 / *kind* classifies the event for counting.
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
@@ -293,6 +295,8 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
           "error": _fmt_exc(exc), "thread": threading.get_ident()}
     if notice is not None:
         ev["notice"] = notice
+    if kind is not None:
+        ev["kind"] = kind
     with _LEDGER_LOCK:
         _SEQ += 1
         ev["seq"] = _SEQ
@@ -303,6 +307,9 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
             _DROPPED += 1
         _EVENTS.append(ev)
         _COUNTS[key] = _COUNTS.get(key, 0) + 1
+        kinds = _KIND_COUNTS.setdefault(key, {})
+        family = kind or slot or source
+        kinds[family] = kinds.get(family, 0) + 1
         once = (key, slot) if slot else key
         first = once not in _WARNED
         if first:
@@ -357,6 +364,18 @@ _CHECK_CONNECTIVITY_DOC = (
 )
 
 
+@contextmanager
+def component_count_record(min_area=0):
+    """連結性の比較結果を受け取る。 / Collect both counts with an optional minimum area for notices."""
+    previous = getattr(_TL, "component_check", None)
+    counts = {}
+    _TL.component_check = (counts, min_area)
+    try:
+        yield counts
+    finally:
+        _TL.component_check = previous
+
+
 def _has_corner_contact(mask):
     """辺でつながらない角接触を探す。 / Find opposing run ends that touch only at a corner."""
     # 行の帯を順に調べ、最初の接触で止める。 / Scan successive row strips and stop at the first hit.
@@ -371,22 +390,38 @@ def _has_corner_contact(mask):
     return False
 
 
-def _check_component_count(mask, count, connectivity, name):
+def _check_component_count(mask, count, connectivity, name, *, labels=None):
     """必要な場合だけ別の連結性で数える。 / Label with the other connectivity only if a corner can change the count."""
+    capture = getattr(_TL, "component_check", None)
     if not _has_corner_contact(mask):
+        if capture is not None:
+            capture[0].update(count4=count, count8=count)
         return
     from scipy.ndimage import label
 
-    other = label(mask, structure=None if connectivity == 8 else _CONNECTIVITY_8)[1]
+    other_labels, other = label(mask, structure=None if connectivity == 8 else _CONNECTIVITY_8)
     count4, count8 = (other, count) if connectivity == 8 else (count, other)
-    if count4 != count8:
-        from fullseye.misfit import measurement
+    if capture is not None:
+        counts, min_area = capture
+        counts.update(count4=count4, count8=count8)
+    else:
+        min_area = 0
+    if count4 == count8:
+        return
+    if min_area:
+        other_kept = np.count_nonzero(np.bincount(other_labels.ravel())[1:] >= min_area)
+        del other_labels
+        if labels is None:
+            labels = label(mask, structure=_CONNECTIVITY_8 if connectivity == 8 else None)[0]
+        if np.count_nonzero(np.bincount(labels.ravel())[1:] >= min_area) == other_kept:
+            return
+    from fullseye.misfit import measurement
 
-        measurement(name, f"4-connected count is {count4}, 8-connected count is {count8}",
-                    f"4 連結は {count4} 個、8 連結は {count8} 個です",
-                    picture=mask, kind="connectivity",
-                    returned=("The result uses the selected connectivity.", "指定の連結性で計測しています。"),
-                    recovery=("Check how corner-touching parts should be counted.", "角で接する部品の数え方を確認してください。"))
+    measurement(name, f"4-connected count is {count4}, 8-connected count is {count8}",
+                f"4 連結は {count4} 個、8 連結は {count8} 個です",
+                picture=mask, kind="connectivity",
+                returned=("The result uses the selected connectivity.", "指定の連結性で計測しています。"),
+                recovery=("Check how corner-touching parts should be counted.", "角で接する部品の数え方を確認してください。"))
 
 
 def _notice(name, text) -> None:
@@ -472,9 +507,16 @@ def fallback_overflow() -> int:
         return _DROPPED
 
 
-def fallback_counts() -> dict:
-    """``{name: n}`` - how many times each op fell back since the last ``clear_fallbacks``."""
+def fallback_counts(*, by_kind: bool = False) -> dict:
+    """演算子別の累計（``by_kind=True`` で種類別も）。 / Event totals since ``clear_fallbacks``.
+
+    Returns ``{op: count}`` or, with ``by_kind=True``, ``{op: {kind: count}}``.
+    Kinds use the event's measurement kind, warning slot or source, in that order.
+    Both totals include events that have aged out of ``fallbacks()``.
+    """
     with _LEDGER_LOCK:
+        if by_kind:
+            return {key: dict(kinds) for key, kinds in _KIND_COUNTS.items()}
         return dict(_COUNTS)
 
 
@@ -493,6 +535,7 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
     with _LEDGER_LOCK:
         _EVENTS.clear()
         _COUNTS.clear()
+        _KIND_COUNTS.clear()
         _DROPPED = 0
         if reset_warnings:
             _WARNED.clear()

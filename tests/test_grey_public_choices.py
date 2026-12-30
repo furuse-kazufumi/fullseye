@@ -312,3 +312,143 @@ def test_large_strided_mask_checks_every_sample_before_coercion():
     assert not _needs_binarise(pixels)
     pixels[-1, -1] = .6
     assert _needs_binarise(pixels)
+
+
+@pytest.mark.parametrize("features", ["gray", "basic gray", "mean_gray contrast_gray",
+                                      ["contrast_gray", "mean_gray"], "all", "contrast_gray", "mean_gray"])
+def test_object_table_reports_each_clipped_part_once(features):
+    labels = np.array([[0, 7, 7, 0, 4, 4, 0], [0, 7, 7, 0, 4, 4, 0]])
+    image = np.array([[3, 255, 3, 3, 255, 255, 3], [3, 3, 3, 3, 3, 3, 3]], np.uint8)
+    mark = backend_safe.mark()
+    result = fs.object_table(labels, image, features)
+    assert result["saturation"] == [
+        {"label": 4, "pixels": 4, "at_full_scale": 2, "above_full_scale": 0, "clipped": True},
+        {"label": 7, "pixels": 4, "at_full_scale": 1, "above_full_scale": 0, "clipped": True},
+    ]
+    notices = [event["notice"]["en"] for event in backend_safe.events_since(mark) if event.get("notice")]
+    assert len(notices) == 1
+    assert "3 of 8 selected pixels across 2 part(s)" in notices[0]
+    assert notices[0] in result["notes"]
+
+
+@pytest.mark.parametrize("dtype,level,params,storage_max", [
+    (np.uint8, 255, {}, 255),
+    (np.uint8, 255, {"full_scale": 255}, 255),
+    (np.uint16, 4095, {"full_scale": 4095}, 65535),
+])
+def test_file_sample_units_in_saved_recipe_and_studio(dtype, level, params, storage_max,
+                                                      tmp_path, monkeypatch):
+    from threading import Event
+
+    from PIL import Image
+    from studio import StageCache, _run_snapshot, _run_worker_class, build_window
+
+    qtcore = pytest.importorskip("PySide6.QtCore")
+    qtwidgets = pytest.importorskip("PySide6.QtWidgets")
+    app = qtwidgets.QApplication.instance() or qtwidgets.QApplication([])
+    monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
+    image_path = tmp_path / "sensor.png"
+    Image.fromarray(np.full((4, 4), level, dtype)).save(image_path)
+    stage = {"op": "gray_features", "params": params}
+    recipe_path = tmp_path / "sensor.json"
+    recipe_path.write_text(json.dumps({"stages": [stage]}), encoding="utf-8")
+    recipe = load_pipeline(recipe_path)
+    image = fs.read_image(image_path)
+    assert type(image) is np.ndarray
+    np.testing.assert_array_equal(image, np.full((4, 4), level / storage_max))
+    cache = StageCache()
+    assert recipe.run_cached(image.copy(), cache)["mean"] == level / storage_max
+    for run in (lambda: recipe.run(image), lambda: recipe.run_file(image_path),
+                lambda: recipe.run_cached(image, cache)):
+        mark = backend_safe.mark()
+        assert run()["mean"] == level / storage_max
+        assert any(f"16 of 16 selected pixels are at full scale {level}" in event["notice"]["en"]
+                   for event in backend_safe.events_since(mark) if event.get("notice"))
+
+    model = PipelineModel()
+    win, _ = build_window(model)
+    try:
+        assert win._load_image_path(str(image_path))
+        model.load_dict({"stages": [{"op": "invert", "bypass": True}, stage]})
+        assert model.output()["mean"] == level / storage_max
+        assert any(str(level) in note for note in model.stage_notices(1))
+        model.stages = model.stages
+        model.result_upto(0)
+        snapshot = _run_snapshot(model, 1)
+        worker = _run_worker_class(qtcore)(snapshot, Event())
+        finished = []
+        worker.finished.connect(lambda *args: finished.append(args))
+        worker.run()
+        _, i, value, error, ms = finished[-1]
+        assert error is None
+        assert model._apply_worker_result(snapshot, i, value, ms)
+        assert value["mean"] == level / storage_max
+        assert any(str(level) in note for note in model.stage_notices(1))
+        model.image = model.image.copy()
+        assert model.output()["mean"] == level / storage_max
+        assert not model.stage_notices(1)
+    finally:
+        win.close()
+        app.processEvents()
+
+
+@pytest.mark.parametrize("tool", ["fullseye_apply", "fullseye_pipeline"])
+@pytest.mark.parametrize("heights,check,expected,notice", [
+    ((1, 1), {}, (2, 1), False),
+    ((1, 1), {"check_connectivity": True}, (2, 1), True),
+    ((4, 5), {}, (2, 1), False),
+    ((4, 4), {}, (2, 1), True),
+    ((5, 5), {}, (2, 1), True),
+    ((5, 5), {"check_connectivity": False}, None, False),
+    ((5, 0), {}, (1, 1), False),
+])
+def test_mcp_count_obj_corner_contact(tool, heights, check, expected, notice):
+    mask = np.zeros((10, 10), dtype=bool)
+    first, second = heights
+    mask[:first, :4] = True
+    mask[first:first + second, 4:8] = True
+    store = HandleStore(roots=[], thumb_dir=None)
+    handle = store.put(mask, data_kind="region", provenance=[])["handle"]
+    stage = {"op": "count_obj", "params": check}
+    request = stage if tool == "fullseye_apply" else {"stages": [stage]}
+    with warnings.catch_warnings(record=True) as notes:
+        warnings.simplefilter("always", backend_safe.FullseyeFallbackWarning)
+        payload = _mcp(tool, {**request, "handle": handle}, store)
+    record = payload["stages"][0] if "stages" in payload else payload
+    value = record["value"] if tool == "fullseye_apply" else store.get(record["value_handle"])[1]
+    assert value == 1.0
+    assert record.get("connectivity") == (None if expected is None else dict(zip(("count4", "count8"), expected)))
+    assert any("4-connected count" in str(note.message) for note in notes) == notice
+    assert any("4-connected count" in event["notice"]["en"]
+               for event in record["degraded"] if event.get("notice")) == notice
+
+
+def test_measurement_counts_by_kind_survive_event_overflow():
+    backend_safe.clear_fallbacks()
+    try:
+        with warnings.catch_warnings(record=True) as notes:
+            warnings.simplefilter("always", backend_safe.FullseyeFallbackWarning)
+            for i in range(1000):
+                image = np.array([[255, i % 250], [i // 250, 3]], dtype=np.uint8)
+                assert fs.area_center_gray(image)["area"] == float(image.sum())
+                assert fs.area_center_gray(np.zeros((2, 2)))["area"] == 0.0
+        summaries = [str(note.message) for note in notes if "more pictures of this kind follow" in str(note.message)]
+        assert len(summaries) == 1
+        assert "fullseye.fallbacks()" in summaries[0]
+        assert "fullseye.fallback_counts(by_kind=True)" in summaries[0]
+        assert len(fs.fallbacks()) == 256
+        assert fs.fallback_overflow() == 1744
+        assert fs.fallback_counts() == {"area_center_gray": 2000}
+        assert fs.fallback_counts(by_kind=True) == {
+            "area_center_gray": {"saturation": 1000, "zero grey weight": 1000}
+        }
+    finally:
+        backend_safe.clear_fallbacks()
+
+
+def test_help_points_to_recorded_grey_and_border_choices():
+    for name in ("count_obj", "threshold", "mean_box", "mean_box_wh", "mean_image"):
+        op = fs.find_op(name)
+        doc = op.doc or op.fn.__doc__
+        assert "record" in doc and "warning" in doc
+        assert "grey formula" in doc and "border rule" in doc

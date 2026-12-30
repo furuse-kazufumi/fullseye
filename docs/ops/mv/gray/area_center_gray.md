@@ -33,7 +33,8 @@ At 2% or more at the upper rail, warn that the grey sum may be clipped. On a syn
 with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale
 bias in the mean. Actual bias depends on the unknown values above the rail.
 Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
-above it also trigger a warning. Floating-point input needs an explicit full scale.
+above it also trigger a warning. Floating-point arrays without stored integer
+sample information need an explicit full scale.
 
 ## 詳しい使い方ガイド
 

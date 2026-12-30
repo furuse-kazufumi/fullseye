@@ -29,7 +29,8 @@ Area is the pixel count. An empty region returns zeros with a warning.
 At 2% or more at the upper rail, warn that the mean may be clipped. See
 :func:`area_center_gray` for the synthetic bias behind this threshold.
 Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
-above it also trigger a warning. Floating-point input needs an explicit full scale.
+above it also trigger a warning. Floating-point arrays without stored integer
+sample information need an explicit full scale.
 部品ごとの表には ``object_table(..., features="gray")`` を使う。
 For multiple labeled parts, use ``object_table(..., features="gray")``.
 

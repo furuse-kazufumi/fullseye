@@ -15,14 +15,14 @@ from operator_options import rail
 _CLIPPED_FRACTION_DENOMINATOR = 50
 
 
-def _check_full_scale(raw, mask, full_scale, name, statistic, *, selected=None, maximum=None):
+def _check_full_scale(raw, mask, scale, name, statistic, *, selected=None):
     """選択画素の上限を確認する。 / Check the upper rail of the selected samples."""
-    ceiling, stored_scale, explicit = rail(raw, full_scale, name)
-    if ceiling is None or (maximum is not None and maximum < ceiling):
+    ceiling, stored_scale, explicit = scale
+    if ceiling is None:
         return
     if not explicit:
         # 飽和のない画像ではマスクを作らない。 / Skip the mask allocation for an unsaturated image.
-        if maximum is None and raw.max() < ceiling:
+        if selected is None and raw.max() < ceiling:
             return
         # 64 bit 整数の上限は元の型で比較する。 / Compare the rail in the original integer type.
         if selected is not None and raw.dtype.itemsize < 8:
@@ -112,11 +112,12 @@ def area_center_gray(image, region=None, *, full_scale=None):
     with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale
     bias in the mean. Actual bias depends on the unknown values above the rail.
     Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
-    above it also trigger a warning. Floating-point input needs an explicit full scale.
+    above it also trigger a warning. Floating-point arrays without stored integer
+    sample information need an explicit full scale.
     """
     im = _checked(image, region, "area_center_gray"); m = _mask(region, im.shape)
     raw = np.asarray(image)
-    _check_full_scale(raw, m, full_scale, "area_center_gray", "sum")
+    _check_full_scale(raw, m, rail(raw, full_scale, "area_center_gray"), "area_center_gray", "sum")
     g = np.where(m, im, 0.0)
     total = g.sum()
     if total <= 1e-12:
@@ -231,7 +232,8 @@ def gray_features(image, region=None, *, full_scale=None):
     At 2% or more at the upper rail, warn that the mean may be clipped. See
     :func:`area_center_gray` for the synthetic bias behind this threshold.
     Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
-    above it also trigger a warning. Floating-point input needs an explicit full scale.
+    above it also trigger a warning. Floating-point arrays without stored integer
+    sample information need an explicit full scale.
     部品ごとの表には ``object_table(..., features="gray")`` を使う。
     For multiple labeled parts, use ``object_table(..., features="gray")``.
 
@@ -242,12 +244,14 @@ def gray_features(image, region=None, *, full_scale=None):
     """
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
-    maximum = float(v.max()) if v.size else None
     raw = np.asarray(image)
-    _check_full_scale(raw, m, full_scale, "gray_features", "mean", selected=v, maximum=maximum)
+    scale = rail(raw, full_scale, "gray_features")
     if v.size == 0:
         empty_region_notice("gray_features", picture=raw)
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
+    maximum = float(v.max())
+    if scale[0] is not None and maximum >= scale[0]:
+        _check_full_scale(raw, m, scale, "gray_features", "mean", selected=v)
     return {"mean": float(v.mean()), "deviation": float(v.std()), "min": float(v.min()),
             "max": maximum, "median": float(np.median(v)), "area": float(v.size)}
 

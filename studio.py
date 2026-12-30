@@ -639,6 +639,7 @@ def _run_snapshot(model, generation):
     image = None if model.image is None else np.array(model.image, copy=True)
     if image is not None:
         image.flags.writeable = False
+        api._op_options.remember_samples(image, api._op_options.file_samples(model.image))
     stages = tuple((str(s[0]), float(s[1]), float(s[2]), bool(_is_bypassed(s)))
                    for s in model.stages)
     params = tuple(copy.deepcopy(s.params) for s in model.stages)
@@ -652,7 +653,12 @@ def _run_snapshot(model, generation):
         # The worker only needs the value at the end of the valid prefix.  Keep
         # that value, not every intermediate stage output, in the frozen run.
         # worker が使うのは有効接頭辞の末尾だけなので、中間配列は写さない。
-        cached_prefix = [np.array(value, copy=True) if isinstance(value, np.ndarray) else value]
+        if isinstance(value, np.ndarray):
+            copied = np.array(value, copy=True)
+            copied = api._op_options.remember_samples(copied, api._op_options.file_samples(value))
+        else:
+            copied = value
+        cached_prefix = [copied]
     # Keep a fully cached Run observable as a worker execution.  Partial-prefix
     # reuse is the important cache case; an all-cached run still needs the normal
     # worker lifecycle for gate/teardown callers and completion reporting.
@@ -1065,7 +1071,7 @@ class PipelineModel:
             return None
         owned = np.array(value, dtype=np.float64, copy=True, order="K")
         owned.setflags(write=False)
-        return owned.view()
+        return api._op_options.remember_samples(owned.view(), api._op_options.file_samples(value))
 
     @property
     def image(self):
@@ -13643,11 +13649,12 @@ def build_window(model=None, start_mode="pipeline"):
     win._file_has_colour = _file_has_colour
 
     def _load_image_path(path):
+        samples = {}
         try:
-            arr = imgio.load(path)                # missing / undecodable / permission
+            arr = imgio.load(path, _sample_info=samples)  # missing / undecodable / permission
         except Exception as e:
             report_error("Could not open image", e, open_path=path); return False
-        model.set_image(arr)
+        model.set_image(api._op_options.remember_samples(arr, samples))
         _clear_input_file_errors()
         _remember_dialog_path("image", path)
         state["image_path"] = os.path.abspath(path)
@@ -19082,23 +19089,25 @@ def build_window(model=None, start_mode="pipeline"):
     def _decode_confirmed_input(held):
         """保持済みの同じバイト列を復号する。Decode the same bytes already held after confirmation."""
         message = ""
+        samples = {}
         try:
-            arr = imgio._load_bytes(held["data"], source=held["path"])
+            arr = imgio._load_bytes(held["data"], source=held["path"], _sample_info=samples)
         except Exception as exc:                            # noqa: BLE001
             arr = None
             message = "input could not be decoded after confirmation: %s" % exc
         if arr is not None:
-            return arr, message
+            return api._op_options.remember_samples(arr, samples), message
         # バイト列から復号できない形式はパスの予備 reader を使うが、保持時と同じファイルだけを採用する。
         # For path-only formats, require the path to retain the digest of the held bytes.
         try:
-            arr = imgio.load(held["path"])
+            samples.clear()
+            arr = imgio.load(held["path"], _sample_info=samples)
             same_bytes = file_sha256(held["path"]) == held["sha256"]
         except Exception as exc:                            # noqa: BLE001
             return None, "input could not be decoded after confirmation: %s" % exc
         if not same_bytes:
             return None, "input file changed while it was being read: %s" % held["path"]
-        return arr, message
+        return api._op_options.remember_samples(arr, samples), message
 
     def _finish_confirmed_input(arr, path, note=""):
         """確認した入力を現在画像にする。Make the confirmed input the current image."""

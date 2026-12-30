@@ -195,8 +195,9 @@ def _tell_picture(name, kind, text, picture):
             return
         if len(seen) == _PICTURE_LIMIT:
             _PICTURES[name, kind] = None
-            text = (f"{name} ({kind}): more pictures of this kind follow; see the result record "
-                    "or count them with fullseye.fallback_counts().")
+            text = (f"{name} ({kind}): more pictures of this kind follow. "
+                    "See fullseye.fallbacks() for recent records and "
+                    "fullseye.fallback_counts(by_kind=True) for totals.")
         else:
             seen.add(fingerprint)
     frame = _caller()
@@ -216,7 +217,7 @@ def measurement(name, why, why_ja, *, returned=None, recovery=None, once=False, 
         "en": f"{name}: {why}. {returned[0]} {recovery[0]}",
         "ja": f"{name}: {why_ja}。{returned[1]}{recovery[1]}",
     }
-    _bs.record(name, why, source="measurement", slot="measurement", notice=notice)
+    _bs.record(name, why, source="measurement", slot="measurement", notice=notice, kind=kind)
     if picture is None:
         tell(name, notice["en"], why, once=once)
     else:

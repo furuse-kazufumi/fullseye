@@ -422,9 +422,12 @@ def test_pipeline_records_every_stage_and_returns_the_final_handle(cat, store):
     gaussian, threshold, count = sc["stages"]
     assert gaussian["degraded"] == threshold["degraded"] == []
     region = store.get(threshold["handle"])[1] > .5
-    count4 = label(region)[1]
-    count8 = label(region, structure=np.ones((3, 3), bool))[1]
-    if count4 == count8:
+    labels4, count4 = label(region)
+    labels8, count8 = label(region, structure=np.ones((3, 3), bool))
+    assert count["connectivity"] == {"count4": count4, "count8": count8}
+    kept4 = np.count_nonzero(np.bincount(labels4.ravel())[1:] >= 20)
+    kept8 = np.count_nonzero(np.bincount(labels8.ravel())[1:] >= 20)
+    if kept4 == kept8:
         assert count["degraded"] == []
     else:
         (event,) = count["degraded"]
