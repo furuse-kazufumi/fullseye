@@ -122,6 +122,13 @@ def _step_face_components(V, F):
     return connected_components(graph, directed=False)[1][F[:, 0]]
 
 
+def _step_piece_count(V, F, size):
+    """Count the separate pieces after joining corners that lie at one place / 同じ位置の角をつないでから、離れた塊を数える。"""
+    from meshrepair import weld_vertices
+
+    return len(np.unique(_step_face_components(*weld_vertices(V, F, tol=2e-6 * float(size.max())))))
+
+
 def _step_shell_orientation_issue(V, F, six):
     """Check nesting of separate shells / 独立した殻の入れ子と向きを確認する。"""
     labels = _step_face_components(V, F)
@@ -281,8 +288,9 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
     Returns:
         ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file``
         (``None`` when the file names none; mm is then assumed), ``backend``, ``warnings`` and ``source``.
-        ``part_count`` (also ``bodies`` for compatibility) counts the entries in ``parts``. ``solids`` counts solid
-        occurrences and is ``None`` when the reader cannot determine the count. A part can contain several solids.
+        ``bodies`` counts the separate pieces of the mesh: triangles that share a corner belong to one piece.
+        ``part_count`` counts the named parts, the entries in ``parts``. One part can hold several pieces.
+        ``solids`` counts the solids that the file places, touching or not, and is ``None`` when the reader cannot tell.
         ``parts`` lists named mesh occurrences with half-open vertex and triangle ranges and
         column-vector transforms from local mm to world mm. ``surfaces`` lists independent construction surfaces.
         Their ranges are ``None`` when the reader cannot isolate their triangles. The mesh includes all returned ranges.
@@ -292,7 +300,10 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         Parts that overlap are counted twice: two copies in the same place give twice the volume.
         :func:`cad_solve_stress` takes the table as its shape.
         部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は ``None``。
-        部品数とソリッドの配置数は別に返し、ソリッド数が不明の場合は ``None``。体積と重心を返せない理由も添える。
+        ``bodies`` はメッシュの離れた塊の数で、角を共有する三角形は 1 つの塊に数える。
+        ``part_count`` は名前のある部品の数(``parts`` の行数)で、1 つの部品に塊が 2 つ以上あることもある。
+        ``solids`` はファイルが配置するソリッドの数で、触れていても別に数え、分からない時は ``None``。
+        体積と重心を返せない理由も添える。
 
     Raises:
         ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.
@@ -381,7 +392,7 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         reason = ". ".join(reader_warnings + mass_warnings) or "the STEP file contains no solid parts"
     return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": volume, "centroid_mm": centroid,
             "mass_properties_reason": reason, "unit_in_file": ", ".join(units) or None, "warnings": warn,
-            "part_count": len(parts), "solids": solid_count, "bodies": len(parts), "source": os.path.basename(path),
+            "part_count": len(parts), "solids": solid_count, "bodies": _step_piece_count(V, F, size), "source": os.path.basename(path),
             "backend": backend, "parts": parts, "surfaces": surfaces, "tolerance_mm": tol, "sampled_chord_error_mm": sampled}
 
 
@@ -411,6 +422,8 @@ def _read_shape(shape, thickness_mm, mm_per_px):
         solids = shape.get("solids")
         if solids is not None and solids != 1:
             raise ValueError(f"The STEP result has {solids} solids. A stress calculation needs one solid.")
+        if solids is None and shape.get("bodies", 1) > 1:
+            raise ValueError(f"the shape has {shape['bodies']} separate bodies; a stress calculation needs one connected part")
         V, F = shape["vertices_mm"], shape["faces"]
         if shape.get("surfaces") and len(shape.get("parts", ())) == 1:
             part = shape["parts"][0]
