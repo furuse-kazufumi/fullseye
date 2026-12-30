@@ -28,10 +28,10 @@ def test_fast_trapezoids_have_observed_plateaus_and_period(period, noise):
 
 def test_short_repeat_can_leave_shape_and_crossings_unresolved():
     t = np.arange(48, dtype=float)
-    y = np.tile([-2., -2., 1., 1.], 12)
+    y = np.tile([-2., -2., -2., -2., -2., -2., 1., 1.], 6)
     result = fs.waveform_edges((t, y))
     assert "Several shapes fit" in result["reason"]
-    assert result["period"]["value"] == 4.
+    assert result["period"]["value"] == 8.
     assert result["rise_time"] is result["width"] is None
 
 

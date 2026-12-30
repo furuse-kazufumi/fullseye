@@ -16,6 +16,7 @@ __all__ = ["waveform_edges", "waveform_harmonics"]
 
 _PRESENCE_ALPHA = .01
 _PROVISIONAL = ("overshoot", "undershoot", "rise_settling_time", "fall_settling_time")
+_MIN_PERIOD_SAMPLES = 8
 
 
 @lru_cache(maxsize=256)
@@ -364,17 +365,82 @@ def _short_cycle(t, z):
             # A repeat may shift by a sample between the first and last cycles.
             # 最初と最後の周期の間で標本一つ分ずれる可能性を見込む。
             resolution = value / (lag * (n // lag - 1))
-            return _estimate(value, max(clock_error, resolution, math.ulp(value)))
+            return _estimate(value, max(clock_error, resolution, math.ulp(value))), int(lag)
     return None
 
 
-def _unresolved_cycle(period):
+def _fast_repeat(t, y, midpoint):
+    """Find a short apparent repeat without an integer lag. / 整数ラグに頼らず短い反復を検出する。"""
+    from scipy.fft import next_fast_len, rfft
+
+    n = y.size
+    if np.count_nonzero(np.diff(y > midpoint)) < max(6, n / 6):
+        return None
+    elapsed = t - t[0]
+    clock = np.arange(n)
+    step = elapsed[-1] / (n - 1)
+    if np.max(np.abs(elapsed / step - clock)) > .2:
+        return None
+    window = np.hanning(n)
+    centred = y - y.mean()
+    nfft = next_fast_len(4 * n, real=True)
+    power = np.abs(rfft(centred * window, n=nfft)) ** 2
+    peak = int(np.argmax(power[1:])) + 1
+    if peak < nfft / _MIN_PERIOD_SAMPLES - 1 or peak == power.size - 1 or peak * n < 3 * nfft:
+        return None
+    threshold = .16 * (centred @ centred) * (window @ window)
+    if power[peak] < threshold:
+        return None
+    # A narrow pulse can have a harmonic nearly as strong as its fundamental.
+    # 幅の狭いパルスでは高調波が基本波に近い強さを持つ場合がある。
+    lower = np.flatnonzero((power[1:peak] > power[:peak - 1]) & (power[1:peak] >= power[2:peak + 1])
+                           & (power[1:peak] >= max(threshold, .65 * power[peak]))) + 1
+    if np.any((lower * n >= 3 * nfft) & (lower < nfft / _MIN_PERIOD_SAMPLES - 1)):
+        return None
+    # Interpolate the Hann peak without requiring a whole number of samples per cycle.
+    # ハン窓のピークを補間し、周期に整数個の標本を要求しない。
+    left, top, right = np.log(np.maximum(power[peak - 1:peak + 2], np.finfo(float).tiny))
+    frequency = (peak + .5 * (left - right) / (left - 2 * top + right)) / nfft
+    samples = 1 / frequency
+    if samples >= _MIN_PERIOD_SAMPLES:
+        return None
+    if _MIN_PERIOD_SAMPLES - samples < _MIN_PERIOD_SAMPLES ** 2 / n:
+        # Near the cutoff, a repeating eight-sample pattern can shift the spectral peak.
+        # 境界付近では、8標本の反復パターンでもスペクトルのピークがずれることがある。
+        blocks = y[:n // _MIN_PERIOD_SAMPLES * _MIN_PERIOD_SAMPLES].reshape(-1, _MIN_PERIOD_SAMPLES)
+        residual = blocks - blocks.mean(axis=0)
+        noise = np.median(np.abs(residual)) / .67449
+        # Phase drift adds structure to a column; use the changes between its rows as a noise reference.
+        # 位相ドリフトは各列に系統差を作るため、行間の差を雑音の基準にする。
+        changes = np.diff(blocks, axis=0)
+        local = np.median(np.abs(changes)) / (math.sqrt(2) * .67449)
+        half = len(blocks) // 2
+        drift = np.max(np.abs(blocks[:half].mean(axis=0) - blocks[-half:].mean(axis=0)))
+        rounding = 32 * np.finfo(float).eps
+        if drift <= max(rounding, 5 * local / math.sqrt(len(blocks))) and noise <= max(rounding, 1.3 * local):
+            return None
+    return samples, step
+
+
+def _unresolved_cycle(period, *, sampling=None):
     """Keep the repeat spacing when several shapes fit. / 複数の形状が適合するとき反復間隔を残す。"""
     reason = "Several shapes fit these samples. Increase the sample rate to resolve the plateau levels and edges."
     fields = ("low", "high", "rise_time", "fall_time", "width", "duty", *_PROVISIONAL)
-    return dict(period=period, shape="unresolved periodic waveform", reason=reason, transitions=0,
+    diagnostics = {}
+    if sampling is not None:
+        samples, step = map(float, sampling)
+        minimum_rate = (_MIN_PERIOD_SAMPLES / samples) / step
+        if not math.isfinite(minimum_rate):
+            raise ValueError("waveform_edges: the required sample rate exceeds the supported numeric range")
+        reason = (f"Observed about {samples:.5g} samples per period. "
+                  f"Capture at least {_MIN_PERIOD_SAMPLES} samples per period at about {minimum_rate:.5g} Hz or higher.")
+        fields += ("period", "frequency")
+        diagnostics = dict(samples_per_period=float(samples), minimum_sample_rate_hz=float(minimum_rate))
+    else:
+        diagnostics["period"] = period
+    return dict(shape="unresolved periodic waveform", reason=reason, transitions=0,
                 levels=[], edges=[], plateau_noise={}, repeatability={}, provisional=list(_PROVISIONAL),
-                unavailable={name: reason for name in fields}, **dict.fromkeys(fields))
+                unavailable={name: reason for name in fields}, **dict.fromkeys(fields), **diagnostics)
 
 
 def _ramp(t, z, start, end, noise, code):
@@ -442,7 +508,7 @@ def _runs(mask):
 
 
 def _middle_dwells(z, noise):
-    """Look for a quiet shelf between two steeper shoulders. / ????????????????????"""
+    """Look for a quiet shelf between two steeper shoulders. / 二つの急な遷移の間にある中間台地を探す。"""
     from scipy.signal import find_peaks
 
     size = z.size
@@ -479,6 +545,40 @@ def _middle_dwells(z, noise):
                 kept = np.flatnonzero(within)
                 middle[first + kept[0]:first + kept[-1] + 1] = True
     return middle
+
+
+def _slow_ramps_explain_middle(z, guide, middle, noise):
+    """Test whether slow ramps explain the middle samples. / 中間の標本を緩やかな遷移で説明できるか検査する。"""
+    anchors, _, changes = _plateau_anchors(guide)
+    if changes.size < 4:
+        return False
+    left, right = anchors[changes], anchors[changes + 1]
+    starts, stops = np.r_[0, right], np.r_[left + 1, z.size]
+    levels = [np.median(z[_dwell_indices(a, b)]) for a, b in zip(starts, stops, strict=True)]
+    # Average only for the shape test. Crossings and uncertainty use the raw record.
+    # 平均は形状判定だけに使う。交点と不確かさには元の標本を用いる。
+    averaged = np.lib.stride_tricks.sliding_window_view(z, 4).mean(axis=1)
+    clock = np.arange(averaged.size) + 1.5
+    found = False
+    previous = 0
+    for i, (a, b) in enumerate(zip(left, right, strict=True)):
+        if middle[previous:a].any():
+            return False
+        previous = b + 1
+        if not middle[a:b + 1].any():
+            continue
+        swing = levels[i + 1] - levels[i]
+        if abs(swing) < .5 or b - a < 8:
+            return False
+        pad = (b - a) // 2
+        start = max(starts[i], a - pad)
+        stop = min(stops[i + 1] - 3, b + pad + 1)
+        ramp = (averaged[start:stop] - levels[i]) / swing
+        fit = _ramp(clock[start:stop], ramp, 0, ramp.size - 1, .55 * noise / abs(swing), 0.)
+        if fit is None or fit[2] < 23:
+            return False
+        found = True
+    return found and not middle[previous:].any()
 
 
 def _moving_end(z, noise):
@@ -786,8 +886,11 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     threshold in input units for the most sensitive window. That threshold
     depends on dwell length and is not a guarantee of detection. Dwell-like
     interference or a wandering baseline can be indistinguishable from a
-    true pulse in one record. A sufficiently resolved repeat can retain
-    its spacing when the state levels or edge shape are unresolved.
+    true pulse in one record. Period requires at least eight samples per
+    repeat. A shorter apparent repeat reports samples_per_period and
+    minimum_sample_rate_hz as acquisition guidance, with period,
+    frequency, width and duty unavailable. A sufficiently sampled repeat
+    can retain its spacing when the state levels or edge shape are unresolved.
 
     A complete edge connects at least three samples at each plateau.
     Pool the interior samples of matching dwells and use adjacent noise
@@ -799,14 +902,20 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
 
     Rise and fall span 10–90% and 90–10% of the swing. Width and period
     use the 50% rising-to-falling and rising-to-rising crossings. Duty
-    is width over the enclosing period. Overshoot and undershoot are
-    observed peak excess fractions of the swing. Settling spans the
+    is width over the enclosing period. For width and duty, average at
+    least four neighboring samples first when edges span 25 samples or
+    more and noise exceeds 5% of the pulse height. Rise and fall can
+    miss a middle step when its plateau is shorter than 16 edge durations.
+    Overshoot and undershoot are observed peak excess fractions of the
+    swing. Settling spans the
     50% crossing to final entry into ± settling_fraction of the swing
     about the destination level. Peak and settling searches stop halfway
     to the next 50% crossing or at the end of the record. The settling
     bounds fit a damped oscillation where resolved and otherwise cover
     plausible sampled excursions over the observed dwell. The provisional
     list marks overshoot, undershoot and both settling measurements.
+    Their intervals can be wide. Use them for inspection and keep them
+    out of pass/fail decisions.
 
     Measurements contain value, lower and upper. Agreeing events are
     averaged. repeatability carries the individual events with their
@@ -835,14 +944,18 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     円環ガウス 1/f 雑音、ガウス増分のランダムウォーク、ドリフト、ハム、単発スパイクも検査する。
     不検出時は背景と最も感度の高い窓の入力単位での推定しきい値を返す。
     しきい値は滞留長に依存する。単一記録では基線変動とパルスが識別できないことがある。
-    台地や遷移の形が未解像でも、明瞭な反復の間隔は返す。
+    周期には1周期あたり最低8標本が必要。短い反復では samples_per_period と minimum_sample_rate_hz を取得目安として返し、
+    周期・周波数・幅・デューティは未取得とする。標本数が足りれば台地や遷移の形が未解像でも反復間隔を返せる。
     完全な遷移には両台地に連続する標本が最低三つずつ必要。
     共通レベルでは台地の内側の標本を集め、隣接雑音の相関で実効標本数を求める。
     局所平均の交点と勾配から時間の区間を求め、局所直線も適合する場合は推定値の差を含める。先行波も区間に含める。
     立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
+    幅・デューティを求める際、遷移が25標本以上で雑音がパルス高さの5%を超える場合は、先に隣接する4標本以上を平均する。
+    中間台地が遷移時間の16倍より短いと、立上り・立下りで中間段を見落とすことがある。
     行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
     整定区間は減衰振動が識別できるときは当てはめから、他の場合は観測滞留中の逸脱から求める。
     provisional は行き過ぎ、行き不足、立上りと立下りの整定時間を暫定値として示す。
+    これらの区間は広くなることがあるため、確認用とし合否判定には使わない。
     一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
     途中で切れたパルス、高さの異なるパルス、三段の波形は shape で示し、levels と edges で個別の推定を返す。
     高さが異なる場合の周期は各パルスの中点の間隔。三段波形に共通の幅・周期・デューティはない。
@@ -852,7 +965,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     時刻の丸めが粗い場合は整数の機器ティックで経過時間を求めて秒に換算する。
     """
     t, y = _pairs(pairs, "waveform_edges")
-    if _clock_is_coarse(t[0], t[-1], _axis_steps(t, "waveform_edges").min()):
+    steps = _axis_steps(t, "waveform_edges")
+    if _clock_is_coarse(t[0], t[-1], steps.min()):
         raise ValueError(f"waveform_edges: {_CLOCK_PRECISION_REASON}")
     band = _positive(settling_fraction, "settling_fraction", "waveform_edges")
     if band >= 0.5:
@@ -884,6 +998,18 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     origin, top = np.quantile(y, [.1, .9])
     qlow, qhigh = (origin / magnitude, top / magnitude) if magnitude else (0., 0.)
     trip = qhigh - qlow
+    fast = _fast_repeat(t, probe, (qlow + qhigh) / 2)
+    fast_background = _continuous_background(probe, rough) if fast is not None else None
+    if fast is not None and fast_background is None and (clipped is None or not clipped.any()):
+        return _unresolved_cycle(None, sampling=fast)
+
+    def unresolved_cycle(cycle):
+        period, lag = cycle
+        sampling = fast
+        if sampling is None and lag < _MIN_PERIOD_SAMPLES:
+            sampling = lag, period["value"] / lag
+        return _unresolved_cycle(period, sampling=sampling)
+
     low_band, high_band = np.abs(probe - qlow) <= .07 * trip, np.abs(probe - qhigh) <= .07 * trip
     clean = (trip > 35 * rough and np.count_nonzero(low_band | high_band) >= .89 * t.size
              and np.count_nonzero(np.diff(probe > (qlow + qhigh) / 2)) < t.size / 8)
@@ -911,15 +1037,18 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
             and np.unique(probe[::max(1, t.size // 4096)]).size <= 6):
         cycle = _short_cycle(t, probe) if cycle is None else cycle
         present = cycle is not None
-    background = _continuous_background(probe, rough) if present and not clean and not changes_only and not spike else None
+    background = fast_background
+    if fast is None and present and not clean and not changes_only and not spike:
+        background = _continuous_background(probe, rough)
     if background and background[1] is not None:
         if cycle is None:
             cycle = _short_cycle(t, probe)
         if cycle is not None:
-            lag = cycle["value"] / np.median(np.diff(t))
+            period, _ = cycle
+            lag = period["value"] / np.median(steps)
             frequency, error = background[1]
             if lag <= 16.01 and abs(frequency - 1 / lag) <= error:
-                return _unresolved_cycle(cycle)
+                return unresolved_cycle(cycle)
     if not present or spike or background:
         seen = background[0] if background else "only a single spike" if spike else "only noise or unsupported excursions"
         raise ValueError(f"waveform_edges: no two plateau states: {seen}. "
@@ -952,10 +1081,13 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         near = np.abs(guide - mid) <= min(.20, max(.045, 2.8 * rough_noise))
         intermediate = mid, middle & near
     anchors, states, changes = _plateau_anchors(guide, intermediate)
+    if (intermediate is not None and rough_noise >= .015
+            and np.unique(states).size == 3 and _slow_ramps_explain_middle(z, guide, intermediate[1], rough_noise)):
+        anchors, states, changes = _plateau_anchors(guide)
     if not changes.size:
         cycle = _short_cycle(t, z)
         if cycle is not None:
-            return _unresolved_cycle(cycle)
+            return unresolved_cycle(cycle)
         raise ValueError("waveform_edges: no transition between sampled plateau states. Several shapes fit; "
                          "capture both levels of the full pulse.")
     left, right = anchors[changes], anchors[changes + 1]
@@ -988,7 +1120,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
             if cycle is None:
                 cycle = _short_cycle(t, z)
             if cycle is not None:
-                return _unresolved_cycle(cycle)
+                return unresolved_cycle(cycle)
             raise ValueError("waveform_edges: the signal changes continuously without two flat plateau states. "
                              "Capture both pulse dwells.")
     cores = [_dwell_indices(a, b) for a, b in zip(starts, stops, strict=True)]
@@ -1028,6 +1160,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                 per_dwell[i] = local
     if clipped is not None and any(clipped[v[3]].any() for v in levels.values()):
         raise ValueError("waveform_edges: an ADC rail clips a plateau; reacquire with a wider input range")
+    if fast is not None:
+        return _unresolved_cycle(None, sampling=fast)
     wandering = any(noise > .055 and stats["lag1_correlation"] > max(.27, 2.5 / math.sqrt(stats["samples"]))
                     for _, noise, stats, _ in levels.values())
     if not clean and rough_noise > .018 and len(levels) >= 2:
@@ -1101,7 +1235,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     if not any(edge is not None for edge in edges) and not (cut_start or cut_end):
         cycle = _short_cycle(t, z)
         if cycle is not None:
-            return _unresolved_cycle(cycle)
+            return unresolved_cycle(cycle)
         raise ValueError("waveform_edges: no complete crossings between plateau states. Several shapes fit; "
                          "capture the full transition.")
     names = ("rise_time", "fall_time", "width", "period", "duty", *_PROVISIONAL)
@@ -1202,6 +1336,11 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         alternate = _combine_events(alternate_spacing, math.inf)
         if alternate[0] is not None:
             results["period"] = alternate
+    period = results["period"][0]
+    if period is not None:
+        step = float(np.median(steps))
+        if period["upper"] / step < _MIN_PERIOD_SAMPLES:
+            return _unresolved_cycle(None, sampling=(period["value"] / step, step))
     if three_levels:
         for name in ("width", "period", "duty"):
             unavailable[name] = "The three-level waveform has no common two-state pulse timing."

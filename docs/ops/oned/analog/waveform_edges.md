@@ -19,7 +19,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。単一記録で基線変動とパルスが識別できない場合がある。未検出時は背景としきい値を返す。複数の形状が適合する場合は shape、reason、levels、edges を確認する。行き過ぎ・行き不足・整定時間は暫定値。ADC の飽和端は clip_limits で指定する。
+窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。単一記録で基線変動とパルスが識別できない場合がある。未検出時は背景としきい値を返す。複数の形状が適合する場合は shape、reason、levels、edges を確認する。周期には1周期あたり最低8標本が必要。幅・デューティは、遷移が25標本以上で雑音がパルス高さの5%を超える場合、先に隣接する4標本以上を平均する。中間台地が遷移時間の16倍より短いと、立上り・立下りで中間段を見落とすことがある。行き過ぎ・行き不足・整定時間は区間の広い暫定値で、合否判定には使わない。ADC の飽和端は clip_limits で指定する。
 
 Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
@@ -31,8 +31,11 @@ spikes. A failed scan names the background and reports an estimated
 threshold in input units for the most sensitive window. That threshold
 depends on dwell length and is not a guarantee of detection. Dwell-like
 interference or a wandering baseline can be indistinguishable from a
-true pulse in one record. A sufficiently resolved repeat can retain
-its spacing when the state levels or edge shape are unresolved.
+true pulse in one record. Period requires at least eight samples per
+repeat. A shorter apparent repeat reports samples_per_period and
+minimum_sample_rate_hz as acquisition guidance, with period,
+frequency, width and duty unavailable. A sufficiently sampled repeat
+can retain its spacing when the state levels or edge shape are unresolved.
 
 A complete edge connects at least three samples at each plateau.
 Pool the interior samples of matching dwells and use adjacent noise
@@ -44,14 +47,20 @@ Earlier ramp attempts can widen the bounds.
 
 Rise and fall span 10–90% and 90–10% of the swing. Width and period
 use the 50% rising-to-falling and rising-to-rising crossings. Duty
-is width over the enclosing period. Overshoot and undershoot are
-observed peak excess fractions of the swing. Settling spans the
+is width over the enclosing period. For width and duty, average at
+least four neighboring samples first when edges span 25 samples or
+more and noise exceeds 5% of the pulse height. Rise and fall can
+miss a middle step when its plateau is shorter than 16 edge durations.
+Overshoot and undershoot are observed peak excess fractions of the
+swing. Settling spans the
 50% crossing to final entry into ± settling_fraction of the swing
 about the destination level. Peak and settling searches stop halfway
 to the next 50% crossing or at the end of the record. The settling
 bounds fit a damped oscillation where resolved and otherwise cover
 plausible sampled excursions over the observed dwell. The provisional
 list marks overshoot, undershoot and both settling measurements.
+Their intervals can be wide. Use them for inspection and keep them
+out of pass/fail decisions.
 
 Measurements contain value, lower and upper. Agreeing events are
 averaged. repeatability carries the individual events with their
@@ -80,14 +89,18 @@ device ticks and convert elapsed ticks to seconds.
 円環ガウス 1/f 雑音、ガウス増分のランダムウォーク、ドリフト、ハム、単発スパイクも検査する。
 不検出時は背景と最も感度の高い窓の入力単位での推定しきい値を返す。
 しきい値は滞留長に依存する。単一記録では基線変動とパルスが識別できないことがある。
-台地や遷移の形が未解像でも、明瞭な反復の間隔は返す。
+周期には1周期あたり最低8標本が必要。短い反復では samples_per_period と minimum_sample_rate_hz を取得目安として返し、
+周期・周波数・幅・デューティは未取得とする。標本数が足りれば台地や遷移の形が未解像でも反復間隔を返せる。
 完全な遷移には両台地に連続する標本が最低三つずつ必要。
 共通レベルでは台地の内側の標本を集め、隣接雑音の相関で実効標本数を求める。
 局所平均の交点と勾配から時間の区間を求め、局所直線も適合する場合は推定値の差を含める。先行波も区間に含める。
 立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
+幅・デューティを求める際、遷移が25標本以上で雑音がパルス高さの5%を超える場合は、先に隣接する4標本以上を平均する。
+中間台地が遷移時間の16倍より短いと、立上り・立下りで中間段を見落とすことがある。
 行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
 整定区間は減衰振動が識別できるときは当てはめから、他の場合は観測滞留中の逸脱から求める。
 provisional は行き過ぎ、行き不足、立上りと立下りの整定時間を暫定値として示す。
+これらの区間は広くなることがあるため、確認用とし合否判定には使わない。
 一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
 途中で切れたパルス、高さの異なるパルス、三段の波形は shape で示し、levels と edges で個別の推定を返す。
 高さが異なる場合の周期は各パルスの中点の間隔。三段波形に共通の幅・周期・デューティはない。
