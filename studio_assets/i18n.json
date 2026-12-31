@@ -31,13 +31,13 @@
    "ja": "パイプラインを実行中です。完了を待つか、「停止要求」を押してください", "zh": "管线正在运行：请等待完成，或按“请求停止”", "tw": "管線正在執行：請等待完成，或按「要求停止」",
    "ko": "파이프라인이 실행 중입니다. 완료될 때까지 기다리거나 '중지 요청'을 누르세요", "de": "Eine Pipeline wird ausgeführt: Warten Sie, bis sie beendet ist, oder klicken Sie auf „Stopp anfordern“", "hi": "पाइपलाइन चल रही है: उसके पूरा होने की प्रतीक्षा करें या 'रोकने का अनुरोध' दबाएँ"
   },
-  "Current settings: unchanged / displayed result: generation %d": {
-   "ja": "現在の設定: 変更なし / 表示中の結果: 世代 %d", "zh": "当前设置: 未更改 / 显示结果: 第 %d 代", "tw": "目前設定: 未變更 / 顯示結果: 第 %d 代",
-   "ko": "현재 설정: 변경 없음 / 표시 결과: 세대 %d", "de": "Aktuelle Einstellungen: unverändert / angezeigtes Ergebnis: Generation %d", "hi": "वर्तमान सेटिंग: अपरिवर्तित / दिखाया परिणाम: पीढ़ी %d"
+  "Current settings: unchanged / displayed result: run %d": {
+   "ja": "現在の設定: 変更なし / 表示中の結果: %d 回目の実行", "zh": "当前设置: 未更改 / 显示结果: 第 %d 次运行", "tw": "目前設定: 未變更 / 顯示結果: 第 %d 次執行",
+   "ko": "현재 설정: 변경 없음 / 표시 결과: %d번째 실행", "de": "Aktuelle Einstellungen: unverändert / angezeigtes Ergebnis: Lauf %d", "hi": "वर्तमान सेटिंग: अपरिवर्तित / दिखाया परिणाम: रन %d"
   },
-  "Current settings: changed / displayed result: generation %d": {
-   "ja": "現在の設定: 変更あり / 表示中の結果: 世代 %d", "zh": "当前设置: 已更改 / 显示结果: 第 %d 代", "tw": "目前設定: 已變更 / 顯示結果: 第 %d 代",
-   "ko": "현재 설정: 변경 있음 / 표시 결과: 세대 %d", "de": "Aktuelle Einstellungen: geändert / angezeigtes Ergebnis: Generation %d", "hi": "वर्तमान सेटिंग: बदली हुई / दिखाया परिणाम: पीढ़ी %d"
+  "Current settings: changed / displayed result: run %d": {
+   "ja": "現在の設定: 変更あり / 表示中の結果: %d 回目の実行", "zh": "当前设置: 已更改 / 显示结果: 第 %d 次运行", "tw": "目前設定: 已變更 / 顯示結果: 第 %d 次執行",
+   "ko": "현재 설정: 변경 있음 / 표시 결과: %d번째 실행", "de": "Aktuelle Einstellungen: geändert / angezeigtes Ergebnis: Lauf %d", "hi": "वर्तमान सेटिंग: बदली हुई / दिखाया परिणाम: रन %d"
   },
   "The completed result used settings from before the change": {
    "ja": "完了した結果は変更前の設定による", "zh": "完成的结果使用了更改前的设置", "tw": "完成的結果使用了變更前的設定",
@@ -51,9 +51,9 @@
    "ja": "現在の設定で実行", "zh": "使用当前设置运行", "tw": "使用目前設定執行",
    "ko": "현재 설정으로 실행", "de": "Mit aktuellen Einstellungen ausführen", "hi": "वर्तमान सेटिंग से चलाएँ"
   },
-  "Generation %d": {
-   "ja": "世代 %d", "zh": "第 %d 代", "tw": "第 %d 代",
-   "ko": "세대 %d", "de": "Generation %d", "hi": "पीढ़ी %d"
+  "Run %d": {
+   "ja": "%d 回目の実行", "zh": "第 %d 次运行", "tw": "第 %d 次執行",
+   "ko": "%d번째 실행", "de": "Lauf %d", "hi": "रन %d"
   },
   "Applicable to the current input": {
    "ja": "現在の入力に適用できる", "zh": "适用于当前输入", "tw": "適用於目前輸入",
@@ -329,6 +329,78 @@
   "hi": "Fullseye Studio — क्विक गाइड\n\n• \"Operators\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
   },
  "strings": {
+  "image %s mean=%s": {
+   "ja": "画像 %s 平均 %s", "zh": "图像 %s 平均 %s", "tw": "影像 %s 平均 %s", "ko": "이미지 %s 평균 %s", "de": "Bild %s Mittel %s", "hi": "छवि %s औसत %s"
+  },
+  "color %s mean=%s": {
+   "ja": "カラー画像 %s 平均 %s", "zh": "彩色图像 %s 平均 %s", "tw": "彩色影像 %s 平均 %s", "ko": "컬러 이미지 %s 평균 %s", "de": "Farbbild %s Mittel %s", "hi": "रंगीन छवि %s औसत %s"
+  },
+  "region: %d obj, area=%s": {
+   "ja": "領域 %d 個、面積率 %s", "zh": "区域 %d 个,面积占比 %s", "tw": "區域 %d 個,面積占比 %s", "ko": "영역 %d개, 면적 비율 %s", "de": "%d Regionen, Flächenanteil %s", "hi": "%d क्षेत्र, क्षेत्रफल अनुपात %s"
+  },
+  "region: %d obj (all), area=%s": {
+   "ja": "領域 %d 個(全部)、面積率 %s", "zh": "区域 %d 个(全部),面积占比 %s", "tw": "區域 %d 個(全部),面積占比 %s", "ko": "영역 %d개(전체), 면적 비율 %s", "de": "%d Regionen (alle), Flächenanteil %s", "hi": "%d क्षेत्र (सभी), क्षेत्रफल अनुपात %s"
+  },
+  "feature = %s": {
+   "ja": "値 %s", "zh": "数值 %s", "tw": "數值 %s", "ko": "값 %s", "de": "Wert %s", "hi": "मान %s"
+  },
+  "contour x%d": {
+   "ja": "輪郭 %d 本", "zh": "轮廓 %d 条", "tw": "輪廓 %d 條", "ko": "윤곽 %d개", "de": "%d Konturen", "hi": "%d कंटूर"
+  },
+  "ERROR: %s": {
+   "ja": "エラー: %s", "zh": "错误: %s", "tw": "錯誤: %s", "ko": "오류: %s", "de": "Fehler: %s", "hi": "त्रुटि: %s"
+  },
+  "result: empty": {
+   "ja": "空", "zh": "空", "tw": "空", "ko": "비어 있음", "de": "leer", "hi": "खाली"
+  },
+  "result: flow2d": {
+   "ja": "動きの場", "zh": "光流场", "tw": "光流場", "ko": "움직임 필드", "de": "Bewegungsfeld", "hi": "गति क्षेत्र"
+  },
+  "result: table": {
+   "ja": "表", "zh": "表格", "tw": "表格", "ko": "표", "de": "Tabelle", "hi": "तालिका"
+  },
+  "result: none": {
+   "ja": "結果なし", "zh": "无结果", "tw": "無結果", "ko": "결과 없음", "de": "kein Ergebnis", "hi": "कोई परिणाम नहीं"
+  },
+  "result: tuple": {
+   "ja": "複数の結果", "zh": "多个结果", "tw": "多個結果", "ko": "여러 결과", "de": "mehrere Ergebnisse", "hi": "कई परिणाम"
+  },
+  "result: array": {
+   "ja": "配列", "zh": "数组", "tw": "陣列", "ko": "배열", "de": "Array", "hi": "सरणी"
+  },
+  "result: series": {
+   "ja": "数の列", "zh": "数列", "tw": "數列", "ko": "수열", "de": "Zahlenreihe", "hi": "संख्या शृंखला"
+  },
+  "result: object": {
+   "ja": "その他の結果", "zh": "其他结果", "tw": "其他結果", "ko": "기타 결과", "de": "anderes Ergebnis", "hi": "अन्य परिणाम"
+  },
+  " · %d obj": {
+   "ja": " · %d 個", "zh": " · %d 个", "tw": " · %d 個", "ko": " · %d개", "de": " · %d Regionen", "hi": " · %d क्षेत्र"
+  },
+  " · %d obj (all)": {
+   "ja": " · %d 個(全部)", "zh": " · %d 个(全部)", "tw": " · %d 個(全部)", "ko": " · %d개(전체)", "de": " · %d Regionen (alle)", "hi": " · %d क्षेत्र (सभी)"
+  },
+  "bypass": {
+   "ja": "バイパス", "zh": "旁路", "tw": "旁路", "ko": "우회", "de": "überbrückt", "hi": "बायपास"
+  },
+  "kept results %.1f / %.1f MB": {
+   "ja": "残してある結果 %.1f / %.1f MB", "zh": "已保留结果 %.1f / %.1f MB", "tw": "已保留結果 %.1f / %.1f MB", "ko": "보관한 결과 %.1f / %.1f MB", "de": "behaltene Ergebnisse %.1f / %.1f MB", "hi": "रखे गए परिणाम %.1f / %.1f MB"
+  },
+  "%d of %d stages": {
+   "ja": "段 %d / %d", "zh": "阶段 %d / %d", "tw": "階段 %d / %d", "ko": "단계 %d / %d", "de": "%d von %d Stufen", "hi": "चरण %d / %d"
+  },
+  "%d released": {
+   "ja": "解放 %d", "zh": "已释放 %d", "tw": "已釋放 %d", "ko": "해제 %d", "de": "%d freigegeben", "hi": "%d मुक्त"
+  },
+  "See as a table (%d)": {
+   "ja": "表で見る(%d 個)", "zh": "以表格查看(%d 个)", "tw": "以表格檢視(%d 個)", "ko": "표로 보기(%d개)", "de": "Als Tabelle (%d)", "hi": "तालिका में देखें (%d)"
+  },
+  "See as a table (%d, without %d small ones)": {
+   "ja": "表で見る(%d 個、小さい %d 個を除く)", "zh": "以表格查看(%d 个,不含 %d 个小区域)", "tw": "以表格檢視(%d 個,不含 %d 個小區域)", "ko": "표로 보기(%d개, 작은 %d개 제외)", "de": "Als Tabelle (%d, ohne %d kleine)", "hi": "तालिका में देखें (%d, %d छोटे छोड़कर)"
+  },
+  "inspector: small_regions": {
+   "ja": "表に出ない小さい領域", "zh": "表格中未列出的小区域", "tw": "表格中未列出的小區域", "ko": "표에 없는 작은 영역", "de": "kleine Regionen, nicht in der Tabelle", "hi": "तालिका से बाहर छोटे क्षेत्र"
+  },
   "The selected operator's input and output data kinds, HALCON alias and knob roles": {"ja": "選択中の op の入出力データ種、HALCON 別名、つまみの意味", "zh": "所选算子的输入和输出数据种类、HALCON 别名及旋钮含义", "tw": "所選運算子的輸入和輸出資料種類、HALCON 別名及旋鈕含義", "ko": "선택한 연산자의 입력·출력 데이터 종류, HALCON 별칭, 노브의 역할", "de": "Ein- und Ausgabe-Datenarten, HALCON-Alias und Reglerbedeutung des gewählten Operators", "hi": "चुने गए ऑपरेटर के इनपुट और आउटपुट डेटा प्रकार, HALCON उपनाम और नॉब की भूमिकाएँ"},
   "⚠ %s used a fallback (%s). The window shows the fallback value for this data kind.": {
      "ja": "⚠ %s は代わりの値を使いました(%s)。窓にはこのデータ種の代替値を表示しています。",
@@ -6335,9 +6407,6 @@
     },
     "Examples": {
      "ja": "作例"
-    },
-    "See as a table (%d)": {
-     "ja": "表で見る(%d 個)"
     },
     "Feature inspection: area, centre, circularity … of every region in a table; a row lights its region up in the image (Ctrl+F5)": {
      "ja": "特徴量の検査: 領域ごとの面積・重心・円形度 … を表に。行を押すと、その領域が絵の上で光ります(Ctrl+F5)"
