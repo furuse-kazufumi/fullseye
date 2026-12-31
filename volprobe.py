@@ -70,6 +70,7 @@ import arrayguard as _arrayguard
 from dataclasses import dataclass
 
 from lazy_scipy import lazy_attribute, ndimage
+from volxform import _spacing_tuple
 
 gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
@@ -153,26 +154,6 @@ def _require_volume(vol, name: str = "vol") -> np.ndarray:
         raise ValueError("%s has %d non-finite voxel(s) (NaN/Inf) — refusing "
                          "(they would poison the interpolated profile)" % (name, n))
     return v
-
-
-def _spacing_tuple(spacing, name: str = "spacing"):
-    """Normalise a spacing argument to ``(sz, sy, sx)`` floats, or ``None``.
-
-    Accepts a 3-tuple *or* a :class:`volio.VolumeMeta` (whose ``spacing_mm``
-    is already ``(sz, sy, sx)``). Same behaviour as ``volops._spacing_tuple``."""
-    if spacing is None:
-        return None
-    if hasattr(spacing, "spacing_mm"):
-        spacing = spacing.spacing_mm
-    try:
-        sp = tuple(float(s) for s in spacing)
-    except (TypeError, ValueError):
-        raise ValueError("%s must be a length-3 (sz, sy, sx) sequence or a "
-                         "VolumeMeta, got %r" % (name, spacing)) from None
-    if len(sp) != 3 or any(not np.isfinite(s) or s <= 0.0 for s in sp):
-        raise ValueError("%s must be 3 positive finite values (sz, sy, sx), got %r"
-                         % (name, sp))
-    return sp
 
 
 def _point3(p, shape, name: str) -> np.ndarray:

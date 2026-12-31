@@ -10,6 +10,7 @@ import warnings
 from functools import lru_cache
 
 import numpy as np
+from _sectiongeom import _cross as _cross2d
 
 
 def _contour(shape, arrays):
@@ -148,12 +149,6 @@ def get_contour_angle_xld(contour, k=2):
         d = np.gradient(a, axis=0)
         out.append(np.arctan2(d[:, 0], d[:, 1]))
     return out
-
-
-def _cross2d(a, b):
-    """2D ベクトルの外積(z 成分のスカラー)。numpy>=2.0 で ``np.cross`` の 2 次元
-    入力対応が削除される見込みのため、明示式で代替(数式は等価: a×b の z 成分)。"""
-    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
 def get_polygon_xld(contour, tolerance=2.0):

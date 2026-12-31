@@ -12,6 +12,7 @@ from numbers import Rational
 import numpy as np
 
 import predicates
+from geompred import _on_segment
 
 
 def _exact_coordinate(value):
@@ -108,12 +109,6 @@ def _line_side(point, line_start, line_end) -> int:
     # The fast predicate can underflow both products to zero at subnormal scales.
     # 高速判定の積がともに 0 へアンダーフローした場合だけ厳密符号で確定する。
     return predicates.orient2d_exact(line_start, line_end, point) if side == 0 else side
-
-
-def _on_segment(a, b, p) -> bool:
-    """Return whether the collinear point p lies on the closed segment a--b."""
-    return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and
-            min(a[1], b[1]) <= p[1] <= max(a[1], b[1]))
 
 
 def _segments_intersect(a, b, c, d) -> bool:

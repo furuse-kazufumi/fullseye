@@ -25,6 +25,7 @@ import warnings
 import numpy as np
 
 from lazy_scipy import lazy_attribute
+from mathestimation import _hat
 
 Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
 Slerp = lazy_attribute("scipy.spatial.transform", "Slerp")
@@ -87,10 +88,6 @@ def _rigid(R, t):
     T = np.eye(4)
     T[:3, :3], T[:3, 3] = R, t
     return T
-
-
-def _hat(v):
-    return np.array([[0.0, -v[2], v[1]], [v[2], 0.0, -v[0]], [-v[1], v[0], 0.0]])
 
 
 def _inverse(T):

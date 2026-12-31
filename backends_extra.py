@@ -24,6 +24,7 @@ OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 from backend_safe import _inpaint_u8, _reflect_padded, _zero_if_plain, signed01
 from lazy_scipy import ndimage
 import tilestat as _tilestat
+from tilestat import divide_by_absmax as _norm
 
 
 def _safe(fn, out_sort=None):
@@ -39,12 +40,6 @@ def _safe(fn, out_sort=None):
 
 def _u8(v):
     return (np.clip(np.asarray(v, np.float64), 0, 1) * 255).astype(np.uint8)
-
-
-def _norm(x):
-    x = np.asarray(x, np.float64)
-    mx = _tilestat.absmax(x)
-    return x / mx if mx > 1e-8 else x
 
 
 def _richardson_lucy(restoration, v, num_iter):

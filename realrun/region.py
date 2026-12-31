@@ -27,20 +27,7 @@ from . import se as S
 from .morph import dilate, erode
 from .runset import (RunSet, _to_units, _units_per_pixel, difference, symmetric_difference,
                      translate, union)
-
-
-def _dispatch(X, family, name):
-    """``(X, each)`` as in morph: a family needs ``family=``; ``"union"`` merges first."""
-    FM.check_mode(family)
-    if not FM.is_family(X):
-        if not isinstance(X, RunSet):
-            raise TypeError("%s takes a RunSet or a RunFamily" % name)
-        return X, False
-    if family is None:
-        FM.refuse(name)
-    if family == "union":
-        return FM.union_all(X), False
-    return X, True
+from .family import dispatch as _dispatch
 
 
 def _unit_cross(ndim):

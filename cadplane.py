@@ -6,16 +6,13 @@ most accurate, carried to the nodes and averaged there by area.  Units: mm, N, M
 from __future__ import annotations
 
 import numpy as np
+from _sectiongeom import _cross
 
 __all__: list[str] = []
 
 _CORNER = np.radians(30.0)                                 # a larger turn of the outline is a corner, a smaller one part of a curve
 _GROWTH = 0.25                                             # growth of the edge length per mm of distance
 _MAX_NODES = 200_000
-
-
-def _cross(a, b):
-    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
 def _area(P):

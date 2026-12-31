@@ -16,6 +16,8 @@ import numpy as np
 import tilestat as _tilestat
 from backend_safe import PLAIN_RANGE, _gradient_2d, is_plain
 from lazy_scipy import ndimage
+from _sectiongeom import _cross as _cross2d
+from region_morph import _disc as _disc_bool
 
 
 def _grid(shape):
@@ -517,11 +519,6 @@ def _binary_closing_unbounded(m, structure):
     pad = max(st.shape) // 2 + 1
     mp = np.pad(np.asarray(m, bool), pad, mode="constant", constant_values=False)
     return binary_closing(mp, structure=st)[pad:-pad, pad:-pad]
-
-
-def _disc_bool(r):
-    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
-    return xx * xx + yy * yy <= r * r
 
 
 def _se_radius(a):
@@ -1181,12 +1178,6 @@ def _moments_any_xld(v, a, b):
     d = p - p.mean(0)
     mu = (d[:, 0] ** 2 + d[:, 1] ** 2).mean()
     return np.float64(min(mu / (max(_c_shape(v)) ** 2), 1.0))
-
-
-def _cross2d(a, b):
-    """2D ベクトルの外積(z 成分のスカラー)。numpy>=2.0 で ``np.cross`` の 2 次元
-    入力対応が削除される見込みのため、明示式で代替(数式は等価: a×b の z 成分)。"""
-    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
 def _rdp(pts, eps):

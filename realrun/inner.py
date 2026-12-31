@@ -22,21 +22,9 @@ import numpy as np
 from . import family as FM
 from .distance import distance_transform
 from .runset import RunSet
+from .family import dispatch as _dispatch
 
 __all__ = ["inner_circle", "inner_rectangle1"]
-
-
-def _dispatch(X, family, name):
-    FM.check_mode(family)
-    if not FM.is_family(X):
-        if not isinstance(X, RunSet):
-            raise TypeError("%s takes a RunSet or a RunFamily" % name)
-        return X, False
-    if family is None:
-        FM.refuse(name)
-    if family == "union":
-        return FM.union_all(X), False
-    return X, True
 
 
 def _check2d(X, name):

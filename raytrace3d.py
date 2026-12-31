@@ -67,6 +67,7 @@ import numbers
 import numpy as np
 
 import raytrace as RT
+from argcheck import nonnegative_limit as _check_limit, real_number_checked as _num
 
 __all__ = [
     "noncoaxial_system", "noncoaxial_example", "noncoaxial_layout", "noncoaxial_trace", "noncoaxial_spot", "image_orientation",
@@ -99,35 +100,6 @@ _PLATE_KEYS = frozenset(("type", "thickness", "n", "tilt", "t", "ap", "wedge", "
 # --------------------------------------------------------------------------- #
 # 検証
 # --------------------------------------------------------------------------- #
-def _num(v, name, op, positive=False, nonneg=False):
-    if isinstance(v, (bool, np.bool_, str, bytes)) or v is None:
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
-    try:
-        x = float(v)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v)) from exc
-    if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    if positive and x <= 0.0:
-        raise ValueError("%s: %s must be > 0, got %r" % (op, name, v))
-    if nonneg and x < 0.0:
-        raise ValueError("%s: %s must be >= 0, got %r" % (op, name, v))
-    return x
-
-
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-        negative = value < 0
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    if negative or n < 0:
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    return n
 
 
 def _pair(v, name, op, n=2):

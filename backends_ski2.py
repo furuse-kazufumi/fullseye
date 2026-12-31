@@ -13,6 +13,7 @@ import numpy as np
 from backend_safe import _reflect_padded, _at_least_3, require_finite, signed01
 from lazy_optional import lazy_module, module_available
 import tilestat as _tilestat
+from tilestat import divide_by_absmax as _norm
 
 # Keep the scikit-image requirement visible to static index generation.
 # 索引の静的生成から scikit-image の必要性を見えるようにする。
@@ -28,12 +29,6 @@ def _safe(fn, out_sort=None):
     """
     from backend_safe import guard
     return guard(fn, out_sort)
-
-
-def _norm(x):
-    x = np.asarray(x, np.float64)
-    mx = _tilestat.absmax(x)
-    return x / mx if mx > 1e-8 else x
 
 
 #: lambda で定義された op の説明（lambda に docstring は書けない）。

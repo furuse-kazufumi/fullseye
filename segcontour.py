@@ -82,6 +82,7 @@ spla = lazy_module("scipy.sparse.linalg")
 
 import segeval
 from backend_safe import require_int_param
+from tilestat import forward_gradient as _fwd
 
 __all__ = [
     "MAX_PIXELS", "MAX_ITER", "MAX_POINTS",
@@ -511,15 +512,6 @@ def _dirac(z: np.ndarray, eps: float) -> np.ndarray:
 
 def _dirac_prime(z: np.ndarray, eps: float) -> np.ndarray:
     return -(2.0 * eps / math.pi) * z / (eps * eps + z * z) ** 2
-
-
-def _fwd(phi: np.ndarray):
-    """前進差分(最後の列・行は 0 = Neumann)。"""
-    dx = np.zeros_like(phi)
-    dy = np.zeros_like(phi)
-    dx[:, :-1] = phi[:, 1:] - phi[:, :-1]
-    dy[:-1, :] = phi[1:, :] - phi[:-1, :]
-    return dx, dy
 
 
 def _fwd_adjoint(wx: np.ndarray, wy: np.ndarray) -> np.ndarray:

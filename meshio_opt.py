@@ -74,6 +74,7 @@ import operator
 import struct
 
 import numpy as np
+from mesh import _finite_points
 
 __all__ = [
     "read_gltf", "read_gltf_merged", "read_las", "read_pcd",
@@ -151,22 +152,6 @@ def _can_import(module: str) -> bool:
         return True
     except Exception:
         return False
-
-
-def _finite_points(P, what: str, src: str) -> np.ndarray:
-    """Coerce to (N, 3) float64 and reject NaN/Inf (a poisoned coordinate would
-    silently corrupt every downstream registration / grasp computation)."""
-    A = np.asarray(P, np.float64)
-    if A.size == 0:
-        return np.zeros((0, 3), np.float64)
-    if A.ndim != 2 or A.shape[1] != 3:
-        raise ValueError("%s: %s must be (N, 3), got %r" % (src, what, (A.shape,)))
-    bad = ~np.isfinite(A)
-    if bad.any():
-        row = int(np.flatnonzero(bad.any(axis=1))[0])
-        raise ValueError("%s: %s contain %d non-finite value(s) (first at index %d: %r)"
-                         % (src, what, int(bad.sum()), row, A[row].tolist()))
-    return A
 
 
 def _check_count(n: int, what: str, cap: int, const: str, src: str) -> int:

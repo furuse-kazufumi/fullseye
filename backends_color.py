@@ -33,6 +33,7 @@ from lazy_scipy import ndimage
 import tilestat as _tilestat
 from backend_safe import opencv_fallback_raster
 from lazy_optional import lazy_module, module_available
+from tilestat import divide_by_absmax as _norm
 
 # OpenCV is optional for this backend. / この backend の OpenCV は任意依存。
 OPTIONAL_DEPENDENCIES = ("cv2",)
@@ -118,12 +119,6 @@ def _hsv_u8_to_rgb_numpy(hsv_u8):
     vector_width = (c.shape[-2] // 32) * 32
     out[..., :vector_width, :] = np.trunc(raw[..., :vector_width, :])
     return np.clip(out, 0.0, 255.0).astype(np.uint8)
-
-
-def _norm(x):
-    x = np.asarray(x, np.float64)
-    mx = _tilestat.absmax(x)
-    return x / mx if mx > 1e-8 else x
 
 
 def _safe(fn, out_sort=None):

@@ -56,6 +56,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
+from argcheck import finite_number_named as _finite
 
 __all__ = [
     "julian_day", "sun_at", "sun_events", "sun_vector", "sun_illuminance",
@@ -70,14 +71,6 @@ _TWILIGHT = ((-18.0, 0.001), (-12.0, 0.008), (-6.0, 3.0), (0.0, 400.0))   # (高
 
 
 # ---- 引数検査(fail-closed) ------------------------------------------------------------------------
-def _finite(v, name: str, op: str) -> float:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number, got %r" % (op, name, v)) from None
-    if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    return f
 
 
 def _positive(v, name: str, op: str) -> float:

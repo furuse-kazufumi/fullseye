@@ -51,6 +51,7 @@ import arrayguard as _arrayguard
 import defectgen
 import photoncount
 import raytrace as RT
+from optics import _pupil_phase_step as _max_phase_step
 
 __all__ = ["psf_from_opd", "psf_field_grid", "through_focus_mtf", "distortion_map", "render_through_lens",
            "defect_dataset", "MAX_PUPIL_SAMPLES", "MAX_IMAGE_PIXELS"]
@@ -160,15 +161,6 @@ def _pupil(system, field, size, wavelength_um):
     if mask.sum() < 16:
         raise ValueError("fewer than 16 rays reach the image plane at field %r (vignetted / TIR)" % field)
     return mask, W
-
-
-def _max_phase_step(mask, W):
-    """Largest OPD difference (waves) between neighbouring valid pupil samples."""
-    both_x = mask[:, 1:] & mask[:, :-1]
-    both_y = mask[1:, :] & mask[:-1, :]
-    dx = np.abs(W[:, 1:] - W[:, :-1])[both_x]
-    dy = np.abs(W[1:, :] - W[:-1, :])[both_y]
-    return float(max(dx.max() if dx.size else 0.0, dy.max() if dy.size else 0.0))
 
 
 def _auto_size(system, field, wavelength_um):

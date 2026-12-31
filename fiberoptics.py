@@ -26,6 +26,7 @@ from lazy_scipy import special
 
 from numpy_compat import trapezoid
 from backend_safe import require_int_param
+from argcheck import nonnegative_limit as _check_limit, positive_number_strict as _pos
 
 __all__ = [
     "material_group_index", "material_gvd", "fiber_numerical_aperture", "fiber_v_number",
@@ -33,28 +34,6 @@ __all__ = [
 ]
 
 LIGHT_C_UM_PER_PS = 299.792458        # µm / ps
-
-
-def _pos(v, name, op):
-    x = float(v)
-    if not (math.isfinite(x) and x > 0.0):
-        raise ValueError("%s: %s must be finite and > 0, got %r" % (op, name, v))
-    return x
-
-
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-        negative = value < 0
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    if negative or n < 0:
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    return n
 
 
 def _grid(wl_min_nm, wl_max_nm, n_points, op):

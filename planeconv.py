@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import numpy as np
+from argcheck import unit_direction as _direction
 
 __all__ = ["plane_frame", "plane_points_to_xy", "plane_xy_to_points", "plane_points_to_polygon", "plane_polygon_to_region",
            "plane_region_to_polygon", "plane_polygon_to_points"]
@@ -32,14 +33,6 @@ def _array(a, width, name, op, *, nan=False):
     if np.isinf(p).any() or (not nan and np.isnan(p).any()):
         raise ValueError("%s: %s contains NaN or Inf" % (op, name))
     return p
-
-
-def _direction(v, name, op):
-    a = np.asarray(v, np.float64).ravel()
-    n = float(np.linalg.norm(a)) if a.size == 3 else 0.0
-    if not (np.isfinite(n) and n > 0):
-        raise ValueError("%s: %s must be 3 finite numbers, not all zero" % (op, name))
-    return a / n
 
 
 def _positive(v, name, op):

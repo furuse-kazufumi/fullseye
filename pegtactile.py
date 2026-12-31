@@ -56,6 +56,7 @@ import pegsim as PS
 import tacsim as T
 import tacslip as S
 import tactorque as TQ
+from pegsym import _rot2 as _rot
 
 __all__ = [
     "SHAPES", "CONTACT_STATES",
@@ -91,11 +92,6 @@ def _pad(pad) -> dict:
             'pad must be the dict from pad_params()',
             unpack="'pad_params'"))
     return pad
-
-
-def _rot(phi: float) -> np.ndarray:
-    c, s = math.cos(phi), math.sin(phi)
-    return np.array([[c, -s], [s, c]])
 
 
 # ======================================================================================================================

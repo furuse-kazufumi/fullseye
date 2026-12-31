@@ -1173,3 +1173,13 @@ def require_positive_finite(value, name, op, *, allow_zero=False):
         raise ValueError("%s: %s must be %s and finite, got %r"
                          % (op, name, ">= 0" if allow_zero else "> 0", value))
     return f
+
+
+def shift_edge(x, dy, dx):
+    """Shift like ``np.roll`` but REPLICATE the border instead of wrapping around
+    (``np.roll`` is circular, so the last row/col would leak into the first)."""
+    x = np.asarray(x, np.float64)
+    H, W = x.shape[0], x.shape[1]
+    py0, py1, px0, px1 = max(dy, 0), max(-dy, 0), max(dx, 0), max(-dx, 0)
+    p = np.pad(x, ((py0, py1), (px0, px1)), mode="edge")
+    return p[py1:py1 + H, px1:px1 + W]

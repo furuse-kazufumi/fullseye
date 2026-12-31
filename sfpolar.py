@@ -82,6 +82,7 @@ import math
 import numpy as np
 
 import arrayguard as _arrayguard
+from argcheck import real_in_range as _num
 
 __all__ = [
     "sfp_dolp_model",
@@ -111,17 +112,6 @@ _DEFAULT_ANGLES = (0.0, 45.0, 90.0, 135.0)
 # --------------------------------------------------------------------------- #
 # 入力の検証(fail-closed)
 # --------------------------------------------------------------------------- #
-def _num(v, name, op, lo=None, hi=None, lo_open=True, hi_open=False):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
-    v = float(v)
-    if not math.isfinite(v):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    if lo is not None and (v < lo or (lo_open and v == lo)):
-        raise ValueError("%s: %s must be %s %g, got %g" % (op, name, ">" if lo_open else ">=", lo, v))
-    if hi is not None and (v > hi or (hi_open and v == hi)):
-        raise ValueError("%s: %s must be %s %g, got %g" % (op, name, "<" if hi_open else "<=", hi, v))
-    return v
 
 
 def _index(n, op, name="refractive_index"):

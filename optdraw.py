@@ -57,6 +57,7 @@ import numpy as np
 from argcheck import result_dict_error
 
 import raytrace as RT
+from argcheck import integer_lie_in as _int, real_number_checked as _num
 
 __all__ = [
     "lens_section_drawing", "vision_setup_drawing", "lens_element_drawing", "noncoaxial_drawing",
@@ -121,29 +122,6 @@ _DXF_BACK = {"%%c": "⌀", "%%C": "⌀", "%%d": "°", "%%D": "°", "%%p": "±", 
 # --------------------------------------------------------------------------- #
 # 検証
 # --------------------------------------------------------------------------- #
-def _num(v, name, op, positive=False, nonneg=False):
-    if isinstance(v, (bool, np.bool_, str, bytes)) or v is None:
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
-    try:
-        x = float(v)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v)) from exc
-    if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    if positive and x <= 0.0:
-        raise ValueError("%s: %s must be > 0, got %r" % (op, name, v))
-    if nonneg and x < 0.0:
-        raise ValueError("%s: %s must be >= 0, got %r" % (op, name, v))
-    return x
-
-
-def _int(v, name, op, lo, hi):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s: %s must be an integer, got %r" % (op, name, v))
-    i = int(v)
-    if not lo <= i <= hi:
-        raise ValueError("%s: %s must lie in [%d, %d], got %d" % (op, name, lo, hi, i))
-    return i
 
 
 def _system(system, op):

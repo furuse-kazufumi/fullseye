@@ -189,3 +189,51 @@ def uniform_filter(x, size=3, mode="reflect"):
         # SciPy cuts the decimals off for yes/no as for whole numbers; NumPy would make every value above 0 a yes.
         y = total.astype(np.uint8).astype(bool) if y.dtype == bool else total.astype(y.dtype, copy=False)
     return c.row_sum(y, sizes[1], mode) if sizes[1] > 1 else y
+
+
+def finite_unit_image(v):
+    """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
+    x = np.asarray(v, np.float64)
+    if x.ndim == 3:                       # accidental colour -> luma
+        x = x.mean(axis=-1)
+    elif x.ndim != 2:
+        x = np.atleast_2d(x).astype(np.float64)
+    x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
+    return np.clip(x, 0.0, 1.0)
+
+
+def resize_bilinear(x, H, W):
+    """Deterministic bilinear resample of a 2-D image to exactly (H, W)."""
+    x = np.asarray(x, np.float64)
+    h, w = x.shape[:2]
+    if h < 1 or w < 1:
+        return np.zeros((H, W), np.float64)
+    if (h, w) == (H, W):
+        return x.copy()
+    rr = np.linspace(0.0, h - 1, H)
+    cc = np.linspace(0.0, w - 1, W)
+    R, C = np.meshgrid(rr, cc, indexing="ij")
+    out = ndimage.map_coordinates(
+        x, np.vstack([R.ravel(), C.ravel()]), order=1, mode="nearest",
+    )
+    return out.reshape(H, W)
+
+
+def divide_by_absmax(x):
+    x = np.asarray(x, np.float64)
+    mx = absmax(x)
+    return x / mx if mx > 1e-8 else x
+
+
+def clip01_finite(out, v):
+    arr = np.asarray(out, np.float64)
+    arr = np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=0.0)
+    return np.clip(arr, 0.0, 1.0)
+
+
+def forward_gradient(u):
+    gx = np.zeros_like(u)
+    gy = np.zeros_like(u)
+    gx[:, :-1] = u[:, 1:] - u[:, :-1]
+    gy[:-1, :] = u[1:, :] - u[:-1, :]
+    return gx, gy

@@ -14,6 +14,7 @@ import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
 
 import arrayguard as _arrayguard
+from argcheck import nonnegative_limit as _check_limit
 
 __all__ = [
     "ball_detect", "ball_track", "kalman_ca", "triangulate_dlt", "track_triangulate", "bounce_detect",
@@ -31,21 +32,6 @@ def _img(image) -> np.ndarray:
     if a.ndim != 2 or a.size == 0 or not np.all(np.isfinite(a)):
         raise ValueError("image must be a finite (H, W) or (H, W, 3) array")
     return a
-
-
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-        negative = value < 0
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    if negative or n < 0:
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value))
-    return n
 
 
 # ─────────────────────────────── 検出 ───────────────────────────────

@@ -79,6 +79,7 @@ from lazy_scipy import ndimage
 
 import camera as _camera
 import coherent as _coherent
+from argcheck import integer_in_span as _int, real_in_range as _num
 
 __all__ = [
     "laser_line_center_centroid",
@@ -111,26 +112,6 @@ _TARGETS = "light_section_targets"
 # --------------------------------------------------------------------------- #
 # 入力の検証(fail-closed)
 # --------------------------------------------------------------------------- #
-def _num(v, name, op, lo=None, hi=None, lo_open=True, hi_open=False):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
-    v = float(v)
-    if not math.isfinite(v):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    if lo is not None and (v < lo or (lo_open and v == lo)):
-        raise ValueError("%s: %s must be %s %g, got %g" % (op, name, ">" if lo_open else ">=", lo, v))
-    if hi is not None and (v > hi or (hi_open and v == hi)):
-        raise ValueError("%s: %s must be %s %g, got %g" % (op, name, "<" if hi_open else "<=", hi, v))
-    return v
-
-
-def _int(v, name, op, lo, hi):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s: %s must be an integer, got %r" % (op, name, v))
-    v = int(v)
-    if not lo <= v <= hi:
-        raise ValueError("%s: %s must be in [%d, %d], got %d" % (op, name, lo, hi, v))
-    return v
 
 
 def _image(a, op, name="image"):

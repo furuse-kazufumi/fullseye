@@ -13,6 +13,7 @@ from lazy_optional import lazy_module
 
 from backend_safe import signed01
 import tilestat as _tilestat
+from tilestat import divide_by_absmax as _norm
 
 
 def _safe(fn, out_sort=None):
@@ -24,12 +25,6 @@ def _safe(fn, out_sort=None):
     """
     from backend_safe import guard
     return guard(fn, out_sort)
-
-
-def _norm(x):
-    x = np.asarray(x, np.float64)
-    mx = _tilestat.absmax(x)
-    return x / mx if mx > 1e-8 else x
 
 
 def _chamfer_dist(v, a, b):

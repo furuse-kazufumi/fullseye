@@ -34,6 +34,7 @@ from lazy_scipy import ndimage
 
 import fsthreads
 import tilestat as _tilestat
+from tilestat import clip01_finite as _finish_clip01, forward_gradient as _fwd_grad
 
 _EPS = 1e-3
 
@@ -63,12 +64,6 @@ def _win(a, lo=3, hi=15):
 
 
 # --- total-variation (ROF) structure via Chambolle's projection ------------ #
-def _fwd_grad(u):
-    gx = np.zeros_like(u)
-    gy = np.zeros_like(u)
-    gx[:, :-1] = u[:, 1:] - u[:, :-1]
-    gy[:-1, :] = u[1:, :] - u[:-1, :]
-    return gx, gy
 
 
 def _bwd_div(px, py):
@@ -344,10 +339,6 @@ def dc_homomorphic(v, a, b):
 # --------------------------------------------------------------------------- #
 # registry                                                                     #
 # --------------------------------------------------------------------------- #
-def _finish_clip01(out, v):
-    arr = np.asarray(out, np.float64)
-    arr = np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=0.0)
-    return np.clip(arr, 0.0, 1.0)
 
 
 def _safe(fn):

@@ -69,6 +69,8 @@ if _HAS_CV:
 
 import numpy_twins as _nt
 from backend_safe import missing_dependency as _missing_dep, require_dependency as _require_dep
+from backend_safe import shift_edge as _shift_edge
+from tilestat import divide_by_absmax as _norm
 
 #: ★**scikit-image が無いときは、同じ答えを返す numpy の双子か、止まる例外か、どちらか**(2026-10-25)。
 #: それまでは ``_HAS_SK`` / ``_HAS_CV`` が偽だと別の式(面積率、矩形の構造要素、画像平均のしきい値、
@@ -124,12 +126,6 @@ def _rad(a: float) -> int:
     return 1 + int(a * 3)                       # structuring-element radius 1..4
 
 
-def _norm(x):
-    x = np.asarray(x, np.float64)
-    mx = _tilestat.absmax(x)
-    return x / mx if mx > 1e-8 else x
-
-
 #: **LoG は零和作用素なのに、離散化すると直流が漏れる。**
 #: ``scipy.ndimage.gaussian_laplace`` はガウシアンを 4σ で打ち切るので、離散カーネルの
 #: 総和が厳密には 0 にならない。結果、**一様な面に対して ``-1.92e-4 x c`` という系統的な
@@ -145,16 +141,6 @@ def _log_dc_free(x, sigma):
     """直流を抜いてから LoG を掛ける。``x`` の平均は零和作用素の出力に寄与しない。"""
     x = np.asarray(x, np.float64)
     return ndimage.gaussian_laplace(x - _tilestat.mean(x), sigma)
-
-
-def _shift_edge(x, dy, dx):
-    """Shift like ``np.roll`` but REPLICATE the border instead of wrapping around
-    (``np.roll`` is circular, so the last row/col would leak into the first)."""
-    x = np.asarray(x, np.float64)
-    H, W = x.shape[0], x.shape[1]
-    py0, py1, px0, px1 = max(dy, 0), max(-dy, 0), max(dx, 0), max(-dx, 0)
-    p = np.pad(x, ((py0, py1), (px0, px1)), mode="edge")
-    return p[py1:py1 + H, px1:px1 + W]
 
 
 def _bin(v):

@@ -29,6 +29,7 @@ from __future__ import annotations
 import native_kernels
 import numpy as np
 from backend_safe import require_int_param
+from symgrade import _apply_h
 
 __all__ = ["render_symbol", "capture_degrade", "symbol_scene"]
 
@@ -216,11 +217,6 @@ def _homography(Wm, Hm, module_px, rotate_deg, tilt_deg, tilt_axis_deg, distance
     Hm_ = P @ Rz @ T0
     # 画素の原点へ寄せる(後でキャンバスの大きさから決める)
     return Hm_ / Hm_[2, 2]
-
-
-def _apply_h(H, x, y):
-    w = H[2, 0] * x + H[2, 1] * y + H[2, 2]
-    return (H[0, 0] * x + H[0, 1] * y + H[0, 2]) / w, (H[1, 0] * x + H[1, 1] * y + H[1, 2]) / w
 
 
 def render_symbol(symbol, module_px=4.0, *, quiet=None, bar_height=None, rotate_deg=0.0,

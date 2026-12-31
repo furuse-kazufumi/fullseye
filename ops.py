@@ -40,6 +40,7 @@ import splinecoef
 from _data_kind import _kind_fields
 from fslib import FsValueError
 from backend_safe import PLAIN_RANGE, _CONNECTIVITY_8, _check_component_count, _gradient_2d
+from backend_safe import shift_edge as _shift_edge, signed01 as _signed01
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -176,30 +177,6 @@ def _log_dc_free(x, sigma):
     """直流を抜いてから LoG を掛ける。``x`` の平均は零和作用素の出力に寄与しない。"""
     x = np.asarray(x, np.float64)
     return ndimage.gaussian_laplace(x - _tilestat.mean(x), sigma)
-
-
-def _shift_edge(x, dy, dx):
-    """Shift like ``np.roll`` but REPLICATE the border instead of wrapping around.
-
-    ``np.roll`` is circular, so a neighbourhood built from it makes the first
-    column/row see the LAST column/row of the image. Every local neighbourhood
-    here must stay inside the image, so out-of-image taps are clamped to the
-    nearest in-image pixel (``mode="edge"``). Interior values are bit-identical
-    to ``np.roll``; only the border ring changes.
-    """
-    x = np.asarray(x, np.float64)
-    H, W = x.shape[0], x.shape[1]
-    py0, py1, px0, px1 = max(dy, 0), max(-dy, 0), max(dx, 0), max(-dx, 0)
-    p = np.pad(x, ((py0, py1), (px0, px1)), mode="edge")
-    return p[py1:py1 + H, px1:px1 + W]
-
-
-def _signed01(x):
-    """Map a signed response to [0,1] with the zero-crossing at 0.5 (preserves the
-    negative half that a plain _norm→[-1,1] would lose to the pipeline's clip)."""
-    x = np.asarray(x, np.float64)
-    m = _tilestat.absmax(x) if x.size else 0.0
-    return np.clip(x / (2 * m) + 0.5, 0, 1) if m > 1e-8 else np.full_like(x, 0.5)
 
 
 def _bin(v):
