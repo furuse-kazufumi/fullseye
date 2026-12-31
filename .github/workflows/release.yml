@@ -36,6 +36,9 @@ jobs:
         run: |
           V=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           [ "v$V" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != pyproject v$V"; exit 1; }
+      # 1.4.3 は見出しが「未リリース」のまま公開された。 / 1.4.3 went out with an undated heading.
+      - name: Guard - CHANGELOG has the release date
+        run: python tools/check_release_date.py
       # ★**この門が無かった。** 0.1.6 / 0.1.7 / 0.1.8 は Linux CI が赤のまま
       # PyPI に出ている —— release は CI に依存していないので、赤でも publish できた。
       # 「見落とした」のではなく**門がそもそも無かった**。

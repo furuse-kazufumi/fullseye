@@ -24,7 +24,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `line_defects` and `scratch_regions` answer for a picture without noise that holds a scratch or an edge (a drawing, some strong JPEGs). They ended in a
   `MemoryError` after about a minute.
 
-## 1.4.3 — 未リリース
+## 1.4.3 — 2026-12-31
 
 ### New
 
