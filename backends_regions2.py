@@ -69,7 +69,7 @@ def _disk(shape, cy: float, cx: float, r: float) -> np.ndarray:
     return ((yy - cy) ** 2 + (xx - cx) ** 2) <= (r * r)
 
 
-def _convex_hull_xy(pts_xy: np.ndarray) -> np.ndarray:
+def _convex_hull_xy(pts_xy: np.ndarray, *, native=True) -> np.ndarray:
     """Andrew's monotone chain. ``pts_xy`` = Nx2 (x, y); returns CCW hull vertices.
 
     The turn test uses the robust :func:`predicates.orient2d` rather than a raw
@@ -79,31 +79,48 @@ def _convex_hull_xy(pts_xy: np.ndarray) -> np.ndarray:
     """
     import predicates                                     # noqa: PLC0415
     whole = np.asarray(pts_xy, np.float64)
-    if whole.ndim == 2 and whole.shape[1] == 2 and (np.abs(whole) < 2 ** 24).all() and (whole == np.rint(whole)).all():
+    if (native and whole.ndim == 2 and whole.shape[1] == 2
+            and (np.abs(whole) < 2 ** 24).all() and (whole == np.rint(whole)).all()):
         # pixels: the products are exact, so the plain cross product has the right sign
         found = native_kernels.try_lists("hull", [whole], (), 1 + 4 * len(whole))
         if found is not None:
             return found[1:1 + 2 * int(found[0])].reshape(-1, 2).copy()
-    pts = np.unique(pts_xy.astype(np.float64), axis=0)
+    pts = whole[np.lexsort((whole[:, 1], whole[:, 0]))]
+    if len(pts) > 1 and np.all(pts[1:] == pts[:-1], axis=1).any():
+        # Keep the legacy representative of equal points, including signed
+        # zero. / 符号付きゼロも含め、重複点の代表には従来の unique を使う。
+        pts = np.unique(whole, axis=0)
     if len(pts) <= 2:
         return pts
-    pts = pts[np.lexsort((pts[:, 1], pts[:, 0]))]
 
-    def _cross(o, a, b):                                  # >0 left turn, <0 right, 0 collinear
-        return predicates.orient2d(o, a, b)
+    def chain(points):
+        # A point on or above the chord of its neighbours cannot be a strict
+        # lower hull vertex. / 隣点を結ぶ弦上または弦より上の点を一括で除く。
+        # Bound the number of passes before the linear-time stack.
+        # 反復回数を制限し、残りは線形時間のスタックで処理する。
+        for _ in range(24):
+            if len(points) < 3:
+                return points
+            with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+                ab, ac = points[1:-1] - points[:-2], points[2:] - points[:-2]
+                left, right = ab[:, 0] * ac[:, 1], ab[:, 1] * ac[:, 0]
+                det = left - right
+                bound = predicates._ORIENT2D_A * (np.abs(left) + np.abs(right))
+            uncertain = ~(np.isfinite(det) & ((np.abs(det) >= bound) | (left == 0)))
+            drop = det <= 0
+            for i in np.flatnonzero(uncertain):
+                drop[i] = predicates.orient2d(*points[i:i + 3]) <= 0
+            if not drop.any():
+                return points
+            points = points[np.r_[True, ~drop, True]]
+        stack = []
+        for p in points:
+            while len(stack) >= 2 and predicates.orient2d(stack[-2], stack[-1], p) <= 0:
+                stack.pop()
+            stack.append(p)
+        return np.asarray(stack)
 
-    lower = []
-    for p in pts:
-        while len(lower) >= 2 and _cross(lower[-2], lower[-1], p) <= 0:
-            lower.pop()
-        lower.append(p)
-    upper = []
-    for p in pts[::-1]:
-        while len(upper) >= 2 and _cross(upper[-2], upper[-1], p) <= 0:
-            upper.pop()
-        upper.append(p)
-    hull = np.array(lower[:-1] + upper[:-1], dtype=np.float64)
-    return hull if len(hull) >= 1 else pts
+    return np.concatenate((chain(pts)[:-1], chain(pts[::-1])[:-1]))
 
 
 # --- minimum enclosing circle (Welzl) --------------------------------------- #

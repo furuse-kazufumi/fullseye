@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cv_clahe — 2D `gray` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_clahe: knob a sweep](../../_fig/cv_clahe.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -38,8 +38,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 CLAHE(コントラスト制限付き適応ヒストグラム均等化、OpenCV 実装)。sk_adapthist と同じ考え方の局所コントラスト強調だが、OpenCV の実装・タイル分割方式を使う。
 
 HALCON に直接対応するものは無い。実装は ``cv2.createCLAHE(clipLimit=1.0+4.0*a).apply(_u8(v))`` を 255 で割ったもの —— a は clipLimit(コントラスト制限の強さ)を 1.0〜5.0 に振る。タイルグリッドサイズは既定の 8x8 のまま。b は未使用。
-
-**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 
 **精度(実測)**: 内部で **8 bit(256 段)に量子化**している(出力が k/255 の格子にちょうど載る)。float64 で渡しても**その精度は保たれない** —— 16-bit カメラの階調(約 1.5e-5)は 1/255 =約 3.9e-3 に丸められ、1/255 より小さい差しか無い 2 枚は同じ答えを返す。微小な濃淡差を測る用途や、出力をさらに微分・回帰に渡す用途では量子化の段差が出るので、8 bit を経由しない op を選ぶこと。
 

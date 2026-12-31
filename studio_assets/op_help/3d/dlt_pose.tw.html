@@ -13,6 +13,7 @@
 <p>回傳值:<code style="color:#22d3bf">R</code> (3,3) 旋轉(det=+1),<code style="color:#22d3bf">t</code> (3,)(與世界座標相同單位)。約定 <code style="color:#22d3bf">Xc = R X + t</code>,<code style="color:#22d3bf">x ≅ K Xc</code>。</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code>:<code style="color:#22d3bf">points_2d</code> 不是 (N,2)(傳入影像時指名拒絕)/ <code style="color:#22d3bf">points_3d</code> 不是 (N,3) / 非有限 / 少於 6 點 / 點數不一致 / 全部點共線或重合於一點。</p>
 <p>注意:對離群值毫無防備(平等使用全部點)。存在錯誤對應時用 <code style="color:#22d3bf">pnp_ransac</code>。決定性(無亂數)。評估用 <code style="color:#22d3bf">reprojection_error</code>,與 GT 比較用 <code style="color:#22d3bf">pose_error</code>。</p>
+<p>點幾乎在一條直線上時，即使像素殘差很小，繞該直線的旋轉也難以確定。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

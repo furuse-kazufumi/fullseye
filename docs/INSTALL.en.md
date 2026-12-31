@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 923780adbd28 -->
+<!-- i18n-source-sha: 846c3e0a84eb -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->
@@ -126,7 +126,7 @@ A successful install gives you the following **four console scripts** (`[project
 | `fullseye` | `imgevolve:main` (CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main` (GUI) | `py -3.11 studio.py` |
 | `fullseye-rag` | `fullseye.rag_setup:main` (installs the Claude Code RAG skill) | `py -3.11 -m fullseye.rag_setup` |
-| `fullseye-mcp` | `fullseye.mcp.server:main` (MCP stdio server) | `py -3.11 -P -m fullseye.mcp` |
+| `fullseye-mcp` | `fullseye.mcp.server:command` (MCP stdio server) | `py -3.11 -P -m fullseye.mcp` |
 
 To try it without installing, put the repository root on `PYTHONPATH` and `import fullseye` works
 (the console scripts will not be available).

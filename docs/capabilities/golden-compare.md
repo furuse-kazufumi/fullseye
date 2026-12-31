@@ -29,18 +29,31 @@ version: 0.2.1
 ## 最初の 1 本
 
 ```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import fullseye as fs
+import numpy as np
 
-golden = fs.read_image("golden.png")
-out = fs.compare_to_golden(fs.read_image("part_017.png"), golden, threshold=0.2, max_shift=3, min_area=4)
-print(out["measurements"]["defect_count"], out["measurements"]["defect_area"])
-fs.write_image("part_017_defects.png", out["defect_mask"])          # 欠陥の絵
+golden = np.zeros((48, 64))
+golden[10:38, 14:50] = 0.7
+part = golden.copy()
+part[20:23, 24:28] = 0
+# 自分の画像は golden と part を fs.read_image(path) で読む / Load your own reference and part with fs.read_image(path).
+out = fs.compare_to_golden(part, golden, threshold=0.2, max_shift=3, min_area=4)
+print(out["measurements"]["defect_count"], out["measurements"]["defect_area"])  # Output: 1.0 12.0
 
-# ロット全体をゴールデン比較 → 欠陥品と大ずれ品だけ ng → レポート
-res = fs.inspect_batch("lot_0002/", None, measure=fs.golden_measure(golden, threshold=0.2, max_shift=3),
-                       spec=fs.golden_spec(max_defect_area=0, max_shift=3),
-                       report_path="lot_0002.xlsx", title="Lot 0002")
-print(res["summary"])
+with TemporaryDirectory() as folder:
+    base = Path(folder)
+    lot = base / "lot"
+    lot.mkdir()
+    fs.write_image(str(lot / "good.png"), golden)
+    fs.write_image(str(lot / "part.png"), part)
+    fs.write_image(str(base / "defects.png"), out["defect_mask"])
+    res = fs.inspect_batch(str(lot), None, measure=fs.golden_measure(golden, threshold=0.2, max_shift=3),
+                           spec=fs.golden_spec(max_defect_area=0, max_shift=3),
+                           report_path=str(base / "lot.xlsx"), title="Golden comparison")
+    print(res["summary"])  # Output: {'n': 2, 'ok': 1, 'ng': 1, 'error': 0, 'unjudged': 0}
 ```
 
 ## 裏づけ

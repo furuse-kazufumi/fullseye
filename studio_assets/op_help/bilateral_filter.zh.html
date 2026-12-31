@@ -14,8 +14,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/bilateral_filter.inputs.jpg">bilateral_filter: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>OpenCV的双边滤波器(<code style="color:#22d3bf">cv2.bilateralFilter</code>)。根据空间距离与亮度差两者对邻近像素加权平均,是一种在保留边缘的同时进行平滑的常用方法。相当于HALCON的<code style="color:#22d3bf">bilateral_filter</code>(bilateral filtering of an image.)。</p>
-<p><code style="color:#22d3bf">a</code> 调节空间方向的 sigma(1〜4)，<code style="color:#22d3bf">b</code> 调节亮度(颜色)方向的 sigma(0.05〜0.45)。两者都会使用。没有 cv2 时以 <code style="color:#22d3bf">MissingDependencyError</code>（说明需要安装什么）停止——不会返回另一种答案。</p>
+<p>双边平滑按空间距离和亮度差为邻近像素加权。</p>
+<p>在半径为 2 的圆盘内计算加权平均，边界镜像时不重复边缘像素。a 是空间标准差，b 是亮度标准差。有无 OpenCV 时，bilateral_filter 和 guided_filter 的结果一致到约 1e-7，差异来自 OpenCV 的 float32 运算。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

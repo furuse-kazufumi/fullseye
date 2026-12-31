@@ -4607,8 +4607,8 @@ def _base(QtWidgets, QtGui, QtCore):
 
 def _write_file(path, data):
     """A temporary file in the same folder, then a rename: never half a file."""
-    import tempfile
-    handle, temporary = tempfile.mkstemp(prefix=".fullseye-", suffix=os.path.splitext(path)[1], dir=os.path.dirname(path))
+    from defs_io import _open_temporary
+    handle, temporary = _open_temporary(prefix=".fullseye-", suffix=os.path.splitext(path)[1], dir=os.path.dirname(path))
     try:
         with os.fdopen(handle, "wb") as fh:
             fh.write(data)

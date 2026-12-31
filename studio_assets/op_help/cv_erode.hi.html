@@ -8,13 +8,14 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_erode.a.jpg">cv_erode: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_erode.inputs.jpg">cv_erode: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Gray value morphological erosion (OpenCV implementation)। पड़ोस के न्यूनतम मान से बदलने वाला operation, जो चमकीले regions को छोटा और अँधेरे regions को बड़ा करता है।</p>
 <p>HALCON के <code style="color:#22d3bf">gray_erosion</code> (Perform a gray value erosion on an image.) के समकक्ष है। Implementation <code style="color:#22d3bf">cv2.erode(v, se)</code> है; se दीर्घवृत्ताकार है जिसका आकार <code style="color:#22d3bf">3+2*int(a*3)</code> है —— a structuring element के आकार को 3–9 पर sweep करता है। b उपयोग नहीं होता।</p>
+<p>सीमा पर तटस्थ मान भरते हैं। अंडाकार विंडो का न्यूनतम मान reflect (2 1 | 1 2 3 4 5 | 5 4) के बराबर है。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

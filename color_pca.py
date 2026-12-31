@@ -63,18 +63,26 @@ def clear_color_trans_lut(lut):
     return None
 
 
-def apply_color_trans_lut(image_rgb, lut):
-    """RGB (H,W,3) を LUT の色空間へ変換(apply_color_trans_lut)。
+def apply_color_trans_lut(image_rgb, lut, *, method=None, weights=None):
+    """濃淡の既定は BT.601: 0.299 R + 0.587 G + 0.114 B。RGB を指定の色空間へ変換。
 
     ``kind`` = ``rgb_to_hsv`` / ``rgb_to_yuv`` / ``rgb_to_gray`` / ``rgb_to_xyz`` /
     ``rgb_to_lab``。XYZ と L*a*b* は :mod:`imgmetrics` に委譲する ―― **CIE の
     定義どおり**(sRGB 原色・D65 白色点、L* は 0-100)で、op 台帳経由の同名 op
     (OpenCV 実装、uint8 量子化の 8-bit スケール)とは**数値の尺度が違う**。
     混ぜないこと。背景は docs/ops/2d/guides/colorimetry.md。
+    灰色化には ``method`` と ``weights`` を指定できる。 For grey output choose
+    ``bt709`` (0.2126, 0.7152, 0.0722), ``mean`` (1/3 each), or custom RGB weights.
     """
     rgb = _rgb_image(image_rgb)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     kind = lut["kind"]
+    if method is not None or weights is not None:
+        from imgio import ensure_gray
+
+        if kind != "rgb_to_gray":
+            raise ValueError("apply_color_trans_lut: method and weights require rgb_to_gray")
+        return ensure_gray(rgb, method=method, weights=weights)
     if kind == "rgb_to_hsv":
         # ★2026-11-05(敵対的検証 第 2 巡 K5): 無彩色(mx == r == g == b)で 3 つの分岐が
         # 全部真になり、最後の b の分岐 (r-g)/df + 4 = 4 が勝って H = 2/3 を返していた
@@ -109,13 +117,13 @@ def apply_color_trans_lut(image_rgb, lut):
     raise ValueError("unknown color transform: " + kind)
 
 
-def trans_from_rgb(image_rgb, color_space="hsv"):
+def trans_from_rgb(image_rgb, color_space="hsv", *, method=None, weights=None):
     """RGB から指定色空間へ変換(trans_from_rgb)。
 
     ``color_space`` = ``hsv`` / ``yuv`` / ``gray`` / ``xyz`` / ``lab``。
     スケールの注意は :func:`apply_color_trans_lut` を参照。
     """
-    return apply_color_trans_lut(image_rgb, {"kind": "rgb_to_" + color_space})
+    return apply_color_trans_lut(image_rgb, {"kind": "rgb_to_" + color_space}, method=method, weights=weights)
 
 
 def convert_map_type(map_array, target="float"):

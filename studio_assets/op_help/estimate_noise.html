@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <p><img src="fig/estimate_noise.png" alt="estimate_noise: input → output"></p>
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
-<p>*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
+<p>*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
+<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>加法性ノイズの標準偏差 σ をロバスト推定する(<code style="color:#22d3bf">_noise_sigma</code>:</p>
 <p>ラプラシアン応答の MAD を正規分布換算し、5 点ラプラシアン核のノイズ利得 <code style="color:#22d3bf">sqrt(20)</code> で割る)。エッジ由来の外れ値には鈍く、平坦部のノイズだけを拾う設計(2026-09-02 に旧実装の「σ が単位を持たず σ≈0.08 以上で 1.0 に張り付く」不具合を修正済み、詳細は <code style="color:#22d3bf">_noise_sigma</code> の docstring)。HALCON の <code style="color:#22d3bf">estimate_noise</code>（Estimate the image noise from a single image.）に相当。</p>

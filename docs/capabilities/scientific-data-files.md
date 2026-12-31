@@ -90,7 +90,7 @@ payload = fs.astro_fits_write(img, header={"CTYPE1": "RA---TAN", "CTYPE2": "DEC-
                                            "CRPIX1": 2.0, "CRPIX2": 1.5, "CRVAL1": 114.6, "CRVAL2": 21.6,
                                            "CDELT1": -0.000375, "CDELT2": 0.000375})
 back, meta = fs.astro_fits_read(payload)
-print(np.array_equal(back, img), meta["wcs"]["CDELT2"])          # True 0.000375
+print(np.array_equal(back, img), meta["wcs"]["CDELT2"])  # Output: True 0.000375
 ```
 
 走らせて見るなら `py -3.11 examples/poc_real_file_formats.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

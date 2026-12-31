@@ -8,7 +8,7 @@ gpu: なし
 examples: [photoelastic_roundtrip, poc_dic_stress]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # kirsch_plate_stress — OPTICS `photoelastic` op

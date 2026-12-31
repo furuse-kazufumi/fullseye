@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # trans_to_rgb — 2D `color` op
@@ -23,9 +23,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -46,9 +46,11 @@ RGB 色空間への変換）に相当するとされるが、**実装は HSV→R
 Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
 出力は破綻した色になる。H は ``trans_from_rgb`` と同じ尺度（度 / 2 / 255）で渡す。
 ``colorsys`` や skimage の 0〜1 の色相は ``H * 180 / 255`` にしてから渡さないと
-**別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では、同じ
-8bit 出力になる NumPy 実装を使う。
-Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.
+**別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では
+NumPy 実装を使う。OpenCV の答えは CPU と画像の幅によって 8bit の 1 段だけ変わることがあり、
+NumPy 実装との差もその 1 段まで。
+Without OpenCV, NumPy computes the HSV inverse. The answer of OpenCV itself can move by one 8-bit
+level with the processor and the width of the picture; NumPy stays within that level of it.
 
 ## 詳しい使い方ガイド
 

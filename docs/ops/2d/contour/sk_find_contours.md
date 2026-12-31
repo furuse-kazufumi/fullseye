@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_bridge, gallery2d_contour_measure, poc_cloth_towel_corners_synth]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_find_contours — 2D `contour` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![sk_find_contours: knob a sweep](../../_fig/sk_find_contours.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -37,7 +37,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 等高線抽出(marching squares)。グレースケール画像上で指定したレベル値と交差する曲線を辿り、サブピクセル精度の輪郭座標列の集合として返す —— 二値画像の外周だけでなく、連続値の等高線も扱える点が二値輪郭抽出と違う。
 
-HALCON に直接対応するものは無い(空欄)。実装は ``measure.find_contours(v, level=0.2+0.5*a)`` のうち頂点数 3 未満の断片を捨てたもの —— a は等高線のレベル(しきい値)を 0.2〜0.7 に振る。b は未使用。戻り値は画像形状と輪郭座標配列のリストを持つ辞書(``contour`` 型)。
+HALCON に直接対応するものは無い(空欄)。実装は ``measure.find_contours(v, level=0.2+0.5*a)`` のうち頂点数 3 未満の断片を捨てたもの —— a は等高線のレベル(しきい値)を 0.2〜0.7 に振る。b は未使用。戻り値は画像形状と輪郭座標配列のリストを持つ辞書(``contour`` 型)。等高線は画像枠で途切れる。 / Isolines end at the frame.
 
 ## 詳しい使い方ガイド
 

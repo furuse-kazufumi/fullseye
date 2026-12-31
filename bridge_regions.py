@@ -384,6 +384,9 @@ def annotations_write(annotations: Any, path: str, *, format: str, class_names: 
         >>> annotations_write(a, "train.json", format="coco")["class_names"]
         ['dent']
     """
+    from argcheck import check_path_order
+
+    check_path_order("annotations_write", path, annotations, "annotations", path_first=False, more=", format=...")
     op = "annotations_write"
     if format not in ANNOTATION_FORMATS:
         raise ValueError("%s: format must be one of %s, got %r" % (op, ", ".join(ANNOTATION_FORMATS), format))

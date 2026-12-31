@@ -5,6 +5,114 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.3 — 未リリース
+
+### New
+
+- Read signals from a serial line, Modbus, NI-DAQmx, a sound input or a CONTEC board: `from fullseye import signal_input`. It only reads; it never
+  writes to the device. Each block carries the channel names, units, lost samples and values outside the range. A simulated source and a replay
+  of recordings work without any device. None of the real devices has been tried yet: only stand-ins (実機では未確認).
+  [Guide](docs/SIGNAL_INPUT.md).
+- Without OpenCV, `write_image` also writes 16-bit and float pictures: PNG and TIFF with 1, 3 or 4 channels, PFM with 1 or 3.
+- The warning about the old algorithm names `graph_components` and `convex_hull` shows a call that can be copied. `fullseye upgrade-check` lists
+  what is not part of 2.0.0 apart from what needs a look.
+- 18 more operators work without OpenCV, among them `bilateral_filter`, `cv_gaussian`, `cv_median`, `cv_otsu`, `cv_cc_count`, `cfa_to_rgb`,
+  `diameter_xld` and `rectangularity_xld`. With OpenCV installed the answers are the same as before. `trans_to_rgb` without OpenCV can differ by one 8-bit level, as
+  OpenCV itself does from one processor to another. Fullseye looks for OpenCV when it is imported;
+  a program that blocks OpenCV after that gets no message.
+- `fullseye windows force-close PID` closes a viewer that no longer answers. The first call only shows which windows and conversations would be
+  lost. The viewer ends when you repeat it with the token from that preview. MCP has it as `fullseye_windows(action="force-close")`.
+- The first 3-D view no longer blocks the other open windows while it loads.
+
+- `median`, `median_image`, `median_rect`, `median_separate`, `median_weighted`, `percentile`, `rank_image`, `rank_rect`, `eliminate_min_max` and
+  `trimmed_mean` are faster on pictures of decimal numbers, with the same bits as before: 5 to 8 times for windows of 3 and 5 on 256x256 and larger.
+- `fullseye.ImageSaveWarning` is the type of the warning about values changed on saving, for `warnings.filterwarnings`.
+
+### New parameters
+
+Leave them out and nothing changes.
+
+- `method=` and `weights=` choose how colour becomes grey (`bt601`, `bt709`, `mean`, or your own three weights): `read_image`, `rgb1_to_gray`,
+  `rgb3_to_gray` and `fullseye_load_image` in MCP.
+- `border=` chooses what a smoothing filter assumes outside the picture (`constant`, `nearest`, `reflect`, `mirror`, `wrap`).
+- `full_scale=` gives the white level of your sensor to `gray_features`, `area_center_gray` and `object_table`, for example 4095 for 12 bits.
+- `check_connectivity=True` for `count_obj`, `blob_count`, `connect_and_holes`, `cv_cc_count` and `blob_label` says when parts that touch only at a
+  corner change the count. MCP checks this by itself and gives both counts.
+- `signal_local_std(..., return_mask=True)` also says which values lie so near an end that part of their window is mirrored.
+- The MCP server started as its own process (`fullseye-mcp` or `python -m fullseye.mcp`) reads a cancellation while an operator runs. Inside
+  another program (`main()`, `run_stdio_server()`) it reads and answers on one thread as before.
+- `check_connectivity=True` for `connection_opts` too, `FullseyeEngine.run_stepwise(upto=...)`, `ModbusRtuChannel.read(stop=...)`, and
+  `windows("force-close", pid=..., confirm=...)`.
+- `gray_features`, `area_center_gray` and `blob_label` can be called as `fullseye.<name>`.
+- `--output-depth 8|16|float` for the command line, and `--method`, `--weights`, `--border`, `--full-scale`, `--connectivity`,
+  `--check-connectivity` and `--params`.
+- `vol_granulometry` adds `diameter_uncertainty` to its result.
+
+### Answers that changed
+
+These answers were wrong before. Everything else that was compared with 1.4.2 is the same.
+
+- `xsk3_estimate_sigma` gives a noise of 0.0 for an empty (all zero) picture. It gave 1.0, the top of the scale.
+- `rectangularity` and `rectangularity_xld` count the part of the comparison rectangle that lies outside the picture. Until now that part was left
+  out, so the same shape gave another value at the edge than in the middle of a larger picture. Now both give the same value. Other regions
+  keep their value.
+- `lines_color` finds no line in a picture of one colour. It returned a contour through every pixel.
+- `segment_image_mser`, `sk_chan_vese` and `sk_niblack` find no region in a grey picture of one level. They marked hundreds of its pixels.
+- `edges_sub_pix`, `edges_sub_pix_step` and `edges_color_sub_pix_dizenzo` find no edge in an even ramp of brightness. A curved change of
+  brightness can still give contours.
+- `cv_min_eigen` no longer gives tiny negative values.
+- `hx_select_xld_point` skips contours without points and keeps the size of the picture.
+- `solve_pnp` refuses points on one line. It returned a pose, although the turn about that line is not determined. Add a point off the line.
+- `triangulate` gives a point where it gave NaN: a very short baseline seen from far away from the origin, for example 0.001 at a distance of 1e6.
+  Such a point can be far off. Two cameras at one place and parallel rays still give NaN.
+
+### Fixed
+
+- `rank_image` with a window larger than the picture no longer reads memory outside the picture.
+- The command line opens and saves pictures under Windows paths with Japanese and other characters. So does the export of volumes.
+- Saved pipelines and programs exported from Studio keep the colours when the chain works on colour.
+- `fullseye run --stepwise` stops at the stage you ask for, and a pipeline that ends in a number prints it.
+- CSV export quotes cells with `#`, so lot and part numbers come back complete.
+- Writing NIfTI or Analyze with skewed axes is refused and names `.nrrd`, which keeps the geometry.
+- Cancelling through MCP stops at the next stage. A cancelled tiled run leaves no file.
+- `line_profile` names the problem for an empty picture. Structure tensors and height-field shading accept pictures one pixel wide.
+- `object_table` accepts labels stored as whole floating-point numbers, and says how to label a threshold result.
+- Swapped path and data arguments, a mistyped name under `fullseye.op` or `fullseye.ledger`, a missing package and a folder without write permission
+  each give a message with the call or the package to use.
+- The help says what an operator gives for a blank picture, how `decode_barcode` (it counts bars) differs from `decode_barcode_profile` (it reads
+  the text), and how `contlength`, `compactness`, `wave_fringe_period` and the thickness of volumes are biased.
+
+### New messages
+
+These are Python warnings only. None of them is in `fullseye.fallbacks()`, and strict calls still answer.
+
+- 2% or more of the measured pixels are at the top of the scale: the mean and the sum are then lower limits. An operator says this once for the
+  same picture, also when the second call gives another `full_scale`.
+- Pixels above `full_scale`, or two different counts with `check_connectivity=True`. For these and the line above, each operator warns for three
+  different pictures and then stops. MCP and Studio show them for every call.
+- `solve_pnp` with points almost on a line, and `fullseye.farthest_point_sampling` on a point cloud asked for more points than there are.
+- Values outside 0 to 1 were cut before a comparison: `residual_ssd`, `demons_register`, `warp_by_field`, `radiometric_self_calibration` and `ncd`.
+- Saving a picture with values outside 0 to 1 to an 8- or 16-bit file says how many pixels were changed. Float files keep the values.
+
+The warning about converting whole-number pictures changed. It is still in `fullseye.fallbacks()`.
+
+- Each operator still warns once. It warns once more for another number type, or when negative pixels appear for the first time.
+- A 16-bit picture whose brightest pixel is 1023, 4095 or 8191 is told to divide by that number. Fullseye divides by 65535 in every case, so
+  divide the pictures of a 10-, 12- or 13-bit camera yourself.
+
+### What stays quiet
+
+Measurements that are not defined for a shape, such as the direction of a square, the area of an empty region, the angle between two equal points or
+a plane through points on one line, answer as in 1.4.2 and say nothing. A notice for them is planned for a later version.
+
+### What 2.0.0 will change
+
+- `read_image_grey_rounding`: Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly.
+  Until then the grey values depend on the library that opens the file. Pass `method='bt601'` to have the new answer now.
+- `zero_quaternion_rotation`: Raise ValueError for a zero quaternion in quat_rotate_point_3d. Until then the call returns the origin and a `FutureWarning`.
+- Pictures in wide or signed integers, and pictures with values outside 0 to 1 that are saved in 8 bits, will need an explicit scale:
+  [the planned rules](docs/UPGRADE_2_0.md#integer-pictures-and-image-exports).
+
 ## 1.4.2 — 2026-12-31
 
 ### New
@@ -12,7 +120,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `light_plan` ranks lights by how well they show a defect on a height map and says whether first place is certain (`settled`). Give a V groove by its
   dimensions, and any other shape as a map: a mask with a height change (a dent or bump), an albedo (a stain), or both. The scores come from a
   reflection model, not from photographs. For dents and shiny surfaces first place often stays open; `best_group` then lists the lights to try.
-  A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
+  A call takes roughly 7 to 10 s and a groove about 40 s, depending on the computer, the picture size and the number of candidates. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
   around the camera axis. `fullseye.explain_result(result)` says in ja, en, de, hi, ko, zh or tw why first place is open.
 - When an operator cannot use its input because it is a colour picture, or a picture where contours belong, 1.x answers with a stand-in such
   as 0, which reads like "no defect". This is now said on every call, in plain words and with a line that works; calls from one loop are

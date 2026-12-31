@@ -33,7 +33,7 @@ import json
 import math
 import os
 import re
-import tempfile
+from defs_io import _open_temporary
 import warnings
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -1647,7 +1647,7 @@ def save_params(bundle: ParamBundle, path: str | os.PathLike) -> str:
     folder = os.path.dirname(os.path.abspath(p))
     if not os.path.isdir(folder):
         raise ParamError("folder does not exist: %s" % folder)
-    fd, tmp = tempfile.mkstemp(prefix=".params-", dir=folder)
+    fd, tmp = _open_temporary(prefix=".params-", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)

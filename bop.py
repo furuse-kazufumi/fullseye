@@ -386,6 +386,9 @@ def _float_text(value: float) -> str:
 
 def write_bop_results_csv(path, estimates: Iterable[BOPPoseEstimate]) -> None:
     """Write BOP19 CSV and enforce one time per image. / BOP19 CSV を書き、画像内 time 一致を検査。"""
+    from argcheck import check_path_order
+
+    check_path_order("write_bop_results_csv", path, estimates, "estimates", error=ValueError)
     rows = list(estimates)
     if any(not isinstance(row, BOPPoseEstimate) for row in rows):
         raise ValueError("estimates must contain only BOPPoseEstimate rows")

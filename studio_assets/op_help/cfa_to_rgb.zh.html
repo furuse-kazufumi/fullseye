@@ -8,14 +8,14 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cfa_to_rgb.a.jpg">cfa_to_rgb: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cfa_to_rgb.inputs.jpg">cfa_to_rgb: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>从拜耳阵列（CFA：Color Filter Array）到 RGB 图像的去马赛克（demosaic）处理。近似于 HALCON 的 <code style="color:#22d3bf">cfa_to_rgb</code>（将单板彩色滤镜阵列图像转换为 RGB 图像）。</p>
-<p>将单通道灰度图像视为 Bayer 图案的原始数据，用 OpenCV 的 <code style="color:#22d3bf">cv2.cvtColor</code> 去马赛克，恢复为 3 通道 RGB。从 <code style="color:#22d3bf">image</code> 到 <code style="color:#22d3bf">color</code> 的桥接 op（进化进入彩色谱系的唯一入口）。</p>
-<p>a 从 4 种（BG/GB/RG/GR 排列）中选择 Bayer 图案的排列顺序（以 <code style="color:#22d3bf">min(3, int(a * 4))</code> 量化为 0~3）。b 未使用。若图案与实际输入不符，会出现色偏和摩尔纹（对于不知道原本 Bayer 排列的合成图像，无论哪种都只是“看起来像样”的 RGB 化）。</p>
+<p>用双线性插值将 Bayer 原始帧转换为 RGB。</p>
+<p>a 依次选择 BGGR / GBRG / RGGB / GRBG，b 未使用。两条路径均量化为 8 位，并将最近的内部像素复制到外边界。高度或宽度小于 3 像素时返回黑色。没有 OpenCV 时使用 Fullseye 的双线性实现。Bayer 相位选错会改变颜色，正确相位下强烈色边仍可能渗色。</p>
+<p>对线性 RGB 平面的 Bayer 样本，两条路径在四种相位中均精确恢复 8 位参考值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

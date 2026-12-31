@@ -61,7 +61,15 @@ _OP_FIND_129_TOP3.update({
     # robinson_dir (the same task with another mask) now stands before kirsch_plate_stress (mechanics)
     "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],
     # r3_region_features (it returns the compactness of 3-D regions) ties with sg_slic_superpixels
-    "compactness": ["compactness", "compactness_xld", "r3_region_features"],
+    # 1.4.3: the help of contlength names compactness, which is made from the contour length
+    "compactness": ["compactness", "compactness_xld", "contlength"],
+    # 1.4.3: the helps name their neighbours (border rule, input). Every newcomer belongs to the word asked for: the other
+    # rectangles of grey morphology, the 3-D top-hat, the other edge-preserving filter, and the operator whose help sends
+    # colour pictures to rgb1_to_gray. / 説明が隣の op を名指すようになって並びが動いた。どれも関係のある op
+    "gray_closing_rect": ["gray_closing_rect", "gray_dilation_rect", "gray_erosion_rect"],
+    "gray_tophat": ["gray_tophat", "morph_tophat3d", "cv_tophat"],
+    "guided_filter": ["guided_filter", "dl_guided_filter", "bilateral_filter"],
+    "rgb1_to_gray": ["rgb1_to_gray", "cv_adaptive_mean", "rgb3_to_gray"],
     # 1.3.5: the text of separate_touching (volumes only) sends 2-D users to blob_count by name
     # 1.3.5: separate_touching(立体用)の説明が、2-D の人に blob_count を名指しで勧めるようになった
     "blob_count": ["blob_count", "blob_count_interval", "separate_touching"],

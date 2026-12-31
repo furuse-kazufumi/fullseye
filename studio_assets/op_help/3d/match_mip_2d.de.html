@@ -13,6 +13,8 @@
 <p>wird ausgelöst).</p>
 <p style="margin:2px 0 2px 12px">• MIPs verlieren durch Überlagerung die Tiefeninformation und sind daher schwach bei mehreren Objekten und Clutter.</p>
 <p>Nachfolgend: diese Grobposition an <code style="color:#22d3bf">refine_translation_lk</code> / <code style="color:#22d3bf">refine_lm</code> übergeben.</p>
+<p>Bei der Achsenlänge n ist die gelieferte Position Ecke + n//2, bei geradem n also ein halbes Pixel hinter der wahren Mitte. Die Ecke ist Position - n//2, die wahre Mitte Ecke + (n-1)/2.</p>
+<p>Jede Projektion folgt dieser Regel, danach wird gemittelt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

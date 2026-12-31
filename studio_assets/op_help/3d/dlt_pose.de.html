@@ -14,6 +14,7 @@
 <p>Rückgabewert: <code style="color:#22d3bf">R</code> (3,3) Rotation (det=+1), <code style="color:#22d3bf">t</code> (3,) (gleiche Einheit wie die Weltkoordinaten). Konvention <code style="color:#22d3bf">Xc = R X + t</code>, <code style="color:#22d3bf">x ≅ K Xc</code>.</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code>: <code style="color:#22d3bf">points_2d</code> ist nicht (N,2) (ein übergebenes Bild wird namentlich abgewiesen) / <code style="color:#22d3bf">points_3d</code> ist nicht (N,3) / nicht endlich / weniger als 6 Punkte / Punktzahlen ungleich / alle Punkte auf einer Geraden oder in einem Punkt.</p>
 <p>Achtung: schutzlos gegenüber Ausreißern (alle Punkte werden gleich verwendet). Bei Fehlzuordnungen <code style="color:#22d3bf">pnp_ransac</code>. Deterministisch (kein Zufall). Bewertung mit <code style="color:#22d3bf">reprojection_error</code>, Vergleich mit GT über <code style="color:#22d3bf">pose_error</code>.</p>
+<p>Liegen die Punkte fast auf einer Geraden, ist die Drehung um diese Gerade auch bei kleinem Pixelresiduum schlecht bestimmt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

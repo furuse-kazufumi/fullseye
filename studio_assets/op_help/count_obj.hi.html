@@ -2,17 +2,21 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">count_obj — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;count_obj&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>नामित विकल्प</b>  <code style="color:#22d3bf">check_connectivity</code>. कोनों के संपर्क से गिनती बदले तो दोनों गिनतियाँ बताता है। <code style="color:#22d3bf">fullseye.apply(image, &quot;count_obj&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;count_obj&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">count_obj</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (<code style="color:#22d3bf">lbl_count_obj</code>)। जिस pipeline में पड़ोसी stage भी GPU पर हो, वहाँ GPU पर resident रहता है। अकेली call <code style="color:#22d3bf">device=&quot;cuda&quot;</code> होने पर भी CPU पर चलती है (मापा गया: अकेले यह CPU से तेज़ नहीं)</p>
 <p><img src="fig/count_obj.png" alt="count_obj: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/count_obj.chain.jpg">count_obj: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Connected components की संख्या गिनता है (<code style="color:#22d3bf">ndimage.label</code>, default 8-connectivity)। HALCON के <code style="color:#22d3bf">count_obj</code>/<code style="color:#22d3bf">connection</code> के default जैसी ही 8-connectivity अपनाई गई है, इसलिए तिरछे छूने वाले 2 टुकड़ों को 1 गिना जाता है (4-connectivity से ज़्यादा गिनती हो जाती है, उदाहरण = cell count में मापा गया 342 बनाम 327, code के अंदर का comment देखें)। HALCON के <code style="color:#22d3bf">count_obj</code> (Number of objects in a tuple.) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p>डिफ़ॉल्ट रूप से केवल 8-संयोजकता की गिनती होती है। <code style="color:#22d3bf">fullseye.apply</code> में <code style="color:#22d3bf">check_connectivity=True</code> देने पर 4 और 8 संयोजकता की गिनती अलग होने पर दोनों मान बताए जाते हैं।</p>
+<p>हर चरण के रिकॉर्ड में रंगीन इमेज का ग्रे सूत्र और स्मूदिंग का किनारा नियम रहता है। इसके लिए कोई चेतावनी नहीं आती।</p>
+<p>MCP दोनों गिनतियाँ रखता है और डिफ़ॉल्ट रूप से तब बताता है जब 20 पिक्सेल से छोटे भाग हटाने पर भी वे अलग हों।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

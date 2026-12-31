@@ -154,7 +154,7 @@ def test_integer_labels_reach_the_worker_boundary_exactly(cat, store, monkeypatc
     points = store.put(np.array([[40., 20.], [40., 60.]]), sort="pairs", provenance=[])["handle"]
     called = []
 
-    def check_labels(edge, args, params):
+    def check_labels(edge, args, params, **_context):
         assert edge["op"] == "label_points"
         assert params["labels"].dtype == dtype
         np.testing.assert_array_equal(params["labels"], labels)

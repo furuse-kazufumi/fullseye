@@ -73,7 +73,7 @@ def _site_packages(venv_dir: Path) -> Path:
 def test_project_declares_the_cwd_safe_console_entry_point():
     """Packaging contract for the same wheel/editable console script / packaging の契約。"""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert project["project"]["scripts"]["fullseye-mcp"] == "fullseye.mcp.server:main"
+    assert project["project"]["scripts"]["fullseye-mcp"] == "fullseye.mcp.server:command"
 
 
 def test_console_script_imports_the_installed_package_not_a_cwd_decoy(tmp_path):

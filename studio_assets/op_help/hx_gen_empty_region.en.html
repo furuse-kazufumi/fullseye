@@ -6,15 +6,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/hx_gen_empty_region.png" alt="hx_gen_empty_region: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_gen_empty_region.inputs.jpg">hx_gen_empty_region: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Generates an empty region (all pixels 0). Corresponds to HALCON&#x27;s <code style="color:#22d3bf">gen_empty_region</code> (generates an empty region).</p>
 <p>Merely returns an all-0 array of the same shape as the input. <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. Used as an initial value or placeholder.</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every pixel&#x27;s value (0 background, 1 foreground) is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

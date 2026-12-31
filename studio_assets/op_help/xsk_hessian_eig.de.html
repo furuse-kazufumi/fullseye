@@ -8,7 +8,7 @@
 <p>*Die Ausgabe ist in einer viridis-artigen Falschfarbe dargestellt (dunkles Violett = klein, Gelb = groß), damit ein Feld von Größen — Abstand, Phase, Orientierung, Tiefe — lesbar ist.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_hessian_eig.a.jpg">xsk_hessian_eig: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_hessian_eig.inputs.jpg">xsk_hessian_eig: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
@@ -17,7 +17,6 @@
 <p>Aus skimage.feature.hessian_matrix (der Hesse-Matrix über Gauß-Ableitungen) werden die Eigenwerte bestimmt, und die Komponente mit dem größten Betrag, <code style="color:#22d3bf">ev[0]</code>, wird mit <code style="color:#22d3bf">_norm</code> normiert zurückgegeben. Je stärker die Krümmung (Blob-Zentren, Gratlinien), desto größer der Wert.</p>
 <p><code style="color:#22d3bf">a</code> variiert die Ableitungsskala <code style="color:#22d3bf">sigma</code> über 0.5–3.0 (je größer, desto dickere Strukturen spricht er an). <code style="color:#22d3bf">b</code> wird nicht verwendet. Da das Vorzeichen verworfen wird, werden Berge (helle Blobs) und Täler (dunkle Blobs) nicht unterschieden.</p>
 <p><b>Vergleichbarkeit der Werte (gemessen)</b>: Die Ausgabe wird <b>auf das Maximum des jeweiligen Bildes normiert</b> (das Ausgabemaximum ist stets 1.0, und eine Skalierung der Eingabe lässt die Ausgabe unverändert). Werte sind daher <b>nicht bildübergreifend vergleichbar</b> — ein Merkmal gleicher Stärke erhält je nach dem stärksten Merkmal im Bild einen anderen Wert, und in einem Bild mit nur schwachen Merkmalen wird das Rauschen auf 1.0 angehoben. Für einen Vergleich über Bilder hinweg auf eine gemeinsame Referenz umskalieren.</p>
-<p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit liefert <b>unabhängig von der Helligkeit ein leeres Ergebnis (jedes Pixel ist Hintergrund 0)</b>. Reinweiß und Reinschwarz verhalten sich gleich; Helligkeit allein detektiert nichts.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">Leitfaden zur Familie gallery2d_edges</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

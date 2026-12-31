@@ -10,6 +10,7 @@
 <p>프로 시저 : 두 볼륨 모두에서 &quot;| ∇ |</p>
 <p>그라디언트에 대한 <b>상대비</b>, 그라디언트는 <code style="color:#22d3bf">sobel3d&#x27;&#x27;). 장면 가장자리의 거리 변환 DT를 만들고 템플리엣지 2 치 volume 를 커널에 conv3d 한 값을 엣지수 </code>n<code style="color:#22d3bf"> 로 나눈다. 반환 값 &quot;[dist, z, y, x]&quot;의 &quot;dist&quot;는 &quot;템플릿의 가장자리 1 voxel 당 가장 가까운 장면 가장자리까지평균 거리(voxel 단위)&#x27;에서 0이 정확히 일치합니다. 위치는 **템플리 중심 (T//2)** 의 scene 좌표로 ** 정수 ** T//2를 당긴다). 템플리가 완전히 맞지 않는 위치는 최대치 +1 로 메워 제외한다. 템플리에 엣지가 없다 (</code>thr<code style="color:#22d3bf">가 너무 높다 등)과 score 가 전 0 이 되어 index (0,0,0) 가 돌려준다. scene 에 엣지가 없는 경우의 거리장은 의미를 가지지 않는다 (</code>thr<code style="color:#22d3bf">를 내린다). </code>edt=&quot;jfa&quot;<code style="color:#22d3bf">는</code>edt_jfa<code style="color:#22d3bf">를 사용해</code>device&#x27;&#x27; 상에서 완결, 그 이외는 scipy(CPU). 템플리에 엣지가 없는 경우는 score 가 전 0 이 되어 유효 범위의 선두 <code style="color:#22d3bf">(pd, ph, pw)</code>를 돌려준다.</p>
 <p>빈 입력 (<code style="color:#22d3bf">scene</code>이 0 요소)은 ValueError입니다.</p>
+<p>축 길이가 n이면 반환 위치는 모서리 + n//2이며, n이 짝수일 때 실제 중심보다 반 복셀 뒤이다. 모서리는 위치 - n//2, 실제 중심은 모서리 + (n-1)/2이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

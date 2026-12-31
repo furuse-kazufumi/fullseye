@@ -9,7 +9,8 @@
     p.9 二点接触の深さ l/d = c/θ と θ_m = √(2c)、p.11 clearance ratio c = (D − d)/D、p.28 くさび(wedging)の条件 θ > c/μ、
     p.34 かじり(jamming)の平行四辺形(頂点 (−1/μ, 2λ+1), (1/μ, −1), (1/μ, −(2λ+1)), (−1/μ, 1)、縦軸切片 ±λ、λ = l/(2rμ))。
     接触状態の遷移(無接触 → 面取り → 一点 → 二点)は Xu, Hou, Liu, Qiao, arXiv:1904.05240 §III.A の引用とも一致する。
-  * **物理エンジン**: MuJoCo(≥ 3.x)の接触と mj_geomDistance。mujoco が要る関数は facade(fullseye.<名前>)だけに出し、台帳には
+  * **物理エンジン**: MuJoCo の接触と mj_geomDistance (3.2.7〜3.13.0 で確認 / tested with 3.2.7 to 3.13.0)。
+    mujoco が要る関数は facade(fullseye.<名前>)だけに出し、台帳には
     numpy だけで動く op を載せる(:func:`humanoid_walk_clip` と同じ扱い)。
 
 numpy 層(台帳 ``pegsim``、opsdrive):
@@ -53,6 +54,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 from backend_safe import require_finite, require_int_param
 
 import camera
@@ -60,6 +62,7 @@ import imagedraw
 import measure as _fsmeasure
 import render3d
 from arrayform import quat_mul_wxyz as _quat_mul
+from lazy_optional import mujoco_feature
 
 __all__ = [
     "peg_params", "whitney_clearance", "two_point_depth", "wedging_check", "jamming_diagram", "chamfer_capture",
@@ -112,12 +115,16 @@ def _kp(kp) -> dict:
     """kp が None なら既定、dict なら必須の鍵を確認して返す(fail-closed)。"""
     if kp is None:
         return peg_params()
-    if not isinstance(kp, dict):
-        raise ValueError("pegsim: kp must be the dict from peg_params(), got %s" % type(kp).__name__)
-    for k in ("r", "R", "hole_depth", "chamfer", "mu"):
-        if k not in kp:
-            raise ValueError("pegsim: kp lacks %r (use peg_params())" % k)
-    return kp
+    keys = ("r", "R", "hole_depth", "chamfer", "mu")
+    if isinstance(kp, dict):
+        for key in keys:
+            if key not in kp:
+                break
+        else:
+            return kp
+    raise ValueError(result_dict_error(kp,
+        "pegsim: kp must be the dict from peg_params()",
+        unpack="'peg_params'", keys=keys))
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -889,12 +896,42 @@ def peg_scene_mjcf(kp=None, lg: float | None = None, offsamples: int = 4, timest
 
 # ----------------------------------------------------------------------------------------------------------------------
 # mujoco 層(facade のみ)
-def _mujoco():
+_MUJOCO_TESTED = "tested with MuJoCo 3.2.7 to 3.13.0"
+
+
+def _mujoco(op="pegsim"):
     try:
         import mujoco
     except ImportError as exc:
-        raise ImportError("pegsim: this function needs the optional dependency mujoco (pip install mujoco)") from exc
+        raise ImportError(f"{op}: needs the optional dependency mujoco ({_MUJOCO_TESTED})") from exc
     return mujoco
+
+
+def _compile_peg_scene(mujoco, xml, op):
+    """Report incompatible actuator schemas. / アクチュエーターの旧仕様を通知する。"""
+    try:
+        return mujoco.MjModel.from_xml_string(xml)
+    except ValueError as exc:
+        if "unrecognized attribute: 'kv'" not in str(exc):
+            raise
+        raise ValueError(f"{op}: this scene requires MuJoCo position actuators with 'kv' "
+                         f"({_MUJOCO_TESTED}). Installed MuJoCo is {mujoco.__version__}.") from exc
+
+
+def _peg_renderer(mujoco, model, height, width, op, guidance):
+    """Explain OpenGL initialization failures. / OpenGL 初期化失敗の対処を案内する。"""
+    import os
+
+    message = f"{op}: rendering needs a working MuJoCo OpenGL context. {guidance}"
+    if os.environ.get("MUJOCO_GL", "").lower().strip() in {"disable", "disabled", "off", "false", "0"}:
+        raise RuntimeError(message)
+    try:
+        return mujoco.Renderer(model, height=height, width=width)
+    except (mujoco.FatalError, AttributeError, RuntimeError, ImportError) as exc:
+        detail = str(exc).lower()
+        if not any(key in detail for key in ("opengl", "glcontext", "glfw", "egl", "osmesa")):
+            raise
+        raise RuntimeError(message) from exc
 
 
 def peg_scene_build(kp=None, lg: float | None = None) -> dict:
@@ -905,7 +942,7 @@ def peg_scene_build(kp=None, lg: float | None = None) -> dict:
     **Raises** ``ImportError``: mujoco が無い。"""
     mujoco = _mujoco()
     kp = _kp(kp)
-    m = mujoco.MjModel.from_xml_string(peg_scene_mjcf(kp, lg=lg, offsamples=4))
+    m = _compile_peg_scene(mujoco, peg_scene_mjcf(kp, lg=lg, offsamples=4), "peg_scene_build")
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     g = mujoco.mj_name2id
@@ -1047,6 +1084,7 @@ def peg_two_point_depth_sim(kp, theta: float, scene=None) -> float:
 
     穴の深さの中で二点接触が起きない(l₂ が穴より深い)なら ``ValueError``。試作: θ = 1.5〜6° で閉形式 (1′) と −0.07〜−0.02 mm。"""
     mujoco = _mujoco()
+    geom_distance = mujoco_feature(mujoco, "mj_geomDistance", "peg_two_point_depth_sim")
     kp = _kp(kp)
     sc = scene if scene is not None else peg_scene_build(kp)
     m, d, ids = sc["model"], sc["data"], sc["ids"]
@@ -1056,7 +1094,7 @@ def peg_two_point_depth_sim(kp, theta: float, scene=None) -> float:
     W = kp["chamfer"]
 
     def dist(g1, g2):
-        return float(mujoco.mj_geomDistance(m, d, g1, g2, 0.01, fromto))
+        return float(geom_distance(m, d, g1, g2, 0.01, fromto))
 
     def mouth_gap(ell):
         lo, hi = -0.3e-3, 0.3e-3

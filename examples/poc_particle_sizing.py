@@ -514,8 +514,8 @@ def section_tool_gaps() -> None:
           "切り出す口が無く、呼び手が bbox_* から自分で切っている。")
 
     # (e) 台帳は在るのにファサード(fs.<名前>)には出ていない
-    assert hasattr(fs.ledger, "blob_label") and not hasattr(fs, "blob_label")
-    print("  (e) blob_* は fullseye.ledger からしか呼べない(piv 族と同じ)。"
+    assert hasattr(fs.ledger, "blob_region") and not hasattr(fs, "blob_region")
+    print("  (e) blob_label のほかの blob_* は fullseye.ledger からしか呼べない(piv 族と同じ)。"
           "1 行ファサードの規約とは食い違っている。")
 
 

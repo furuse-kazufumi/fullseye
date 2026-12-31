@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "generated_by": "tools/mcp_isolated_probe.py",
- "generated_date": "2026-12-30",
+ "generated_date": "2026-12-31",
  "numpy_version": "2.4.6",
  "limits": {
   "verify_time_s": 5.0,
@@ -18,7 +18,7 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1691,
+  "allowed": 1692,
   "refused": 1169,
   "refused_by_reason": {
    "example_chain_too_long": 16,
@@ -2646,6 +2646,13 @@
    "params": [
     {
      "name": "region",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "full_scale",
      "kind": "number",
      "required": false,
      "unit": null,
@@ -5354,6 +5361,14 @@
      "unit": null,
      "default": 8,
      "doc": "{4, 8}"
+    },
+    {
+     "name": "check_connectivity",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false,
+     "doc": "bool"
     }
    ],
    "example": {
@@ -31345,6 +31360,47 @@
    },
    "array_params": []
   },
+  "gray_features": {
+   "ledger": [
+    "opsmv",
+    "OPSMV"
+   ],
+   "key": "gray_features",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "region",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "full_scale",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "gray_features",
+      "inputs": [
+       "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "gray_histo": {
    "ledger": [
     "opsmv",
@@ -52332,6 +52388,14 @@
      "unit": null,
      "default": null,
      "doc": "ndarray, optional"
+    },
+    {
+     "name": "full_scale",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "float, optional"
     }
    ],
    "example": {
@@ -98167,6 +98231,7 @@
   "graph_activation_latency",
   "graph_cut_binary",
   "grating_stepping_simulate",
+  "gray_features",
   "gray_histo",
   "gray_projections",
   "graycode_decode",

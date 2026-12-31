@@ -5919,14 +5919,7 @@
     "type_breaks": [
      {
       "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 2,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -5969,14 +5962,7 @@
     "type_breaks": [
      {
       "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 2,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -6053,14 +6039,7 @@
     "type_breaks": [
      {
       "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 2,
       "op": "blob_distance",
       "reason": "unknown_op"
@@ -6143,14 +6122,7 @@
     "type_breaks": [
      {
       "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 2,
       "op": "blob_distance",
       "reason": "unknown_op"
@@ -6298,14 +6270,7 @@
     "type_breaks": [
      {
       "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 2,
       "op": "seg_dice_jaccard",
       "reason": "unknown_op"
@@ -6348,14 +6313,7 @@
     "type_breaks": [
      {
       "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 2,
       "op": "seg_dice_jaccard",
       "reason": "unknown_op"
@@ -7707,14 +7665,7 @@
      },
      {
       "expected": null,
-      "got": "region",
-      "index": 2,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 3,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -7777,14 +7728,7 @@
      },
      {
       "expected": null,
-      "got": "region",
-      "index": 2,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 3,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -8282,14 +8226,7 @@
      },
      {
       "expected": null,
-      "got": "region",
-      "index": 2,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 3,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -8352,14 +8289,7 @@
      },
      {
       "expected": null,
-      "got": "region",
-      "index": 2,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 3,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -8668,14 +8598,7 @@
      },
      {
       "expected": null,
-      "got": "region",
-      "index": 2,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 3,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -8738,14 +8661,7 @@
      },
      {
       "expected": null,
-      "got": "region",
-      "index": 2,
-      "op": "blob_label",
-      "reason": "unknown_op"
-     },
-     {
-      "expected": null,
-      "got": null,
+      "got": "labels2d",
       "index": 3,
       "op": "blob_features",
       "reason": "unknown_op"
@@ -22023,11 +21939,11 @@
     ],
     "type_breaks": [
      {
-      "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
+      "expected": "image",
+      "got": "labels2d",
+      "index": 2,
+      "op": "sobel_amp",
+      "reason": "sort_mismatch"
      },
      {
       "expected": null,
@@ -22099,11 +22015,11 @@
     ],
     "type_breaks": [
      {
-      "expected": null,
-      "got": "region",
-      "index": 1,
-      "op": "blob_label",
-      "reason": "unknown_op"
+      "expected": "image",
+      "got": "labels2d",
+      "index": 2,
+      "op": "sobel_amp",
+      "reason": "sort_mismatch"
      },
      {
       "expected": null,

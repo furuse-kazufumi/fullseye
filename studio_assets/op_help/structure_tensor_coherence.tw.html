@@ -19,6 +19,8 @@
 <p><b>與 <code style="color:#22d3bf">structure_tensor_orientation</code> 成對使用</b>：方向圖在所有像素上都有值，因此方向沒有意義的地方也會著色。只有以此 op 作為權重，才知道「哪裡的方向可以相信」。</p>
 <p><b>適用條件與已知陷阱</b>：(1) <code style="color:#22d3bf">b</code>（積分視窗）太小時，張量的秩會降到 1，<b>到處都貼在 1 上</b> —— 不是方向一致，而是沒能量測出來。(2) 在 2 個方向以相同強度交叉的地方（織物的交點、網格）會降到 <code style="color:#22d3bf">0</code> —— 這不是「沒有結構」，而是「方向無法確定為 1 個」，與平坦面無法區分。想要區分時，請同時給出 <code style="color:#22d3bf">local_std</code>。</p>
 <p>跡低於全影像最大值的 <code style="color:#22d3bf">1e-6</code> 的像素回傳 <code style="color:#22d3bf">0</code>（平坦面）。HALCON 中沒有對應的單體 op。</p>
+<p>長度為一的軸的梯度取零。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

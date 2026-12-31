@@ -13,7 +13,7 @@ from _data_kind import _kind_keywords
 
 import os
 import re
-import tempfile
+from defs_io import _open_temporary
 
 from fullseye_view_kinds import _name_to_read
 
@@ -420,7 +420,7 @@ def write(path, lines, title=""):
     path = os.path.abspath(os.fspath(path))
     if not os.path.isdir(os.path.dirname(path)):
         raise FileNotFoundError("no folder %s" % os.path.dirname(path))
-    handle, temporary = tempfile.mkstemp(prefix=".fullseye-", dir=os.path.dirname(path))
+    handle, temporary = _open_temporary(prefix=".fullseye-", dir=os.path.dirname(path))
     try:
         with os.fdopen(handle, "wb") as fh:
             fh.write(data)

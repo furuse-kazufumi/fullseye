@@ -5,14 +5,13 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:仅在链中(许可列表中的机械式 GPU 路径,CuPy)。仅当相邻阶段也在许可列表中时才留在 GPU 上运行。单独调用在 CPU 上运行</p>
 <p><img src="fig/it_full_domain.png" alt="it_full_domain: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*旋钮 a 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 a，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/it_full_domain.inputs.jpg">it_full_domain: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>full_domain:将图像的定义域扩展到完整矩形。普通的 numpy 数组本身就已具有完整定义域,因此这里就是恒等变换 —— 这正是 full_domain 对这类图像的真实、正确行为。<code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> 被忽略。</p>
-<p><b>旋钮（实测）</b>：将 <code style="color:#22d3bf">a</code> 从 0 扫到 1 <b>输出不变</b>（以 5 种输入实测）。</p>
 <p><b>同词干的其他 op</b>：<code style="color:#22d3bf">hx_full_domain</code> 的输入输出类型不同，是另一种处理，只是名字相似（<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 族使用指南</a></p>

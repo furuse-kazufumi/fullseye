@@ -7,7 +7,68 @@ from __future__ import annotations
 
 import native_kernels
 import numpy as np
-from backend_safe import require_int_param
+from backend_safe import _clipping_details, _warn_clipping, require_int_param
+from operator_options import rail
+
+
+# 合成部品の平均の偏り / Mean bias on the synthetic part: 2% × 25% overshoot = 0.5% full scale.
+_CLIPPED_FRACTION_DENOMINATOR = 50
+
+
+def _check_full_scale(raw, mask, scale, name, statistic, *, selected=None):
+    """選択画素の上限を確認する。 / Check the upper rail of the selected samples."""
+    ceiling, stored_scale, explicit = scale
+    if ceiling is None:
+        return
+    if not explicit:
+        # 飽和のない画像ではマスクを作らない。 / Skip the mask allocation for an unsaturated image.
+        if selected is None and raw.max() < ceiling:
+            return
+        # 64 bit 整数の上限は元の型で比較する。 / Compare the rail in the original integer type.
+        if selected is not None and raw.dtype.itemsize < 8:
+            at_rail = np.count_nonzero(selected == ceiling)
+        else:
+            hits = raw == ceiling
+            hits &= mask
+            at_rail = np.count_nonzero(hits)
+        above = 0
+    else:
+        pixels = raw[mask]
+        at_rail = np.count_nonzero(pixels == ceiling)
+        above = np.count_nonzero(pixels > ceiling)
+    if not (at_rail or above):
+        return
+    size = selected.size if selected is not None else np.count_nonzero(mask)
+    from fullseye.misfit import tell_advice
+
+    tell_advice(name, "above full scale" if above else "saturation",
+                _report_full_scale(name, statistic, stored_scale, at_rail, size, above), raw)
+
+
+def _report_full_scale(name, statistic, full_scale, at_rail, size, above, *, part_count=None):
+    """上限の画素の注意を作る(台帳には入れない)。 / The notices about the rail; none goes into the ledger."""
+    from fullseye.misfit import advise
+
+    reading = {"sum": ("sum", "合計"), "mean": ("mean", "平均"), "both": ("mean and sum", "平均と合計")}[statistic]
+    where = "" if part_count is None else f" across {part_count} part(s)"
+    where_ja = "" if part_count is None else f"部品 {part_count} 個の"
+    recovery = ("Check the sensor range and exposure.", "センサーの範囲と露光を確認してください。")
+    notices = []
+    if above:
+        notices.append(advise(name, f"{above} of {size} selected pixels{where} exceed the declared full_scale {full_scale}",
+                    f"{where_ja}選択画素 {size} 個中 {above} 個が指定上限 {full_scale} を超えています",
+                    kind="above full scale",
+                    returned=("The reading uses the stored samples.", "測定値には保存された画素値を使います。"),
+                    recovery=recovery))
+    if at_rail and _CLIPPED_FRACTION_DENOMINATOR * at_rail >= size:
+        conclusion = ("are clipped and are lower bounds" if statistic == "both" else "is clipped and is a lower bound")
+        notices.append(advise(name, f"{at_rail} of {size} selected pixels{where} (2% or more) are at full scale {full_scale}",
+                    f"{where_ja}選択画素 {size} 個中 {at_rail} 個(2% 以上)が上限 {full_scale} に達しています",
+                    kind="saturation",
+                    returned=(f"The {reading[0]} {conclusion} if the samples hit the sensor limit.",
+                              f"センサーが飽和している場合、{reading[1]}はクリップされており、真値の下限です。"),
+                    recovery=recovery))
+    return notices
 
 
 def _img(a):
@@ -39,25 +100,40 @@ def _mask(region, shape):
 
 def _require_unit_range(vals, op, slack=0.0):
     """[0, 1] に固定した表へ入れる画素の検査。外の値は捨てられるか端の階級に集まり、別の像の表になる。"""
-    if vals.size and (vals.min() < -slack or vals.max() > 1.0 + slack):
+    if not vals.size:
+        return 0.0, 0.0
+    lo, hi = vals.min(), vals.max()
+    if lo < -slack or hi > 1.0 + slack:
         raise ValueError("%s: gray values must lie in [0, 1], got %.6g .. %.6g"
-                         % (op, vals.min(), vals.max()))
+                         % (op, lo, hi))
+    return lo, hi
 
 
-def area_center_gray(image, region=None):
+def area_center_gray(image, region=None, *, full_scale=None):
     """灰色値を重みとした質量と重心 ``(row, col)`` を返す(area_center_gray)。
 
     ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
     (理由: 重みが無いと重心が定義できない)。空の入力(``image`` が 0 要素)は ValueError。
+
+    指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。
+    At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part
+    with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale
+    bias in the mean. Actual bias depends on the unknown values above the rail.
+    Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
+    above it also trigger a warning. Floating-point arrays without stored integer
+    sample information need an explicit full scale.
     """
     im = _checked(image, region, "area_center_gray"); m = _mask(region, im.shape)
+    raw = np.asarray(image)
+    _check_full_scale(raw, m, rail(raw, full_scale, "area_center_gray"), "area_center_gray", "sum")
     g = np.where(m, im, 0.0)
     total = g.sum()
-    rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     if total <= 1e-12:
         return {"area": 0.0, "row": 0.0, "column": 0.0}
-    return {"area": float(total), "row": float((g * rr).sum() / total),
-            "column": float((g * cc).sum() / total)}
+    rows = np.arange(im.shape[0])[:, None]
+    columns = np.arange(im.shape[1])
+    return {"area": float(total), "row": float((g * rows).sum() / total),
+            "column": float((g * columns).sum() / total)}
 
 
 def moments_gray_plane(image, region=None):
@@ -113,14 +189,36 @@ def gray_histo_range(image, region=None, minv=0.0, maxv=1.0, bins=256):
     return {"absolute": hist, "edges": edges, "min": float(minv), "max": float(maxv)}
 
 
-def gray_features(image, region=None):
-    """領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。"""
+def gray_features(image, region=None, *, full_scale=None):
+    """領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。
+
+    面積は画素数。空の領域では全て 0 を返す。
+    Area is the pixel count. An empty region returns zeros.
+    指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。
+    At 2% or more at the upper rail, warn that the mean may be clipped. See
+    :func:`area_center_gray` for the synthetic bias behind this threshold.
+    Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
+    above it also trigger a warning. Floating-point arrays without stored integer
+    sample information need an explicit full scale.
+    部品ごとの表には ``object_table(..., features="gray")`` を使う。
+    For multiple labeled parts, use ``object_table(..., features="gray")``.
+
+    Examples
+    --------
+    >>> result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])
+    >>> assert result["mean"] == 3.0 and result["area"] == 2.0
+    """
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
+    raw = np.asarray(image)
+    scale = rail(raw, full_scale, "gray_features")
     if v.size == 0:
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
+    maximum = float(v.max())
+    if scale[0] is not None and maximum >= scale[0]:
+        _check_full_scale(raw, m, scale, "gray_features", "mean", selected=v)
     return {"mean": float(v.mean()), "deviation": float(v.std()), "min": float(v.min()),
-            "max": float(v.max()), "median": float(np.median(v)), "area": float(v.size)}
+            "max": maximum, "median": float(np.median(v)), "area": float(v.size)}
 
 
 def gray_projections(image, region=None):
@@ -137,7 +235,11 @@ def gray_projections(image, region=None):
 
 
 def histo_2dim(image1, image2, region=None, bins=64):
-    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。範囲は ``[0, 1]``、外の画素があれば ValueError。"""
+    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。
+
+    範囲は [0, 1]。許容差内で丸め誤差を超えるクリップは警告する。
+    Inputs use [0, 1]. Accepted values clipped beyond roundoff trigger a warning.
+    """
     a = _checked(image1, region, "histo_2dim")
     b = _checked(image2, None, "histo_2dim")
     if b.shape != a.shape:
@@ -146,9 +248,15 @@ def histo_2dim(image1, image2, region=None, bins=64):
             % (a.shape, b.shape)
         )
     m = _mask(region, a.shape)
-    _require_unit_range(a[m], "histo_2dim", 1e-9); _require_unit_range(b[m], "histo_2dim", 1e-9)
-    a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)          # rounding only
-    H, _, _ = np.histogram2d(a[m], b[m], bins=int(bins), range=[[0, 1], [0, 1]])
+    a, b = a[m], b[m]
+    al, ah = _require_unit_range(a, "histo_2dim", 1e-9)
+    bl, bh = _require_unit_range(b, "histo_2dim", 1e-9)
+    if al < 0 or ah > 1 or bl < 0 or bh > 1:
+        _warn_clipping("histo_2dim", "Scale both inputs to [0, 1] before measuring the histogram.",
+                       (("image1", _clipping_details(a, (al, ah))),
+                        ("image2", _clipping_details(b, (bl, bh)))))
+        a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)
+    H, _, _ = np.histogram2d(a, b, bins=int(bins), range=[[0, 1], [0, 1]])
     return H
 
 

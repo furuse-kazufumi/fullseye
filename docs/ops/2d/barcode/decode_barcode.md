@@ -9,14 +9,14 @@ gpu: なし
 examples: [gallery2d_physics_alife_3d, poc_barcode_1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # decode_barcode — 2D `barcode` op
 
 - **データ種**: `image` → `feature`
 - **呼び出し**: `fullseye.apply(img, "decode_barcode", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
-- **HALCON 相当**: `find_bar_code`(意味・パラメータは HALCON リファレンスが参考になる)
+- **互換の別名**: `find_bar_code` は暗いバーの本数を数える。文字列を読むには `fullseye.ledger.decode_barcode_profile` を使う。
 - **GPU**: なし(CPU 参照実装のみ)
 
 ![decode_barcode: input → output](../../_fig/decode_barcode.png)
@@ -27,13 +27,16 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![decode_barcode: knob a sweep](../../_fig/decode_barcode.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 ## 使い方
 
-中央走査線上の明暗の切り替わり回数を数える簡易バーコード風特徴量。HALCON の ``find_bar_code``（Detect and read bar code symbols in an image.）とは似て非なるもので、シンボル体系の判定やデータのデコードは一切行わない（バー「数」を数えるだけ）。
+``decode_barcode`` と別名 ``find_bar_code`` は暗いバーの本数だけを数え、文字列の読み取りには ``decode_barcode_profile`` を使う。
 
 ``a`` が「暗い」とみなすしきい値を ``0.3〜0.7`` に振る。``b`` は未使用。画像中央の行（``v.shape[0]//2``）だけを見て、``v < しきい値`` の画素を 1 とした列に対し、0→1 に立ち上がる回数（暗いバーの本数）を数える。実際のバーコードのデータ（数字・文字列）は得られない。
+
+``decode_barcode`` and its alias ``find_bar_code`` count dark bars in the centre row. Use
+``fullseye.ledger.decode_barcode_profile`` to read the text from a scan profile.
 
 ## 詳しい使い方ガイド
 

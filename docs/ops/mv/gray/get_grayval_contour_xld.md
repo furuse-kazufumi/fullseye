@@ -9,7 +9,7 @@ gpu: なし
 examples: [machine_vision_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # get_grayval_contour_xld — MV `gray` op
@@ -55,7 +55,7 @@ Returns:
 
 ## 同カテゴリ(`gray`)
 
-[atan2_image](atan2_image.md) · [area_center_gray](area_center_gray.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md)
+[atan2_image](atan2_image.md) · [area_center_gray](area_center_gray.md) · [gray_features](gray_features.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md)
 
 ---
 *Provenance: mvimage.py — MV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

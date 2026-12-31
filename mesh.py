@@ -1357,7 +1357,9 @@ def read_mesh(path: str):
     fit the file, an out-of-range face index, or a NaN/Inf coordinate — never a
     partially parsed mesh.
     """
-    src = str(path)
+    from argcheck import check_path
+
+    src = check_path(path, "read_mesh")
     ext = _ext(src)
     if ext not in MESH_FORMATS:
         raise ValueError("unsupported mesh format %r for %s — read_mesh handles %s"
@@ -1398,7 +1400,9 @@ def read_points(path: str, with_colors: bool = False):
     Normals, labels, intensity and other columns of a ``.ply`` or ``.pcd`` are not returned; a warning
     names them, once. :func:`cloudio.cloud_read` returns every column.
     """
-    src = str(path)
+    from argcheck import check_path
+
+    src = check_path(path, "read_points")
     ext = _ext(src)
     if ext not in POINT_FORMATS:
         raise ValueError("unsupported point format %r for %s — read_points handles %s"
@@ -1447,7 +1451,10 @@ def write_mesh(path: str, vertices, faces, binary: bool = False) -> None:
     :func:`write_points` for coloured clouds). Raises ``ValueError`` on a bad
     extension, a non-``(M, 3)`` face array, an out-of-range index or a NaN/Inf.
     """
-    src = str(path)
+    from argcheck import check_path, check_path_order
+
+    check_path_order("write_mesh", path, vertices, "vertices", more=", <faces>", error=ValueError)
+    src = check_path(path, "write_mesh")
     ext = _ext(src)
     if ext not in WRITE_MESH_FORMATS:
         raise ValueError("unsupported mesh write format %r for %s — write_mesh handles %s"
@@ -1562,7 +1569,10 @@ def write_points(path: str, points, colors=None, binary: bool = True) -> None:
     duplicated here. Raises ``ValueError`` on a bad extension, a shape mismatch or
     a NaN/Inf coordinate/colour.
     """
-    src = str(path)
+    from argcheck import check_path, check_path_order
+
+    check_path_order("write_points", path, points, "points", error=ValueError)
+    src = check_path(path, "write_points")
     ext = _ext(src)
     if ext not in WRITE_POINT_FORMATS:
         raise ValueError("unsupported point write format %r for %s — write_points handles %s"

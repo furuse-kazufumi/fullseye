@@ -40,11 +40,11 @@ import filmoptics as F
 
 # Si 上の SiO2 1000 nm の反射スペクトル(400〜800 nm)から膜厚を 2 通りで
 sp = F.multilayer_reflectance([("SIO2", 1000.0)], "SI", 400.0, 800.0, 401)
-print(round(F.film_thickness_fft(sp)["thickness_nm"], 1))                    # 1002.2(縞の周期)
-print(round(F.film_thickness_fit(sp, "SIO2", "SI", 0, 3000)["thickness_nm"], 1))  # 1000.0(モデル)
+print(round(F.film_thickness_fft(sp)["thickness_nm"], 1))  # Output: 1002.2
+print(round(F.film_thickness_fit(sp, "SIO2", "SI", 0, 3000)["thickness_nm"], 1))  # Output: 1000.0
 
 # 材料を取り違える(Si3N4 の n で読む)と、光学的厚さ n d を保って薄く出る
-print(round(F.film_thickness_fit(sp, "SI3N4", "SI", 0, 3000)["thickness_nm"]))   # 708
+print(round(F.film_thickness_fit(sp, "SI3N4", "SI", 0, 3000)["thickness_nm"]))  # Output: 708
 
 # 膜厚 100〜500 nm の干渉色(D65、sRGB)
 print(F.film_color("SIO2", "SI", 100.0, 500.0, 5)["srgb"].round(2))

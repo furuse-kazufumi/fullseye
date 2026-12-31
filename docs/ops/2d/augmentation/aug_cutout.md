@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # aug_cutout — 2D `augmentation` op
@@ -43,8 +43,6 @@ image, forcing a pipeline to survive partial occlusion instead of relying on
 one salient blob. ``b`` selects the (deterministic, seeded-from-b) patch
 position AND the fill value: b <= 0.5 -> black (0.0), b > 0.5 -> mid-gray
 (0.5). The patch is always fully inside the frame.
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 
 ## 詳しい使い方ガイド
 

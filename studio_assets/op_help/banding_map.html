@@ -7,7 +7,6 @@
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
 <p><b>つまみ a を振る</b>(0.1 / 0.5 / 0.9、もう一方は既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/banding_map.a.jpg">banding_map: つまみ a を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/banding_map.inputs.jpg">banding_map: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
@@ -20,6 +19,7 @@
 <p><code style="color:#22d3bf">a</code> は量子化のビット数 1〜8(入力が既に量子化済みなら、その段数を指定する)。<code style="color:#22d3bf">b</code> は窓の広さ(3〜9 画素)。</p>
 <p><b>この 3 段にした理由(実測)</b>: peak-to-peak だけで判定したところ、白色雑音で画素の <b>41.7 %</b>、順序ディザ済みの画像で <b>97.7 %</b> が「段差」と出た —— 局所の ptp がたまたま <code style="color:#22d3bf">Δ</code> になるだけで条件を満たしてしまうため。条件 1 が雑音を、条件 3 がディザを落とす。3-bit に量子化した傾斜では <b>7.0 %</b>(段差の線そのもの) が残る。</p>
 <p><b>適用条件</b>: (1) 入力のビット数を間違えると全く効かない —— 分からないときは <code style="color:#22d3bf">effective_bit_depth</code> で先に測る。(2) 入力が一度でも滑らかに補間・再標本化されていると条件 1 が崩れる(格子から外れる)。段差を測るなら<b>量子化した直後の画像に当てる</b>こと。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の出力値は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

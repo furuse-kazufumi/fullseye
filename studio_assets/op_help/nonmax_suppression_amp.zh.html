@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>提取局部极大值（local maxima）的非极大值抑制。只保留与窗口内最大值一致、且超过阈值 <code style="color:#22d3bf">0.3+0.4b</code> 的像素作为前景。a 将窗口大小分为 3/5/7/9。</p>
 <p>与 HALCON 的 <code style="color:#22d3bf">nonmax_suppression_amp</code>(在边缘幅值图像上沿法线方向抑制非极大点、将棱线收窄到 1 像素宽的运算)不同，本实现是不考虑方向的简单局部最大值判定，属于不在边缘法线方向上进行亚像素抑制的近似。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的值（0 背景，1 前景）为 <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

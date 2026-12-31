@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>用闭式 Kabsch 由对应点估计刚体变换 (R, t)(pts_from[i] -&gt; pts_to[i])。</p>
-<p>从第 i 行相互对应的 (N, 3) 2 个点集，返回使 <code style="color:#22d3bf">|| (R·p + t) - q ||</code> 最小的 proper rotation(det = +1，无反射)与平移。是 <code style="color:#22d3bf">registration.kabsch</code> 的薄包装，附加了输入检查(N &gt;= 3 时旋转唯一)。</p>
+<p>从第 i 行相互对应的 (N, 3) 2 个点集，返回使 <code style="color:#22d3bf">|| (R·p + t) - q ||</code> 最小的 proper rotation(det = +1，无反射)与平移。是 <code style="color:#22d3bf">registration.kabsch</code> 的薄包装，附加了输入检查(至少 3 对)。所有点在一条直线上时，即使拟合精确，绕该直线的旋转也不确定。</p>
 <p>Args:</p>
 <p>pts_from:(N, 3) 变换源(按对应顺序)。</p>
 <p>pts_to:(N, 3) 变换目标(按对应顺序)。</p>

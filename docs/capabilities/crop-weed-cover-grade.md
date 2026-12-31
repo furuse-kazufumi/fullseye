@@ -50,7 +50,7 @@ y = (f["centroids"][:, 1] >= 64).astype(int)                      # 区画の重
 model = L.fisher_lda_fit(f["X"], y)
 pred = L.fisher_lda_score(model, f["X"])["label"]
 frac = float((pred * f["sizes"]).sum() / f["sizes"].sum())
-print(frac, L.cover_ratio_grade(frac)["grade"])                   # 0.5 [3]
+print(frac, L.cover_ratio_grade(frac)["grade"])  # Output: 0.5 [3]
 ```
 
 走らせて見るなら `py -3.11 examples/poc_weed_rice_ratio.py`(実データの章は `FULLSEYE_WEEDYRICE_DATA` を指定したとき)。

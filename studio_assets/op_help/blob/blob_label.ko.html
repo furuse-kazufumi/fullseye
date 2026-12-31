@@ -1,7 +1,8 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_label — BLOB <code style="color:#22d3bf">connect</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">mask</code> → <code style="color:#22d3bf">labels2d</code></p>
-<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;np.ndarray&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import blob2d; blob2d.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;np.ndarray&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsblob.get(&quot;blob_label&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8, *, check_connectivity: &#x27;bool&#x27; = False) -&gt; &#x27;np.ndarray&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import blob2d; blob2d.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8, *, check_connectivity: &#x27;bool&#x27; = False) -&gt; &#x27;np.ndarray&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsblob.get(&quot;blob_label&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>이름 있는 선택 항목</b>  <code style="color:#22d3bf">connectivity</code> (4, 8), <code style="color:#22d3bf">check_connectivity</code>. 모서리 접촉으로 개수가 달라질 때 두 결과를 보고한다. <code style="color:#22d3bf">fullseye.apply(image, &quot;blob_label&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;blob_label&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 체인 안에서만(허용 목록의 기계적 GPU 경로, CuPy). 이웃 단계도 허용 목록일 때만 GPU에 올린 채 실행된다. 단독 호출은 CPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>이진 영역을 연결 성분으로 나누고 <code style="color:#22d3bf">int32</code> 라벨 영상(배경 0, 물체 1..n)을 반환한다.</p>
@@ -20,6 +21,7 @@
 <p>&gt;&gt;&gt; m = np.zeros((6, 9), bool); m[1:4, 1:4] = True; m[1:4, 5:8] = True</p>
 <p>&gt;&gt;&gt; int(blob_label(m).max())</p>
 <p>2</p>
+<p>모서리 접촉으로 개수가 달라질 때 check_connectivity=True는 두 개수를 보고한다. 라벨을 object_table에 전달해 부품별로 측정한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 import native_kernels
 from backend_safe import require_int_param, require_positive_finite
 from arrayform import finite_vec3 as _v3
@@ -871,10 +872,13 @@ def _check_bp(bp, who):
     ZeroDivisionError になる前に ValueError で止める(2026-10-23 の敵対的レビュー: bp={} で KeyError、g=nan で NaN の軌跡、
     mass=0 で ZeroDivisionError、どれも公開面を素通りしていた)。"""
     if not isinstance(bp, dict):
-        raise ValueError("%s: bp must be the dict from ball_params(), got %s" % (who, type(bp).__name__))
+        raise ValueError(result_dict_error(bp,
+            '%s: bp must be the dict from ball_params(), got %s' % (who, type(bp).__name__),
+            unpack="'ball_params'"))
     missing = [k for k in ("cd", "mass", "area", "rho", "g") if k not in bp]
     if missing:
-        raise ValueError("%s: bp lacks %s — build it with ball_params()" % (who, ", ".join(missing)))
+        raise ValueError(result_dict_error(bp, "%s: bp lacks %s" % (who, ", ".join(missing)),
+                                           unpack="'ball_params'"))
     for k, positive in (("mass", True), ("area", True), ("g", True), ("rho", False)):
         v = _finite_scalar(bp[k], "bp[%r]" % k, who)
         if v < 0.0 or (positive and v == 0.0):

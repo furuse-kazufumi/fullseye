@@ -200,10 +200,14 @@ def it_convert_image_type(v, a, b):
 
 
 def it_change_format(v, a, b):
-    """change_format: change the image matrix size to a square of the maximum
-    dimension by cropping/padding at the origin (NO resampling, exactly as
-    HALCON change_format does). A square image is returned unchanged; a
-    non-square image is zero-expanded to the square. ``a``/``b`` are ignored."""
+    """元画像を左上に置き、長辺を一辺とする正方形まで下側または右側にゼロを足す。
+    再標本化せず、正方形の入力はそのまま返す。a と b は使わない。
+    HALCON の change_format は出力の幅と高さを指定する。
+
+    Pad the image with zeros on the bottom or right to a square of its longest side.
+    The image stays at the top left without resampling. A square input is returned
+    as-is. ``a`` and ``b`` are ignored. HALCON change_format takes a width and height.
+    """
     x = _img(v)
     H, W = x.shape[:2]
     if H == W:

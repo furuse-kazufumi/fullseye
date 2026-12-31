@@ -6,15 +6,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/trans_to_rgb.png" alt="trans_to_rgb: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/trans_to_rgb.chain.jpg">trans_to_rgb: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/trans_to_rgb.inputs.jpg">trans_to_rgb: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從色彩空間轉換回 RGB 的逆變換。號稱相當於 HALCON 的 <code style="color:#22d3bf">trans_to_rgb</code>（從任意色彩空間轉換為 RGB 色彩空間），但<b>實作僅具有 HSV→RGB 這一個方向</b>。</p>
-<p><code style="color:#22d3bf">trans_from_rgb</code> 可以用 a 選擇 4 種色彩空間（HSV/Lab/YUV/XYZ），而此逆轉換始終將輸入視為 HSV 並套用 <code style="color:#22d3bf">cv2.COLOR_HSV2RGB</code>。從 Lab/YUV/XYZ 呼叫時，會在錯誤解讀色彩空間的情況下進行轉換，因此輸出顏色會崩壞。H 使用與 <code style="color:#22d3bf">trans_from_rgb</code> 相同的尺度（度 / 2 / 255）； <code style="color:#22d3bf">colorsys</code> 或 skimage 的 0〜1 色相要先換成 <code style="color:#22d3bf">H * 180 / 255</code>，否則會變成<b>另一種顏色</b>（藍 2/3 變成紅）。a, b 未使用。沒有 OpenCV 時，NumPy 實作會維持相同的 8-bit HSV 到 RGB 輸出。</p>
+<p><code style="color:#22d3bf">trans_from_rgb</code> 可以用 a 選擇 4 種色彩空間（HSV/Lab/YUV/XYZ），而此逆轉換始終將輸入視為 HSV 並套用 <code style="color:#22d3bf">cv2.COLOR_HSV2RGB</code>。從 Lab/YUV/XYZ 呼叫時，會在錯誤解讀色彩空間的情況下進行轉換，因此輸出顏色會崩壞。H 使用與 <code style="color:#22d3bf">trans_from_rgb</code> 相同的尺度（度 / 2 / 255）； <code style="color:#22d3bf">colorsys</code> 或 skimage 的 0〜1 色相要先換成 <code style="color:#22d3bf">H * 180 / 255</code>，否則會變成<b>另一種顏色</b>（藍 2/3 變成紅）。a, b 未使用。沒有 OpenCV 時使用 NumPy 實作。OpenCV 本身的結果會因 CPU 和影像寬度相差一個 8-bit 級，NumPy 實作與它的差也不超過這一級。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>

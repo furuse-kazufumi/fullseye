@@ -1,13 +1,17 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">area_center_gray — MV <code style="color:#22d3bf">gray</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>이름 있는 선택 항목</b>  <code style="color:#22d3bf">full_scale</code>. 저장된 화소 단위의 상한을 지정한다. 부품별 평균과 합계는 object_table을 사용한다. <code style="color:#22d3bf">fullseye.apply(image, &quot;area_center_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;area_center_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 대응</b>: <code style="color:#22d3bf">area_center_gray</code>(의미·매개변수는 HALCON 레퍼런스가 참고가 됩니다)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>회색값을 가중치로 한 질량과 무게중심 <code style="color:#22d3bf">(row, col)</code>을 반환한다.</p>
-<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
-<p><code style="color:#22d3bf">region</code> を渡すとその画素だけを数える。質量が 0 なら <code style="color:#22d3bf">area</code> が 0.0 で重心は原点を返す(理由: 重みが無いと重心が定義できない)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
+<p>선택한 샘플의 2% 이상이 상한에 도달하면 합이 잘렸을 수 있고, 포화 시 하한입니다. full_scale은 샘플 단위의 상한이며 이를 초과하면 알립니다.</p>
+<p>합성 부품에서 포화 샘플이 전체 범위의 25%만큼 상한을 초과할 때, 샘플의 2%가 잘리면 평균의 편향은 전체 범위의 0.5%입니다.</p>
+<p>가중치 합이 0이면 원점을 반환한다. 선택 영역을 확인하고 밝기의 합이 양수인 전경 화소를 전달한다.</p>
+<p>화소의 2% 이상이 <code style="color:#22d3bf">full_scale</code> 또는 정수형의 최댓값에 있으면 합계 값이 잘렸을 수 있다고 경고한다. 범위가 더 작은 센서는 저장된 값의 단위로 <code style="color:#22d3bf">full_scale</code>을 준다. 그보다 큰 값도 알린다. 부동소수점 배열에는 <code style="color:#22d3bf">full_scale</code>을 명시해야 한다.</p>
+<p>잘린 표본이 상한보다 범위의 25% 높은 합성 부품에서, 그런 화소 2%는 평균을 범위의 0.5%만큼 낮췄다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
@@ -20,7 +24,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
 <p><a style="color:#22d3bf" href="opmv:map_image">map_image</a> · <a style="color:#22d3bf" href="opmv:rectify_to_world_plane">rectify_to_world_plane</a> · <a style="color:#22d3bf" href="opmv:change_radial_distortion_image">change_radial_distortion_image</a> · <a style="color:#22d3bf" href="opmv:find_ncc_models">find_ncc_models</a> · <a style="color:#22d3bf" href="opmv:run_bg_esti">run_bg_esti</a> · <a style="color:#22d3bf" href="opmv:give_bg_esti">give_bg_esti</a> · <a style="color:#22d3bf" href="opmv:update_bg_esti">update_bg_esti</a> · <a style="color:#22d3bf" href="opmv:classify_class_gmm">classify_class_gmm</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">gray</code>)</h3>
-<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
+<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:gray_features">gray_features</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: image_gray.py — MV 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

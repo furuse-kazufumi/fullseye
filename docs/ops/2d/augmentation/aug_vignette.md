@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_color_artistic, poc_solar_el_inspection, sim2real_and_alife]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # aug_vignette — 2D `augmentation` op
@@ -43,8 +43,6 @@ the falloff radius, the transmission is
 ``cos(atan(r/R))^4 = 1/(1 + (r/R)^2)^2`` -- the textbook cos^4 law. ``a``
 blends it in: ``out = v * (1 - a + a*falloff)``, so a=0 is a no-op and a=1 is
 full vignetting. Centre stays brightest; strictly darkening, never amplifying.
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 
 ## 詳しい使い方ガイド
 

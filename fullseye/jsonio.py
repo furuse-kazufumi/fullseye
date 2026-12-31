@@ -574,8 +574,11 @@ def from_json(text, *, max_bytes=None, max_pixels=None, strict=False):
 @_kind_keywords(sort="data_kind")
 def save_json(value, data_kind, path, *, readable=False, indent=None):
     """Write ``to_json(value, data_kind)`` to *path* / データ種と値を JSON ファイルに保存する。"""
-    text = to_json(value, data_kind, readable=readable, indent=indent)
+    from argcheck import check_path_order
     from defs_io import write_output
+
+    check_path_order("save_json", path, value, "value", path_first=False, between=", data_kind")
+    text = to_json(value, data_kind, readable=readable, indent=indent)
 
     def writer(destination):
         with open(destination, "w", encoding="utf-8", newline="\n") as fh:

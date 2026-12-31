@@ -17,7 +17,7 @@
 <p>Haralick 地形基元素描：根据每个像素的梯度幅值和两个 Hessian 特征值的符号，将其分类为峰(peak)/坑(pit)/脊(ridge)/谷(ravine)/鞍(saddle)/平坦(flat)/坡(hillside)之一，并将该类别以灰度码形式输出。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
 <p><code style="color:#22d3bf">a</code> sets the derivative smoothing scale; <code style="color:#22d3bf">b</code> sets the &quot;flat gradient&quot; tolerance. Codes: flat=0.0, pit=0.14, ravine=0.30, saddle=0.45, hillside=0.55, ridge=0.75, peak=1.0.</p>
-<p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的输出值为 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">gallery2d_edges 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

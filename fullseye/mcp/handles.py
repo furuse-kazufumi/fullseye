@@ -22,6 +22,7 @@ import os
 import re
 import stat
 import tempfile
+from defs_io import _open_temporary
 from contextlib import contextmanager
 from collections import OrderedDict
 
@@ -537,7 +538,7 @@ class HandleStore:
 
     # ---------------------------------------------------------------- store
     @staticmethod
-    def _digest(arr, sort: str = "", coordinates: dict | None = None) -> str:
+    def _digest(arr, sort: str = "", coordinates: dict | None = None, sample_info=None) -> str:
         """中身と型(sort)の sha256(全桁)。ハンドルの名前はこの先頭 16 桁。"""
         h = hashlib.sha256()
         if isinstance(arr, np.ndarray):
@@ -548,6 +549,8 @@ class HandleStore:
             _hash_tree(h, arr)
         if coordinates is not None:
             _hash_tree(h, coordinates)
+        if sample_info:
+            _hash_tree(h, {"samples": sample_info})
         return h.hexdigest()
 
     @staticmethod
@@ -593,14 +596,15 @@ class HandleStore:
         return other + sum(int(a.nbytes) for aid, a in arrays.items() if aid not in self._array_refs)
 
     @_kind_keywords(sort="data_kind")
-    def put(self, arr, *, data_kind: str, provenance: list, coordinates: dict | None = None) -> dict:
+    def put(self, arr, *, data_kind: str, provenance: list, coordinates: dict | None = None, sample_info=None) -> dict:
         if isinstance(arr, (list, tuple)) and data_kind in {"image","images","seq<image>","points","volume"}:
             arr = np.asarray(arr)
         arrays, other = _tree_arrays(arr)
         size = sum(int(a.nbytes) for a in arrays.values()) + other
         if size > self.max_bytes:                                     # 上限を超える値はハッシュも取らない
             raise HandleError("handle requires %d bytes, above byte limit %d" % (size,self.max_bytes))
-        digest = self._digest(arr, data_kind, coordinates)
+        digest = (self._digest(arr, data_kind, coordinates, sample_info=sample_info) if sample_info
+                  else self._digest(arr, data_kind, coordinates))
         hid = PREFIX + digest[:16]
         if hid in self._meta:
             if self._digests.get(hid) != digest:
@@ -626,6 +630,8 @@ class HandleStore:
                 "provenance": list(provenance), "seq": self._seq}
         if coordinates is not None:
             meta["coordinates"] = dict(coordinates)
+        if sample_info:
+            meta["sample_info"] = dict(sample_info)
         self._meta[hid] = meta
         self._arr[hid] = arr
         self._digests[hid] = digest
@@ -645,16 +651,17 @@ class HandleStore:
         return dict(meta)
 
     def load(self, path: str, *, color: bool = False, force_color: bool = False,
-             _register: bool = True) -> dict:
+             _register: bool = True, method=None, weights=None) -> dict:
         """Read one file, optionally delaying handle registration / 1 件を読み、登録を遅延できる。"""
         with self.holding():
-            return self._load_held(path, color, force_color, _register)
+            return self._load_held(path, color, force_color, _register, method, weights)
 
-    def _load_held(self, path: str, color: bool, force_color: bool, _register: bool) -> dict:
+    def _load_held(self, path: str, color: bool, force_color: bool, _register: bool, method=None, weights=None) -> dict:
         named=next((r["path"] for r in self.samples() if r["name"]==path),None)
         if named is not None: path=named
         real = self._check_path(path)
         note = None
+        sample_info = {}
         # ★2026-11-13(報告 10 / S3): 20,000×20,000 の PNG を全部復号(4 秒・1.2 GB)してから画素の上限で断っていた。
         #   見出し(PNG の IHDR、Pillow の遅延の open、npy の見出し)で画素数を先に見る。
         from fssystem import get_system
@@ -665,6 +672,8 @@ class HandleStore:
             raise HandleError("画素が多すぎる: %s は %d 画素で、上限 mcp_stack_max_pixels=%d を超える(復号しない)"
                               % (self.display_path(real), declared, max_pixels))
         if real.lower().endswith(".npy"):
+            if method is not None or weights is not None:
+                raise HandleError("Apply rgb1_to_gray to the color array to choose a grey formula for .npy")
             # ★2026-11-15(外部レビュー、Codex の疑い 1): 画素数(shape[:2])しか見ず、(1, 1, N) の配列は「1 画素」として
             #   全部復号してから置き場の上限で断った(数でない dtype も全部読んでから断った)。見出しの dtype と全体の
             #   バイト(要素の数 × itemsize)を、復号する前に見る。
@@ -700,13 +709,18 @@ class HandleStore:
                     raise HandleError("force_color=true は (H,W)、(H,W,1)、(H,W,3) の配列だけ: %s の形は %s。"
                                       "そのままの形で使うなら force_color を付けずに読む / force_color takes a grey or an RGB "
                                       "array; load it without force_color to keep its shape" % (self.display_path(real), arr.shape))
+                from operator_options import sample_format
+
+                sample_info = sample_format(arr.dtype, normalized=False)
                 sort = "image" if arr.ndim == 2 else "color" if arr.ndim == 3 and arr.shape[-1] == 3 else "any"
                 if color and not force_color and sort == "image":
                     note = "ファイルは灰色なので image で読んだ"
             else:
                 import imgio
+                scale_notes = []
                 with self._same_file(real) as name:
-                    arr = imgio.load(name, color=(color or force_color))
+                    arr = imgio.load(name, color=(color or force_color), _sample_info=sample_info, method=method, weights=weights,
+                                     _scale_notice=lambda dtype, text: scale_notes.append(text["en"]))
                 is_gray = (arr.ndim == 2 or
                            (arr.ndim == 3 and arr.shape[-1] == 3 and
                             np.array_equal(arr[..., 0], arr[..., 1]) and
@@ -715,10 +729,13 @@ class HandleStore:
                     if arr.ndim == 3:
                         arr = arr[..., 0]
                     sort = "image"
-                    note = "ファイルは灰色なので image で読んだ"
+                    if color:
+                        note = "ファイルは灰色なので image で読んだ"
                 else:
                     sort = "color" if arr.ndim == 3 and arr.shape[-1] == 3 else "image"
                     note = None
+                if scale_notes:
+                    note = " ".join(scale_notes + ([note] if note else []))
         except HandleError:
             raise
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted
@@ -727,12 +744,14 @@ class HandleStore:
                                  *self.safe_exception_detail(exc).split(": ", 1))) from None
         loaded = {"sort": sort, "shape": list(arr.shape), "dtype": str(arr.dtype),
                   "array": True, "bytes": int(arr.nbytes),
-                  "provenance": [{"load": self.display_path(real)}], "_value": arr, "_source": (path, color, force_color)}
+                  "provenance": [{"load": self.display_path(real)}], "_value": arr, "_source": (path, color, force_color, method, tuple(weights) if weights is not None else None)}
+        if sample_info:
+            loaded["sample_info"] = sample_info
         if note:
             loaded["note"] = note
         if not _register:
             return loaded
-        meta = self.put(arr, data_kind=sort, provenance=loaded["provenance"])
+        meta = self.put(arr, data_kind=sort, provenance=loaded["provenance"], sample_info=sample_info)
         self.remember_source(meta["handle"], loaded)
         if note:
             meta["note"] = note
@@ -750,14 +769,15 @@ class HandleStore:
         source, digest = self._sources.get(handle), self._evicted.get(handle)
         if source is None or digest is None:
             return False
-        path, color, force_color = source
+        path, color, force_color, method, weights = source
         try:
-            loaded = self.load(path, color=color, force_color=force_color, _register=False)
+            loaded = self.load(path, color=color, force_color=force_color, _register=False, method=method, weights=weights)
         except HandleError:
             return False
-        if self._digest(loaded["_value"], loaded["sort"]) != digest:
+        if self._digest(loaded["_value"], loaded["sort"], sample_info=loaded.get("sample_info")) != digest:
             return False                                         # 別の絵に書き換わった
-        meta = self.put(loaded["_value"], data_kind=loaded["sort"], provenance=loaded["provenance"])
+        meta = self.put(loaded["_value"], data_kind=loaded["sort"], provenance=loaded["provenance"],
+                        sample_info=loaded.get("sample_info"))
         if loaded.get("note"):
             self._meta[meta["handle"]]["note"] = loaded["note"]
         return True
@@ -807,7 +827,7 @@ class HandleStore:
         # ★2026-11-22(独立レビュー): Windows で大文字小文字だけ違う名前を別の台帳行にし、
         #   古い行を追い出す時に新しい行と同じ実体を消した。normcase した鍵で書き換えにする。
         key = os.path.normcase(path)
-        fd, temporary = tempfile.mkstemp(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
+        fd, temporary = _open_temporary(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
         os.close(fd)
         try:
             with open(temporary, "wb") as fh:

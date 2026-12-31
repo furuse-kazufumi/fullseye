@@ -29,18 +29,31 @@ fail-closed の約束: 空のセットは `ValueError`(0 枚で「全部通っ�
 ## 最初の 1 本
 
 ```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import fullseye as fs
+import numpy as np
 
-def measure(im):                                   # area_center = (面積 [px], 重心の行, 重心の列)、面積は > 0.5 の画素数
-    return {"area": float(fs.apply(im, "area_center")[0]), "mean": float(im.mean())}
+def measure(im):
+    return {"area": float(fs.apply(im, "area_center")[0])}
 
-spec = {"area": {"nominal": 400.0, "tol": 60.0}, "mean": {"min": 0.2, "max": 0.6}}
-fx = fs.inspection_fixture("known_good/", "known_bad/", ["gaussian"], measure=measure, spec=spec,
-                           report_path="fixture.xlsx", title="Recipe v3")
-print(fx["passed"], fx["detail"])
-print(fx["margins"]["area"])          # {'n': 6, 'min_margin': 60.0, 'min_margin_norm': 1.0, ...}
-for r in fx["escapes"]:
-    print("見逃し:", r["path"], r["measurements"])
+spec = {"area": {"nominal": 400.0, "tol": 60.0}}
+with TemporaryDirectory() as folder:
+    base = Path(folder)
+    good, bad = base / "known_good", base / "known_bad"
+    for directory, size in ((good, 20), (bad, 10)):
+        directory.mkdir()
+        image = np.zeros((40, 40))
+        image[10:10 + size, 10:10 + size] = 1
+        fs.write_image(str(directory / "part.png"), image)
+    # 自分の既知セットは good と bad を画像フォルダの Path に置換 / Set good and bad to your own known-good and known-bad image folders.
+    fx = fs.inspection_fixture(str(good), str(bad), ["gaussian"], measure=measure, spec=spec,
+                               report_path=str(base / "fixture.xlsx"), title="Recipe v3")
+    print(fx["passed"], fx["detail"])  # Output: True passed: good 1/1 ok, bad 1/1 ng; tightest margin area=0.93 of limit width
+    print(fx["margins"]["area"]["min_margin"])  # Output: 56.0
+    for row in fx["escapes"]:
+        print(row["path"], row["measurements"])
 ```
 
 ## 裏づけ

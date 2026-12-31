@@ -1,0 +1,52 @@
+baseline_registry_loss,candidate_without_cv2,comparison_notes,cases_measured,max_abs_delta,mean_abs_delta,changed_pct,comparison_result
+cfa_to_rgb,cfa_to_rgb,Implemented in OWN2; all four phases,4,0,0,0,fixture exact
+cv_adaptive_gauss,gausskern._gaussian_filter,Byte-space Gaussian mean and integer bias; kernel differs,6,1,0.00390625,0.390625,differs
+cv_adaptive_mean,scipy.ndimage.uniform_filter,Byte-space box mean with replicated edge and rounded mean,6,0,0,0,fixture exact
+cv_bilateral,bilateral_filter,"Implemented in OWN2; same radius, reflection and sigma controls",6,2.4630343e-07,3.0931842e-08,100,differs
+cv_blackhat,gray_bothat / scipy.ndimage.black_tophat,Fullseye disk and max scaling; OpenCV rasterised ellipse differs,6,0.80676329,0.0047398053,7.364005,differs
+cv_box,mean_image / scipy.ndimage.uniform_filter,Match odd kernel side and mirror border via the underlying primitive,6,1.5543122e-15,1.8238004e-16,90.65032,fixture rounding
+cv_canny,sk_canny / skimage.feature.canny,"scikit-image extra; normalised thresholds, Gaussian prefilter and L2 gradient",6,1,0.12641059,12.64106,differs
+cv_cc_count,scipy.ndimage.label,Count nonzero foreground components with 8-connectivity,6,0,0,0,fixture exact
+cv_clahe,clahe,"Same knobs; clip limit, tiles and remapping differ",6,0.62173339,0.10403242,99.90415,differs
+cv_close,gray_closing_shape / scipy.ndimage.grey_closing,Fullseye disk at matched radius,6,0.59,0.0028005165,7.364005,differs
+cv_corner_harris,points_harris_binomial / scipy.ndimage.sobel,Shared signed01; probe uses Sobel and a 3x3 box instead of the named op's Gaussian smoothing,6,1.4436615e-07,2.3881134e-09,71.34332,differs
+cv_dilate,gray_dilation_shape / scipy.ndimage.grey_dilation,Fullseye disk at matched radius,6,0.8,0.00230639,3.094256,differs
+cv_dist,dist_transform_abs / scipy.ndimage.distance_transform_edt,Max-normalised Euclidean distances; OpenCV uses a 3x3 chamfer approximation,6,0.051049732,0.00091849994,20.40654,differs
+cv_erode,gray_erosion_shape / scipy.ndimage.grey_erosion,Fullseye disk at matched radius,6,0.79,0.0018975893,3.02011,differs
+cv_gaussian,gauss_filter / gausskern._gaussian_filter,Match measured sigma and mirror border; Gaussian implementation rounding can differ,6,6.6613381e-16,6.877004e-17,80.11068,fixture rounding
+cv_good_features,scipy.ndimage.sobel / skimage.feature.peak_local_max,Shi-Tomasi tensor with peak selection and comparable thresholds; suppression rules differ,6,2,0.66666667,33.33333,differs
+cv_gradient,morph_grad / scipy.ndimage.morphological_gradient,Fullseye disk and max scaling,6,1,0.0052394984,21.69958,differs
+cv_hough_circles,hough_circle_trans / skimage.transform.hough_circle_peaks,Count scikit-image accumulator peaks using matched radius range; detector and votes differ,6,10,3.6666667,83.33333,differs
+cv_hough_lines,tools_geom.hough_lines_dir,Directional vote peak count; OpenCV counts probabilistic line segments,6,72,19.833333,66.66667,differs
+cv_laplacian,laplace / scipy.ndimage.laplace,Absolute Laplacian with matched mirror border and max scaling,6,3.8857806e-16,1.9143884e-17,30.03834,fixture rounding
+cv_median,median_image / scipy.ndimage.median_filter,"Use byte input, matched odd side and nearest border",6,0,0,0,fixture exact
+cv_min_eigen,scipy.ndimage.sobel + uniform_filter,"Box-smoothed structure tensor minimum eigenvalue, max-normalised",6,3.5973327e-07,1.1106751e-08,66.97953,differs
+cv_nlmeans,sk_nlm,"Same knobs; scikit-image patch, search and noise conventions differ",6,0.64143616,0.031237415,99.68171,differs
+cv_open,gray_opening_shape / scipy.ndimage.grey_opening,Fullseye disk at matched radius,6,0.59,0.0033729363,8.481626,differs
+cv_otsu,skimage.filters.threshold_otsu,Match byte histogram and strict threshold,6,0,0,0,fixture exact
+cv_precorner,points_harris_binomial,Absolute centred Harris response; derivative-based preCornerDetect has a different formula,6,1,0.044433836,82.78356,differs
+cv_scharr,sk_scharr / skimage.filters.scharr,"Directional L1 amplitude with matched mirror border, max-normalised",6,4.4408921e-16,3.8980453e-17,63.97931,fixture rounding
+cv_sharpen,scipy.ndimage.laplace,Subtract scaled cross Laplacian and clip,6,5.5511151e-16,5.1111725e-17,61.99002,fixture rounding
+cv_tophat,gray_tophat / scipy.ndimage.white_tophat,Fullseye disk and max scaling,6,0.98151571,0.0054140745,15.04087,differs
+cv_trunc,numpy.minimum,Clamp at a,6,0,0,0,fixture exact
+xcv2_fast_count,xsk3_corner_fast / skimage.feature.corner_fast,"FAST-9 plus scikit-image NMS, matched threshold; corner scoring differs",6,31,12.333333,100,differs
+xcv2_hitmiss,scipy.ndimage.binary_hit_or_miss,Explicit plus foreground and centre background,6,0,0,0,fixture exact
+xcv2_lap_var,scipy.ndimage.laplace,Mirror border; same variance scaling and saturation,6,0,0,0,fixture exact
+xcv2_meanshift,seggraph.statistical_region_merging,Alternative piecewise smoothing via region means,6,0.48878148,0.05605313,99.90958,differs
+xcv2_warp_logpolar,tf_log_polar,"Set maximal radius and zero angle offset, transpose same-size square output; radial grids differ",6,0.79,0.064432516,98.56771,differs
+xcv3_agast_count,xsk3_corner_fast / skimage.feature.corner_fast,"FAST-9 detection, a different corner detector",6,155,47.166667,100,differs
+xcv3_brisk_count,featmatch.features_orb,ORB is an alternative multiscale corner detector; threshold mapped from bytes,6,81,30.166667,83.33333,differs
+xcv3_denoise_tvl1,skimage.restoration.denoise_tv_chambolle,TV-L2 with similar smoothing role; different data term and convergence,6,0.62259819,0.017152801,94.18041,differs
+xcv3_gray_hu1,numpy_twins.moments_central / moments_hu,Intensity-weighted Hu 1 and cap,6,8.8817842e-16,4.8109664e-16,100,fixture rounding
+xcv3_inpaint_ns,xsk_inpaint / skimage.restoration.inpaint_biharmonic,Same mask; biharmonic PDE differs from Navier–Stokes,6,0.30488164,4.8420837e-05,0.1193576,differs
+xcv3_lsd_count,tools_geom.hough_lines_dir,Directional Hough peak count; LSD detects segments,6,82,39,100,differs
+xcv3_pyr_laplacian,unsharp,Gaussian unsharp comparison; different low-pass,6,0.297269,0.030926548,84.21405,differs
+xcv3_sift_count,featmatch.features_sift,"Matched feature cap, detector and feature count differ",6,12,4.6666667,66.66667,differs
+xcv_detail_enhance,xpil_detail,Pillow DETAIL alternative; different detail scales,6,0.44705882,0.10483849,98.12102,differs
+xcv_edge_preserving,bilateral_filter,Bilateral smoothing alternative to recursive domain filtering,6,0.31262533,0.02106577,100,differs
+xcv_grabcut,seggraph.graph_cut_binary,"Binary graph cut with intensity prototypes, no iterative GMM",6,1,0.073748553,7.374855,differs
+xcv_inpaint,xsk_inpaint / skimage.restoration.inpaint_biharmonic,Same mask; biharmonic PDE differs from Telea,6,0.13718197,3.4602506e-05,0.141059,differs
+xcv_orb_count,featmatch.features_orb,"Match requested cap; pyramid, scoring and border policy differ",6,150,59.666667,100,differs
+xcv_pencil_sketch,xpil_edge_enhance,Edge-enhancement alternative; no matching sketch and dodge renderer,6,1,0.56042972,98.10475,differs
+xcv_stylization,bilateral_filter,Edge-preserving smoothing building block; no matching stylisation renderer,6,0.99993922,0.27229304,100,differs
+xcv_watershed_markers,skimage.segmentation.watershed,"Otsu, marker recipe and dams; Sobel elevation and Euclidean-distance seeds differ",6,1,0.10353371,10.35337,differs

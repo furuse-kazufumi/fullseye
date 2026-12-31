@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_beats_fringes_and_screens, wave_dominant_frequency_grating]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # wave_fringe_period — MATH `wave` op
@@ -19,15 +19,19 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-The period of a striped image, measured back out of it (pixels).
+Axis-aligned fringe period in pixels. For oblique fringes use ``wave_dominant_frequency``.
 
-Takes the mean profile along *axis*, removes the mean, and reads the dominant
-frequency from the FFT with a **parabolic interpolation** on the log spectrum,
-so the answer is not quantised to the FFT bin.
+Use ``axis=1`` for vertical fringes (average rows, measure along columns)
+or ``axis=0`` for horizontal fringes (average columns, measure along rows).
+The average can cancel an oblique grating and leave noise or shading as the
+strongest peak. For oblique or unknown directions, use the 2-D estimator
+:func:`wave_dominant_frequency` and read ``period_px`` and ``angle_deg``.
+The 1-D method removes the profile mean and interpolates the FFT peak with
+a parabola in the log spectrum.
 
-★**Why this earns its place**: it closes the loop on :func:`wave_two_slit` and
-on any halftone or grating image — the period predicted by the closed form and
-the period measured from the pixels are two different computations.
+軸に平行な縞専用。縦縞は ``axis=1``、横縞は ``axis=0``。斜めの縞は平均で打ち消され、
+むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の
+``wave_dominant_frequency`` の ``period_px`` と ``angle_deg`` を読む。
 
 Returns a ``measurement``: the period in pixels.
 

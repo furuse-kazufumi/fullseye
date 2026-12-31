@@ -16,6 +16,9 @@
 <p style="margin:2px 0 2px 12px">• Curvature 2nd-order derivative है, इसलिए noise के प्रति संवेदनशील है। noisy volume को पहले <code style="color:#22d3bf">points_to_voxel</code> के</p>
 <p><code style="color:#22d3bf">smooth</code> आदि से smooth करें। <code style="color:#22d3bf">subvoxel=True</code> पर NCC peak के ±2 neighbourhood के centroid तक refine होता है।</p>
 <p>खाली इनपुट (<code style="color:#22d3bf">scene</code> में 0 तत्व) पर <code style="color:#22d3bf">ValueError</code> उठता है।</p>
+<p>लंबाई n वाले अक्ष पर लौटी स्थिति कोना + n//2 है; n सम हो तो यह असली केंद्र से आधा वॉक्सेल आगे है। कोना = स्थिति - n//2, असली केंद्र = कोना + (n-1)/2।</p>
+<p>यह पूर्णांक शिखर का नियम है, यानी वॉक्सेल से छोटे सुधार से पहले की स्थिति।</p>
+<p>आकार काटे गए टेम्पलेट का लिया जाता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

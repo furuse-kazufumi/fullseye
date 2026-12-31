@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # erosion_rectangle1 — 2D `region` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![erosion_rectangle1: knob a sweep](../../_fig/erosion_rectangle1.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -43,7 +43,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 形のみ(円ではなく正方形)。HALCON の ``erosion_rectangle1``（Erode a
 region with a rectangular structuring element.）に相当。
 
-``a`` が正方形の一辺を ``{3,5,7,9}``(``_k(a)``)で振る。``b`` は未使用。
+画像外は背景。``reflect`` と呼ぶ折り返しの例は 2 1 | 1 2 3 4 5 | 5 4。 a は窓の一辺を {3,5,7,9} から選ぶ。b は未使用。 Square binary erosion uses zero outside the image.
 
 **つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ 0.25、0.49、0.75(実測。刻み 0.02 の掃きで測った位置)。
 

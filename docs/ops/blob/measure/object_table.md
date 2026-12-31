@@ -8,13 +8,15 @@ gpu: なし
 examples: [bridges_to_other_tools, learn_good_bad, mt_good_bad, object_table_select]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # object_table — BLOB `measure` op
 
 - **データ種**: `labels2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None) -> 'dict'`、台帳から引くなら `opsblob.get("object_table")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None, *, full_scale: 'float | None' = None) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None, *, full_scale: 'float | None' = None) -> 'dict'`、台帳から引くなら `opsblob.get("object_table")`)
+- **名前付き選択肢**  `full_scale`. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。
+  `fullseye.apply(image, "object_table", params={...})` · `{"op": "object_table", "params": {...}}` · `--params`
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -28,6 +30,11 @@ Parameters
 regions : array_like
     A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,
     an ``(N, H, W)`` bool array or a ``realrun.RunFamily``. The number of a region is its label, or its place in the list from 1.
+    Floating-point labels must be finite, exactly whole, nonnegative and within the int32 range.
+    A float array containing only 0 and 1, such as a threshold result, is a mask. Label it with ``blob_label``
+    for an image or ``vol_label`` for a volume. To measure an entire mask as one region, pass ``[mask]``.
+    浮動小数点のラベルは、int32 の範囲の有限な非負整数値に限る。0 と 1 だけの浮動小数点配列はマスク。
+    画像は ``blob_label``、体積は ``vol_label`` でラベル付けする。全体を一領域として測るには ``[mask]`` を渡す。
 image : ndarray, optional
     The picture itself, grey or ``(H, W, 3)``, for the groups ``gray``, ``color`` and ``texture``.
 features : str or list, optional
@@ -43,6 +50,11 @@ sort : str, optional
     Order of the rows: ``"area"`` rising, ``"-area"`` falling. Default by number.
 pattern : ndarray, optional
     A sample region (mask of the same size) for the group ``pattern``: distance, overlap, does it fit in.
+full_scale : float, optional
+    灰色原画像の上限。上限に達した部品と超過を ``saturation`` に記録する。
+    White level in stored grayscale sample units. Defaults to the integer type's ceiling.
+    The table reports the labels and pixel shares of clipped parts when measuring grey
+    means or sums, and reports samples above a declared full scale. RGB grey items use BT.601.
 
 Returns
 -------

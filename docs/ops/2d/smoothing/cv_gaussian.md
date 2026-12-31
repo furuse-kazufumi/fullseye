@@ -9,13 +9,15 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cv_gaussian — 2D `smoothing` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "cv_gaussian", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "cv_gaussian", params={...})` · `{"op": "cv_gaussian", "params": {...}}` · `--params`
 - **HALCON 相当**: `gauss_filter`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 
@@ -27,7 +29,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_gaussian: knob a sweep](../../_fig/cv_gaussian.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -41,7 +43,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。実装は ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— カーネルサイズを指定せず ``(0,0)`` にすることで OpenCV に σ から自動算出させている。a は σ を0.3〜3.0 に振る。b は未使用。
 
-**端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
+境界の既定は端画素を重ねない ``mirror``。``border`` には ``constant`` (ゼロ)、``nearest``、``reflect``、``mirror`` を指定できる。``wrap`` には ``gaussian`` を使う。
+The default border is ``mirror`` (without repeating the edge). Supported borders are ``constant`` (zero), ``nearest``, ``reflect`` and ``mirror``. Use ``gaussian`` for ``wrap``.
+
+しきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `gaussian` 7.3e-05, `xkor_gaussian` 7.3e-05。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

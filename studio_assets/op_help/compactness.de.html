@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nur innerhalb einer Kette (<code style="color:#22d3bf">lbl_compactness</code>). In einer Pipeline, deren Nachbarstufe ebenfalls auf der GPU läuft, bleibt es auf der GPU. Ein Einzelaufruf läuft auch mit <code style="color:#22d3bf">device=&quot;cuda&quot;</code> auf der CPU (gemessen: allein schlägt es die CPU nicht)</p>
 <p><img src="fig/compactness.png" alt="compactness: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/compactness.chain.jpg">compactness: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
@@ -17,6 +17,9 @@
 <p>Wie bei HALCON wird mit <code style="color:#22d3bf">max(1, C)</code> <b>nach unten</b> abgeschnitten (weil die Pixelnäherung unter 1 fallen kann. HALCON 23.11 beschreibt <code style="color:#22d3bf">compactness</code> so: „C = max(1, C′)“, „The value of C is clipped to 1.0“, und die Zusicherung zum Rückgabewert lautet <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>). Kreisscheiben mit Radius 3 bis 6 ergeben 1.0. Ist die Region leer, 0.</p>
 <p>★Bis 2026-11-05 (adversariale Prüfung, Runde 2, P2) stand in dieser Beschreibung „hier wird nicht abgeschnitten“ -- die Implementierung verwendet seit 2026-09-26 HALCONs <code style="color:#22d3bf">max(1, C)</code>, nur der Beschreibungstext war auf dem früheren Stand stehen geblieben.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
+<p>Der Schätzer erfasst beide Seiten einer ein Pixel breiten Struktur mit derselben Spur. Beim Verengen auf ein Pixel kann die Kompaktheit sinken.</p>
+<p>Bei einer ein Pixel breiten Struktur zählt dieser Schätzer die beiden Seiten nicht getrennt. Der Wert schließt nicht unbedingt an den bei zwei Pixeln Breite an, und compactness wächst nicht zwingend, wenn die Struktur dünner wird.</p>
 <p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
 <p>für das größte zusammenhängende Stück in v</p>
 <p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

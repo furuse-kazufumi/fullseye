@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_fill_up_shape)
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # fill_up_shape — 2D `region` op
@@ -23,9 +23,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 4 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -37,11 +36,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-領域内の小さな穴を埋める。``area_threshold = 16+200a`` 画素以下の穴だけを埋める（skimage の ``remove_small_holes``）。b は未使用。
+小さな穴を埋める。画像枠に開いたものも含め、4 連結の背景成分を面積上限 ``int(16+200a)`` で選ぶ。skimage の ``remove_small_holes`` と同じ選び方(0.25 以前の版では上限ちょうどの穴は残る)。b は未使用。
 
 HALCON の ``fill_up_shape``（面積・円形度など形状特徴で選んだ穴だけを埋める演算）とは異なり、この実装は面積の上限だけで穴を選別する単純化された近似 —— 円形度や凸性など他の形状特徴によるフィルタリングはできない。
-
-**つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ 0.29、0.65(実測。刻み 0.02 の掃きで測った位置)。
 
 ## 詳しい使い方ガイド
 

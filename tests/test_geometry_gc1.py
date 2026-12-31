@@ -12,7 +12,7 @@ from tools import chain_fuzz
 
 
 def test_parallel_triangulation_is_nan_and_reports_degeneracy():
-    """平行/ほぼ平行な視線は有限点を捏造せず、退化 mask を立てる。"""
+    """平行な視線では退化 mask を立てる / Parallel rays set the degeneracy mask."""
     P1 = np.hstack([np.eye(3), np.zeros((3, 1))])
     P2 = np.hstack([np.eye(3), np.array([[-1.0], [0.0], [0.0]])])
     uv1 = np.array([[0.0, 0.0], [0.0, 0.0]])
@@ -23,8 +23,7 @@ def test_parallel_triangulation_is_nan_and_reports_degeneracy():
         assert np.isnan(points).all()
         assert degenerate.tolist() == [True, True]
 
-    # A finite but extremely weak baseline is rejected by the effective DLT
-    # condition number, not by an absolute world-coordinate threshold.
+    # A short baseline still fixes a finite point / 短い基線でも有限点が決まる。
     tiny_baseline = 1.0e-13
     P2_tiny = np.hstack([
         np.eye(3), np.array([[-tiny_baseline], [0.0], [0.0]])
@@ -33,8 +32,8 @@ def test_parallel_triangulation_is_nan_and_reports_degeneracy():
     points, degenerate = camera.triangulate(
         np.array([[0.0, 0.0]]), uv2_tiny, P1, P2_tiny, return_mask=True
     )
-    assert np.isnan(points).all()
-    assert degenerate.tolist() == [True]
+    np.testing.assert_allclose(points, [[0., 0., 3.]], atol=1e-12)
+    assert degenerate.tolist() == [False]
 
 
 def test_cheirality_excludes_nan_triangulation_rows():

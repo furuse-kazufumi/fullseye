@@ -71,7 +71,7 @@ PREFIX = {
     "image": [],
     "any": [],
     "region": [("threshold", 0.5, 0.5)],
-    "contour": [("threshold", 0.5, 0.5), ("sk_find_contours", 0.5, 0.5)],
+    "contour": [("it_region_to_bin", 0.5, 1.0), ("sk_find_contours", 0.5, 0.5)],
     "color": [("cfa_to_rgb", 0.5, 0.5)],
     # --- backends_bridge の入口 op(image → 新設 sort) ---
     "points": [("img_to_points", 0.5, 0.5)],
@@ -221,6 +221,18 @@ def _program(op, chain) -> str:
     a, b = _knobs(op)
     rows.append("%s %.2f %.2f" % (op.name, a, b))
     return chr(10).join(rows)
+
+
+def verify_program(program, image):
+    """Parse and run the exact Studio text, raising on a refused chain / 表示する全文を読み、実行を検証する。"""
+    import fullseye
+    import ops
+    from studio import parse_hdev_program
+
+    stages, errors = parse_hdev_program(program, ops._BY_NAME)
+    if errors or not stages:
+        raise ValueError("invalid Studio sample: %s" % (errors,))
+    return fullseye.run_pipeline(image, stages, on_error="raise")
 
 
 def _is_image(v) -> bool:
@@ -447,7 +459,7 @@ def _small(rgb: np.ndarray, n: int = SWEEP_SIZE) -> np.ndarray:
 
 
 def _sweep(base, pre_value, op, knob: str):
-    """つまみを SWEEP に振った 3 枚。全部同じなら None(= そのつまみは効かない)。"""
+    """図用の試行で差がなければ None。 / A figure is omitted when its example shows no difference."""
     import fullseye as fs
 
     ka, kb = _knobs(op)
@@ -746,28 +758,29 @@ def main() -> int:
             stats["unreachable"] += 1
             continue
         try:
+            program = _program(op, pre)
+            out = verify_program(program, base)
             v = base
             for nm, ka, kb in pre:
                 v = fs.apply(v, nm, ka, kb, on_error="raise")
             before = v
-            ka, kb = _knobs(op)
-            out = fs.apply(v, op.name, ka, kb, on_error="raise")
             if isinstance(out, np.ndarray) and out.size == 0:
                 # ★「走った」と「意味のある出力が出た」は別(2026-09-07、ユーザー
                 # 指摘「out が真っ黒なのはなんだ?」)。空配列を「図あり」に数えると
                 # 黒い板が図になる。空は空と記録し、ノートに理由を書く。
                 rows[op.name] = {"status": "empty", "in_sort": op.in_sort,
-                                 "program": _program(op, pre),
+                                 "program": program,
                                  "reason": "走ったが返り値が空(合成入力ではこの op の答えが無い)"}
                 stats["empty"] += 1
                 continue
             fig = _render(base, before, out, op)
             rel = "%s.png" % op.name
             _save_small(os.path.join(a.out, rel), np.asarray(fig))
-            row = {"status": "ok", "fig": rel, "program": _program(op, pre),
+            row = {"status": "ok", "fig": rel, "program": program,
                    "out_kind": type(out).__name__, "pseudocolor": _wants_pseudocolor(op),
                    "extra": {}, "knob_dead": []}
-            # つまみの段階図(効くときだけ)
+            # The manifest's legacy field records only the figure trial; help uses knob_probe evidence.
+            # 旧フィールドは図の試行だけを記録。ヘルプには knob_probe の実測を使う。
             for knob in ("a", "b"):
                 sw = _sweep(base, before, op, knob)
                 if sw is None:

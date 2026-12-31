@@ -1,0 +1,30 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">gray_features — MV <code style="color:#22d3bf">gray</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)</code>; aus dem Register: <code style="color:#22d3bf">opsmv.get(&quot;gray_features&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">full_scale</code>. Gibt den Weißpegel in gespeicherten Einheiten an. object_table misst Mittelwert und Summe pro Teil. <code style="color:#22d3bf">fullseye.apply(image, &quot;gray_features&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gray_features&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
+<p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">gray_features</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Misst Mittelwert, Standardabweichung, Minimum, Maximum, Median und Pixelanzahl einer Grauwertregion.</p>
+<p>full_scale ist der Weißpegel in den gespeicherten Einheiten. Hinweise nennen Anzahl und Anteil an der Obergrenze sowie Überschreitungen. object_table ergibt Mittelwert und Summe pro Teil.</p>
+<p>Liegen 2 % oder mehr der Pixel bei <code style="color:#22d3bf">full_scale</code> oder beim größten Wert des Ganzzahltyps, warnt die Funktion, dass der Mittelwert abgeschnitten sein kann. Für einen Sensor mit kleinerem Bereich <code style="color:#22d3bf">full_scale</code> in gespeicherten Einheiten angeben. Werte darüber werden ebenfalls gemeldet. Gleitkomma-Arrays brauchen ein ausdrückliches <code style="color:#22d3bf">full_scale</code>.</p>
+<p><code style="color:#22d3bf">area</code> ist die Zahl der Pixel; ein leerer Bereich ergibt überall 0. Für eine Tabelle mehrerer Teile dient <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])</p>
+<p>&gt;&gt;&gt; assert result[&quot;mean&quot;] == 3.0 and result[&quot;area&quot;] == 2.0</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">Leitfaden zur Familie machine_vision_classics</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opmv:map_image">map_image</a> · <a style="color:#22d3bf" href="opmv:rectify_to_world_plane">rectify_to_world_plane</a> · <a style="color:#22d3bf" href="opmv:change_radial_distortion_image">change_radial_distortion_image</a> · <a style="color:#22d3bf" href="opmv:find_ncc_models">find_ncc_models</a> · <a style="color:#22d3bf" href="opmv:run_bg_esti">run_bg_esti</a> · <a style="color:#22d3bf" href="opmv:give_bg_esti">give_bg_esti</a> · <a style="color:#22d3bf" href="opmv:update_bg_esti">update_bg_esti</a> · <a style="color:#22d3bf" href="opmv:classify_class_gmm">classify_class_gmm</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">gray</code>)</h3>
+<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:area_center_gray">area_center_gray</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: image_gray.py — MV Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -55,6 +55,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 違うので名前照合では届かないが、op 経由では毎回走っている)、例の登録簿。
 #: 数字は不可視な関数の本数で、増減しても意図的なら書き換えてよい。
 _INTERNAL = {
+    # 1.4.3: the choices of grey, border and connectivity; the public entrances are apply and read_image. / 公開の入口は apply と read_image。
+    "operator_options": 9,
     # 2026-12-27 領域の特徴量の表(公開の入口は object_table / object_select / object_items / object_suggest)の内側の 2 層:
     # objruns = 領域を行ごとの区間で持つ、objitems = 項目の辞書(object_items がそのまま返す)。
     "objruns": 2, "objitems": 2,
@@ -67,7 +69,7 @@ _INTERNAL = {
     # 1.3.6: refuse_masked and no_masked, the check for masked values that the point and camera functions share.
     # 1.3.9: distant_origin, the local origin that the calibration, pose and ICP functions share.
     # 1.4.1: byte_table (a table over all byte values) and foreground_box (the box around a mask), shared by the operators of ops and imgmetrics.
-    "argcheck": 25, "arrayform": 20,
+    "argcheck": 30, "arrayform": 20,
     # 1.4.1: the built-in reader of STEP files and its splines. Users reach it through read_mesh and the operator cad_read_step.
     # 1.4.1: STEP を読む内側の 2 層。利用者は read_mesh・cad_read_step から使う。
     "stepmesh": 7, "_stepmesh_spline": 5,
@@ -98,12 +100,12 @@ _INTERNAL = {
     # する起動用の内部部品であり、利用者向け API ではない。
     # The five lazy_optional callables are startup infrastructure for optional imports,
     # not user-facing operators.
-    "lazy_optional": 5,
+    "lazy_optional": 6,
     # 2026-12-04(1.2.2): gpu_tier_rules は wheel の `fullseye index` が checkout の tools 無しで GPU tier を
     # 付けるための依存なしの写し(正本は tools/gpu_tier_rules.py)。json_safety.reject_duplicate_keys は MCP の
     # import_json が埋め込み JSON の重複キーを断るための object_pairs_hook。どちらも内部の部品で、利用者の入口ではない。
     "gpu_tier_rules": 5, "json_safety": 3,  # 2026-12-06 1.2.4: サロゲートの逃がしと検査の内部補助 2 本(sf1)
-    "algo_codegen": 4, "algo_difftest": 8, "backends": 4, "backends_auto": 2,
+    "algo_codegen": 4, "algo_difftest": 8, "backends": 5, "backends_auto": 2,
     "backends_color": 3, "backends_cv2b": 1, "backends_dl": 3, "backends_extra": 1,
     "backends_halcon_ext": 1, "backends_kornia": 1, "backends_macro": 1,
     "backends_pil": 1, "backends_r3": 1, "backends_scipy": 1, "backends_ski2": 1,
@@ -164,7 +166,9 @@ _INTERNAL = {
     # studio 111 → 115 2026-12-09 (1.2.10): report_snapshot / report_html /
     # report_png_bytes / report_mime_data are Studio's report-export internals;
     # Studio のレポート出力から使う GUI 内部部品であり、op ではない。
-    "studio": 115, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    "studio": 100, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    # Studio から移した 3-D のカメラと描画。 / Internal camera and rendering functions moved from Studio.
+    "_studio_viewer3d": 15,
     # ★2026-09-14: この 13 本は 2026-09-05 から wheel に**入っていなかった**もので、
     #   py-modules へ足した結果ここに現れた。演算子としては `unified._3DGS_OPS` が
     #   `_lazy_call(モジュール名, 関数名)` で**文字列から**登録しているので、利用者には
@@ -682,7 +686,12 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-30 1.4.0: 2450 → 2451(+1)。examplefig.WorkLimit(例の計算量の上限。例が import examplefig で使う道具で、op ではない)。
 # 2026-12-30 1.4.1: 2451 → 2465(+14)。STEP を読む内側の層 stepmesh 7・_stepmesh_spline 5 と、arrayform の byte_table・foreground_box。どれも op ではない。
 # 2026-12-30 1.4.2: 2465 → 2470(+5)。command の fullseye search 1(cmd_search)と、窓の長い行を分ける部品 4(in_pieces・html_in_pieces・html_whole・mark_for)。どれも op ではない。
-_HIDDEN_FUNCTIONS_TODAY = 2470
+#   (1.4.3 の前の値) _HIDDEN_FUNCTIONS_TODAY = 2470
+# 2026-12-31 1.4.3: 2470 → 2498(+28)。_studio_viewer3d の 15 本は studio からの移動(増減なし)。増えたのは内側の部品だけ:
+#   operator_options 9(灰色・端・連結性の選択肢の検査)、backend_safe 7(注意の一覧と OpenCV 無しの道)、argcheck 5(断りの文)、
+#   rank_window 5(中央値の速い核)、backends 1・lazy_optional 1(無い package の案内)。
+#   使う人が警告を選ぶのに要る ImageSaveWarning は公開した(fullseye.ImageSaveWarning)。
+_HIDDEN_FUNCTIONS_TODAY = 2498
 
 
 def _hidden_total():

@@ -7,6 +7,7 @@
 <p>以重投影誤差最小同時最佳化相機姿態與 3D 點。→ dict{cameras, points, rmse, cost}。</p>
 <p>cameras (nc,6)=[rvec(3)|t(3)] 的初始值、points (m,3) 的初始值、觀測 obs_cam/obs_pt/obs_uv。fix_first=True 時將第一台相機固定為相當於 [I|0] 的狀態(保持初始值),以消除 gauge。</p>
 <p><b>scale gauge</b>:重投影誤差在「以相機 0 的中心為基準將整個場景做相似放大」時嚴格不變,因此僅憑它無法確定解的 scale,LM 會滑向任意倍率(實測 ×0.7〜×213,rmse≈0 不變)。本函式加入 1 個<b>使結構到相機 0 中心的 RMS 距離(<code style="color:#22d3bf">scale_anchor</code>)保持初始值的殘差</b> <code style="color:#22d3bf">w·(rms/rms0 − 1)</code> 來固定它。重投影代價在 scale 方向上梯度為零,因此該殘差在最佳解處嚴格為 0, 回傳的 scale 與初始結構的一致(與用基線長度 <code style="color:#22d3bf">‖t₁‖</code> 固定相比,由於依點數取平均,初始擾動的影響更小)。若初始結構退化(所有點都與相機 0 的中心重合),則不施加約束。所採用的 RMS 距離記錄在回傳 dict 的 <code style="color:#22d3bf">scale_anchor</code> 中。原點很遠時在局部座標中求解，姿態和點再變回輸入座標系。</p>
+<p>重投影 RMSE 小只說明與像素吻合。視差很小或觀測之間不連通時，姿態和點的位置仍可能不確定。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

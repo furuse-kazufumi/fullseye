@@ -2,19 +2,22 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">gauss_image — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;gauss_image&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). Execution records show the grey formula and border rule used. <code style="color:#22d3bf">fullseye.apply(image, &quot;gauss_image&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gauss_image&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">gauss_image</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: yes (<code style="color:#22d3bf">gauss_image</code>, fast path with <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
 <p><img src="fig/gauss_image.png" alt="gauss_image: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gauss_image.a.jpg">gauss_image: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gauss_image.inputs.jpg">gauss_image: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>The implementation is identical to <code style="color:#22d3bf">gauss_filter</code> (the same <code style="color:#22d3bf">kind: &quot;gauss&quot;</code> branch, Gaussian blur with sigma <code style="color:#22d3bf">0.3+2.7*a</code>). In HALCON, <code style="color:#22d3bf">gauss_filter</code> (discrete approximation) and <code style="color:#22d3bf">gauss_image</code> (frequency-domain/continuous Gaussian) are separate operators, but this stand-in makes no distinction and points to the same function. A stand-in for HALCON&#x27;s <code style="color:#22d3bf">gauss_image</code> (Smooth an image using discrete Gaussian functions.).</p>
 <p><code style="color:#22d3bf">a</code> sweeps sigma over the range 0.3–3.0. <code style="color:#22d3bf">b</code> is unused.</p>
+<p>Pass border=&#x27;constant&#x27; for zero fill, &#x27;nearest&#x27; to repeat the edge, &#x27;reflect&#x27; to mirror including the edge, or &#x27;mirror&#x27; to mirror excluding it.</p>
+<p>The default is <code style="color:#22d3bf">reflect</code> (2 1 | 1 2 3 4 5 | 5 4).</p>
 <p><b>Border handling</b>: mirror repeating the edge pixel (d c b a | a b c d — scipy&#x27;s default <code style="color:#22d3bf">reflect</code>) (measured; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>

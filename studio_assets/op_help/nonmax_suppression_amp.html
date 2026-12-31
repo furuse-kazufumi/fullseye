@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>極大点（ローカルマキシマム）を抽出する非極大値抑制。窓内最大値と一致し、かつ閾値 <code style="color:#22d3bf">0.3+0.4b</code> を超える画素だけを前景として残す。a が窓サイズを 3/5/7/9 に振る。</p>
 <p>HALCON の <code style="color:#22d3bf">nonmax_suppression_amp</code>（エッジ振幅画像上で法線方向に非極大点を抑制し、稜線を 1 画素幅に絞る演算）とは異なり、この実装は方向を考慮しない単純な局所最大値判定で、エッジ法線方向のサブピクセル抑制は行わない近似。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

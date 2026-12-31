@@ -5,8 +5,6 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <p><img src="fig/xsk_blob_doh.png" alt="xsk_blob_doh: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>검출된 블롭(반점 모양 구조)의 수(LoG/DoG/DoH 중 하나로 검출).</p>
 <p>skimage.feature의 Laplacian of Gaussian(LoG)/ Difference of Gaussian(DoG)/ Determinant of Hessian(DoH) 중 하나(이 코드는 3종을 공통 구현하고 있으며, 어느 것을 쓸지는 호출 측이 어느 op 이름으로등록했는지 — <code style="color:#22d3bf">xsk_blob_log</code> / <code style="color:#22d3bf">xsk_blob_dog</code> / <code style="color:#22d3bf">xsk_blob_doh</code> — 로 정해진다)를 사용하여 블롭을 검출하고, 그 개수를 그대로 반환한다(feature 출력).</p>

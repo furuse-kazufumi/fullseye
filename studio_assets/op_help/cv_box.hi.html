@@ -8,13 +8,14 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_box.a.jpg">cv_box: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_box.inputs.jpg">cv_box: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>साधारण averaging filter (box filter, OpenCV implementation)। Square पड़ोस का केवल साधारण औसत लेने वाली सबसे बुनियादी smoothing —— Gaussian smoothing से गणना में हल्की, लेकिन ring जैसे artifacts आने की संभावना ज़्यादा।</p>
 <p>HALCON के <code style="color:#22d3bf">mean_image</code> (Smooth by averaging.) के समकक्ष है। Implementation <code style="color:#22d3bf">cv2.blur(v, (k,k))</code>, <code style="color:#22d3bf">k=3+2*int(a*3)</code> है —— a kernel size को 3, 5, 7, 9 पर sweep करता है। b उपयोग नहीं होता।</p>
+<p>फ़्लोटिंग-पॉइंट राउंडिंग के कारण ठीक कट पर स्थित पिक्सेल OpenCV के साथ और उसके बिना कट के अलग-अलग ओर पड़ सकते हैं।</p>
 <p><b>Border handling</b>: किनारे के pixel को दोहराए बिना mirror होता है (d c b | a b c d, OpenCV का <code style="color:#22d3bf">BORDER_REFLECT_101</code>) (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>

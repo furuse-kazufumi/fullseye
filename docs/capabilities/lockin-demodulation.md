@@ -66,7 +66,7 @@ video = LK.lockin_ring_synthesize(height, 25.0, 8, 1, 16, 4, albedo=albedo)
 demod = LK.lockin_demodulate(video, 1.0, 16.0)          # 参照 1 周期 = 16 枚
 nrm = LK.lockin_ring_normals(demod, 25.0)
 gy, gx = np.gradient(height)
-print(round(float(np.abs(nrm["height_gradient_x"] - gx)[1:-1, 1:-1].max()), 12))   # 0.0(反射率の縞に依らず勾配が閉形式で出る)
+print(round(float(np.abs(nrm["height_gradient_x"] - gx)[1:-1, 1:-1].max()), 12))  # Output: 0.0
 ```
 
 走らせて見るなら `py -3.11 examples/poc_lockin_imaging.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

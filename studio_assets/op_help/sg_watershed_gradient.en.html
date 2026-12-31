@@ -7,14 +7,14 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_watershed_gradient.a.jpg">sg_watershed_gradient: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_watershed_gradient.inputs.jpg">sg_watershed_gradient: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Returns the boundaries of a watershed segmentation seeded from h-minima markers on the gradient image (<code style="color:#22d3bf">skimage</code>; no corresponding HALCON operator).</p>
 <p>Normalises the Sobel gradient magnitude, takes as markers the regional minima that survive an h-minima transform of depth <code style="color:#22d3bf">h = 0.02 + a*0.3</code> (the larger <code style="color:#22d3bf">a</code>, the fewer markers and the coarser the segmentation), and computes the watershed on that gradient image. <code style="color:#22d3bf">b</code> is unused. Returns a region representing the dam lines (boundaries) separating the catchment basins (objects).</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every pixel&#x27;s value (0 background, 1 foreground) is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -39,6 +39,7 @@ import xml.etree.ElementTree as ET
 from safe_xml import safe_xml_parse
 
 import numpy as np
+from argcheck import result_dict_error
 
 import pegsim as P
 from backend_safe import require_int_param, require_positive_finite
@@ -458,7 +459,8 @@ def insertion_episode_summary(ep) -> dict:
     ``stall_onset_tick``(= 使った onset)、``latency_ticks``(nan なら検出なし)、``recoveries``、``success``、``status``、
     ``final_depth_mm``、``max_force_N``、``classes_seen``。"""
     if not isinstance(ep, dict) or not isinstance(ep.get("rec"), dict) or "cls_truth" not in ep["rec"] or "depth" not in ep["rec"]:
-        raise ValueError("insertion_episode_summary: ep must be the dict from pegfail_episode_run (with rec.cls_truth / rec.depth)")
+        raise ValueError(result_dict_error(ep,
+            'insertion_episode_summary: ep must be the dict from pegfail_episode_run (with rec.cls_truth / rec.depth)'))
     rec = ep["rec"]
     cls = list(rec["cls_truth"])
     det = list(rec.get("detected", [False] * len(cls)))
@@ -570,7 +572,7 @@ def pegfail_scene_mjcf(kp=None, lg: float | None = None, blocked_depth: float | 
 
 
 def _mujoco():
-    return P._mujoco()
+    return P._mujoco("pegfail")
 
 
 def pegfail_scene_build(kp=None, lg: float | None = None, blocked_depth: float | None = None, decoy_xy=None) -> dict:
@@ -580,7 +582,7 @@ def pegfail_scene_build(kp=None, lg: float | None = None, blocked_depth: float |
     mujoco = _mujoco()
     kp = P._kp(kp)
     xml = pegfail_scene_mjcf(kp, lg=lg, blocked_depth=blocked_depth, decoy_xy=decoy_xy, offsamples=4)
-    m = mujoco.MjModel.from_xml_string(xml)
+    m = P._compile_peg_scene(mujoco, xml, "pegfail_scene_build")
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     g, O = mujoco.mj_name2id, mujoco.mjtObj
@@ -604,7 +606,8 @@ def pegfail_scene_build(kp=None, lg: float | None = None, blocked_depth: float |
             "decoy_xy": None if decoy_xy is None else (float(decoy_xy[0]), float(decoy_xy[1]))}
 
 
-def _render(scene, cam="wrist", depth=True):
+def _render(scene, cam="wrist", depth=True, *, op="pegfail_episode_run",
+            guidance="There is no render_wrist option. Set vision=False and record=False to run without rendering."):
     """注入物を含む同じ XML で RGB(MSAA 4)と depth(offsamples=0)を描く(pegsim.peg_wrist_render の規約と同じ返り)。"""
     mujoco = _mujoco()
     import render3d
@@ -613,8 +616,8 @@ def _render(scene, cam="wrist", depth=True):
     if "_ren" not in scene:
         xml0 = scene["xml"].replace('offsamples="4"', 'offsamples="0"')
         m_dep = mujoco.MjModel.from_xml_string(xml0)
-        ren_rgb = mujoco.Renderer(m, height=H, width=W)
-        ren_dep = mujoco.Renderer(m_dep, height=H, width=W)
+        ren_rgb = P._peg_renderer(mujoco, m, H, W, op, guidance)
+        ren_dep = P._peg_renderer(mujoco, m_dep, H, W, op, guidance)
         ren_dep.enable_depth_rendering()
         scene["_ren"] = {"rgb": ren_rgb, "dep": ren_dep, "m_dep": m_dep, "d_dep": mujoco.MjData(m_dep)}
     ren = scene["_ren"]
@@ -758,7 +761,13 @@ def pegfail_episode_run(kp=None, eps_mm=(0.5, 0.0), tilt_deg: float = 1.5, mu: f
     Whitney の意味のくさび(内部に圧縮が溜まる)、戻れば詰まり(力を変えれば解ける)。
     返り: ``status``("success" / "aborted" / "timeout" / "unknown_stop" / "failed:<cls>" / "released:<cls>")、``success``、``rec``
     (刻ごとの列、``detected``・``failing`` を含む)、``recoveries``、``stall_onset_tick``、``failing_onset_tick``(真の失敗の始まり:
-    栓・囮への接触、または事後に見た「以後進まない」最初の刻)、``vision_anchor``、``frames``、``release``、``sim_time``、``wall_s``。"""
+    栓・囮への接触、または事後に見た「以後進まない」最初の刻)、``vision_anchor``、``frames``、``release``、``sim_time``、``wall_s``。
+
+    MuJoCo 3.2.7〜3.13.0 で確認。既定の視覚と画像記録には OpenGL が必要。
+    描画なしで走らせるには ``vision=False, record=False`` を指定する。
+    Tested with MuJoCo 3.2.7 to 3.13.0. Vision and frame recording require
+    OpenGL. Set ``vision=False, record=False`` for a run without rendering.
+    """
     import time as _time
     mujoco = _mujoco()
     t_wall = _time.perf_counter()

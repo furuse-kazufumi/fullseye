@@ -144,7 +144,7 @@ def test_application_studio_file_dialog_titles_are_not_raw_literals():
     calls = []
     raw_titles = []
     root = Path(__file__).resolve().parents[1]
-    for path in sorted(root.glob("studio*.py")):
+    for path in sorted([*root.glob("studio*.py"), root / "_studio_viewer3d.py"]):   # the 3-D viewer moved there in 1.4.3
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):

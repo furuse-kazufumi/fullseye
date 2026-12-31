@@ -20,6 +20,8 @@
 <p style="margin:2px 0 2px 12px">(3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。</p>
 <p style="margin:2px 0 2px 12px">(4) 値は 2 画素刻み(半径が整数)で、幅が<b>奇数の帯は 1 画素太く</b>出る(幅 1 → 2、3 → 4、9 → 10)。</p>
 <p>偶数の幅はそのまま(4 → 4)。</p>
+<p style="margin:2px 0 2px 12px">(5) 画像の縁は背景とみなさない。縁に触れる領域は実際より太く出る(縁に接した幅 5 の帯が 10 など)。全面が前景の絵の</p>
+<p>値には意味が無い。縁の外を背景として測るには、<code style="color:#22d3bf">np.pad</code> で 0 を 1 画素足してから渡す。The frame is not background: a region that touches it reads thicker than it is. Pad the picture with one pixel of 0 to measure it with a background outside.</p>
 <p><b>用途</b>: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。3-D 版は <code style="color:#22d3bf">ops3d</code> の <code style="color:#22d3bf">vol_wall_thickness</code>。HALCON に対応する単体 op は無い。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology ファミリ ガイド</a></p>

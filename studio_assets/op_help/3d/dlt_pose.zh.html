@@ -13,6 +13,7 @@
 <p>返回值:<code style="color:#22d3bf">R</code> (3,3) 旋转(det=+1),<code style="color:#22d3bf">t</code> (3,)(与世界坐标相同单位)。约定 <code style="color:#22d3bf">Xc = R X + t</code>,<code style="color:#22d3bf">x ≅ K Xc</code>。</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code>:<code style="color:#22d3bf">points_2d</code> 不是 (N,2)(传入图像时点名拒绝)/ <code style="color:#22d3bf">points_3d</code> 不是 (N,3) / 非有限 / 少于 6 点 / 点数不一致 / 全部点共线或重合于一点。</p>
 <p>注意:对离群值毫无防备(平等使用全部点)。存在错误对应时用 <code style="color:#22d3bf">pnp_ransac</code>。确定性(无随机数)。评估用 <code style="color:#22d3bf">reprojection_error</code>,与 GT 比较用 <code style="color:#22d3bf">pose_error</code>。</p>
+<p>点几乎在一条直线上时，即使像素残差很小，绕该直线的旋转也难以确定。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

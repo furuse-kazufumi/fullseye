@@ -8,14 +8,14 @@
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
 <p><b>노브 a 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cfa_to_rgb.a.jpg">cfa_to_rgb: 노브 a 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cfa_to_rgb.inputs.jpg">cfa_to_rgb: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>베이어 배열(CFA: Color Filter Array)에서 RGB 이미지로의 디모자이크(demosaic) 처리. HALCON의 <code style="color:#22d3bf">cfa_to_rgb</code>(단판 컬러 필터 어레이 이미지를 RGB 이미지로 변환)에 근사한다.</p>
-<p>단일 채널 그레이스케일 영상을 Bayer 패턴의 원시 데이터로 간주하고, OpenCV의 <code style="color:#22d3bf">cv2.cvtColor</code>로 디모자이크하여 3 채널 RGB로 복원한다. <code style="color:#22d3bf">image</code>에서 <code style="color:#22d3bf">color</code>로의 가교 op(진화가 컬러 계통으로 들어가는 유일한 입구).</p>
-<p>a는 Bayer 패턴의 배열 순서를 4가지(BG/GB/RG/GR 배열) 중에서 고른다(<code style="color:#22d3bf">min(3, int(a * 4))</code>로 0~3으로 양자화). b는 사용하지 않는다. 패턴이 실제 입력과 맞지 않으면 색 어긋남·모아레가 생긴다(본래의 Bayer 배치를 알 수 없는 합성 영상에 대해서는 어느 것이든 &#x27;그럴듯한&#x27; RGB화에 불과하다).</p>
+<p>Bayer 원시 프레임을 쌍선형 보간으로 RGB로 변환한다.</p>
+<p>a는 BGGR / GBRG / RGGB / GRBG 순서로 선택한다. b는 사용하지 않는다. 두 경로 모두 8비트로 양자화하고 가장 가까운 내부 화소를 테두리에 복제한다. 높이나 폭이 3화소 미만이면 검은색을 반환한다. OpenCV 없이도 Fullseye의 쌍선형 보간을 쓴다. Bayer 위상이 틀리면 색이 변하며 위상이 맞아도 강한 색 경계에서 번질 수 있다.</p>
+<p>선형 RGB 평면의 Bayer 표본에서 두 경로 모두 네 위상의 8비트 참값을 정확히 복원했다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>

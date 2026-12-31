@@ -6,14 +6,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: हाँ (allow-list का mechanical GPU path, CuPy)। <code style="color:#22d3bf">device=&quot;auto&quot;</code> मापे गए आकार (4,194,304 pixel) और उससे बड़े पर GPU चुनता है</p>
 <p><img src="fig/it_change_format.png" alt="it_change_format: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/it_change_format.inputs.jpg">it_change_format: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>change_format: image matrix के आकार को origin पर crop/pad करके अधिकतम dimension वाले square में बदलता है (resampling बिल्कुल नहीं, ठीक वैसे ही जैसे HALCON change_format करता है)। Square image बिना बदलाव लौटाई जाती है; non-square image को square तक zero से फैलाया जाता है। <code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> अनदेखे किए जाते हैं।</p>
-<p><b>Knobs (मापा गया)</b>: <code style="color:#22d3bf">a</code> को 0 से 1 तक बदलने पर भी <b>output नहीं बदलता</b> (मापा गया; 5 तरह के inputs पर जाँचा गया)।</p>
+<p>चित्र के नीचे या दाईं ओर शून्य भरकर उसकी सबसे लंबी भुजा के बराबर वर्ग बनाएँ। मूल चित्र ऊपर बाईं ओर रहता है और पुनः नमूना नहीं लिया जाता। वर्गाकार चित्र वैसा ही लौटता है। a और b इस्तेमाल नहीं होते। HALCON के change_format में चौड़ाई और ऊँचाई दी जाती है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Pad the image with zeros on the bottom or right to a square of its longest side. The image stays at the top left without resampling. A square input is returned as-is. <code style="color:#22d3bf">a</code> and <code style="color:#22d3bf">b</code> are ignored. HALCON change_format takes a width and height.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

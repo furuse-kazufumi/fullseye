@@ -9,13 +9,15 @@ gpu: あり(median_rect)
 examples: [gallery2d_smoothing_rank, poc_tree_ring_dendro, poc_weld_radiograph_porosity]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # median_rect — 2D `rank` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "median_rect", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "median_rect", params={...})` · `{"op": "median_rect", "params": {...}}` · `--params`
 - **HALCON 相当**: `median_rect`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`median_rect`、`device="cuda"` で高速経路)
 
@@ -45,6 +47,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ``a`` が窓の高さ、``b`` が窓の幅を、それぞれ ``{3,5,7,9}``(``_k``)の 4 段階
 で振る。両方が使われる。
+
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。既定は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
 

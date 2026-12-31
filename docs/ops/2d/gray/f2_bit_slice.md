@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # f2_bit_slice — 2D `gray` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![f2_bit_slice: knob a sweep](../../_fig/f2_bit_slice.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -39,6 +39,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 Extract one bit-plane after 8-bit quantisation. Normalised ``a`` in 0..1
 selects plane ``round(7*a)`` (0 = LSB, 1 = MSB); ``b`` is ignored. Returns {0,1}.
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–0.06` → `0`, `0.07–0.12` → `1`, `0.13–0.18` → `0`, `0.19–0.24` → `1`, `0.25–0.31` → `0`, `0.32–0.37` → `1`, `0.38–0.43` → `0`, `0.44–0.49` → `1`, `0.5–0.56` → `0`, `0.57–0.62` → `1`, `0.63–0.68` → `0`, `0.69–0.75` → `1`, `0.76–0.81` → `0`, `0.82–0.87` → `1`, `0.88–0.93` → `0`, `0.94–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

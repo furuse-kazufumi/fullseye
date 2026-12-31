@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_contour_measure, gray_subpixel_step]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # edges_sub_pix_step — 2D `contour` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![edges_sub_pix_step: knob a sweep](../../_fig/edges_sub_pix_step.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -36,6 +36,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 ## 使い方
 
 グレー画像の段差を局所の法線方向にサブピクセル精度で測る。
+
+画像全体の勾配が一定なら空を返す。非線形の滑らかな勾配は検出されることがある。
+A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.
 
 有限な非負の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
 対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を

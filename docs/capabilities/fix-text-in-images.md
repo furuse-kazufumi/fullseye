@@ -31,18 +31,34 @@ Fix the text inside an image against the string it should read, without regenera
 ## 最初の 1 本
 
 ```python
-import fullseye as fs
-import numpy as np
-from PIL import Image
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-rgb = np.asarray(Image.open("report_figure.png").convert("RGB"), np.float64) / 255.0
-spec = {"items": [{"text": "電気設備", "bbox": [24, 40, 384, 96]}],   # 行に密着した箱
-        "policy": {"mode": "repair_flagged"}}                         # or "rewrite_line"
+import fullseye as fs
+import glyphops
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+fonts = glyphops.available_fonts()
+if not fonts:
+    raise RuntimeError("This example requires a CJK font accepted by glyphops.")
+shown = "電気誤備"
+size, pad = 56, 16
+image = Image.new("RGB", (2 * pad + size * len(shown), 2 * pad + size), (235, 235, 230))
+draw = ImageDraw.Draw(image)
+font = ImageFont.truetype(fonts[0], size)
+for i, char in enumerate(shown):
+    draw.text((pad + i * size, pad), char, font=font, fill=(20, 20, 20))
+# 自分のファイルは image = Image.open(path).convert("RGB") に置換し bbox を合わせる / Open your own image here and set its line bbox.
+rgb = np.asarray(image, dtype=np.float64) / 255.0
+rows, cols = np.nonzero(rgb.mean(axis=-1) < 0.5)
+bbox = [int(cols.min()), int(rows.min()), int(np.ptp(cols) + 1), int(np.ptp(rows) + 1)]
+spec = {"items": [{"text": "電気設備", "bbox": bbox}], "policy": {"mode": "repair_flagged"}}
 fixed, report = fs.glyph_correct_spec(rgb, spec)
-for it in report["items"]:
-    print(it["status"], it["text"], it.get("mismatch"), it.get("reason_code", ""))
-    # replaced 電気設備 typo   ← 壊れた 1 字だけ置き換わり、正しい字には触っていない
-Image.fromarray((fixed * 255).round().astype("uint8")).save("report_figure_fixed.png")
+for item in report["items"]:
+    print(item["status"], item["text"], item.get("mismatch"))  # Output: replaced 電気設備 typo
+with TemporaryDirectory() as folder:
+    Image.fromarray((fixed * 255).round().astype("uint8")).save(Path(folder) / "fixed.png")
 ```
 
 ## 裏づけ

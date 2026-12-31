@@ -8,7 +8,7 @@ gpu: なし
 examples: [fileio_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # table_write_csv — FILEIO `table` op
@@ -26,6 +26,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 1 行目は列名、2 行目は ``# units:``、続く ``# key: value`` 行はメタデータ、その後がデータ。
 ``pandas.read_csv(StringIO(text), comment="#")`` で列名と値を読み、MATLAB ではコメント行を除外して
 ``readtable`` で読める。浮動小数は Python の ``repr`` で丸めず、列長不一致・単位欠落・無限値は拒否する。
+
+``#`` を含むセルは引用符で囲む。Cells containing ``#`` are quoted so pandas'
+default C engine preserves them with ``comment="#"``.
 
 呼び出し例: ``table_write_csv({"x": [1.0]}, units={"x": "mm"},
 meta={"source": "caliper", "generated_at": "2026-10-31T12:00:00+09:00",

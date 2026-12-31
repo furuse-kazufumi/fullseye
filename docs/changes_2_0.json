@@ -2,7 +2,7 @@
   "basis": "Fullseye 1.4.0 at bc6ed2c888 and the Fullseye 2.0.0 release inventory",
   "target": "2.0.0",
   "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Every undated row gives its reason in notice.",
-  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
+  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. runtime_warning: the affected command reports the loss and its replacement. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
   "changes": [
     {
       "id": "viewer_protocol",
@@ -207,11 +207,61 @@
     {
       "id": "border_angle_coordinates",
       "item": "R-A, R-C, R-D borders, angle sign/units and coordinates",
-      "change": "Declare border defaults, CCW radians and pixel-centre anchors for the relevant operator APIs.",
-      "affected": "Boundary-sensitive filters and morphology and callers passing or reading angles and coordinates",
+      "change": "Declare border defaults, CCW radians and pixel-centre anchors. Evaluate an explicit exterior-background mode for sk_medial, sk_find_boundaries, xmh_bwperim and xsitk_signed_maurer_dist; 1.4.3 keeps their finite-image behavior.",
+      "affected": "Boundary-sensitive filters and morphology, measurements of regions touching the image frame, and callers passing or reading angles and coordinates",
       "replacement": "Use the mapped legacy border and explicit units or anchor when the named parameters or preserving adapter are available.",
       "warn_in": "1.4.2",
       "notice": "Planned when the changed border, unit, sign or anchor produces a different observed result.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "cli_output_depth",
+      "item": "Protect the values of CLI apply and pipeline output files",
+      "change": "Refuse implicit 8-bit output when it would clip or quantize values. Keep explicit --output-depth 8 for the legacy rendering.",
+      "affected": "CLI apply and pipeline writing raster results outside the exact normalized 8-bit levels",
+      "replacement": "Write .npy for exact values, use --output-depth float with TIFF, or use --output-depth 16 with PNG or TIFF for normalized samples.",
+      "warn_in": "1.4.3",
+      "notice": "The commands report clipped and quantized counts while writing the legacy output in 1.4.3.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "wide_integer_picture_scale",
+      "item": "Explicit full scale for wide integer pictures",
+      "change": "Require explicit full scale for wide integer pictures outside the documented sensor formats. Keep the scale fixed across pictures.",
+      "affected": "Operators receiving wide integer pictures, including sensor values held in a wider type",
+      "replacement": "Convert to float64 and divide by the actual sensor full scale, such as 4095 for 12-bit samples.",
+      "warn_in": "1.4.3",
+      "notice": "Conversion warnings identify the dtype and divisor and explain when the largest picture value uses very little of that scale.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "signed_integer_picture_range",
+      "item": "Explicit mapping for signed pictures containing negative pixels",
+      "change": "Refuse implicit conversion of negative signed integer pictures to the normalized picture contract.",
+      "affected": "Operators receiving signed integer pictures with negative samples",
+      "replacement": "Map the real signed sensor range to [0, 1] explicitly before calling the operator.",
+      "warn_in": "1.4.3",
+      "notice": "The conversion warning identifies the negative pixels, the smallest input value and the divisor.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "grey_image_save_range",
+      "item": "Keep grayscale on integer-depth image export",
+      "change": "Clip out-of-range grayscale on integer-depth export and report affected pixels, taking the rounding tolerance from the input dtype. Make false colour explicit and report non-finite samples.",
+      "affected": "Grayscale image exports through imgio.save and write_image, including saved CLI runs and Studio results",
+      "replacement": "Use apply_cmap for intentional false colour, np.clip and explicit NaN handling for grayscale display, or float output for raw samples.",
+      "warn_in": "1.4.3",
+      "notice": "Each out-of-range save reports the affected pixel count and finite range, the choice of rendering, and how to prepare a grayscale image.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "holes_open_to_frame",
+      "item": "Holes open to the frame",
+      "change": "Evaluate a shared rule that leaves frame-connected background open in fill_up_shape and sk_remove_holes, matching fill_up.",
+      "affected": "Callers using area-based hole filling on background components that touch the image frame",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated pending a preserving call and notice. In 1.4.3, fill_up_shape and sk_remove_holes fill small frame-connected components using their area thresholds, and fill_up leaves them open.",
       "announced": "needs_another_way"
     },
     {
@@ -329,7 +379,7 @@
       "item": "Retire `algo.graph_components` and `algo.convex_hull`",
       "change": "Remove the two deprecated algo aliases after checking generated C aliases.",
       "affected": "Python callers of the old algo names and consumers of any emitted aliases",
-      "replacement": "Use algo.graph_component_count(...) and algo.convex_hull_2d(...).",
+      "replacement": "Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq).",
       "warn_in": "1.4.0",
       "notice": "The existing Python notices identify the successor calls. Verify C emission separately.",
       "announced": "upgrade_check"
@@ -389,9 +439,19 @@
       "item": "Prevent spectral folding in angular resampling",
       "change": "In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.",
       "affected": "Order analysis and angular-domain records whose time-domain content folds into the angular passband",
-      "replacement": "In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components.",
+      "replacement": "From 1.4.1 on, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components.",
       "warn_in": "1.4.1",
       "notice": "1.4.1 is scheduled to warn about potential folding and offer the antialias option ahead of the default change. The existing refusal for requesting information above the recording Nyquist concerns a different limit.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "read_image_grey_rounding",
+      "item": "Unify colour-to-grey conversion in read_image",
+      "change": "Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly.",
+      "affected": "Calls to read_image or imgio.load that leave the colour-to-grey formula implicit, including thresholded regions read from colour JPEG",
+      "replacement": "Pass method='bt601' to use the 2.0.0 formula in 1.4.3. Review thresholds calibrated on quantized grey levels or on JPEG's directly decoded luma.",
+      "warn_in": "1.4.3",
+      "notice": "The 1.4.3 help and doctor describe the OpenCV and Pillow defaults. The upgrade checker finds implicit calls.",
       "announced": "upgrade_check"
     },
     {
@@ -545,9 +605,79 @@
       "announced": "additive"
     },
     {
+      "id": "xld_small_polygon_moments",
+      "item": "Scale-independent moments and eccentricity for small XLD polygons",
+      "change": "Evaluate removing the legacy moments_xld denominator offset and the shared eccentricity_xld radius and area floors. Define the zero-area result separately.",
+      "affected": "moments_xld and eccentricity_xld on small contours, with and without OpenCV",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated pending a result-dependent notice or migration. The 1.4 help documents the current formulas.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "zero_quaternion_rotation",
+      "item": "Zero quaternion passed to point rotation",
+      "change": "Raise ValueError for a zero quaternion in quat_rotate_point_3d.",
+      "affected": "Callers that pass a zero quaternion as a point rotation",
+      "replacement": "Pass a unit quaternion to rotate the point, or return the origin explicitly if the collapse is intentional.",
+      "warn_in": "1.4.3",
+      "notice": "The 1.4.3 call still returns the origin and emits FutureWarning. The upgrade checker finds known zero inputs and flags unresolved inputs for review.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "signal_local_std_reflected_edges",
+      "item": "Report rolling noise estimates for complete windows with explicit edge validity",
+      "change": "Define a default edge policy that exposes missing estimates where no complete window exists, and keep reflected estimates as an explicit option.",
+      "affected": "Consumers of the reflected edge values from signal_local_std",
+      "replacement": "Use fullseye.signal_local_std(x, return_mask=True) to distinguish reflected values from complete-window estimates.",
+      "warn_in": null,
+      "notice": "Undated. The 1.4.3 help documents reflected windows and the mask. The 2.0.0 default and migration still require an announcement.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "barcode_count_name_and_contract",
+      "item": "Give the bar counter an explicit name and keep barcode text reading separate",
+      "change": "Rename the dark-bar count to count_barcode_bars, retire decode_barcode and its find_bar_code alias for the count, and give text decoding its own explicit contract through decode_barcode_profile.",
+      "affected": "Callers and saved pipelines using decode_barcode or find_bar_code",
+      "replacement": "Use fullseye.ledger.decode_barcode_profile(profile) for barcode text. The count_barcode_bars name and migration for stored programs are planned.",
+      "warn_in": null,
+      "notice": "Undated. The 1.4.3 help distinguishes count and text. The counter rename requires a working replacement and an announcement.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "local_thickness_voxel_edges",
+      "item": "Measure local thickness to voxel edges",
+      "change": "Evaluate balls inscribed in the union of solid voxel cells using distance to exposed voxel faces and half-grid centre candidates. For a flat axis-aligned face this is half a voxel less on each side. Use the same diameter convention in vol_granulometry. Treat everything outside the picture or volume as background in local_thickness and vol_local_thickness, and give a solid axis-aligned rectangle its shorter side in pixels.",
+      "affected": "Local thickness maps, thresholded size distributions, mean size and d50, mainly of odd widths and of features that touch the frame",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated. The 1.4.3 help describes the legacy bias. The proposal table in docs/UPGRADE_2_0.md includes shifted shapes. Set acceptance criteria for curved and tilted boundaries before migration.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "coincident_point_angles",
+      "item": "Reject coincident endpoints in direction measurements",
+      "change": "Raise ValueError when measure.angle or geometry2d.angle_lx has coincident endpoints or either line in geometry2d.angle_ll has coincident endpoints.",
+      "affected": "Consumers treating the legacy angle of a zero-length segment as a measured direction",
+      "replacement": "Check that the endpoints differ before calling. Apply the application's missing-direction policy for coincident endpoints.",
+      "warn_in": null,
+      "notice": "Undated. 1.4.3 keeps the values and gives no message. The upgrade checker still needs to identify the uses.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "degenerate_plane_fit",
+      "item": "Give degenerate primitive fits a consistent missing result",
+      "change": "Return None from pcseg.fit_plane and pcseg.fit_plane_ransac when the samples do not identify a plane, matching fit_sphere_ransac when it has no identifiable model.",
+      "affected": "Callers unpacking plane results for coincident or collinear point clouds",
+      "replacement": "Check for a missing model before using the coefficients or unpacking the plane and mask.",
+      "warn_in": null,
+      "notice": "Undated. 1.4.3 keeps the values and gives no message. The upgrade checker and migration for unpacking callers are pending.",
+      "announced": "needs_another_way"
+    },
+    {
       "id": "other_numeric_candidates",
       "item": "Other candidate numeric changes",
-      "change": "Measure proposed abs_diff_image defaults, CT partition changes and knob defaults before choosing what to ship.",
+      "change": "Measure proposed abs_diff_image defaults, CT partition changes, knob defaults and a perimeter estimator that counts both sides of one-pixel-wide parts in contlength and compactness before choosing what to ship.",
       "affected": "Callers of a selected operator, including CT workflows and saved programs relying on the old default",
       "replacement": "For a changed abs_diff_image default, pass abs_diff_image(a, b, mult=1.0) to preserve the current multiplier. Other calls are pending evidence.",
       "warn_in": null,

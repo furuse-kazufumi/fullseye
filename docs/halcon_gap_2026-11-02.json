@@ -8,8 +8,8 @@
    "to_build": 82
   },
   "covered_surface": {
-   "function": 496,
-   "op": 519
+   "function": 495,
+   "op": 520
   },
   "out_of_scope_reason": {
    "acquisition_device": 22,
@@ -7623,8 +7623,8 @@
    "name": "gray_features",
    "chapter": "Image",
    "klass": "covered",
-   "surface": "function",
-   "target": "image_gray.gray_features"
+   "surface": "op",
+   "target": "gray_features"
   },
   {
    "name": "gray_histo",

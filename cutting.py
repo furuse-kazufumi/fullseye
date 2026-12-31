@@ -40,6 +40,7 @@ import math
 import os
 
 import numpy as np
+from argcheck import result_dict_error
 
 __all__ = [
     "cutting_scene", "cutting_face_render", "cutting_edge_render", "cutting_episode_synth", "cutting_wrist_mjcf",
@@ -110,7 +111,9 @@ def _req_scene(scene, kind, op):
     if scene is None:
         return cutting_scene(kind)
     if not isinstance(scene, dict) or scene.get("kind") != kind:
-        raise ValueError(f"{op}: scene must be the dict from cutting_scene({kind!r})")
+        raise ValueError(result_dict_error(scene,
+            f'{op}: scene must be the dict from cutting_scene({kind!r})',
+            unpack=f"'cutting_scene', {kind!r}"))
     return scene
 
 

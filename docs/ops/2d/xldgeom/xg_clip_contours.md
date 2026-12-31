@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xg_clip_contours — 2D `xldgeom` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![xg_clip_contours: knob a sweep](../../_fig/xg_clip_contours.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -69,7 +69,7 @@ Drop contours whose polyline length is below a * max-length (a in [0,1]).
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 xg_clip_contours 0.50 0.50
 ```

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cfa_to_rgb — 2D `color` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cfa_to_rgb: knob a sweep](../../_fig/cfa_to_rgb.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -37,17 +37,21 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Bayer 配列（CFA: Color Filter Array）から RGB 画像へのデモザイク処理。HALCON の
-``cfa_to_rgb``（単板カラーフィルタアレイ画像を RGB 画像に変換する）に近似。
+Bayer 生画像を双線形補間で RGB に変換する。 / Bilinearly demosaic a Bayer frame to RGB.
 
-単一チャンネルのグレースケール画像を Bayer パターンの生データとみなし、
-OpenCV の ``cv2.cvtColor`` でデモザイクして 3 チャンネル RGB に復元する。
-`image` から `color` への橋渡し op（進化がカラー系統に入る唯一の入口）。
+a で左上から BGGR / GBRG / RGGB / GRBG を選ぶ。b は未使用。両経路とも 8 bit に
+量子化し、外周は直近の内側画素を複製する。高さか幅が 3 未満なら黒を返す。
+OpenCV が無い場合は Fullseye の双線形補間を使う。位相が違うと色が入れ替わり、
+正しい位相でも強い色の境界では色にじみが出る。
 
-a は Bayer パターンの並び順を 4 通り（BG/GB/RG/GR の並び）から選ぶ
-（``min(3, int(a * 4))`` で 0〜3 に量子化）。b は未使用。
-パターンが実際の入力と合わない場合、色ズレ・モアレが出る（本来の Bayer
-配置が分からない合成画像に対してはどれも「それらしい」RGB化でしかない）。
+a selects BGGR / GBRG / RGGB / GRBG in order. b is unused. Both paths
+quantise to 8 bits and copy the nearest interior pixel to the border.
+Frames shorter or narrower than three pixels return black. Fullseye's
+bilinear implementation runs without OpenCV. A wrong Bayer phase changes
+the colours, and abrupt colour edges can bleed even with the correct phase.
+
+線形 RGB 面の Bayer 標本からは、4 位相すべてで両経路が 8 bit の真値を厳密に復元した。
+Both paths reconstructed the exact 8-bit affine RGB reference for all four Bayer phases.
 
 ## 詳しい使い方ガイド
 

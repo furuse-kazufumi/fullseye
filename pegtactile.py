@@ -50,6 +50,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 import pegsim as PS
 import tacsim as T
@@ -86,7 +87,9 @@ def _vec(x, n: int, name: str) -> np.ndarray:
 
 def _pad(pad) -> dict:
     if not isinstance(pad, dict) or any(k not in pad for k in _PAD_KEYS):
-        raise ValueError("pad must be the dict from pad_params()")
+        raise ValueError(result_dict_error(pad,
+            'pad must be the dict from pad_params()',
+            unpack="'pad_params'"))
     return pad
 
 
@@ -161,7 +164,9 @@ def _ctx_for(pad: dict, ctx):
     """ctx が無ければ pad ごとに 1 回だけ作って使い回す(op として単独で呼ばれたとき用)。"""
     if ctx is not None:
         if not isinstance(ctx, dict) or "pts_flat" not in ctx:
-            raise ValueError("ctx must be the dict from pad_context()")
+            raise ValueError(result_dict_error(ctx,
+                'ctx must be the dict from pad_context()',
+                unpack="'pad_context', pad"))
         return ctx
     key = tuple((k, pad[k]) for k in _PAD_KEYS)
     if key not in _CTX_CACHE:
@@ -351,7 +356,9 @@ def pad_tactile_read(frame: dict, pad: dict, ctx=None, track=None, pixelwise: bo
     ctx = _ctx_for(pad, ctx)
     tmodel = _torsion_model(torsion_model, "pad_tactile_read")
     if not isinstance(frame, dict) or "rgb" not in frame or "shading" not in frame:
-        raise ValueError("pad_tactile_read: frame must be the dict from pad_tactile_frame (needs 'rgb' and 'shading')")
+        raise ValueError(result_dict_error(frame,
+            "pad_tactile_read: frame must be the dict from pad_tactile_frame (needs 'rgb' and 'shading')",
+            unpack="'pad_tactile_frame', P, q_uv, pad"))
     rec = T.membrane_recover(frame["shading"], ctx["lights"], pad["pitch"], ambient=_AMB)
     fit_a = T.contact_radius_fit(rec["normals"], ctx["X"], ctx["Y"], pad["R"], pad["pitch"], centre_xy=(0.0, 0.0))
     a_hat = T.contact_radius_fit_pixelwise(rec["normals"], ctx["X"], ctx["Y"], pad["R"], fit_a["a"])["a"] if pixelwise else fit_a["a"]
@@ -904,12 +911,18 @@ def pegtactile_episode_run(kp=None, pad=None, eps_mm=(0.6, 0.0), tilt_deg: float
     ``azimuth_deg`` は場面をグリッパに対して回す(横ずれと傾きの向きを一緒に)。``release`` なら停滞(``stall_window`` の間の進み <
     ``stall_min``)で押す力を抜く探針(手首ばねの z 圧縮ぶん搬送台を上げ 0.6 s → さらに 2 mm 引いて 0.6 s)を行う。
     返り ``frames``・``kp``・``pad``・``wall_s``・``sim_s``・``status``("inserted" / "stalled" / "timeout")・``eps_mm``・``tilt_deg``・
-    ``azimuth_deg``。**Raises** ImportError: mujoco が無い。ValueError: 時間・速度が正でない。"""
+    ``azimuth_deg``。**Raises** ImportError: mujoco が無い。ValueError: 時間・速度が正でない。
+
+    MuJoCo 3.2.7〜3.13.0 で確認。OpenGL がない場合は ``render_wrist=False`` とし、
+    ``render_side=False`` (既定) のまま走らせる。
+    Tested with MuJoCo 3.2.7 to 3.13.0. Without OpenGL, set ``render_wrist=False``
+    and leave ``render_side=False`` to run without camera images.
+    """
     import collections
     import time
 
     import pegfail as PF
-    mujoco = PS._mujoco()
+    mujoco = PS._mujoco("pegtactile_episode_run")
     for k_, v_ in {"v": v, "t_max": t_max, "frame_every": frame_every, "exposure": exposure, "v_fast": v_fast}.items():
         if not (float(v_) > 0.0):
             raise ValueError("pegtactile_episode_run: %s must be > 0" % k_)
@@ -932,6 +945,7 @@ def pegtactile_episode_run(kp=None, pad=None, eps_mm=(0.6, 0.0), tilt_deg: float
     dt = float(m.opt.timestep)
     cid = m.body("carriage").id
     frames = []
+    headless = "Set render_wrist=False and render_side=False to run without camera images."
     phase = ["approach"]
     expo = collections.deque(maxlen=max(1, int(round(float(exposure) / dt))))
 
@@ -986,7 +1000,7 @@ def pegtactile_episode_run(kp=None, pad=None, eps_mm=(0.6, 0.0), tilt_deg: float
               "carriage": d.xpos[cid].copy(), "sensor_force": obs["sensor_force"].copy(), "sensor_torque": obs["sensor_torque"].copy(),
               "vel_z": float(d.qvel[m.jnt_dofadr[m.joint("cz").id]]), **wr}
         if render_wrist:
-            img = PF._render(sc, "wrist", depth=True)
+            img = PF._render(sc, "wrist", depth=True, op="pegtactile_episode_run", guidance=headless)
             cam_w = -img["R"].T @ img["t"]
             try:
                 fr["cam"] = wrist_deflection_from_rgbd(img["rgb"], img["depth"], img["K"], img["R_cam_to_world"], cam_w,
@@ -1000,7 +1014,8 @@ def pegtactile_episode_run(kp=None, pad=None, eps_mm=(0.6, 0.0), tilt_deg: float
             import render3d
             if "_cut" not in sc:
                 mc = mujoco.MjModel.from_xml_string(pegtactile_cutaway_xml(sc["xml"]))
-                sc["_cut"] = {"m": mc, "d": mujoco.MjData(mc), "ren": mujoco.Renderer(mc, height=400, width=480)}
+                ren = PS._peg_renderer(mujoco, mc, 400, 480, "pegtactile_episode_run", headless)
+                sc["_cut"] = {"m": mc, "d": mujoco.MjData(mc), "ren": ren}
             cu = sc["_cut"]
             cu["d"].qpos[:] = d.qpos
             mujoco.mj_forward(cu["m"], cu["d"])
@@ -1118,7 +1133,9 @@ def pegtactile_prefetch(episodes, pad: dict, ctx=None, workers: int = 0, torsion
     ctx が無い(キャッシュの置き場が要る)。"""
     pad = _pad(pad)
     if ctx is None or not isinstance(ctx, dict) or "pts_flat" not in ctx:
-        raise ValueError("pegtactile_prefetch: ctx (pad_context) is required to hold the cache")
+        raise ValueError(result_dict_error(
+            ctx, "pegtactile_prefetch: ctx must be the dict from pad_context() to hold the cache",
+            unpack="'pad_context', pad", keys=("pts_flat",)))
     if not isinstance(episodes, (list, tuple)):
         raise ValueError("pegtactile_prefetch: episodes must be a list of pegtactile_episode_run results")
     say = log if callable(log) else (lambda s: None)
@@ -1204,7 +1221,8 @@ def pegtactile_process_episode(ep: dict, pad: dict, ctx=None, use_camera: bool =
     pad = _pad(pad)
     ctx = _ctx_for(pad, ctx)
     if not isinstance(ep, dict) or "frames" not in ep or "kp" not in ep:
-        raise ValueError("pegtactile_process_episode: ep must be the dict from pegtactile_episode_run")
+        raise ValueError(result_dict_error(ep,
+            'pegtactile_process_episode: ep must be the dict from pegtactile_episode_run'))
     kp = ep["kp"]
     L, gb, cb = kp["peg_length"], pad["grasp_below_top"], pad["com_below_top"]
     Fg = np.array([0.0, 0.0, -pad["peg_mass"] * 9.81])

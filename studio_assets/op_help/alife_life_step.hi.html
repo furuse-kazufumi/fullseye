@@ -17,6 +17,7 @@
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p>The image is thresholded at 0.5 to obtain the initial live/dead lattice, then a totalistic outer-neighbourhood rule is applied on the torus: a dead cell is born when its live Moore-neighbour count lies in the birth set B, a live cell survives when its count lies in the survival set S. <code style="color:#22d3bf">a</code> picks the rule preset -- Conway B3/S23, HighLife B36/S23, Day&amp;Night B3678/S34678, Seeds B2/S -- and <code style="color:#22d3bf">b</code> sets the generation count 1 + int(9b). Returns the live-cell field as 0.0/1.0.</p>
 <p><b>Border handling</b>: दूसरी ओर wrap around होता है (periodic) (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी आउटपुट पिक्सेल का मान <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -1367,15 +1367,16 @@ def test_nary_notes_document_a_call_form_that_actually_runs():
         assert note.is_file(), f"{o.name} のノートが無い"
         text = note.read_text(encoding="utf-8")
         assert "FullseyeGraph" in text, f"{o.name}: 公開の呼び出し経路が書かれていない"
-        assert "fullseye.apply(img" not in text, \
-            f"{o.name}: 1 画像モデルの呼び方が書いてある(この op では動かない)"
+        args = "image, kernel" if o.name == "convol_image" else ", ".join(f"img{i + 1}" for i in range(o.arity))
+        assert f'fullseye.apply([{args}], "{o.name}")' in text, o.name
 
         ims = [rng.random((6, 6)) for _ in range(o.arity)]
         g = fullseye.FullseyeGraph()
         g.add("out", o.name, ["$in%d" % (i + 1) for i in range(o.arity)], a=0.5, b=0.5)
         got = g.run({"$in%d" % (i + 1): im for i, im in enumerate(ims)}, terminal="out")
-        assert np.allclose(got, o.fn(ims, 0.5, 0.5)), \
-            f"{o.name}: ノート記載の経路と実装が食い違う"
+        expected = o.fn(ims, 0.5, 0.5)
+        assert np.allclose(got, expected), f"{o.name}: FullseyeGraph"
+        assert np.allclose(fullseye.apply(ims, o.name), expected), f"{o.name}: apply"
 
 
 def test_the_generator_removes_a_note_left_behind_in_an_old_layer(tmp_path):

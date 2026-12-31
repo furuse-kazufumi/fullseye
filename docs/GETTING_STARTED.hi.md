@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: 43cbcef0f6db -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -24,10 +24,8 @@ Fullseye बहुत बड़ा है, इसलिए अगर आप त�
 
 `python -m examples.<name>` वाले commands PyPI install के बाद किसी भी working directory से चलते हैं। Clone के लिए संबंधित `py -3.11 examples/<name>.py` command को clone root से चलाएँ।
 
-हर example के साथ **ground truth होता है** (closed-form या synthetic)। यह हमेशा null case (कुछ न करना)
-भी print करता है, ताकि आप खुद तय कर सकें कि कुछ "काम किया" या नहीं। हर चीज़ असल में कितनी validated है,
-इसका ledger [MATURITY.md](MATURITY.md) है — यह हाथ से नहीं लिखा जाता, बल्कि चलने वाले gates और
-असली data शामिल था या नहीं, इससे गिना जाता है।
+उदाहरण सिंथेटिक दृश्यों या ज्ञात मापों से परिणाम की जाँच करते हैं। कुछ PoC तुलना का आधार भी दिखाते हैं। [MATURITY.md](MATURITY.md) बताता है कि कौन-सी जाँचें चलती हैं और कहाँ असली डेटा इस्तेमाल होता है।
+चित्र लिखे बिना आँकड़े देखने के लिए पर्यावरण चर `FULLSEYE_FIGURES=off` सेट करें।
 
 ---
 
@@ -66,6 +64,8 @@ python -m studio                           # Studio starts after standard instal
 Extras की list और हर एक का मतलब [INSTALL.md](INSTALL.hi.md) में इकट्ठा है। `gui` और `pil` पुराने install commands के लिए खाली compatibility aliases हैं।
 
 Install के बाद के steps terminal में भी पढ़े जा सकते हैं। `fullseye guide` पहले steps (Studio, operator ढूँढना, अपनी image पर pipeline, MCP, documentation search, `fullseye doctor`) English या Japanese में print करता है (`--lang en` / `--lang ja`), और `fullseye guide --for-llm` वही steps AI agent के लिए Markdown में print करता है। `fullseye guide --mcp-config <client>` MCP client में paste करने के लिए server entry print करता है (`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; `codex` के लिए TOML, बाकी के लिए JSON)। अगर command `PATH` पर नहीं है, तो `python -m fullseye guide` चलाएँ। बिना arguments के `fullseye` सिर्फ़ एक छोटा page print करता है कि कहाँ से शुरू करें।
+
+अगर MCP सर्वर `PYTHONPATH` से चुने गए पैकेज को अस्वीकार करेगा, तो guide stderr पर सूचना देता है। कॉन्फ़िगरेशन इस्तेमाल करने से पहले उसी Python से नीचे दिए चरणों से स्रोत से इंस्टॉल करें या wheel इंस्टॉल करें।
 
 Fullseye पर development करने वाले लोग repository कोclone करकेeditable install का उपयोग करें:
 
@@ -233,6 +233,14 @@ pipeline (Ctrl+Shift+S)** से JSON के रूप में save कर स
 Studio में `Save pipeline` किया गया JSON (या एक `--ops` string) सीधे किसी file पर चलता है। यह
 "जो design किया उसे दोबारा लिखे बिना चलाएँ" वाला HDevEngine-equivalent path है।
 
+यह उदाहरण खाली कार्य फ़ोल्डर में चलाएँ। पहले Python उदाहरण के `frame` से इनपुट चित्र बनाएँ और Python से पाइपलाइन को JSON में सहेजें।
+
+```python
+eng = fullseye.FullseyeEngine.from_ops("gaussian,sobel_amp,otsu")
+eng.save("edge.json")
+fullseye.write_image("in.png", frame)
+```
+
 ```powershell
 # check the saved JSON's I/O and stages (structure check, no image)
 python -m fullseye run edge.json --describe
@@ -240,7 +248,7 @@ python -m fullseye run edge.json --describe
 # apply to an image and save the result
 python -m fullseye run edge.json in.png --out result.png
 
-# save the result of each stage (result_00.png, result_01.png, ...)
+# save the result of each stage (step_00.png, step_01.png, ...)
 python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # export the pipeline as a standalone Python function
@@ -273,6 +281,9 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 
 `apply` / `pipeline` हर stage के लिए एक साझा `--a` / `--b` लेते हैं। जब आपको हर stage के लिए अलग knobs
 चाहिए, तो ऊपर वाला `run_pipeline` (Python) या Studio इस्तेमाल करें।
+
+`python -m fullseye coverage` की अध्यायवार रिपोर्ट को `data/halcon_operators.json` चाहिए। रिपॉज़िटरी की जड़ में `python tools/halcon_scrape.py` चलाने पर तालिका नेटवर्क से MVTec से डाउनलोड होती है। तालिका के बिना coverage साथ आए HALCON नामों की संख्या बताता है। `ops --search`, `has` और `doctor` ऑफ़लाइन चलते हैं।
+`python -m fullseye doctor` कार्रवाई माँगने वाली समस्या पर गैर-शून्य निकास कोड देता है, जैसे इंस्टॉल किया गया वितरण और आयात किया गया स्रोत अलग हों।
 
 ---
 

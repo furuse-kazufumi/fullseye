@@ -50,6 +50,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 #: 除外してよい点の割合の上限(公開文献の記述: 最大 0.3 %)。
 #: Upper bound on the excluded fraction (0.3 % in the literature cited above).
@@ -466,7 +467,9 @@ def _sensor(s, op):
 def _artifact(a, op):
     """1 つの試験体を (kind, 形状) に直す。Normalize one artefact to a list of primitives."""
     if not isinstance(a, dict):
-        raise ValueError("%s: artifact must be a dict from acceptance_layout (got %s)" % (op, type(a).__name__))
+        raise ValueError(result_dict_error(a,
+            '%s: artifact must be a dict from acceptance_layout (got %s)' % (op, type(a).__name__),
+            unpack="'acceptance_layout'"))
     if "center_a" in a:                                   # ball bar
         r = 0.5 * _num(a["diameter"], "diameter", op, lo=0.0, lo_open=True)
         return [("sphere", _vec3(a["center_a"], "center_a", op), r),

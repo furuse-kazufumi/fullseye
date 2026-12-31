@@ -319,6 +319,9 @@ def pnp_pose(points_3d, points_2d, K, refine=True, iters=30):
     画素ノイズ程度)。``refine=False`` で初期姿勢のみ(RANSAC の最小標本など速度優先時)。
 
     平らな物は、裏返した向きもほぼ同じだけ合い、``rms`` では見分けられない。見分けと誤差が要るなら ``frame_from_marks``。
+    ほぼ一直線上の点では、再投影誤差が小さくても軸まわりの回転の拘束が弱い。
+    Nearly collinear points can fit the image with small RMS while leaving the turn
+    about the line poorly determined. :func:`camera.solve_pnp` warns on an ill-conditioned fit.
 
     Raises ValueError: 形状不正 / 6 点未満 / 点数不一致 / 非有限 / 全点が一直線か
         一点(姿勢が定まらない)。
@@ -380,6 +383,9 @@ def dlt_pose(points_3d, points_2d, K):
     返り値: ``R`` (3,3) 回転(det=+1)、``t`` (3,)(世界座標と同じ単位)。規約 ``Xc = R X + t``、``x ≅ K Xc``。
 
     Raises ``ValueError``: ``points_2d`` が (N,2) でない(画像を渡した場合は名指しで拒否)/ ``points_3d`` が (N,3) でない / 非有限 / 6 点未満 / 点数不一致 / 全点が一直線か一点。
+
+    ほぼ一直線上の点では軸まわりの回転の拘束が弱い。 / Pose resection from nearly collinear
+    points can leave the turn about their line poorly determined even with a small pixel residual.
 
     注意: 外れ値には無防備(全点を等しく使う)。誤対応があるなら ``pnp_ransac``。決定論的(乱数なし)。評価は ``reprojection_error``、GT との比較は ``pose_error``。
     """

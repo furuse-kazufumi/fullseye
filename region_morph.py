@@ -1,10 +1,38 @@
 """region 形態(HALCON "Morphology" chapter の genuine 追加, scipy)。"""
 from __future__ import annotations
 
+from functools import cache
+
 import numpy as np
 from lazy_scipy import ndimage
 
 from backend_safe import require_int_param
+
+
+@cache
+def _holes_inclusive():
+    """Read the installed area cutoff. / 導入済み実装で閾値ちょうどの穴が埋まるかを確認する。"""
+    import backends_auto
+
+    probe = np.ones((5, 5), dtype=bool)
+    probe[2, 2] = False
+    try:
+        filled = backends_auto._remove_small_holes(probe, max_size=1)
+    except TypeError:
+        filled = backends_auto._remove_small_holes(probe, area_threshold=1)
+    return bool(filled[2, 2])
+
+
+def _fill_small_holes(mask, limit):
+    """Fill small 4-connected background components, including those at the frame.
+
+    枠に開いたものも含め、面積条件を満たす 4 連結の背景成分を埋める。
+    """
+    labels, _ = ndimage.label(~mask)
+    areas = np.bincount(labels.ravel(), minlength=1)
+    fill = areas <= limit - (not _holes_inclusive())
+    fill[0] = True
+    return fill[labels]
 
 
 def _disc(r):

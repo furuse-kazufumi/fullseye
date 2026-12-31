@@ -6,8 +6,6 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/cv_hough_circles.png" alt="cv_hough_circles: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>基於霍夫變換的圓偵測（單一純量特徵，OpenCV 實作）。使用依賴邊緣梯度資訊的 HOUGH_GRADIENT 方法，以投票方式偵測圓心與半徑 —— 這裡只回傳偵測到的圓的數量（若為 0 個則回傳 0）。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">hough_circles</code>(Detect centers of circles for a specific radius using the Hough transform.)(近似:只回傳個數,不回傳圓心座標)。實作為 <code style="color:#22d3bf">cv2.HoughCircles(_u8(v), HOUGH_GRADIENT, dp=1, minDist=10+int(a*20), param1=100, param2=20+int(b*20), minRadius=3, maxRadius=20)</code> —— a 把偵測到的圓心之間的最小距離設為 10〜30,b 把圓心投票閾值 param2(越小誤檢越多)設為 20〜40。param1(內部 Canny 高閾值)與半徑範圍(3〜20)固定。</p>

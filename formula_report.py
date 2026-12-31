@@ -12,7 +12,7 @@ import html as _html
 import os
 import re
 import struct
-import tempfile
+from defs_io import _open_temporary
 import zipfile
 import zlib
 
@@ -92,7 +92,7 @@ def _write(path, parts, ending):
     if os.path.splitext(path)[1].lower() != ending:
         raise ValueError("the name of the file must end in %s, not %r" % (ending, os.path.basename(path)))
     # 途中で失敗した時に、前のファイルを壊さない
-    fd, part = tempfile.mkstemp(dir=os.path.dirname(path), suffix=ending + ".part")
+    fd, part = _open_temporary(dir=os.path.dirname(path), suffix=ending + ".part")
     try:
         with os.fdopen(fd, "wb") as fh:
             if isinstance(parts, bytes):

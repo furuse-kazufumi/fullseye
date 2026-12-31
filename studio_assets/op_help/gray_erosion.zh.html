@@ -8,13 +8,14 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gray_erosion.a.jpg">gray_erosion: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gray_erosion.inputs.jpg">gray_erosion: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>灰度腐蚀(<code style="color:#22d3bf">ndimage.grey_erosion</code>)。用矩形结构元素(默认 shape=&quot;rect&quot;)内的最小值替换像素,侵蚀明亮的细节。相当于 HALCON 的 <code style="color:#22d3bf">gray_erosion</code>(Perform a gray value erosion on an image.)。</p>
 <p><code style="color:#22d3bf">a</code> 将结构元素尺寸在 <code style="color:#22d3bf">{3,5,7,9}</code>(<code style="color:#22d3bf">_k(a)</code>，矩形)中切换。<code style="color:#22d3bf">b</code> 与本后端所有灰度形态学 op 一样<b>未使用</b>。需要圆形结构元素时，请不要用 <code style="color:#22d3bf">gray_erosion</code>，而用带形状参数的派生版本(<code style="color:#22d3bf">*_shape</code>)。</p>
+<p>边界为 reflect (2 1 | 1 2 3 4 5 | 5 4).</p>
 <p><b>旋钮（实测）</b>：<code style="color:#22d3bf">a</code> 以<b>离散档位</b>生效，切换点在 a ≈ 0.25、0.49、0.75（以步长 0.02 扫描实测）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 族使用指南</a></p>

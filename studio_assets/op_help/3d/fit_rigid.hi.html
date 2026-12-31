@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>corresponding points से closed-form Kabsch द्वारा rigid transform (R, t) का अनुमान लगाता है (pts_from[i] -&gt; pts_to[i])।</p>
-<p>जिनकी row i आपस में संगत हैं ऐसे 2 (N, 3) point sets से, <code style="color:#22d3bf">|| (R·p + t) - q ||</code> को न्यूनतम करने वाला proper rotation (det = +1, reflection नहीं) और translation लौटाता है। <code style="color:#22d3bf">registration.kabsch</code> का पतला wrapper है, जिसमें input validation जोड़ा गया है (N &gt;= 3 पर rotation अद्वितीय है)।</p>
+<p>जिनकी row i आपस में संगत हैं ऐसे 2 (N, 3) point sets से, <code style="color:#22d3bf">|| (R·p + t) - q ||</code> को न्यूनतम करने वाला proper rotation (det = +1, reflection नहीं) और translation लौटाता है। <code style="color:#22d3bf">registration.kabsch</code> का पतला wrapper है, जिसमें input validation जोड़ा गया है (कम से कम तीन जोड़े)। सभी बिंदु एक रेखा पर हों तो सटीक मेल पर भी उस रेखा के चारों ओर का घुमाव तय नहीं होता।</p>
 <p>Args:</p>
 <p>pts_from: (N, 3) source (correspondence क्रम में)।</p>
 <p>pts_to: (N, 3) destination (correspondence क्रम में)।</p>

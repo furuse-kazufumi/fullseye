@@ -35,6 +35,7 @@ are NOT overwritten by ``md``. They come in two kinds (see :func:`knowledge_guid
 """
 from __future__ import annotations
 
+import functools
 import glob
 import hashlib
 import html as _html
@@ -683,14 +684,12 @@ def _catslug(cat: str) -> str:
     return re.sub(r"[^0-9a-zA-Z]+", "_", cat).strip("_").lower() or "misc"
 
 
-def _family_map():
+def _family_map(idx2d):
     """2-D op -> primary family (a gallery2d_* example id), and family -> [ops].
 
     Families are the coverage galleries (``examples/gallery2d_*.py``); each op is
     assigned to the gallery that exercises it (deterministic tie-break: the gallery
     covering the fewest ops, i.e. the most specific, then lexicographic)."""
-    from op_example_index import build_index
-    _, idx2d = build_index(split=True)
     fam_ops = {}
     for op, exs in idx2d.items():
         for e in exs:
@@ -703,7 +702,7 @@ def _family_map():
                       key=lambda e: (size.get(e, 1 << 30), e))
         if fams:
             op_fam[op] = fams[0]
-    return op_fam, fam_ops, idx2d
+    return op_fam, fam_ops
 
 
 #: 台帳経由(``fs.ledger.<名>`` / ``<族>.call``)は**宣言 out 型の値だけ**を返す。
@@ -855,26 +854,26 @@ def _blank_map() -> dict:
         if os.path.exists(_BLANK_JSON):
             with open(_BLANK_JSON, encoding="utf-8") as _f:
                 for r in json.load(_f):
-                    # **二値の答えが出たものだけ**。連続値の op に「一様なら v を返す」と
-                    # 書いても中身が無いし、跳ぶ op に一つの答えを書くのは嘘になる。
-                    if r.get("constant_in_c") and r.get("value") in (0.0, 1.0):
-                        _BLANK_CACHE[r["op"]] = r["value"]
+                    # Publish only uniform binary runs confirmed at both sizes.
+                    # 両方の画像寸法で確認した一様な二値出力の区間だけ載せる。
+                    if r.get("binary_runs"):
+                        _BLANK_CACHE[r["op"]] = r
     return _BLANK_CACHE
 
 
 def _fact_blank_frame(name: str, doc: str):
     """何も写っていないフレームでの答え。**現場で必ず来る入力**である。"""
-    v = _blank_map().get(name)
-    if v is None or (doc and _SAYS_BLANK.search(doc)):
+    row = _blank_map().get(name)
+    if row is None or (doc and _SAYS_BLANK.search(doc)):
         return None
-    if v == 1.0:
-        return ("**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、"
-                "**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・"
-                "被写体が無いフレームは「**欠陥 100%**」として返るので、"
-                "上流で「一様かどうか」を判定して弾くこと。", {})
-    return ("**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、"
-            "**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも"
-            "同じで、明るさそのものでは何も検出しない。", {})
+    runs = [f"`{lo:g}{f'–{hi:g}' if hi != lo else ''}` → `{value:g}`" for lo, hi, value in row["binary_runs"]]
+    params = {"a0": ", ".join(runs), "a1": ", ".join(f"{h}×{w}" for h, w in row["shapes"]),
+              "a2": f"{1 / (row['steps'] - 1):g}"}
+    if row.get("out_sort") == "region":
+        return ("**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は {a0}。"
+                "測定寸法は {a1}、輝度の刻みは {a2}。", params)
+    return ("**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は {a0}。"
+            "測定寸法は {a1}、輝度の刻みは {a2}。", params)
 
 
 #: **同じ処理の別実装との突き合わせ**の実測(`tools/impl_differential.py --measure`、2026-11-03)。
@@ -980,7 +979,6 @@ def _fact_quantisation(name: str, doc: str):
 
 _KNOB_JSON = os.path.join(_ROOT, "docs", "op_knob.json")
 _KNOB_CACHE = None
-_SAYS_A_UNUSED = re.compile(r"``a``, ``b`` は未使用|``a`` は未使用|a は未使用|a, b は未使用|つまみは未使用")
 _SAYS_STEPS = re.compile(r"int\(|floor|round|丸め|切り捨て|段階|閾値|以上|未満")
 
 
@@ -991,7 +989,7 @@ def _knob_map() -> dict:
         if os.path.exists(_KNOB_JSON):
             with open(_KNOB_JSON, encoding="utf-8") as _f:
                 for r in json.load(_f):
-                    if r.get("status") == "determined":
+                    if r.get("status") == "determined" or r.get("help_sweep"):
                         _KNOB_CACHE[r["op"]] = r
     return _KNOB_CACHE
 
@@ -1001,9 +999,6 @@ def _fact_knob(name: str, doc: str):
     r = _knob_map().get(name)
     if not r:
         return None
-    if r.get("a_kind") == "unused" and not _SAYS_A_UNUSED.search(doc or ""):
-        return ("**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**"
-                "(実測。5 種類の入力で確認)。", {})
     if r.get("a_kind") == "discrete" and r.get("breakpoints") and not _SAYS_STEPS.search(doc or ""):
         return ("**つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ {a0}"
                 "(実測。刻み {a1} の掃きで測った位置)。",
@@ -1083,12 +1078,10 @@ def _records():
 def _records_uncached():
     """記憶を使わずに組み直す(`_records` の実体)。"""
     import ops
-    op_fam, fam_ops, idx2d = _family_map()
-    try:
-        from op_example_index import build_index
-        idx3d, _ = build_index(split=True)
-    except Exception:
-        idx3d = {}
+    from op_example_index import build_index
+
+    idx3d, idx2d = build_index(split=True)
+    op_fam, fam_ops = _family_map(idx2d)
 
     recs = []
     for o in ops.REGISTRY:
@@ -1411,14 +1404,16 @@ def _figure_lines(rec, path, lang):
             out.append(T("*出力は viridis 風の疑似カラー(暗い紫 = 小、黄 = 大)。距離・位相・向き・深度のような「量の場」を読むため。*", lang))
         extra = m.get("extra") or {}
         dead = m.get("knob_dead") or []
+        sweep = _knob_map().get(rec["name"], {}).get("help_sweep", {})
         for knob in ("a", "b"):
             out.append("")
             if knob in extra:
                 out.append(T("**つまみ %s を振る**(0.1 / 0.5 / 0.9、もう一方は既定):", lang) % knob)
                 out.append("")
                 out.append("![%s: knob %s sweep](%s)" % (rec["name"], knob, _rel(path, os.path.join(FIG_DIR, extra[knob]))))
-            elif knob in dead:
-                out.append(T("*つまみ %s は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*", lang) % knob)
+            elif knob in dead and sweep.get("controls", {}).get(knob) == "same":
+                out.append(T("*つまみ %s は %d 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*", lang)
+                           % (knob, sweep["tested"]))
         if "chain" in extra:
             out.append("")
             out.append(T("**段階**(前置きの op → この op。左から順):", lang))
@@ -1429,7 +1424,10 @@ def _figure_lines(rec, path, lang):
             out.append(T("**別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):", lang))
             out.append("")
             out.append("![%s: other inputs](%s)" % (rec["name"], _rel(path, os.path.join(FIG_DIR, extra["inputs"]))))
-            if m.get("color_ok"):
+            if rec["name"] == "cv_adaptive_mean":
+                out.append("")
+                out.append(T("*グレースケール入力。RGB 画像は `rgb1_to_gray` で変換してから渡す。*", lang))
+            elif m.get("color_ok"):
                 out.append("")
                 out.append(T("*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*", lang))
             elif m.get("in_sort") in ("image", "any") or rec.get("in") in ("image", "any"):
@@ -1452,16 +1450,81 @@ def _figure_lines(rec, path, lang):
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def _verified_studio_program(program):
+    """Verify shipped program text for all translations / 全訳共通で、同梱するプログラム本文を検証する。"""
+    import warnings
+
+    from tools.gen_op_figures import canonical_image, verify_program
+
+    # The archived figures used a threshold in a separate call. Spell the same binary
+    # image as an image-valued stage when putting it in a single Studio pipeline.
+    # 保存済みの図と同じ二値画像を、連続実行できる画像出力の段で作る。
+    old_prefix = "threshold 0.50 0.50\nsk_find_contours "
+    if program.startswith(old_prefix):
+        program = "it_region_to_bin 0.50 1.00\nsk_find_contours " + program[len(old_prefix):]
+    try:
+        with warnings.catch_warnings(record=True):
+            verify_program(program, canonical_image())
+    except Exception as exc:
+        print("Studio sample refused %r: %s" % (program, exc), file=sys.stderr)
+        return None
+    return program
+
+
 def _studio_lines(rec, lang):
     """`## Studio で試す` —— ヘルプでは「読み込む / 読み込んで実行」のボタンになる。"""
     if rec["dim"] != "2d":
         return []
     m = fig_manifest().get(rec["name"])
-    if not m or m["status"] != "ok":
+    if not m or m["status"] != "ok" or not (program := _verified_studio_program(m["program"])):
         return []
     return [T("## Studio で試す", lang), "",
             T("下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。", lang),
-            "", "```program", m["program"], "```", ""]
+            "", "```program", program, "```", ""]
+
+
+# 選択肢の名前は呼び出し元と共有する。 / Share option names with the callers.
+_OPTION_HELP = {
+    "ja": ("名前付き選択肢", "実行記録には使用した濃淡変換式と境界規則を表示する。",
+           "格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。",
+           "対角の接触で個数が変わる場合に両方の個数を知らせる。"),
+    "en": ("Named choices", "Execution records show the grey formula and border rule used.",
+           "Set the white level in stored sample units. Use object_table for per-part means and sums.",
+           "Report both counts when corner contacts change them."),
+    "zh": ("命名选项", "执行记录显示实际使用的灰度公式和边界规则。",
+           "指定存储像素值的上限。用 object_table 测量各部件的均值和总和。",
+           "角接触改变数量时报告两种计数。"),
+    "tw": ("命名選項", "執行記錄顯示實際使用的灰階公式和邊界規則。",
+           "指定儲存像素值的上限。用 object_table 量測各零件的平均與總和。",
+           "角接觸改變數量時報告兩種計數。"),
+    "ko": ("이름 있는 선택 항목", "실행 기록에 사용된 회색조 변환식과 경계 규칙이 표시된다.",
+           "저장된 화소 단위의 상한을 지정한다. 부품별 평균과 합계는 object_table을 사용한다.",
+           "모서리 접촉으로 개수가 달라질 때 두 결과를 보고한다."),
+    "de": ("Benannte Optionen", "Das Ausführungsprotokoll zeigt die Grauwertformel und die Randregel.",
+           "Gibt den Weißpegel in gespeicherten Einheiten an. object_table misst Mittelwert und Summe pro Teil.",
+           "Meldet beide Anzahlen, wenn Eckkontakte sie verändern."),
+    "hi": ("नामित विकल्प", "रन रिकॉर्ड ग्रेस्केल सूत्र और सीमा नियम दिखाता है।",
+           "संग्रहित नमूनों की सफ़ेद सीमा तय करें। हर भाग का माध्य और योग object_table से मापें।",
+           "कोनों के संपर्क से गिनती बदले तो दोनों गिनतियाँ बताता है।"),
+}
+
+
+def _public_option_lines(name, lang):
+    from operator_options import schema
+
+    params = schema(name)
+    if not params:
+        return []
+    title, recorded, saturation, connectivity = _OPTION_HELP[lang]
+    details = saturation if "full_scale" in params else connectivity if "check_connectivity" in params else recorded
+    labels = []
+    for key, row in params.items():
+        choices = " (" + ", ".join(str(x) for x in row["choices"]) + ")" if "choices" in row else ""
+        labels.append(f"`{key}`{choices}")
+    return [f"- **{title}**  " + ", ".join(labels) + ". " + details,
+            f'  `fullseye.apply(image, "{name}", params={{...}})` · '
+            f'`{{"op": "{name}", "params": {{...}}}}` · `--params`']
 
 
 def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
@@ -1510,19 +1573,17 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '画像やデータの入力を取らない)', lang)
                      .format(a0=T("なし", lang), a1=out))
     if dim == "2d" and rec.get("arity"):
-        # ★n-ary(多入力)op は `fullseye.apply` では呼べない —— あれは 1 画像
-        # モデル。ここに 1 画像の呼び方を書くと、**ノートが嘘をつく**(この
-        # ノートの唯一の仕事は「どう呼ぶか」なので、それは無いより悪い)。
-        # 公開経路は `fullseye.FullseyeGraph`。
+        # 多入力はリストで渡す。 / Pass n-ary inputs as a list.
         _n = int(rec["arity"])
         _ins = ", ".join('"$in%d"' % (i + 1) for i in range(_n))
         _bind = ", ".join('"$in%d": img%d' % (i + 1, i + 1) for i in range(_n))
-        lines.append(T('- **呼び出し**: 入力 {a1} 枚の op なので `fullseye.apply` では'
-                       '呼べない(あれは 1 画像モデル)。'
+        _args = "image, kernel" if name == "convol_image" else ", ".join(f"img{i + 1}" for i in range(_n))
+        lines.append(T('- **呼び出し**: 入力 {a1} 個をリストで渡す。'
+                       '`fullseye.apply([{a4}], "{a0}")`。グラフでは '
                        '`g = fullseye.FullseyeGraph(); g.add("out", "{a0}", [{a2}], '
                        'a=0.5, b=0.5); g.run({{{a3}}}, terminal="out")` '
                        '(`$` 始まりが外から渡す入力)',
-                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind))
+                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind, a4=_args))
     elif dim == "2d":
         lines.append(T('- **呼び出し**: `fullseye.apply(img, "{a0}", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)', lang).format(a0=name))
     else:
@@ -1538,6 +1599,7 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '台帳から引くなら `{a6}.get("{a7}")`)', lang)
                      .format(a0=name, a1=rec['sig'], a2=rec['module'], a3=rec['module'],
                              a4=name, a5=rec['sig'], a6=reg_mod, a7=name))
+    lines.extend(_public_option_lines(name, lang))
     if rec.get("adapter") is not None:
         _base = T('- **台帳経由の戻り値**: `fullseye.ledger.{a0}(...)` は**宣言 out 型 '
                   '`{a1}` の値だけ**を返す(本体は補助情報も返す)。捨てられた側が'
@@ -1545,7 +1607,9 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
         lines.append(_base.format(a0=name, a1=out, a2=name, a3=rec["module"], a4=name))
         if rec["adapter"]:
             lines.append(T('  - 本体の返り: `{a0}`', lang).format(a0=rec["adapter"]))
-    if rec["halcon"]:
+    if dim == "2d" and name == "decode_barcode":
+        lines.append(T('- **互換の別名**: `find_bar_code` は暗いバーの本数を数える。文字列を読むには `fullseye.ledger.decode_barcode_profile` を使う。', lang))
+    elif rec["halcon"]:
         lines.append(T('- **HALCON 相当**: `{a0}`(意味・パラメータは HALCON リファレンスが参考になる)', lang).format(a0=rec['halcon']))
     # 枠の文は 2 本とも対訳表に載せる(値だけ差し込むと「あり/なし」が全言語で日本語になる)
     gl = gpu_line(rec.get("gpu_route"))

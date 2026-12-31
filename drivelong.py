@@ -65,6 +65,7 @@ import math
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from argcheck import result_dict_error
 
 __all__ = [
     "G", "long_params", "road_profile", "road_eval", "long_simulate", "long_energy_residual",
@@ -146,7 +147,9 @@ def _params(p, op: str) -> Dict[str, float]:
     if p is None:
         return long_params()
     if not isinstance(p, dict):
-        raise ValueError("%s: params must be a dict from long_params()" % op)
+        raise ValueError(result_dict_error(p,
+            '%s: params must be a dict from long_params()' % op,
+            unpack="'long_params'"))
     keys = ("mass", "c_rr", "cda", "rho_air", "a_drive_max", "a_brake_max", "reaction", "mu", "a_creep", "g")
     missing = [k for k in keys if k not in p]
     if missing:

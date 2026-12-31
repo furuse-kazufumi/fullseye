@@ -5,6 +5,7 @@ a stand-in: 0, an all-zero picture, no contours, or the input itself. A 0 reads 
 The stand-in stays as it is; ``api._run_told`` finds the case, this module writes the sentence and warns.
 """
 import atexit
+import hashlib
 import os
 import sys
 import threading
@@ -57,6 +58,11 @@ def _came_back(out, v):
     return "other"
 
 
+#: Operators whose own error for an input of the wrong form was a bare Python or NumPy text ("only integers, slices ...").
+#: With ``on_error="raise"`` the same exception now says what to do. / 素の例外の文だった op。型は変えず、文だけを直す。
+SAYS_WHAT_TO_DO = frozenset({"diameter_xld", "rectangularity_xld"})
+
+
 def sentence(op, v, out=None, *, refused=False):
     """The notice for *op* given *v*, as ``{"en": ..., "ja": ...}``. *refused*: nothing came back, the call raised."""
     colour = op.in_kind in ("image", "region")
@@ -95,9 +101,15 @@ def notes(events, lang="ja"):
 _BURST = 2.0                       # seconds: calls from the same line closer than this belong together
 _LOCK = threading.Lock()
 _LINES: dict = {}                  # (file, line, (op, channels)) -> [calls, time of the last call, calls already reported, text]
+_PICTURE_LIMIT = 3
+# 演算子と通知種別ごとの指紋。案内後は None。 / Fingerprints by operator and kind, or None after the summary.
+_PICTURES = {}
 _LIBRARY = os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_OWN = frozenset(("api.py", "engine.py", "backend_safe.py", "unified.py", "tiled.py", "studio.py", "fullseye_time.py",
-                  "misfit.py", "opassist.py"))
+_OWN = frozenset(("api.py", "engine.py", "backend_safe.py", "fslib.py", "backends.py", "unified.py", "tiled.py", "studio.py", "fullseye_time.py",
+                  "misfit.py", "opassist.py", "ops.py", "backends_auto.py", "backends_xldgeom.py",
+                  "backends_halcon_ext.py", "accel_label.py", "match3d.py", "objmodel3d.py", "regionprops3d.py",
+                  "measure3d.py", "objtable.py", "contourfeat.py", "backends_regions2.py", "backends_regions3.py",
+                  "shapestats.py", "image_gray.py", "blob2d.py"))
 
 
 def _caller():
@@ -145,3 +157,62 @@ def _totals():
                                        _bs.FullseyeFallbackWarning, file, line)
             except Exception:                                # noqa: BLE001 - a filter "error" must not break the exit
                 pass
+
+
+def _reset_warning_counts():
+    """通知の回数制限を初期化する。 / Re-arm warnings with counts."""
+    with _LOCK:
+        _LINES.clear()
+        _PICTURES.clear()
+
+
+def _reset_after_fork():
+    """子プロセスでは画像の通知枠を初期化する。 / Start a fresh picture allowance in the child."""
+    global _LOCK
+    _LOCK = threading.Lock()
+    _PICTURES.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_after_fork)
+
+
+def _tell_picture(name, kind, text, picture):
+    """通知の種類ごとに異なる先頭の画像を知らせる。 / Warn for the first distinct pictures of each kind."""
+    if not _bs._WARN_ONCE:
+        return
+    with _LOCK:
+        seen = _PICTURES.setdefault((name, kind), set())
+        if seen is None:
+            return
+        pixels = np.ascontiguousarray(picture)
+        if pixels.dtype.hasobject:
+            pixels = pixels.astype(np.float64)
+        fingerprint = (pixels.shape, pixels.dtype, hashlib.blake2b(pixels, digest_size=16).digest())
+        if fingerprint in seen:
+            return
+        if len(seen) == _PICTURE_LIMIT:
+            _PICTURES[name, kind] = None
+            text = f"{name} ({kind}): more pictures of this kind follow. They give no further warning."
+        else:
+            seen.add(fingerprint)
+    frame = _caller()
+    # 同じ文面でも規定回数は表示する。 / Apply warning filters with no earlier message in the registry.
+    warnings.warn_explicit(f"fullseye: {text}", _bs.FullseyeFallbackWarning, frame.f_code.co_filename,
+                           frame.f_lineno, module=frame.f_globals.get("__name__"), registry={})
+
+
+def advise(name, why, why_ja, *, returned, recovery, picture=None, kind):
+    """Warn about a measurement that was computed as asked; nothing goes into the ledger. / 注意だけ。台帳には入れない。"""
+    name = getattr(_bs._TL, "op", None) or name
+    notice = {"en": f"{name}: {why}. {returned[0]} {recovery[0]}", "ja": f"{name}: {why_ja}。{returned[1]}{recovery[1]}"}
+    _bs.advise(name, kind, notice)
+    if picture is not None:
+        tell_advice(name, kind, [notice], picture)
+    return notice
+
+
+def tell_advice(name, kind, notices, picture):
+    """One warning for all *notices* of a call. / 1 回の呼び出しの注意を、1 つの警告にまとめる。"""
+    if notices:
+        _tell_picture(getattr(_bs._TL, "op", None) or name, kind, " ".join(n["en"] for n in notices), picture)

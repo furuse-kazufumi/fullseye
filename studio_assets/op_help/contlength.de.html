@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (<code style="color:#22d3bf">lbl_contlength</code>, schneller Pfad mit <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
 <p><img src="fig/contlength.png" alt="contlength: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/contlength.chain.jpg">contlength: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
@@ -15,6 +15,9 @@
 <p>Umfangskonvention: Dieses op verwendet skimage.measure.perimeter (Kreis r=96: 1.0518; Quadrat 128: 0.9922), nicht Crofton (1.0016; 0.9459). Aufl?sung beseitigt den Konventionsunterschied nicht. docs/KNOWN_ISSUES.md ?50.</p>
 <p>★Bis 2026-09-26 wurde er durch die Bildrandlänge <code style="color:#22d3bf">2*(H+W)</code> geteilt und bei 1,0 abgeschnitten (0,2450 für ein 30x70-Rechteck; jetzt 196,0). <code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>.</p>
 <p><code style="color:#22d3bf">a</code> und <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
+<p>Der Schätzer erfasst beide Seiten einer ein Pixel breiten Struktur mit derselben Spur. Beim Verengen auf ein Pixel kann die Kompaktheit sinken.</p>
+<p>Bei einer ein Pixel breiten Struktur zählt dieser Schätzer die beiden Seiten nicht getrennt. Der Wert schließt nicht unbedingt an den bei zwei Pixeln Breite an, und compactness wächst nicht zwingend, wenn die Struktur dünner wird.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

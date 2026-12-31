@@ -1,4 +1,4 @@
-"""初回案内の README 抜粋と llms.txt を同期する / Generate the first-run README block and llms.txt."""
+"""README の初回案内・直接呼べる件数と llms.txt を生成する / Generate first-run guides and the direct operator count."""
 from pathlib import Path
 import re
 import sys
@@ -10,6 +10,22 @@ from fullseye.first_run import guide, readme_section
 
 START = "<!-- first-run:start -->"
 END = "<!-- first-run:end -->"
+DIRECT_ROW = r"^\| `fullseye\.<name>\(\.\.\.\)` directly \| .*? \|"
+
+
+def render_direct_count(text: str) -> str:
+    """Count indexed operators exposed by the package / パッケージが直接公開する索引 op を数える。"""
+    import fullseye
+    from api import _shipped_index
+
+    index = _shipped_index()
+    direct = index.keys() & set(dir(fullseye))
+    ledger = sum(index[name]["tier"] == "ledger" for name in direct)
+    counts = f"only {len(direct):,} of the {len(index):,} ({ledger:,} ledger + {len(direct) - ledger:,} registry)"
+    updated, matches = re.subn(DIRECT_ROW, f"| `fullseye.<name>(...)` directly | {counts} |", text, flags=re.M)
+    if matches != 1:
+        raise ValueError("README.md must contain exactly one direct operator count row")
+    return updated
 
 
 def render_readme(text: str) -> str:
@@ -31,7 +47,7 @@ def main() -> None:
     with readme.open(encoding="utf-8", newline="") as stream:
         text = stream.read()
     newline = "\r\n" if "\r\n" in text else "\n"
-    text = render_readme(text.replace("\r\n", "\n"))
+    text = render_direct_count(render_readme(text.replace("\r\n", "\n")))
     readme.write_text(text, encoding="utf-8", newline=newline)
     (ROOT / "fullseye" / "llms.txt").write_text(guide("en", for_llm=True), encoding="utf-8", newline="\n")
 

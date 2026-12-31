@@ -8,7 +8,7 @@ gpu: なし
 examples: [matching_localize]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # match_chamfer_3d — 3D `match_localize` op
@@ -41,6 +41,11 @@ scene にエッジが無い場合の距離場は意味を持たない(``thr`` �
 テンプレにエッジが無い場合は score が全 0 になり、有効範囲の先頭 ``(pd, ph, pw)`` を返す。
 
 空の入力(``scene`` が 0 要素)は ValueError。
+
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+For each axis of length n, the returned position is corner + n//2, half a voxel
+after the true centre on even axes. Recover the corner with position - n//2
+and the true centre with corner + (n-1)/2.
 
 ## 参考(サンプルデータ・文献)
 

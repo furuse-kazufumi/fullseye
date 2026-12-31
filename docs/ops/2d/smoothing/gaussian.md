@@ -9,13 +9,15 @@ gpu: あり(gauss_filter)
 examples: [coherence_scanning, color_transport, ct_inspection, degenerate_inputs, example_inner_diameter_mm, gallery2d_smoothing_rank, genspark_external_review, inspection_workflow, mcp_task_score, mcp_usability, perf_pointcloud_descriptors, photon_timeresolved, poc_ai_built_inspection_scored, poc_bone_trabecular_thickness, poc_caltab_chain_truth, poc_chromatic_confocal, poc_cloth_towel_corners_synth, poc_dtof_ranging, poc_flybrain_pointcloud, poc_interferometry_step, poc_itof_multifreq, poc_leaf_disease_area, poc_nir_silicon_transmission, poc_nuclei_ploidy, poc_simcal_telecentric, poc_simcal_thin_film, poc_solar_el_inspection, poc_solar_limb_darkening, poc_star_astrometry, poc_wound_area_tracking, quickstart, select_contours_and_lines, typed_results_json, video_streaming]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # gaussian — 2D `smoothing` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "gaussian", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "gaussian", params={...})` · `{"op": "gaussian", "params": {...}}` · `--params`
 - **HALCON 相当**: `gauss_filter`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`gauss_filter`、`device="cuda"` で高速経路)
 

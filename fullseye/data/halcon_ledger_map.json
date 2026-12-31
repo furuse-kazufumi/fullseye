@@ -78,6 +78,7 @@
  "crop_rectangle2": "crop_rectangle2",
  "atan2_image": "atan2_image",
  "area_center_gray": "area_center_gray",
+ "gray_features": "gray_features",
  "gray_histo": "gray_histo",
  "gray_projections": "gray_projections",
  "get_grayval_contour_xld": "get_grayval_contour_xld",

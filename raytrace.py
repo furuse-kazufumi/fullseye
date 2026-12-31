@@ -64,6 +64,7 @@ import math
 import numbers
 
 import numpy as np
+from argcheck import result_dict_error
 
 # Fraunhofer lines (micrometres)
 WL_F, WL_D, WL_C = 0.48613, 0.58756, 0.65627
@@ -743,7 +744,9 @@ def _solved(system):
 
 def _check_system(system):
     if not isinstance(system, dict) or "surfaces" not in system or "stop" not in system:
-        raise ValueError("expected the dict returned by lens_system(), got %r" % type(system).__name__)
+        raise ValueError(result_dict_error(system,
+            'expected the dict returned by lens_system(), got %r' % type(system).__name__,
+            system=True))
     return system
 
 

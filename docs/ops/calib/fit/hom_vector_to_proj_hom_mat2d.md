@@ -9,7 +9,7 @@ gpu: なし
 examples: [poc_panorama_drift, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hom_vector_to_proj_hom_mat2d — CALIB `fit` op
@@ -27,6 +27,11 @@ version: 1.4.2  # fullseye lib version this note was generated for
 左から掛けて ``(row', col', w)`` を与える(``transforms.projective_trans_point_2d(H, row, col)``
 と整合)。数値安定化のため両点集合を Hartley 正規化してから DLT を解き
 ``H = T_dst⁻¹ · H_n · T_src`` で戻す。
+
+Collinear pairs leave the projective map undetermined. This routine can still
+return a matrix in that case. Pairs confined to a narrow strip can fit there
+while giving poor predictions elsewhere. Use pairs spread across the plane.
+一直線上の対応では射影変換が一意に定まらないまま行列が返り得る。細い帯に集中する対応では帯の外でずれやすい。
 
 (旧実装は DLT 行を ``(col, row)`` 順で組んでいたため、``(row, col, 1)`` に適用すると
 2 座標を取り違えた行列を返していた — 2026-09-02 実測 max err 27 px。)

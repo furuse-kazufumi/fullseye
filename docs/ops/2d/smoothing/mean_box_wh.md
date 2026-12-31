@@ -9,13 +9,15 @@ gpu: あり(許可リスト)
 examples: [gallery2d_smoothing_rank, mcp_task_score]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # mean_box_wh — 2D `smoothing` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "mean_box_wh", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "mean_box_wh", params={...})` · `{"op": "mean_box_wh", "params": {...}}` · `--params`
 - **HALCON 相当**: `mean_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
@@ -41,12 +43,19 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 幅と高さを独立に選ぶ平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
 
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
+
 ``a`` が窓の幅、``b`` が窓の高さで、各ノブは ``1 + 2 * min(7, int(8 * clip(knob, 0, 1)))`` で
-奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界は常に
+奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界の既定は
 ``reflect``。幅と高さが同じなら、同じ窓・``reflect`` の ``mean_box`` とビット一致する。
 例: ``_mean_box_wh(np.eye(5), 0.2, 0.4)``。
 
-NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。
+通常の ``fullseye.apply`` は NaN を拒否する。累積和のため、NaN をそのまま渡すと窓の届く範囲を越えて伝播し得る。
+``allow_nonfinite=True`` で既定のエラー方針を使うと、非有限の出力は記録され、有限化した入力の対応画素で埋められる。
+By default ``fullseye.apply`` rejects NaN. A NaN passed into the running sum can spread beyond
+the windows that contain that pixel. With ``allow_nonfinite=True`` and the default error policy,
+non-finite outputs are recorded and filled from the corresponding pixels of the sanitized input.
 
 ## 詳しい使い方ガイド
 

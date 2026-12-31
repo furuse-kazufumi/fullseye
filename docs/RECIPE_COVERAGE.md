@@ -66,7 +66,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | measure1d | 19 | 3 | 7 |
 | motionmag | 9 | 3 | 4 |
 | multivar | 18 | 3 | 5 |
-| mv | 47 | 1 | 1 |
+| mv | 48 | 1 | 1 |
 | oned | 52 | 3 | 8 |
 | optics | 519 | 14 | 37 |
 | pharma | 2 | 1 | 2 |

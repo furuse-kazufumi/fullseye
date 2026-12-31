@@ -206,17 +206,19 @@ def _call_cases(target, op_id, fixtures, root, scratch):
     packets = set()
     success = None
     alternates = None
-    for i in range(4):
-        if i >= 2 and (success is None or sum(metadata[2] for _, _, _, metadata in results) >= 2):
-            break
+    for i in (*range(4), *fixtures.plain_cases(target)):
+        if 2 <= i < 4 and (success is None or sum(metadata[2] for _, _, _, metadata in results) >= 2):
+            continue
         with _trial(scratch) as folder:
             try:
-                if i >= 2:
+                if i >= 4:
+                    packed_args, files = fixtures.plain(target, i), _files(folder)
+                elif i >= 2:
                     if alternates is None:
                         original_args, original_kw, files = pickle.loads(success)
                         alternates = fixtures.alternates(target, original_args, original_kw)
                     if (packed_args := next(alternates, None)) is None:
-                        break
+                        continue
                     _restore(folder, files)
                 else:
                     args, kw = fixtures.case(target, op_id, i)

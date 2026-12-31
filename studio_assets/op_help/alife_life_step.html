@@ -16,6 +16,7 @@
 <p>Life-like totalistic cellular automaton (Conway-family B/S rules).</p>
 <p>The image is thresholded at 0.5 to obtain the initial live/dead lattice, then a totalistic outer-neighbourhood rule is applied on the torus: a dead cell is born when its live Moore-neighbour count lies in the birth set B, a live cell survives when its count lies in the survival set S. <code style="color:#22d3bf">a</code> picks the rule preset -- Conway B3/S23, HighLife B36/S23, Day&amp;Night B3678/S34678, Seeds B2/S -- and <code style="color:#22d3bf">b</code> sets the generation count 1 + int(9b). Returns the live-cell field as 0.0/1.0.</p>
 <p><b>端の扱い</b>: 反対側へ巻き付ける(周期)(実測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>)。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の出力値は <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

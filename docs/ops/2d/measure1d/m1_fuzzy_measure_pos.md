@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_contour_measure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # m1_fuzzy_measure_pos — 2D `measure1d` op
@@ -27,7 +27,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![m1_fuzzy_measure_pos: knob a sweep](../../_fig/m1_fuzzy_measure_pos.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 

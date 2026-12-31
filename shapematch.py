@@ -408,6 +408,13 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
     教示点があれば変換後の位置を返す。 / With an explicit origin, row and column give
     the transformed reference point (possibly fractional); otherwise they give the search center.
     保存したモデルも可。 / Accepts model tables restored by ``load_json``.
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    回転時は回転後の寸法を使う。 / For rotated templates use the rotated canvas dimensions.
     """
     model = _shape_model_arrays(model)
     img = np.asarray(image, dtype=np.float64)
@@ -671,6 +678,12 @@ def find_scaled_shape_model(model, image, scales=(0.8, 1.0, 1.25),
     scale ごとに **テンプレートを zoom してモデルを作り直す** ので、各 scale も
     ピラミッドサーチに乗る(以前は点だけ伸縮していたため必ず平坦走査だった)。
     ``device="cuda"`` で全 scale を GPU の conv2d バッチとして同時評価。
+
+    拡大縮小後のテンプレート寸法を使う。 / Use the resized template dimensions and the default model origin.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     b = _search_scales(model, image, [(s, s) for s in scales], min_score, step,
                        n_cand, device=device)
@@ -833,6 +846,12 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
     ``max_matches`` は ``int()`` 変換後に 1 以上。1.2.2 互換の正の小数は切り捨てて
     受け付ける。HALCON の NumMatches=0(全件)には対応せず、全件が欲しい時は大きな数を渡す。
     教示点があればその位置を返す。 / Explicit origins are reported as in :func:`find_shape_model`.
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     max_matches = _check_max_matches(max_matches, "find_shape_models")
     model = _shape_model_arrays(model)
@@ -915,6 +934,12 @@ def find_ncc_models(model, image, min_score=0.5, max_matches=10, min_distance=5)
     空の入力(``model`` のリストが 0 要素)は ValueError。
 
     ``model`` が 1 つのときは ``min_distance`` を共通検索核へ渡す旧入口のまま。
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     from matching import find_ncc_model
     if isinstance(model, (list, tuple)):
@@ -948,6 +973,12 @@ def find_scaled_shape_models(model, image, scales=(0.8, 1.0, 1.25), min_score=0.
     ``max_matches`` は ``int()`` 変換後に 1 以上。1.2.2 互換の正の小数は切り捨てて
     受け付ける。HALCON の NumMatches=0(全件)には対応せず、全件が欲しい時は大きな数を渡す。
     見つからない時の ``score`` は ``0.0``。
+
+    拡大縮小後のテンプレート寸法を使う。 / Use the resized template dimensions and the default model origin.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     max_matches = _check_max_matches(max_matches, "find_scaled_shape_models")
     # **scale は最良スコアで選ぶ。件数では選ばない。**
@@ -1075,14 +1106,28 @@ def create_cam_pose_look_at_point(cam_pos, look_at, up=(0, 0, 1)):
 
 # ── matching: generic/aniso/local-deformable/descriptor/params ────────────────── #
 def find_generic_shape_model(model, image, min_score=0.5, step=2):
-    """汎用形状モデル検出(find_generic_shape_model)。find_shape_model の別名。"""
+    """汎用形状モデル検出(find_generic_shape_model)。find_shape_model の別名。
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     return find_shape_model(model, image, min_score, step)
 
 
 def find_aniso_shape_model(model, image, min_score=0.5,
                            scale_r=(0.9, 1.0, 1.1), scale_c=(0.9, 1.0, 1.1),
                            device: str = "cpu"):
-    """行/列独立スケール(異方性)での形状モデル検出(find_aniso_shape_model)。"""
+    """行/列独立スケール(異方性)での形状モデル検出(find_aniso_shape_model)。
+
+    拡大縮小後のテンプレート寸法を使う。 / Use the resized template dimensions and the default model origin.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     combos = [(sr, sc) for sr in scale_r for sc in scale_c]
     # 行と列を別々に zoom したテンプレートからモデルを作り直す。**異方 scale では
     # エッジ法線の向きが実際に変わる** ので、点だけ伸縮して勾配を流用するのは
@@ -1106,6 +1151,12 @@ def find_aniso_shape_models(model, image, min_score=0.5, max_matches=10,
     **以前は scale を一切見ずに find_shape_models を素通ししていた**(名前が
     嘘をついていた)。scale ごとに zoom したモデルで検出し、最良スコアの
     scale を採る。
+
+    拡大縮小後のテンプレート寸法を使う。 / Use the resized template dimensions and the default model origin.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     max_matches = _check_max_matches(max_matches, "find_aniso_shape_models")
     best = {"matches": [], "num": 0, "scale_row": 1.0, "scale_col": 1.0,
@@ -1183,6 +1234,12 @@ def find_local_deformable_model(model, image, min_score=0.5):
     Which to use: take ``find_deformable_shape_model`` to locate a bent part and check that every trained edge
     was seen. This function shows the shift of each pixel of a part that is hardly bent.
     探す画像が空なら ``score`` 0、ずれ 0 を返す。 / An empty search image gives score 0 and a zero field.
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     edge = model["edge"]
     search_model = edge
@@ -2391,6 +2448,13 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
     ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
     ``fullseye.explain_result(result, lang="en")`` puts it into words.
+
+    変位前の基準は回転後のテンプレートの整数中心(既定原点)。
+    The default reference before refinement is the integer centre of the rotated template canvas.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     from argcheck import integer_in_open
 
@@ -2711,6 +2775,12 @@ def find_planar_uncalib_deformable_model(model, image, min_score=0.5):
     対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] Delegates to find_local_deformable_model; no planar perspective model.
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     return find_local_deformable_model(model, image, min_score)
 
@@ -2722,7 +2792,14 @@ def create_planar_calib_deformable_model(template, cam_par, min_grad=0.1):
 
 
 def find_planar_calib_deformable_model(model, image, min_score=0.5):
-    """平面校正済変形モデルの検出(find_planar_calib_deformable_model)。"""
+    """平面校正済変形モデルの検出(find_planar_calib_deformable_model)。
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     return find_local_deformable_model(model, image, min_score)
 
 

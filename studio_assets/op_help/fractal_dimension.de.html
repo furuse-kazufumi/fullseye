@@ -7,7 +7,7 @@
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fractal_dimension.a.jpg">fractal_dimension: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Minkowski-Bouligand-(Box-Counting-)Fraktaldimension, die die Komplexität einer Textur misst.</p>
 <p>Binarisieren Sie mit dem erforderlichen Schwellenwert „a“ und definieren Sie die Struktur für Boxgrößen „s = 1, 2, 4, …“. Zählen Sie die Anzahl „N(s)“ der „s×s-Boxen enthaltenden“ und führen Sie eine Regression der kleinsten Quadrate von „log N(s)“ für „log(1/s)“ durch. Gibt die Steigung zurück (Mandelbrot 1982). Die lineare Struktur ist ~1, die Fläche, die die Ebene ausfüllt, ist ~2, selbst Ähnliche Kanten sind dazwischenliegende Nicht-Ganzzahlen („log 3 / log 2 ≈ 1,585“ für Sierpinski-Dreiecke). Oberfläche Es kann für kostengünstige Komplexitätsmerkmale wie Rauheit, Gewebetextur, Topographie und Bruchflächen verwendet werden.</p>

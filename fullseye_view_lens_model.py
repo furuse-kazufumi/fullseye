@@ -18,7 +18,7 @@ import io
 import json
 import math
 import os
-import tempfile
+from defs_io import _open_temporary
 
 import numpy as np
 
@@ -972,7 +972,7 @@ class LensModel:
             data = self._zmx().encode("ascii", "replace")
         else:
             raise ValueError("%s: use a name that ends in .png, .svg, .csv, .drawing.json, .lens.json or .zmx" % os.path.basename(path))
-        handle, temporary = tempfile.mkstemp(prefix=".fullseye-", dir=folder)
+        handle, temporary = _open_temporary(prefix=".fullseye-", dir=folder)
         try:
             with os.fdopen(handle, "wb") as file:
                 file.write(data)

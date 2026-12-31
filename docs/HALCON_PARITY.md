@@ -39,6 +39,6 @@ excluded here, not counted).
 |---|---:|
 | contract_verified | 2 |
 | functional_analogue | 615 |
-| unknown | 13 |
+| unknown | 14 |
 
 Unknown is never promoted to PASS.

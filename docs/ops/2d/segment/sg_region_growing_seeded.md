@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sg_region_growing_seeded — 2D `segment` op
@@ -25,7 +25,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![sg_region_growing_seeded: knob a sweep](../../_fig/sg_region_growing_seeded.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -39,7 +38,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 種は画像中心の 1 画素。``a``（0〜1）が同質性の許容差（種の輝度 ±a 以内なら繋がる）、``b`` が連結性を切り替える（``b > 0.5`` で 8 連結、それ以外は 4 連結）。結果は種を含む連結成分のみ。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・被写体が無いフレームは「**欠陥 100%**」として返るので、上流で「一様かどうか」を判定して弾くこと。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

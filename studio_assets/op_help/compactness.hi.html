@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (<code style="color:#22d3bf">lbl_compactness</code>)। जिस pipeline में पड़ोसी stage भी GPU पर हो, वहाँ GPU पर resident रहता है। अकेली call <code style="color:#22d3bf">device=&quot;cuda&quot;</code> होने पर भी CPU पर चलती है (मापा गया: अकेले यह CPU से तेज़ नहीं)</p>
 <p><img src="fig/compactness.png" alt="compactness: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/compactness.chain.jpg">compactness: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
@@ -17,6 +17,9 @@
 <p>HALCON की तरह ही <code style="color:#22d3bf">max(1, C)</code> से <b>नीचे की ओर से</b> काटा जाता है (क्योंकि pixel सन्निकटन में मान 1 से कम हो सकता है। HALCON 23.11 में <code style="color:#22d3bf">compactness</code> का विवरण: &quot;C = max(1, C′)&quot;, &quot;The value of C is clipped to 1.0&quot;, और return मान का assertion <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>)। radius 3 से 6 की discs का मान 1.0 होता है। Region खाली हो तो 0।</p>
 <p>★2026-11-05 (adversarial verification, दौर 2, P2) तक यह विवरण &quot;यहाँ नहीं काटा जाता&quot; लिखता था -- implementation 2026-09-26 से ही HALCON का <code style="color:#22d3bf">max(1, C)</code> था, केवल विवरण का पाठ उससे पहले की नीति पर ही रह गया था।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p>खाली क्षेत्र पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
+<p>अनुमानक एक पिक्सेल चौड़ी संरचना के दोनों किनारों को एक ही पथ से गिनता है। चौड़ाई एक पिक्सेल होने पर कॉम्पैक्टनेस घट सकती है।</p>
+<p>1 पिक्सेल चौड़ी संरचना में यह अनुमानक दोनों किनारों को अलग नहीं गिनता। मान 2 पिक्सेल चौड़ाई से लगातार जुड़ा हो या पतला होने पर compactness बढ़े, यह ज़रूरी नहीं।</p>
 <p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
 <p>v के सबसे बड़े जुड़े हुए टुकड़े का मान</p>
 <p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

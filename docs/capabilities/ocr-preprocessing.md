@@ -62,7 +62,7 @@ img[20:44, 20:26] = 0.1; img[20:26, 20:60] = 0.1    # 「Γ」のような暗い
 reg = fs.apply(fs.apply(img, "median", 0.2, 0.5), "sk_sauvola", 0.5, 0.5)
 fg = fs.apply(reg, "invert_region", 0.5, 0.5)       # 暗い字を前景に
 clean = fs.apply(fg, "remove_small", 0.05, 0.5)     # a=0.2 だと 6 px 幅の字画ごと消える(実測)
-print("前景画素", int(np.asarray(clean).sum()))     # 344
+print("前景画素", int(np.asarray(clean).sum()))  # Output: 前景画素 344
 
 ```
 

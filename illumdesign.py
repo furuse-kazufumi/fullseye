@@ -51,6 +51,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 import arrayguard as _arrayguard
 
@@ -101,7 +102,9 @@ def _vec3(v, name, unit=False):
 
 def _check_light(light):
     if not isinstance(light, dict) or "emitters" not in light or "directions" not in light:
-        raise ValueError("expected the dict returned by light_source(), got %r" % type(light).__name__)
+        raise ValueError(result_dict_error(light,
+            'expected the dict returned by light_source(), got %r' % type(light).__name__,
+            keys=("emitters", "directions")))
     E = np.asarray(light["emitters"], dtype=np.float64)
     D = np.asarray(light["directions"], dtype=np.float64)
     if E.ndim != 2 or E.shape[1] != 3 or D.shape != E.shape or len(E) == 0:
@@ -722,7 +725,8 @@ MAX_RENDER_WORK = 1 << 26
 def _solid(light):
     """The ``solid_angle`` record of a light from :func:`solid_angle_light`."""
     if not isinstance(light, dict) or not isinstance(light.get("solid_angle"), dict):
-        raise ValueError("expected the dict returned by solid_angle_light() (it carries a 'solid_angle' record)")
+        raise ValueError(result_dict_error(light,
+            "expected the dict returned by solid_angle_light() (it carries a 'solid_angle' record)"))
     sa = light["solid_angle"]
     a = _finite(sa.get("half_angle_deg"), "solid_angle.half_angle_deg", positive=True)
     t = _finite(sa.get("tilt_deg"), "solid_angle.tilt_deg", nonneg=True)

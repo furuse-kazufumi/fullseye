@@ -1,7 +1,8 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_label — BLOB <code style="color:#22d3bf">connect</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">mask</code> → <code style="color:#22d3bf">labels2d</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;np.ndarray&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import blob2d; blob2d.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;np.ndarray&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsblob.get(&quot;blob_label&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8, *, check_connectivity: &#x27;bool&#x27; = False) -&gt; &#x27;np.ndarray&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import blob2d; blob2d.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8, *, check_connectivity: &#x27;bool&#x27; = False) -&gt; &#x27;np.ndarray&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsblob.get(&quot;blob_label&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">connectivity</code> (4, 8), <code style="color:#22d3bf">check_connectivity</code>. Meldet beide Anzahlen, wenn Eckkontakte sie verändern. <code style="color:#22d3bf">fullseye.apply(image, &quot;blob_label&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;blob_label&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nur innerhalb einer Kette (mechanischer GPU-Pfad aus der Allow-List, CuPy). Bleibt nur auf der GPU, wenn auch die Nachbarstufe auf der Allow-List steht. Ein Einzelaufruf läuft auf der CPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Zerlegt eine Binärregion in Zusammenhangskomponenten und gibt ein <code style="color:#22d3bf">int32</code>-Labelbild zurück (Hintergrund 0, Objekte 1..n).</p>
@@ -19,6 +20,7 @@
 <p>&gt;&gt;&gt; m = np.zeros((6, 9), bool); m[1:4, 1:4] = Wahr; m[1:4, 5:8] = Wahr</p>
 <p>&gt;&gt;&gt; int(blob_label(m).max())</p>
 <p>2</p>
+<p>check_connectivity=True meldet bei veränderter Anzahl durch Eckkontakte beide Zählungen. object_table misst die Teile anhand der Labels.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">Leitfaden zur Familie blob_analysis</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

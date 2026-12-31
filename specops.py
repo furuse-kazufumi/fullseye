@@ -396,7 +396,9 @@ def read_envi(hdr_path: str):
     capped (:data:`MAX_VOXELS`), and the declared size is checked against the
     bytes actually present — a short or oversized file raises ``ValueError``.
     """
-    src = str(hdr_path)
+    from argcheck import check_path
+
+    src = check_path(hdr_path, "read_envi")
     if not os.path.isfile(src):
         raise FileNotFoundError(src)
     with open(src, "r", encoding="utf-8", errors="replace") as f:
@@ -523,7 +525,10 @@ def write_envi(hdr_path: str, cube, meta=None, interleave: str = "bsq",
     *meta* (:class:`BandMeta`) is written as ``wavelength`` / ``band names`` /
     ``fwhm`` / ``bbl`` when present.
     """
-    src = str(hdr_path)
+    from argcheck import check_path, check_path_order
+
+    check_path_order("write_envi", hdr_path, cube, "cube", error=ValueError)
+    src = check_path(hdr_path, "write_envi")
     interleave = str(interleave).strip().lower()
     if interleave not in _INTERLEAVES:
         raise ValueError("%s: interleave %r is not one of %s" % (src, interleave, _INTERLEAVES))

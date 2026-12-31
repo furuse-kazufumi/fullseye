@@ -13,6 +13,7 @@
 <p>반환값: <code style="color:#22d3bf">R</code> (3,3) 회전(det=+1), <code style="color:#22d3bf">t</code> (3,)(월드 좌표와 같은 단위). 규약 <code style="color:#22d3bf">Xc = R X + t</code>, <code style="color:#22d3bf">x ≅ K Xc</code>.</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code>: <code style="color:#22d3bf">points_2d</code>가 (N,2)가 아님(영상을 넘긴 경우 지목해 거부) / <code style="color:#22d3bf">points_3d</code>가 (N,3)이 아님 / 비유한 / 6점 미만 / 점 수 불일치 / 모든 점이 한 직선 위이거나 한 점.</p>
 <p>주의: 이상값에는 무방비(모든 점을 동등하게 사용). 오대응이 있으면 <code style="color:#22d3bf">pnp_ransac</code>. 결정론적(난수 없음). 평가는 <code style="color:#22d3bf">reprojection_error</code>, GT와의 비교는 <code style="color:#22d3bf">pose_error</code>.</p>
+<p>점이 거의 한 직선 위에 있으면 화소 잔차가 작아도 그 직선 둘레의 회전은 잘 정해지지 않는다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

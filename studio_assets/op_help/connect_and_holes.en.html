@@ -2,17 +2,19 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">connect_and_holes — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;connect_and_holes&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">check_connectivity</code>. Report both counts when corner contacts change them. <code style="color:#22d3bf">fullseye.apply(image, &quot;connect_and_holes&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;connect_and_holes&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">connect_and_holes</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: inside a chain only (<code style="color:#22d3bf">lbl_connect_and_holes</code>). In a pipeline whose neighbouring stage is also on the GPU it stays resident on the GPU. A single call runs on the CPU even with <code style="color:#22d3bf">device=&quot;cuda&quot;</code> (measured: alone it does not beat the CPU)</p>
 <p><img src="fig/connect_and_holes.png" alt="connect_and_holes: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/connect_and_holes.chain.jpg">connect_and_holes: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Counts the number of connected components in the region (8-connectivity, the same <code style="color:#22d3bf">count</code> branch of <code style="color:#22d3bf">_sh_region_feat</code> used by <code style="color:#22d3bf">count_obj</code>). a and b are unused.</p>
 <p>Approximation that returns <b>only the number of connected components</b> out of HALCON&#x27;s <code style="color:#22d3bf">connect_and_holes</code> (an operation that returns 2 values at once, the number of connected components and the number of holes) — because the feature data kind can carry only 1 scalar, the number of holes is not included (<code style="color:#22d3bf">area_holes</code> separately computes the area ratio of the holes).</p>
+<p>The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity differ.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

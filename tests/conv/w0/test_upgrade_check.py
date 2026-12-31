@@ -26,6 +26,7 @@ _PYTHON_CASES = {
     "realrun_ellipsoid": ("import realrun as R\nR.moments(R.RunSet.full(((0, 2), (0, 3), (0, 4))))\n", "refit limits"),
     "order_antialiasing": ("from acoustics import order_spectrum\norder_spectrum(x, 128, 60, samples_per_rev=32)\n",
                           "antialias"),
+    "read_image_grey_rounding": ("from fullseye import read_image\nread_image('a.png')\n", "method='bt601'"),
     "unsafe_axes": ("import fullseye as fs\nimport numpy as np\nfs.apply(np.zeros((7, 11, 3)), 'sobel_amp')\n",
                     "channel_mode"),
     "d4_locate_empty": ("import fullseye as fs\nfs.apply(im, 'ncc_locate')\n", "template="),
@@ -34,6 +35,8 @@ _PYTHON_CASES = {
     "realrun_positions_in": ("import realrun as R\nR.contains(R.RunSet.full(((0, 2), (0, 3))), (-0.2, 0))\n",
                              "to_physical"),
     "realrun_records_validation": ("import realrun as R\nR.select(F, [-1, 0])\n", "nonnegative"),
+    "zero_quaternion_rotation": ("from fullseye import quat_rotate_point_3d\nquat_rotate_point_3d([0, 0, 0, 0], 1, 2, 3)\n",
+                                 "return the origin explicitly"),
 }
 
 

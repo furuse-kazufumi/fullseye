@@ -9,13 +9,15 @@ gpu: あり(binomial_filter)
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # binomial_filter — 2D `smoothing` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "binomial_filter", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "binomial_filter", params={...})` · `{"op": "binomial_filter", "params": {...}}` · `--params`
 - **HALCON 相当**: `binomial_filter`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`binomial_filter`、`device="cuda"` で高速経路)
 
@@ -27,7 +29,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![binomial_filter: knob a sweep](../../_fig/binomial_filter.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -44,6 +46,8 @@ binomial filter.）が使う核と同じ発想の実装。
 
 ``a`` が核サイズを ``{3,5,7,9}`` の 4 段階(``_k(a)``)で振る。``b`` は
 未使用。ガウシアンぼかしより計算が軽く、リンギングも出にくい。
+
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。既定は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
 

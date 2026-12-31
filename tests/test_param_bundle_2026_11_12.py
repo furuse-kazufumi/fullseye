@@ -830,8 +830,16 @@ def test_public_names_and_existing_contracts_unchanged():
     assert len(names) == 10
     for n in names:
         assert hasattr(fs, n) and n in fs.__all__, n
-    assert "params" not in inspect.signature(fs.apply).parameters                   # fs.apply の契約を変えていない
-    assert list(inspect.signature(fs.apply).parameters)[:4] == ["image", "name", "a", "b"]
+    # 1.4.3 added ``params`` to match a pipeline stage {"op", "params"}. It is an addition: calls of 1.4.2 mean the same.
+    signature = inspect.signature(fs.apply).parameters
+    assert signature["params"].kind is inspect.Parameter.KEYWORD_ONLY and signature["params"].default is None
+    assert [n for n, p in signature.items() if p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD] == [
+        "image", "name", "a", "b", "coerce", "device", "on_error", "template", "fast", "allow_nonfinite",
+        "execution_context", "audit_sink", "show", "channel_mode"]                    # the order of 1.4.2
+    picture = np.linspace(0, 1, 63).reshape(7, 9)
+    for name in ("gaussian", "threshold", "count_obj"):
+        np.testing.assert_array_equal(fs.apply(picture, name, 0.4), fs.apply(picture, name, 0.4, params=None))
+    np.testing.assert_array_equal(fs.apply(picture, "threshold", 0.5), picture > 0.5)
     assert str(inspect.signature(fs.undistort_image)) == "(image, K, dist)"          # 既存 op の引数を変えていない
     assert fs.load_json is not fs.load_params and fs.load is not fs.load_params     # 画像 / jsonio の入口と衝突しない
 

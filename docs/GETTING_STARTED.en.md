@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: 43cbcef0f6db -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -22,10 +22,8 @@ breaks, CI goes red).
 | **3-D for robots** | robotics / 3-D metrology | `python -m examples.perception_pipeline` — stereo → depth → point cloud → traversability | `python -m examples.grasp_pose` — fit a point cloud to a model for 6-DoF pose and grasp direction | [EXAMPLES_3D.md](EXAMPLES_3D.md) → feed your own cloud/mesh |
 | **Physics-based NDT** | X-ray / optics / metrology | `python -m examples.ct_reconstruction` — projection → reconstruction → dimensions in mm and defect count | `python -m examples.poc_ct_void_morphology` — why a single pass/fail number is blind to shape | "Shape" in [CAPABILITIES.md](CAPABILITIES.en.md) → your own volume |
 
-Every example **carries ground truth** (closed-form or synthetic). It always prints the null case
-(doing nothing), so you can judge for yourself whether something "worked". The ledger of how far
-each thing is actually validated is [MATURITY.md](MATURITY.md) — not written by hand, but counted
-from the gates that run and whether real data was involved.
+The examples use synthetic scenes or known dimensions to check results. Some PoCs also print a comparison baseline. [MATURITY.md](MATURITY.md) records which checks run and where they use real data.
+Set the environment variable `FULLSEYE_FIGURES=off` to see the numbers without writing figures.
 
 The `python -m examples.<name>` commands work after a PyPI install from any working directory.
 From a clone, run the corresponding `py -3.11 examples/<name>.py` command from the clone root.
@@ -47,7 +45,7 @@ Python + numpy.
 
 ## 1. Install (1 minute)
 
-Prerequisite: **Python 3.11** (`py -3.11` on Windows, `python3.11` on Linux).
+Prerequisite: **Python 3.11** (`py -3.11` on Windows, `python3.11` on Linux). Use the same interpreter for the `python` commands below.
 
 ```powershell
 py -3.11 -m pip install fullseye
@@ -76,13 +74,15 @@ operator, a pipeline on your own image, MCP, the documentation search, `fullseye
 When the command is not on `PATH`, use `python -m fullseye guide`. `fullseye` with no arguments only prints a short
 page of where to start.
 
+If the MCP server would refuse the package selected through `PYTHONPATH`, the guide prints a notice on stderr. With the same Python, install from the source checkout as shown below, or install a wheel, before using the configuration.
+
 ### Running code examples in Windows PowerShell
 
 Pasting a multi-line Python block directly into PowerShell can let the shell consume its quotes.
 Use one of the following reliable forms:
 
 ```powershell
-# Most reliable: save the example as first_run.py
+# Save the Python block from section 2 as first_run.py
 py -3.11 first_run.py
 
 # If you would rather not save a file: pipe a here-string to Python's standard input
@@ -246,6 +246,14 @@ pipeline (Ctrl+Shift+S)** it as JSON. All features and shortcuts are in
 A JSON you `Save pipeline`d in Studio (or an `--ops` string) runs directly against a file. This is
 the HDevEngine-equivalent path of "run what you designed without rewriting it".
 
+Run this example from an empty working folder. Use `frame` from the first Python example to write an input image, then save the pipeline as JSON from Python.
+
+```python
+eng = fullseye.FullseyeEngine.from_ops("gaussian,sobel_amp,otsu")
+eng.save("edge.json")
+fullseye.write_image("in.png", frame)
+```
+
 ```powershell
 # check the saved JSON's I/O and stages (structure check, no image)
 python -m fullseye run edge.json --describe
@@ -253,7 +261,7 @@ python -m fullseye run edge.json --describe
 # apply to an image and save the result
 python -m fullseye run edge.json in.png --out result.png
 
-# save the result of each stage (result_00.png, result_01.png, ...)
+# save the result of each stage (step_00.png, step_01.png, ...)
 python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # export the pipeline as a standalone Python function
@@ -286,6 +294,9 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 
 `apply` / `pipeline` take a common `--a` / `--b` for every stage. When you want different knobs per
 stage, use `run_pipeline` (Python) above, or Studio.
+
+The chapter-by-chapter report from `python -m fullseye coverage` needs `data/halcon_operators.json`. From the repository root, `python tools/halcon_scrape.py` downloads the table from MVTec and requires network access. With no table, coverage reports the number of bundled HALCON names, and `ops --search`, `has`, and `doctor` work offline.
+`python -m fullseye doctor` exits nonzero when it reports an issue requiring action, such as an installed distribution that differs from the imported source.
 
 ---
 

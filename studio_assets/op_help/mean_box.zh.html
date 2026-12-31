@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">mean_box — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;mean_box&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名选项</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). 执行记录显示实际使用的灰度公式和边界规则。<code style="color:#22d3bf">fullseye.apply(image, &quot;mean_box&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;mean_box&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">mean_image</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(<code style="color:#22d3bf">mean_image</code>,<code style="color:#22d3bf">device=&quot;cuda&quot;</code> 走快速路径)</p>
 <p><img src="fig/mean_box.png" alt="mean_box: input → output"></p>
@@ -17,6 +18,8 @@
 <p>矩形窗口的简单平均（box）滤波器。相当于 HALCON 的 <code style="color:#22d3bf">mean_image</code>（Smooth by averaging.）。</p>
 <p><code style="color:#22d3bf">a</code> 将窗口边长在 <code style="color:#22d3bf">3,5,7,9</code> 这 4 档（<code style="color:#22d3bf">_k(a)</code>，把 <code style="color:#22d3bf">a</code> 分成 4 段后取整）间切换。<code style="color:#22d3bf">b</code> 选择<b>边界处理</b>：<code style="color:#22d3bf">b &lt;= 0.5</code> 为 <code style="color:#22d3bf">reflect</code>(复制边界像素并镜像折返。是 scipy 的默认，也是 2026-09-17 之前的行为)，其后依次为 <code style="color:#22d3bf">nearest</code> / <code style="color:#22d3bf">constant</code>(用 0 填充)/ <code style="color:#22d3bf">wrap</code>(从对侧卷绕)。★<b>窗口为 3 时 <code style="color:#22d3bf">reflect</code> 与 <code style="color:#22d3bf">nearest</code> 在原理上一致</b>(越界只有 1 像素，所以复制来源相同)—— 改了边界处理结果却不变时，先怀疑窗口大小(窗口为 9 时 3 种结果都不同)。计算比高斯轻，但容易出现振铃，边缘会变模糊。</p>
 <p><b>边界处理</b>：重复边界像素并镜像折返 (d c b a | a b c d，scipy 的默认 <code style="color:#22d3bf">reflect</code>)(2026-09-16 实测并记录)。</p>
+<p>border=&#x27;constant&#x27; 补零，&#x27;nearest&#x27; 重复边缘，&#x27;reflect&#x27; 镜像包含边缘，&#x27;mirror&#x27; 镜像不包含边缘。</p>
+<p>各处理阶段的记录会保留彩色图像所用的灰度公式和平滑的边界规则，不会给出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

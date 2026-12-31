@@ -646,6 +646,9 @@ def read_3mf(path: str) -> tuple[np.ndarray, np.ndarray]:
 
 def write_3mf(path: str, mesh: Any) -> str:
     """三角形メッシュを 3MF(最小構成: ``[Content_Types].xml`` / ``_rels/.rels`` / ``3D/3dmodel.model``、単位 mm)に書く。返りはパス(``text``)。"""
+    from argcheck import check_path_order
+
+    check_path_order("write_3mf", path, mesh, "mesh", error=ValueError)
     op = "write_3mf"
     p = _path(path, op, must_exist=False)
     V, F = _mesh(mesh, op)

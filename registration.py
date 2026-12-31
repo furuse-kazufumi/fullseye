@@ -47,6 +47,10 @@ def kabsch(src, dst, reproducible: bool = False):
     Returns ``(R, t)`` (3×3 rotation, 3-vector translation) minimizing
     ``|| (R·src + t) - dst ||`` — a proper rotation (det = +1, reflection-free).
 
+    Collinear correspondences leave rotation about the line free. The SVD can return
+    a minimizer with zero residual in that case. Use well-spread noncollinear pairs to
+    determine a 3-D rotation. 共線の対応では誤差がゼロでも軸まわりの回転が定まらない。
+
     ``reproducible=True`` computes the means with ``math.fsum`` and the cross-covariance
     with :func:`ozakimm.cross_covariance_reproducible`, so ``(R, t)`` are bitwise the same
     for any point order and any BLAS thread count (on the same LAPACK). It needs N >= 3 and

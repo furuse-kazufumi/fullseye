@@ -9,7 +9,7 @@ gpu: あり(gray_erosion)
 examples: [gallery2d_morphology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # gray_erosion — 2D `morphology` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![gray_erosion: knob a sweep](../../_fig/gray_erosion.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -41,10 +41,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 shape="rect")内の最小値で画素を置き換え、明るい細部を侵食する。HALCON の
 ``gray_erosion``（Perform a gray value erosion on an image.）に相当。
 
-``a`` が構造要素のサイズを ``{3,5,7,9}``(``_k(a)``、矩形)で振る。``b`` は
-このバックエンドの全グレーモルフォロジー op に共通して**未使用**。円形
-構造要素が欲しい場合は ``gray_erosion`` ではなく形状指定つきの派生
-(``*_shape``)を使う。
+境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。a は矩形窓の一辺を {3,5,7,9} から選ぶ。b は未使用。 Rectangular grey erosion mirrors with the edge sample repeated. a selects the window size.
 
 **つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ 0.25、0.49、0.75(実測。刻み 0.02 の掃きで測った位置)。
 

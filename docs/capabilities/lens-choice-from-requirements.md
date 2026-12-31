@@ -36,8 +36,8 @@ import fullseye as fs
 
 r = fs.ledger.lens_design_start(sensor_format="2/3", sensor_px=(2448, 2048), field_mm=100.0,
                                 working_distance_mm=300.0, detail_mm=0.1)
-print(r["verdict"], round(r["paraxial"]["focal_mm"], 1))     # stock_lens_other_distance 23.3
-print(r["summary"])                                          # 25 mm のレンズを 321 mm に置く
+print(r["verdict"], round(r["paraxial"]["focal_mm"], 1))  # Output: stock_lens_other_distance 23.3
+print(r["summary"])
 for q in r["reasons"]:
     print(q["status"], q["text"])
 ```

@@ -9,13 +9,15 @@ gpu: あり(許可リスト)
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # smooth_image — 2D `smoothing` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "smooth_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "smooth_image", params={...})` · `{"op": "smooth_image", "params": {...}}` · `--params`
 - **HALCON 相当**: `smooth_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
@@ -27,7 +29,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![smooth_image: knob a sweep](../../_fig/smooth_image.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -43,6 +45,8 @@ Deriche/Gauss/Mean など複数のフィルタ種別を選べる万能演算子�
 ガウシアン 1 種類に単純化している(近似の限界)。
 
 ``a`` がシグマを 0.5〜2.5 の範囲で振る。``b`` は未使用。
+
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。既定は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
 

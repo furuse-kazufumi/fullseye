@@ -129,7 +129,7 @@ _OP_CHANGES = {
 _RULES = frozenset({"sort_names", "algo_aliases", "strict_empty_fallback", "whole_image_tiling",
                     "realrun_centroid_empty", "realrun_positions_out", "realrun_bbox", "realrun_ellipsoid",
                     "order_antialiasing", "unsafe_axes", "realrun_positions_in", "d4_locate_empty",
-                    "realrun_records_validation",
+                    "realrun_records_validation", "read_image_grey_rounding", "zero_quaternion_rotation",
                     *{rule for rule, _ in _KINDS.values()},
                     *(rule for rule, _, _ in _OP_CHANGES.values())})
 
@@ -149,6 +149,12 @@ class _Finding:
 class _Scope:
     kind: str
     names: dict
+
+
+def _how_announced():
+    """Row id -> how its change is made known in advance / 行の id → 前もっての知らせ方。"""
+    path = _LEDGER_PATH if _LEDGER_PATH.is_file() else Path(__file__).resolve().parents[1] / "docs/changes_2_0.json"
+    return {row["id"]: row["announced"] for row in read_untrusted(path, label="2.0 change ledger")["changes"]}
 
 
 def _ledger_rows():
@@ -532,7 +538,8 @@ class _PythonScan(ast.NodeVisitor):
 
         name = self._literal(node)
         if isinstance(name, str) and (replacement := _DEPRECATED_ALGO_NAMES.get(name)):
-            self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.", f"Use {replacement}.")
+            self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.",
+                      f"Use algo.run_algo({replacement!r}, seq).")
         elif not isinstance(name, str):
             self._look(use or node, "algorithm", "algo_aliases", "Check the runtime algorithm name for retired aliases.")
 
@@ -852,6 +859,22 @@ class _PythonScan(ast.NodeVisitor):
 
     def _call_notes(self, node, path):
         module, _, name = path.rpartition(".")
+        if path in {"fullseye.read_image", "api.read_image", "imgio.load"}:
+            is_load = path == "imgio.load"
+            kind = _argument(node, 1, "color" if is_load else "data_kind")
+            choice = self._literal(kind)
+            explicit = any(kw.arg in {"method", "weights"} and not self._is_none(kw.value) for kw in node.keywords)
+            if not explicit and choice not in (("color",) if not is_load else (True,)):
+                self._add(node, name, "read_image_grey_rounding",
+                          "The default colour-to-grey conversion may depend on the installed decoder, including JPEG's luma path.",
+                          "Pass method='bt601' for floating-point RGB conversion on both decoders.")
+        if name == "quat_rotate_point_3d" and module in {"pose_quat", "fullseye", "api"}:
+            quaternion = self._array(_argument(node, 0, "q"))
+            if quaternion == ((4,), True):
+                self._add(node, name, "zero_quaternion_rotation", "A zero quaternion will raise ValueError in 2.0.0.",
+                          "Pass a unit quaternion for rotation, or return the origin explicitly.")
+            elif quaternion is None or quaternion[1] is None:
+                self._look(node, name, "zero_quaternion_rotation", "Check whether the quaternion can be zero at runtime.")
         if path in {"fullseye.show", "fullseye_view.show", "imgevolve.show"}:
             self._look(node, name, "viewer_default", "Check the visible behavior of the planned default viewer.")
         if path in {"fullseye.search_ops", "fullseye.op_find", "fullseye.list_ops", "api.list_ops",
@@ -1116,7 +1139,9 @@ def _scan(target):
     try:
         rows = _ledger_rows()
         report["unchecked_rules"] = sorted(rows.keys() - _RULES)
-        report["unchecked_ledger_rows"] = [{"id": key, "item": rows[key]} for key in report["unchecked_rules"]]
+        how = _how_announced()
+        report["unchecked_ledger_rows"] = [{"id": key, "item": rows[key], "announced": how.get(key)}
+                                           for key in report["unchecked_rules"]]
         report["unchecked_rule_count"] = len(report["unchecked_rules"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
         problem("2.0 change ledger", exc, "ledger_unavailable")
@@ -1235,9 +1260,14 @@ def _main(args):
         for row in report["findings"]:
             print(f"{_printable(row['file'])}:{row['line']}:{row['column']} [{row['change']}] {_printable(row['use'])}")
             print(f"  {_printable(row['reason'])} {_printable(row['replacement'])}")
-        if report["notes"]:
-            print("Look here (manual review):")
-            for row in report["notes"]:
+        how = {row["id"]: row["announced"] for row in report["unchecked_ledger_rows"]}
+        later = {key for key, way in how.items() if way in ("needs_another_way", "additive")}
+        for title, rows in (("Look here (manual review):", [row for row in report["notes"] if row["change"] not in later]),
+                            ("Not part of 2.0.0. Nothing to change here now:",
+                             [row for row in report["notes"] if row["change"] in later])):
+            if rows:
+                print(title)
+            for row in rows:
                 print(f"{_printable(row['file'])}:{row['line']}:{row['column']} [{row['change']}] {_printable(row['use'])}")
                 print(f"  {_printable(row['reason'])}")
         for row in report["errors"]:
@@ -1251,8 +1281,14 @@ def _main(args):
             print("Unchecked ledger rows could not be determined.")
         else:
             print(f"Unchecked ledger rows ({report['unchecked_rule_count']}).")
-            for row in report["unchecked_ledger_rows"]:
-                print(f"  {row['id']} ({row['item']})")
+            for title, way in (("A warning at run time tells of these", "runtime_warning"),
+                               ("Not decided, so not part of 2.0.0", "needs_another_way"),
+                               ("Additions, which change no existing use", "additive")):
+                rows = [row for row in report["unchecked_ledger_rows"] if row["announced"] == way]
+                if rows:
+                    print(f"{title} ({len(rows)}).")
+                for row in rows:
+                    print(f"  {row['id']} ({row['item']})")
         print("Scan limits: " + ", ".join(f"{key}={value}" for key, value in report["scan_limits"].items()) + ".")
         print("Skipped entries: " + (", ".join(f"{key}={count}" for key, count in report["skipped_entries"].items())
                                      or "none") + ".")

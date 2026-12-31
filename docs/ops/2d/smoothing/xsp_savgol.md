@@ -5,10 +5,10 @@ category: smoothing
 in: image
 out: image
 gpu: あり(許可リスト)
-examples: [gallery2d_smoothing_rank]
+examples: [degenerate_inputs, gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xsp_savgol — 2D `smoothing` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![xsp_savgol: knob a sweep](../../_fig/xsp_savgol.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -63,6 +63,7 @@ xsp_savgol 0.35 0.50
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [degenerate_inputs](../../../../examples/degenerate_inputs.py) — `py -3.11 examples/degenerate_inputs.py`
 - [gallery2d_smoothing_rank](../../../../examples/gallery2d_smoothing_rank.py) — `py -3.11 examples/gallery2d_smoothing_rank.py`
 
 ## 型が繋がる次の op(`image` を入力に取れる)

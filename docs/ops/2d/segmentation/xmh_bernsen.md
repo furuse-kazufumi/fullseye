@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_segmentation, threshold_family_agreement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xmh_bernsen — 2D `segmentation` op
@@ -41,7 +41,7 @@ Bernsen 局所二値化(``mahotas.thresholding.bernsen``)。近傍の最大輝�
 
 ``a`` は近傍半径(3〜15 px)、``b`` はコントラスト閾値(5〜55。これを下回る低コントラスト域はグローバル閾値 128 で代用)を振る。濃淡ムラのある照明下でのエッジ二値化に向く。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–0.5` → `0`, `0.51–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

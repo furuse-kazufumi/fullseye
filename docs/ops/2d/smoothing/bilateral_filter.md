@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # bilateral_filter — 2D `smoothing` op
@@ -39,13 +39,11 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-OpenCV のバイラテラルフィルタ(``cv2.bilateralFilter``)。近傍画素を
-空間距離と輝度差の両方で重み付けして平均する、エッジを保ったまま平滑化する
-定番手法。HALCON の ``bilateral_filter``（bilateral filtering of an
-image.）に相当。
+近傍の空間距離と輝度差で重み付けするバイラテラル平滑化。 / Bilateral smoothing weights neighbours by spatial distance and intensity difference.
 
-``a`` が空間方向のシグマ(1〜4)を、``b`` が輝度(色)方向のシグマ(0.05〜0.45)
-を振る。両方が使われる。cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
+半径 2 の円内で平均し、端の画素を繰り返さずに鏡映する。a は空間シグマ (1〜4)、b は輝度シグマ (0.05〜0.45)。
+
+bilateral_filter と同じ処理を行う guided_filter は OpenCV が無くても動作し、OpenCV の float32 演算による約 1e-7 の差まで一致する。
 
 ## 詳しい使い方ガイド
 

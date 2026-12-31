@@ -60,6 +60,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute
 
@@ -215,7 +216,9 @@ def boussinesq_surface_displacement(p, kern: dict) -> dict:
     """法線圧 p (n, n) [Pa] → 表面変位 ``ux``・``uy``(核に ``Kz`` があれば ``uz``、沈む向きが正)(n, n) [m]。零詰め 2n の線形畳み込み。
     **Raises** ValueError: p が (n, n) でない、kern が :func:`boussinesq_kernel` の表でない。"""
     if not isinstance(kern, dict) or not all(k in kern for k in ("Kx", "Ky", "n")):
-        raise ValueError("boussinesq_surface_displacement: kern must be the dict from boussinesq_kernel()")
+        raise ValueError(result_dict_error(kern,
+            'boussinesq_surface_displacement: kern must be the dict from boussinesq_kernel()',
+            unpack="'boussinesq_kernel', n, pitch, G, nu"))
     q = np.asarray(p, np.float64)
     n = int(kern["n"])
     if q.shape != (n, n):
@@ -301,7 +304,9 @@ def torsion_stick_field(X, Y, a: float, Mz: float, kern: dict, G: float) -> dict
     if not (float(G) > 0.0):
         raise ValueError("torsion_stick_field: G must be > 0")
     if not isinstance(kern, dict) or "pitch" not in kern:
-        raise ValueError("torsion_stick_field: kern must be the dict from tacslip.cerruti_kernel()")
+        raise ValueError(result_dict_error(kern,
+            'torsion_stick_field: kern must be the dict from tacslip.cerruti_kernel()',
+            unpack="'cerruti_kernel', n, pitch, G, nu"))
     tr = _torsion_stick_traction(X, Y, a, Mz, pitch=float(kern["pitch"]))
     u = _tangential_displacement(tr["qx"], tr["qy"], kern)
     beta = tr["beta_times_G"] / float(G)

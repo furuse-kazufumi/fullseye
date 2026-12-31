@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_threshold_transfer_after_normalization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # ptile_threshold — 2D `segmentation` op
@@ -25,7 +25,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![ptile_threshold: knob a sweep](../../_fig/ptile_threshold.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 ## 使い方
 

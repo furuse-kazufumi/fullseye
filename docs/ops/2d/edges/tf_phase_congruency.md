@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_edges, poc_iqa_fsim_gmsd_vif]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # tf_phase_congruency — 2D `edges` op
@@ -50,8 +50,6 @@ change. ``a`` is a noise threshold (fraction of mean energy); ``b`` scales the
 base wavelength. Peaks at edges/lines where the phases align.
 
 **端の扱い**: 反対側へ巻き付ける(周期)(実測。`tools/impl2/border_probe.py`)。
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 
 ## 詳しい使い方ガイド
 

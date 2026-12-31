@@ -266,7 +266,8 @@ def current_op(name):
         _TL.op = prev
 
 
-def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict:
+def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None,
+           conditions=()) -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -276,12 +277,15 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
     ``"input"`` (the facade was handed an array that does not match the op's
     declared input data kind).  *slot* gives a kind of event its own once-per-name warning,
     so that it neither hides nor is hidden by the warning of another kind.
+    A new condition within a slot (e.g. negative pixels) warrants its own first notice.
+    同じ型でも、負の画素など初めて現れた条件は通知する。
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
     slot = slot or getattr(_TL, "slot", "")
     ev = {"name": key, "source": source, "out_sort": out_sort,
           "error": _fmt_exc(exc), "thread": threading.get_ident()}
+    conversion = _is_dtype_conversion(ev["error"])
     with _LEDGER_LOCK:
         _SEQ += 1
         ev["seq"] = _SEQ
@@ -290,18 +294,22 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
         global _DROPPED
         if len(_EVENTS) == _EVENT_MAX:
             _DROPPED += 1
+        once = (key, slot) if slot else key
+        condition_keys = [(key, slot, condition) for condition in conditions]
+        first = once not in _WARNED or any(k not in _WARNED for k in condition_keys)
+        if notice is not None and (first or not conversion):
+            ev["notice"] = notice
         _EVENTS.append(ev)
         _COUNTS[key] = _COUNTS.get(key, 0) + 1
-        once = (key, slot) if slot else key
-        first = once not in _WARNED
         if first:
             _WARNED.add(once)
-    if first and _WARN_ONCE and not getattr(_TL, "quiet", False):
-        if _is_dtype_conversion(ev["error"]):
+            _WARNED.update(condition_keys)
+    if (notice is None or conversion) and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
+        if conversion:
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
-            text = ("fullseye: %r input converted (%s). Further conversions of this op "
+            text = ("fullseye: %r input converted (%s). Repeated conversions under the same conditions "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
                           % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key))
@@ -315,13 +323,146 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
         else:
             # カラー画像の軸(slot)は 2.0.0 の形がまだ決まっていないので、予告を付けない。
             # No announcement for colour axes (a slot of their own): their 2.0.0 form is not settled.
-            if not slot and not _is_dtype_conversion(ev["error"]):
+            if not slot and not conversion:
                 text += " fullseye 2.0.0 will raise an error here; on_error='fallback' keeps today's result."
             texts.append(text)
     return ev
 
 
-def _notice(name, text) -> None:
+_CLIP_ROUNDOFF = 4 * np.finfo(np.float64).eps
+
+
+def _clipping_details(x, limits, *, lo=0.0, hi=1.0, channel_axis=None):
+    """Count material clips only if the known limits require it / 既知の値域から必要な場合にだけ数える。"""
+    low, high = limits
+    tol = _CLIP_ROUNDOFF * max(1.0, abs(lo), abs(hi))
+    if not (low < lo - tol or high > hi + tol):
+        return None
+    changed = (x < lo - tol) | (x > hi + tol)
+    if channel_axis is not None:
+        changed = changed.any(axis=channel_axis)
+    count = np.count_nonzero(changed)
+    return (count, float(low), float(high)) if count else None
+
+
+def _warn_clipping(op, remedy, entries, *, lo=0.0, hi=1.0, stacklevel=3):
+    """Report all clipped inputs together / クリップされた入力を一度に通知する。"""
+    parts = []
+    for name, details in entries:
+        if details is not None:
+            count, low, high = details
+            parts.append(f"{name}: clipped {count} pixel(s) to [{lo:g}, {hi:g}] (input range [{low!r}, {high!r}])")
+    if parts:
+        warnings.warn(f"{op}: {', '.join(parts)}. {remedy}", RuntimeWarning, stacklevel=stacklevel)
+
+
+def _warn_clipped(x, op, remedy, *, channel_axis=None, limits):
+    """Report material input clipping for a single array / 単一配列のクリップを通知する。"""
+    details = _clipping_details(x, limits, channel_axis=channel_axis)
+    if details is not None:
+        count, low, high = details
+        warnings.warn(f"{op}: clipped {count} pixel(s) to [0, 1] (input range [{low!r}, {high!r}]). {remedy}",
+                      RuntimeWarning, stacklevel=3)
+
+
+#: Advice about a measurement that was computed as asked (clipped samples, connectivity). Not a fallback, so not in the
+#: ledger: ``fallbacks()``, ``fallback_counts()`` and strict calls never see it. / 劣化ではない注意。台帳には入れない。
+_ADVICE = deque(maxlen=256)
+_ADVICE_SEQ = 0
+
+
+def advice_mark() -> int:
+    """Position in the list of advice, for :func:`advice_since`. / 注意の一覧の現在位置。"""
+    return _ADVICE_SEQ
+
+
+def advice_since(mark: int) -> list:
+    """Advice of this thread after *mark*, as ``{"name", "kind", "notice"}``. / 印の後にこの糸で出た注意。"""
+    me = threading.get_ident()
+    with _LEDGER_LOCK:
+        return [dict(row) for seq, thread, row in _ADVICE if seq > mark and thread == me]
+
+
+def advise(name, kind, notice) -> None:
+    """Keep one advice row outside the ledger. / 注意を 1 件、台帳の外に残す。"""
+    global _ADVICE_SEQ
+    with _LEDGER_LOCK:
+        _ADVICE_SEQ += 1
+        _ADVICE.append((_ADVICE_SEQ, threading.get_ident(), {"name": name, "kind": kind, "notice": notice}))
+
+
+_COUNT_OPS = frozenset(("blob_count", "connect_and_holes", "count_obj", "cv_cc_count"))
+_CONNECTIVITY_8 = np.ones((3, 3), dtype=bool)
+_CONNECTIVITY_8.flags.writeable = False
+_CHECK_CONNECTIVITY_DOC = (
+    "既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、"
+    "4 連結と 8 連結の個数が異なる場合に両方を知らせる。"
+    " The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to"
+    " ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree."
+)
+
+
+@contextmanager
+def component_count_record(min_area=0):
+    """連結性の比較結果を受け取る。 / Collect both counts with an optional minimum area for notices."""
+    previous = getattr(_TL, "component_check", None)
+    counts = {}
+    _TL.component_check = (counts, min_area)
+    try:
+        yield counts
+    finally:
+        _TL.component_check = previous
+
+
+def _has_corner_contact(mask):
+    """辺でつながらない角接触を探す。 / Find opposing run ends that touch only at a corner."""
+    # 行の帯を順に調べ、最初の接触で止める。 / Scan successive row strips and stop at the first hit.
+    rows = mask.shape[0]
+    for start in range(0, rows - 1, 16):
+        end = min(start + 16, rows - 1)
+        upper, lower = mask[start:end], mask[start + 1:end + 1]
+        top_only, bottom_only = upper & ~lower, lower & ~upper
+        if ((top_only[:, :-1] & bottom_only[:, 1:]).any()
+                or (bottom_only[:, :-1] & top_only[:, 1:]).any()):
+            return True
+    return False
+
+
+def _check_component_count(mask, count, connectivity, name, *, labels=None):
+    """必要な場合だけ別の連結性で数える。 / Label with the other connectivity only if a corner can change the count."""
+    capture = getattr(_TL, "component_check", None)
+    if not _has_corner_contact(mask):
+        if capture is not None:
+            capture[0].update(count4=count, count8=count)
+        return
+    from scipy.ndimage import label
+
+    other_labels, other = label(mask, structure=None if connectivity == 8 else _CONNECTIVITY_8)
+    count4, count8 = (other, count) if connectivity == 8 else (count, other)
+    if capture is not None:
+        counts, min_area = capture
+        counts.update(count4=count4, count8=count8)
+    else:
+        min_area = 0
+    if count4 == count8:
+        return
+    if min_area:
+        other_kept = np.count_nonzero(np.bincount(other_labels.ravel())[1:] >= min_area)
+        del other_labels
+        if labels is None:
+            labels = label(mask, structure=_CONNECTIVITY_8 if connectivity == 8 else None)[0]
+        if np.count_nonzero(np.bincount(labels.ravel())[1:] >= min_area) == other_kept:
+            return
+    from fullseye.misfit import advise
+
+    advise(name, f"4-connected count is {count4}, 8-connected count is {count8}",
+                f"4 連結は {count4} 個、8 連結は {count8} 個です",
+                picture=mask, kind="connectivity",
+                returned=("The result uses the selected connectivity.", "指定の連結性で計測しています。"),
+                recovery=("Check how corner-touching parts should be counted.", "角で接する部品の数え方を確認してください。"))
+
+
+def _notice(name, text, *, slot="") -> None:
     """Warn once per *name* about an input whose result is NOT a fallback.
 
     Nothing goes into the ledger: ``fallbacks()``, ``events_since`` and everything that
@@ -330,12 +471,13 @@ def _notice(name, text) -> None:
     its own once-per-name slot, so it never uses up the one of :func:`record`.
     ``FULLSEYE_QUIET_FALLBACK`` silences it; ``clear_fallbacks(reset_warnings=True)`` re-arms it.
     """
-    key = str(name)
+    label = str(name)
+    key = (label, slot) if slot else label
     with _LEDGER_LOCK:
         first = key not in _NOTICED
         _NOTICED.add(key)
     if first and _WARN_ONCE:
-        warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
+        warnings.warn("fullseye: %r: %s" % (label, text), FullseyeFallbackWarning, stacklevel=3)
 
 
 def _picture_0_1(img):
@@ -348,6 +490,44 @@ def _picture_0_1(img):
     if a.dtype in (np.uint8, np.uint16) and a.size and int(a.max()) > 1:
         return a.astype(np.float64) / float(np.iinfo(a.dtype).max)
     return img
+
+
+def _possible_sensor_ceiling(array, peak):
+    """Look for a sensor-shaped range, beyond darkness alone / 暗さだけでなくセンサーらしい値域を調べる。"""
+    if array is None or peak not in (1023, 4095, 8191):
+        return False
+    sample = array.flat[::max(1, array.size // 4096)]
+    return np.unique(sample).size >= 16
+
+
+def integer_picture_notice(dtype, lo, hi, divisor, *, offset=0):
+    """Describe a narrow integer range or remaining negative pixels / 狭い整数範囲や残る負画素を通知する。"""
+    peak = max(abs(lo), hi) if offset else hi
+    small = 0 < peak <= divisor / 8 and divisor > 1 and dtype.itemsize > 1
+    negative = lo < 0 and offset == 0
+    if not small and not negative:
+        return None, ()
+    division = f"divides by {divisor}" if offset == 0 else f"subtracts {offset} and divides by {divisor}"
+    en = [f"The largest value is {hi} in this {dtype.name} picture. Fullseye {division}."]
+    method = f"{offset} を引いて " if offset else ""
+    ja = [f"この {dtype.name} 画像の最大値は {hi} です。Fullseye は {method}{divisor} で割ります。"]
+    conditions = []
+    if small:
+        en.append("The picture uses very little of its type's range.")
+        if lo >= 0:
+            en.append("Divide by the real full scale first, "
+                      "for example image.astype(np.float64) / 4095.0 for a 12-bit sensor.")
+            ja.append("型が表せる範囲のごく一部です。実際のフルスケール（12 ビットなら 4095）で先に割ってください。")
+        else:
+            en.append("Use the real sensor limits to map the samples to [0, 1].")
+            ja.append("型が表せる範囲のごく一部です。実際のセンサー範囲を使って [0, 1] に写してください。")
+        conditions.append("small")
+    if negative:
+        en.append(f"The conversion leaves negative pixels (smallest input value {lo}). "
+                  "Map the signed sensor range explicitly into [0, 1] before calling this operator.")
+        ja.append(f"変換後も負の画素が残ります（変換前の最小値 {lo}）。先に符号つきの値を [0, 1] に写してください。")
+        conditions.append("negative")
+    return {"en": " ".join(en), "ja": " ".join(ja)}, tuple(conditions)
 
 
 def _warn_if_0_255(name, a) -> None:
@@ -417,8 +597,10 @@ def last_fallback():
 
 
 def clear_fallbacks(reset_warnings: bool = False) -> None:
-    """Drop the ledger (call before a probe run). ``reset_warnings=True`` also lets
-    every op warn again once."""
+    """台帳を空にし、指定時は警告回数も初期化する。
+
+    Drop the ledger. ``reset_warnings=True`` also re-arms fallback and picture warnings.
+    """
     global _DROPPED
     with _LEDGER_LOCK:
         _EVENTS.clear()
@@ -428,9 +610,9 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
             _WARNED.clear()
             _NOTICED.clear()
     if reset_warnings:
-        misfit = sys.modules.get("fullseye.misfit")          # its per-line counts belong to the same reset
+        misfit = sys.modules.get("fullseye.misfit")
         if misfit is not None:
-            misfit._LINES.clear()
+            misfit._reset_warning_counts()
 
 
 def mark() -> int:
@@ -465,9 +647,9 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     The recorded name is *name* if given, else the op the facade is running
     (``current_op``), else the function's qualname.
     """
-    def w(v, a, b):
+    def w(v, a, b, **options):
         try:
-            out = fn(v, a, b)
+            out = fn(v, a, b, **options)
         except MissingDependencyError:   # fail-closed: no sort-valid stand-in for a missing library
             raise
         except Exception as e:           # noqa: BLE001 - the whole point is to record it
@@ -498,6 +680,34 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     w.__fullseye_guarded__ = True
     return w
 
+
+def opencv_fallback_raster(v, *, channels=None, finite=False, op=None):
+    """Match OpenCV's raster layout / OpenCV と同じ画像の軸構成に揃える。
+
+    OpenCV presents an H×W×1 raster as H×W. Refuse inputs outside the
+    verified fallback domain. / 1 チャンネル軸を取り除く。互換性を確認した
+    入力の範囲外では依存エラーを返す。
+    """
+    if not v.size or (finite and not np.isfinite(v).all()):
+        raise missing_dependency("cv2", "the fallback requires a nonempty raster"
+                                 + (" with finite samples" if finite else ""), op)
+    if v.ndim == 2:
+        return v
+    if v.ndim == 3 and v.shape[-1] == 1:
+        return v[..., 0]
+    # The OpenCV 5 Python raster adapter accepts at most 128 channels.
+    # OpenCV 5 の Python 画像変換は最大 128 チャネルを受け付ける。
+    if v.ndim != 3 or v.shape[-1] > 128 or (channels and v.shape[-1] not in channels):
+        expected = f"an image with channel count in {channels}" if channels else "an HxW or HxWxC image"
+        raise missing_dependency("cv2", f"the fallback expects {expected}, got shape {v.shape}", op)
+    return v
+
+
+def opencv_spatial_filter(v, fn, *args, **kwargs):
+    """Apply a spatial kernel to each channel / 空間フィルターをチャンネルごとに適用する。"""
+    if v.ndim == 2:
+        return fn(v, *args, **kwargs)
+    return np.stack([fn(plane, *args, **kwargs) for plane in np.moveaxis(v, -1, 0)], axis=-1)
 
 
 def _inpaint_u8(image, mask, method):
@@ -664,8 +874,35 @@ def gradient_normals(x):
     x = np.asarray(x, np.float64)
     gy, gx = _nd.sobel(x, 0), _nd.sobel(x, 1)
     g = np.hypot(gx, gy)
-    gs = np.where(g < 1e-12, 1e-12, g)
+    gs = np.maximum(g, 1e-12)
     return g, gy / gs, gx / gs
+
+
+def _gradient_2d(image):
+    """A singleton axis has zero slope. / 長さ 1 の軸の勾配はゼロとする。"""
+    if image.ndim != 2 or 1 not in image.shape:
+        return np.gradient(image)
+    return tuple(np.gradient(image, axis=axis) if length > 1 else np.zeros_like(image)
+                 for axis, length in enumerate(image.shape))
+
+
+_AFFINE_RTOL = 16 * np.finfo(float).eps
+
+
+def _affine_image(image):
+    """Check a gray plane to floating-point accuracy. / グレー画像の平面性を丸め精度で調べる。"""
+    h, w = image.shape
+    base, east, south, corner = (float(image[0, 0]), float(image[0, -1]),
+                                  float(image[-1, 0]), float(image[-1, -1]))
+    dy, dx = south - base, east - base
+    tol = _AFFINE_RTOL * max(abs(base), abs(east), abs(south), abs(corner))
+    if abs((corner - base) - (dy + dx)) > tol:
+        return False
+    cy, cx = h // 2, w // 2
+    if abs((image[cy, cx] - base) - (dy * (cy / max(h - 1, 1)) + dx * (cx / max(w - 1, 1)))) > tol:
+        return False
+    plane = base + np.linspace(0, dy, h)[:, None] + np.linspace(0, dx, w)
+    return bool(np.all(np.abs(image - plane) <= tol))
 
 
 def _as_arr(v):

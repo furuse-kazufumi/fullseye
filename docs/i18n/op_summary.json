@@ -1283,13 +1283,13 @@
    "hi": "Edge को बचाते हुए smoothing (bilateral filter)। HALCON के ``bilateral_filter`` (bilateral filtering of an image.) के समकक्ष है।"
   },
   "2d/bilateral_filter": {
-   "fp": "4b645889135a",
-   "en": "OpenCV's bilateral filter (``cv2.bilateralFilter``). A standard method that averages neighboring pixels weighted by both spatial distance and intensity difference, smoothing while preserving edges. Corresponds to HALCON's ``bilateral_filter`` (bilateral filtering of an image).",
-   "zh": "OpenCV的双边滤波器(``cv2.bilateralFilter``)。根据空间距离与亮度差两者对邻近像素加权平均,是一种在保留边缘的同时进行平滑的常用方法。相当于HALCON的``bilateral_filter``(bilateral filtering of an image.)。",
-   "tw": "OpenCV的雙邊濾波器(``cv2.bilateralFilter``)。依空間距離與亮度差兩者對鄰近像素加權平均,屬於在保留邊緣的同時進行平滑的常用方法。相當於HALCON的``bilateral_filter``(bilateral filtering of an image.)。",
-   "ko": "OpenCV의 양방향 필터(``cv2.bilateralFilter``). 인접 화소를 공간 거리와 밝기 차이 양쪽으로 가중 평균하는, 에지를 보존하면서 평활화하는 표준 기법이다. HALCON의 ``bilateral_filter``(bilateral filtering of an image.)에 해당한다.",
-   "de": "OpenCVs Bilateralfilter (``cv2.bilateralFilter``). Eine Standardmethode, die benachbarte Pixel sowohl nach räumlichem Abstand als auch nach Helligkeitsunterschied gewichtet mittelt und dabei kantenerhaltend glättet. Entspricht HALCONs ``bilateral_filter`` (bilateral filtering of an image.).",
-   "hi": "OpenCV का bilateral filter (``cv2.bilateralFilter``)। पड़ोसी pixels को spatial दूरी और brightness अंतर दोनों से weight देकर औसत लेने वाली, edges बचाते हुए smoothing करने की मानक विधि। HALCON के ``bilateral_filter`` (bilateral filtering of an image.) के समकक्ष है।"
+   "fp": "f9d9f0cabb0b",
+   "en": "Bilateral smoothing weights neighbours by spatial distance and intensity difference.",
+   "zh": "双边平滑按空间距离和亮度差为邻近像素加权。",
+   "tw": "雙邊平滑依空間距離與亮度差為鄰近像素加權。",
+   "ko": "양방향 평활화는 공간 거리와 밝기 차이로 이웃 화소에 가중치를 준다.",
+   "de": "Der Bilateralfilter gewichtet Nachbarpixel nach räumlichem Abstand und Helligkeitsunterschied.",
+   "hi": "Bilateral smoothing में पड़ोसी pixels का भार दूरी और तीव्रता के अंतर पर निर्भर है।"
   },
   "2d/bin_threshold": {
    "fp": "c6ff551692e9",
@@ -1364,13 +1364,13 @@
    "hi": "सरल Canny जैसा edge detection (region लौटाता है)। इसे HALCON के ``edges_image`` (Extract edges using Deriche, Lanser, Shen, or Canny filters.) से जोड़ा गया है, लेकिन यह non-maximum suppression और hysteresis thresholding नहीं करने वाला सरल संस्करण है (सन्निकटन)।"
   },
   "2d/cfa_to_rgb": {
-   "fp": "f29ad683172d",
-   "en": "Demosaicing from a Bayer pattern (CFA: Color Filter Array) to an RGB image. Approximates HALCON's ``cfa_to_rgb`` (converts a single-chip color filter array image to an RGB image).",
-   "zh": "从拜耳阵列（CFA：Color Filter Array）到 RGB 图像的去马赛克（demosaic）处理。近似于 HALCON 的 ``cfa_to_rgb``（将单板彩色滤镜阵列图像转换为 RGB 图像）。",
-   "tw": "從拜爾陣列（CFA：Color Filter Array）到 RGB 影像的去馬賽克（demosaic）處理。近似於 HALCON 的 ``cfa_to_rgb``（將單板彩色濾鏡陣列影像轉換為 RGB 影像）。",
-   "ko": "베이어 배열(CFA: Color Filter Array)에서 RGB 이미지로의 디모자이크(demosaic) 처리. HALCON의 ``cfa_to_rgb``(단판 컬러 필터 어레이 이미지를 RGB 이미지로 변환)에 근사한다.",
-   "de": "Demosaicing von einem Bayer-Muster (CFA: Color Filter Array) zu einem RGB-Bild. Näherung an HALCONs ``cfa_to_rgb`` (wandelt ein Einchip-Farbfilterarray-Bild in ein RGB-Bild um).",
-   "hi": "Bayer array (CFA: Color Filter Array) से RGB image में demosaicing। HALCON के ``cfa_to_rgb`` (single-chip color filter array image को RGB image में बदलना) का सन्निकटन।"
+   "fp": "8f9b37591fb5",
+   "en": "Bilinearly demosaic a Bayer frame to RGB.",
+   "zh": "用双线性插值将 Bayer 原始帧转换为 RGB。",
+   "tw": "用雙線性插值將 Bayer 原始影格轉換為 RGB。",
+   "ko": "Bayer 원시 프레임을 쌍선형 보간으로 RGB로 변환한다.",
+   "de": "Demosaikiert Bayer-Rohbilder bilinear zu RGB.",
+   "hi": "Bayer फ़्रेम को bilinear interpolation से RGB में बदलता है।"
   },
   "2d/circularity": {
    "fp": "b8df4cc6d207",
@@ -1607,13 +1607,13 @@
    "hi": "Local Gaussian-weighted mean से threshold binarisation (adaptive threshold, Gaussian संस्करण, OpenCV implementation)। cv_adaptive_mean जैसा ही ढाँचा, लेकिन local mean साधारण औसत के बजाय Gaussian-weighted औसत से लेता है, इसलिए window की सीमा के पास अचानक बदलाव कम आते हैं।"
   },
   "2d/cv_adaptive_mean": {
-   "fp": "cf00cdd45026",
-   "en": "Thresholding based on the local mean (adaptive threshold, mean variant, OpenCV implementation). Uses, as the threshold, the simple average of each pixel's neighborhood minus a constant - more stable than a global threshold on images with uneven illumination.",
-   "zh": "基于局部均值的阈值二值化（adaptive threshold，mean 版本，OpenCV 实现）。以各像素邻域的简单平均值减去一个常数作为阈值 —— 在光照不均的图像上比全局阈值更稳定。",
-   "tw": "基於局部平均值的閾值二值化（adaptive threshold，mean 版本，OpenCV 實作）。以各像素鄰域的簡單平均值減去一個常數作為閾值 —— 在光照不均的影像上比全域閾值更穩定。",
-   "ko": "국소 평균에 의한 임계값 이진화(adaptive threshold, mean 버전, OpenCV 구현). 각 화소 주변의 단순 평균에서 상수를 뺀 값을 임계값으로 사용한다 —— 조명이 불균일한 이미지에서 전역 임계값보다 안정적이다.",
-   "de": "Schwellenwertbildung basierend auf dem lokalen Mittelwert (adaptive threshold, mean-Variante, OpenCV-Implementierung). Verwendet als Schwellenwert den einfachen Mittelwert der Umgebung jedes Pixels abzüglich einer Konstante - stabiler als ein globaler Schwellenwert bei Bildern mit ungleichmäßiger Beleuchtung.",
-   "hi": "Local mean से threshold binarisation (adaptive threshold, mean संस्करण, OpenCV implementation)। हर pixel के आसपास के साधारण औसत में से एक constant घटाकर मिले मान को threshold बनाता है —— असमान रोशनी वाली images में global threshold से ज़्यादा स्थिर।"
+   "fp": "43d90284e15f",
+   "en": "Binarise a grayscale image with a local mean threshold. A local threshold can handle uneven lighting.",
+   "zh": "用局部平均阈值对灰度图像二值化，可适应不均匀照明。",
+   "tw": "以局部平均閾值將灰階影像二值化，可因應不均勻照明。",
+   "ko": "국소 평균 임계값으로 회색조 영상을 이진화한다. 조명이 불균일한 영상에 사용할 수 있다.",
+   "de": "Graustufenbilder anhand eines lokalen Mittelwerts binarisieren. Das Verfahren eignet sich für ungleichmäßige Beleuchtung.",
+   "hi": "स्थानीय औसत की सीमा से ग्रेस्केल चित्र को द्विआधारी बनाएँ। यह असमान रोशनी में भी काम करता है।"
   },
   "2d/cv_bilateral": {
    "fp": "9b55324602bd",
@@ -1850,13 +1850,13 @@
    "hi": "Top-hat transform (OpenCV implementation)। \"मूल image − opening परिणाम\" की गणना करके चमकीले background पर स्थित, structuring element से छोटे चमकीले features को ही निकालता है।"
   },
   "2d/cv_trunc": {
-   "fp": "be266fc29efc",
-   "en": "Upper-tone clipping (THRESH_TRUNC, OpenCV implementation). All pixels brighter than the specified value are clamped to that value, while pixels at or below it are left unchanged - a tonal operation that crushes only the highlights (does not touch the shadows).",
-   "zh": "高光阶调截断（THRESH_TRUNC，OpenCV 实现）。所有比指定值更亮的像素都会被截断为该值，其余像素保持不变 —— 一种只压缩高光而不触及暗部的阶调操作。",
-   "tw": "高光階調截斷（THRESH_TRUNC，OpenCV 實作）。所有比指定值更亮的像素都會被截斷為該值，其餘像素保持不變 —— 一種只壓縮高光而不觸及暗部的階調操作。",
-   "ko": "상위 계조 절단(THRESH_TRUNC, OpenCV 구현). 지정한 값보다 밝은 화소는 모두 그 값으로 잘라내고, 그 이하의 화소는 그대로 둔다 —— 하이라이트만을 뭉개는 계조 조작(어두운 부분은 건드리지 않는다).",
-   "de": "Obere Tonwertbeschneidung (THRESH_TRUNC, OpenCV-Implementierung). Alle Pixel, die heller als der angegebene Wert sind, werden auf diesen Wert begrenzt, während Pixel bei oder unter diesem Wert unverändert bleiben - eine Tonwertoperation, die nur die Lichter staucht (die Schatten bleiben unberührt).",
-   "hi": "Tone की ऊपरी truncation (THRESH_TRUNC, OpenCV implementation)। दिए गए मान से ज़्यादा चमकीले सभी pixels को उसी मान पर ले आता है, उससे नीचे के pixels वैसे ही रहते हैं —— केवल highlights को दबाने वाला tone operation (अँधेरे हिस्सों को नहीं छूता)।"
+   "fp": "1b5f33173e10",
+   "en": "Cap pixel intensities at the specified level (THRESH_TRUNC). Darker pixels keep their original intensities.",
+   "zh": "将像素亮度限制在指定值以内。较暗的像素保留原值。",
+   "tw": "將像素亮度限制在指定值以內。較暗的像素保留原值。",
+   "ko": "지정한 값으로 화소 밝기의 상한을 제한한다. 더 어두운 화소의 값은 그대로 유지한다.",
+   "de": "Pixelhelligkeiten nach oben begrenzen. Dunklere Pixel behalten ihren Wert.",
+   "hi": "पिक्सेल की चमक को दिए गए मान पर सीमित करें। गहरे पिक्सेल अपने मूल मान रखते हैं।"
   },
   "2d/dc_homomorphic": {
    "fp": "f1fb3c4a3105",
@@ -1922,13 +1922,13 @@
    "hi": "Texture / detail layer = input - structure, 0.5 पर केंद्रित।"
   },
   "2d/decode_barcode": {
-   "fp": "d30712d00fcd",
-   "en": "A simplified barcode-like feature that counts the number of light/dark transitions along the central scan line. This resembles but is not the same as HALCON's ``find_bar_code`` (Detect and read bar code symbols in an image.) - it performs no symbology determination or data decoding whatsoever (it only counts the \"number\" of bars).",
-   "zh": "统计中央扫描线上明暗切换次数的简易条码风格特征量。它与 HALCON 的 ``find_bar_code``（Detect and read bar code symbols in an image.）貌似而实不同，完全不进行符号体系判定或数据解码(只是数条码的「数量」)。",
-   "tw": "統計中央掃描線上明暗切換次數的簡易條碼風格特徵量。它與 HALCON 的 ``find_bar_code``（Detect and read bar code symbols in an image.）貌似而實不同，完全不進行符號體系判定或資料解碼(只是數條碼的「數量」)。",
-   "ko": "중앙 주사선 상의 명암 전환 횟수를 세는 간이 바코드풍 특징량. HALCON의 ``find_bar_code``(Detect and read bar code symbols in an image.)와 비슷해 보이지만 실제로는 다르며, 심볼 체계 판정이나 데이터 디코딩은 전혀 하지 않는다(단지 바의 \"개수\"만 센다).",
-   "de": "Ein vereinfachtes barcodeähnliches Merkmal, das die Anzahl der Hell-Dunkel-Wechsel entlang der zentralen Abtastlinie zählt. Es ähnelt HALCONs ``find_bar_code`` (Detect and read bar code symbols in an image.), ist aber grundverschieden - es führt weder eine Bestimmung der Symbologie noch eine Datendecodierung durch (es zählt lediglich die \"Anzahl\" der Balken).",
-   "hi": "बीच की scan line पर उजाले-अँधेरे के बदलावों की संख्या गिनने वाला सरल barcode जैसा feature। यह HALCON के ``find_bar_code`` (Detect and read bar code symbols in an image.) जैसा दिखता है पर वैसा नहीं है: symbology पहचानना या data decode करना बिल्कुल नहीं करता (केवल bars की \"संख्या\" गिनता है)।"
+   "fp": "6c71181da57d",
+   "en": "``decode_barcode`` and its alias ``find_bar_code`` only count dark bars. Use ``decode_barcode_profile`` to read barcode text.",
+   "zh": "``decode_barcode`` 及其别名 ``find_bar_code`` 只统计深色条的数量。读取条码文本请用 ``decode_barcode_profile``。",
+   "tw": "``decode_barcode`` 及其別名 ``find_bar_code`` 只統計深色條的數量。讀取條碼文字請用 ``decode_barcode_profile``。",
+   "ko": "``decode_barcode``와 별칭 ``find_bar_code``는 어두운 막대 수만 셉니다. 바코드 텍스트를 읽으려면 ``decode_barcode_profile``을 사용하세요.",
+   "de": "``decode_barcode`` und der Alias ``find_bar_code`` zählen nur dunkle Balken. Den Barcode-Text liest ``decode_barcode_profile``.",
+   "hi": "``decode_barcode`` और इसका उपनाम ``find_bar_code`` केवल गहरे बार गिनते हैं। बारकोड का टेक्स्ट पढ़ने के लिए ``decode_barcode_profile`` का उपयोग करें।"
   },
   "2d/deform_ffd": {
    "fp": "348303993f41",
@@ -2491,13 +2491,13 @@
    "hi": "Region के अंदर के छेद (background से पूरी तरह घिरे हिस्से) भरता है (``ndimage.binary_fill_holes``)। केवल बाहरी सीमा से न जुड़े background के छेद भरते हैं, बाहरी सीमा से जुड़े गड्ढे नहीं भरते। HALCON के ``fill_up`` (Fill up holes in regions.) के समकक्ष है।"
   },
   "2d/fill_up_shape": {
-   "fp": "304fbf7ddd27",
-   "en": "Fills small holes inside the region. Only fills holes with an area of ``area_threshold = 16+200a`` pixels or fewer (skimage's ``remove_small_holes``). b is unused.",
-   "zh": "填补区域内的小孔。仅填补面积在 ``area_threshold = 16+200a`` 像素以下的孔（skimage 的 ``remove_small_holes``）。b 未使用。",
-   "tw": "填補區域內的小孔洞。僅填補面積在 ``area_threshold = 16+200a`` 像素以下的孔洞（skimage 的 ``remove_small_holes``）。b 未使用。",
-   "ko": "영역 내부의 작은 구멍을 메운다. ``area_threshold = 16+200a`` 픽셀 이하의 구멍만 메운다(skimage의 ``remove_small_holes``). b는 사용되지 않는다.",
-   "de": "Füllt kleine Löcher innerhalb der Region auf. Füllt nur Löcher mit einer Fläche von ``area_threshold = 16+200a`` Pixeln oder weniger (skimage ``remove_small_holes``). b wird nicht verwendet.",
-   "hi": "Region के अंदर के छोटे छेद भरता है। केवल ``area_threshold = 16+200a`` pixels या उससे छोटे छेद भरता है (skimage का ``remove_small_holes``)। b इस्तेमाल नहीं होता।"
+   "fp": "725afb9be011",
+   "en": "Small 4-connected background components are filled even when they touch the frame. The area limit is ``int(16+200a)``. With scikit-image 0.25 or earlier, components exactly at the limit stay open. b is unused. The area rule is the one of ``remove_small_holes`` in scikit-image.",
+   "zh": "按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。面积规则与 scikit-image 的 ``remove_small_holes`` 相同。",
+   "tw": "依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。面積規則與 scikit-image 的 ``remove_small_holes`` 相同。",
+   "ko": "영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다. 면적 상한은 ``int(16+200a)``이다. scikit-image 0.25 이하에서는 상한과 같은 성분을 남긴다. b는 사용하지 않는다. 면적 기준은 scikit-image의 ``remove_small_holes``와 같다.",
+   "de": "Kleine 4-zusammenhängende Hintergrundkomponenten werden auch am Bildrand gefüllt. Die Flächengrenze beträgt ``int(16+200a)``. Bei scikit-image bis Version 0.25 bleiben Komponenten genau an der Grenze offen. b bleibt ungenutzt. Die Flächenregel ist die von ``remove_small_holes`` in scikit-image.",
+   "hi": "छोटे 4-संयोजित पृष्ठभूमि घटक भरते हैं, चाहे वे इमेज की सीमा को छूते हों। क्षेत्रफल की सीमा ``int(16+200a)`` है। scikit-image 0.25 या उससे पुराने संस्करणों में ठीक सीमा वाले घटक खुले रहते हैं। b इस्तेमाल नहीं होता। क्षेत्रफल का नियम scikit-image के ``remove_small_holes`` जैसा है।"
   },
   "2d/fit_line_contours": {
    "fp": "5779f9ce1b6e",
@@ -2833,13 +2833,13 @@
    "hi": "White top-hat (मूल image − opening)। आसपास से ज़्यादा चमकीली छोटी संरचनाओं (spots, पतली रेखाएँ) को ही निकालता है। ``_norm`` से normalise करके लौटाता है, इसलिए परिणाम absolute brightness नहीं बल्कि relative उभार होता है। HALCON के ``gray_tophat`` (Perform a gray value top hat transformation on an image.) के समकक्ष है।"
   },
   "2d/guided_filter": {
-   "fp": "502bb9e3ffb8",
-   "en": "The implementation is identical to ``bilateral_filter`` (``kind: \"bilateral\"``). The true guided filter (edge-preserving smoothing based on a local linear model) is a mathematically different algorithm, but this substitute uses the bilateral filter instead (an approximation to satisfy the similar purpose of edge-preserving smoothing; the resulting values do not match). A stand-in for HALCON's ``guided_filter`` (Guided filtering of an image).",
-   "zh": "实现与``bilateral_filter``完全相同(``kind: \"bilateral\"``)。真正的引导滤波(guided filter,基于局部线性模型的保边平滑)在数学上是不同的算法,但此替代实现以双边滤波代替(为满足相似用途=保边平滑的近似,结果数值并不一致)。是HALCON``guided_filter``(Guided filtering of an image.)的代用。",
-   "tw": "實作與``bilateral_filter``完全相同(``kind: \"bilateral\"``)。真正的引導濾波(guided filter,基於局部線性模型的保邊平滑)在數學上是不同的演算法,但此替代實作以雙邊濾波代替(為滿足相似用途=保邊平滑的近似,結果數值並不一致)。屬於HALCON``guided_filter``(Guided filtering of an image.)的代用。",
-   "ko": "구현은 ``bilateral_filter``와 동일하다(``kind: \"bilateral\"``). 본래의 가이드 필터(guided filter, 국소 선형 모델에 기반한 에지 보존 평활화)는 수학적으로 다른 알고리즘이지만, 이 대체 구현은 양방향 필터로 대신한다(에지 보존 평활화라는 비슷한 용도를 충족하기 위한 근사이며, 결과 수치는 일치하지 않는다). HALCON의 ``guided_filter``(Guided filtering of an image.)의 대역이다.",
-   "de": "Die Implementierung ist identisch mit ``bilateral_filter`` (``kind: \"bilateral\"``). Der echte Guided Filter (kantenerhaltende Glättung basierend auf einem lokalen linearen Modell) ist mathematisch ein anderer Algorithmus, aber dieser Ersatz verwendet stattdessen den Bilateralfilter (eine Annäherung, um den ähnlichen Zweck der kantenerhaltenden Glättung zu erfüllen; die resultierenden Werte stimmen nicht überein). Ein Platzhalter für HALCONs ``guided_filter`` (Guided filtering of an image.).",
-   "hi": "Implementation ``bilateral_filter`` जैसा ही है (``kind: \"bilateral\"``)। मूल guided filter (local linear model पर आधारित edge बचाने वाली smoothing) गणितीय रूप से अलग algorithm है, लेकिन यह विकल्प bilateral filter से काम चलाता है (मिलते-जुलते उपयोग = edge बचाने वाली smoothing को पूरा करने वाला सन्निकटन; परिणाम के मान मेल नहीं खाते)। HALCON के ``guided_filter`` (Guided filtering of an image.) का विकल्प।"
+   "fp": "136bc262d244",
+   "en": "In Fullseye 1.4.x this runs the same bilateral smoothing as bilateral_filter.",
+   "zh": "在 Fullseye 1.4.x 中，此算子执行与 bilateral_filter 相同的双边平滑。",
+   "tw": "在 Fullseye 1.4.x 中，此算子執行與 bilateral_filter 相同的雙邊平滑。",
+   "ko": "Fullseye 1.4.x에서는 bilateral_filter와 같은 양방향 평활화를 실행한다.",
+   "de": "In Fullseye 1.4.x führt dieser Operator denselben Bilateralfilter wie bilateral_filter aus.",
+   "hi": "Fullseye 1.4.x में यह bilateral_filter वाली bilateral smoothing चलाता है।"
   },
   "2d/h_threshold": {
    "fp": "ba288c208fb7",
@@ -3841,13 +3841,13 @@
    "hi": "bit_rshift: 8-bit quantise करके हर pixel को round(a*7) से right-shift करता है (2**shift से integer division -> ज़्यादा मोटी, ज़्यादा अँधेरी image)। ``b`` अनदेखा।"
   },
   "2d/it_change_format": {
-   "fp": "67e001ab5ece",
-   "ja": "change_format: （HALCON の change_format と全く同様に、再サンプリングは行わず）原点を基準にクロップ／パディングして、画像行列のサイズを最大寸法の正方形に変更する。正方形の画像はそのまま返され、正方形でない画像はゼロ拡張されて正方形になる。``a``/``b`` は無視される。",
-   "zh": "change_format:通过在原点处裁剪/填充,将图像矩阵尺寸改为最大边长的正方形(不做重采样,与 HALCON 的 change_format 完全一致)。正方形图像原样返回;非正方形图像会以零值扩展为正方形。``a``/``b`` 被忽略。",
-   "tw": "change_format:透過在原點處裁剪/填補,將影像矩陣尺寸改為最大邊長的正方形(不做重新取樣,與 HALCON 的 change_format 完全一致)。正方形影像原樣傳回;非正方形影像會以零值擴展為正方形。``a``/``b`` 被忽略。",
-   "ko": "change_format: 원점에서 자르거나 채워서 이미지 행렬 크기를 최대 치수의 정사각형으로 바꾼다(HALCON의 change_format과 정확히 동일하게 리샘플링을 하지 않는다). 정사각형 이미지는 그대로 반환되며, 정사각형이 아닌 이미지는 0으로 채워 정사각형으로 확장된다. ``a``/``b``는 무시된다.",
-   "de": "change_format: Ändert die Größe der Bildmatrix durch Zuschneiden/Auffüllen am Ursprung auf ein Quadrat der maximalen Abmessung (KEIN Resampling, genau wie bei HALCONs change_format). Ein quadratisches Bild wird unverändert zurückgegeben; ein nicht-quadratisches Bild wird mit Nullen zum Quadrat erweitert. ``a``/``b`` werden ignoriert.",
-   "hi": "change_format: image matrix के आकार को origin पर crop/pad करके अधिकतम dimension वाले square में बदलता है (resampling बिल्कुल नहीं, ठीक वैसे ही जैसे HALCON change_format करता है)। Square image बिना बदलाव लौटाई जाती है; non-square image को square तक zero से फैलाया जाता है। ``a``/``b`` अनदेखे किए जाते हैं।"
+   "fp": "693e634edb80",
+   "en": "Pad the image with zeros on the bottom or right to a square of its longest side. The image stays at the top left without resampling. A square input is returned as-is. ``a`` and ``b`` are ignored. HALCON change_format takes a width and height.",
+   "zh": "在图像的下方或右侧以零填充，得到边长等于图像最长边的正方形。原图留在左上角，不做重新采样。正方形图像原样返回。忽略 a 和 b。HALCON 的 change_format 需要指定宽度和高度。",
+   "tw": "在影像的下方或右側以零填補，得到邊長等於影像最長邊的正方形。原圖留在左上角，不做重新取樣。正方形影像原樣傳回。忽略 a 和 b。HALCON 的 change_format 需要指定寬度和高度。",
+   "ko": "영상의 아래쪽 또는 오른쪽을 0으로 채워 가장 긴 변을 한 변으로 하는 정사각형을 만든다. 원본은 왼쪽 위에 놓이며 재표본화하지 않는다. 정사각형 입력은 그대로 반환한다. a와 b는 사용하지 않는다. HALCON의 change_format은 너비와 높이를 지정한다.",
+   "de": "Füllt unten oder rechts mit Nullen auf ein Quadrat mit der längsten Bildseite als Kantenlänge auf. Das Original bleibt ohne Neuberechnung der Pixel oben links. Ein quadratisches Bild bleibt unverändert. a und b werden ignoriert. HALCONs change_format nimmt Breite und Höhe entgegen.",
+   "hi": "चित्र के नीचे या दाईं ओर शून्य भरकर उसकी सबसे लंबी भुजा के बराबर वर्ग बनाएँ। मूल चित्र ऊपर बाईं ओर रहता है और पुनः नमूना नहीं लिया जाता। वर्गाकार चित्र वैसा ही लौटता है। a और b इस्तेमाल नहीं होते। HALCON के change_format में चौड़ाई और ऊँचाई दी जाती है।"
   },
   "2d/it_convert_image_type": {
    "fp": "72ce5c7534dd",
@@ -5677,13 +5677,13 @@
    "hi": "Otsu की discriminant analysis method (Otsu's method) से global threshold binarisation। Class के बीच variance को अधिकतम करने वाला threshold अपने आप चुनता है और पूरी image को foreground/background में बाँटता है।"
   },
   "2d/sk_remove_holes": {
-   "fp": "240578b24cee",
-   "en": "Small hole filling. Fills only the background holes inside the foreground region whose area is at most a threshold (the threshold itself included) -- larger holes (intentional openings) are left as is.",
-   "zh": "小孔洞填充。仅将前景区域内部背景孔(洞)中面积不大于阈值(含等于)的部分填平 —— 较大的孔洞(有意的开口)则保留。",
-   "tw": "小孔洞填補。僅將前景區域內部背景孔(洞)中面積不大於閾值(含等於)的部分填滿 —— 較大的孔洞(有意的開口)則予以保留。",
-   "ko": "작은 구멍 메우기. 전경 영역 내부에 있는 배경 구멍(홀) 중 면적이 임계값 이하(같은 것 포함)인 것만 채운다 —— 큰 구멍(의도된 개구부)은 남겨둔다.",
-   "de": "Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche höchstens einen Schwellenwert erreicht (der Wert selbst eingeschlossen) -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.",
-   "hi": "छोटे छेद भरता है। Foreground region के अंदर background के छेदों में से केवल उन्हें भरता है जिनका क्षेत्रफल threshold के बराबर या कम है —— बड़े छेद (जानबूझकर बनाए गए खुले हिस्से) बने रहते हैं।"
+   "fp": "979eab28522b",
+   "en": "Fills small 4-connected background components by area, including those touching the frame.",
+   "zh": "按面积填补四连通的小背景成分，包括接触图像边框的成分。",
+   "tw": "依面積填補四連通的小背景成分，包括接觸影像邊框的成分。",
+   "ko": "영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다.",
+   "de": "Füllt kleine 4-zusammenhängende Hintergrundkomponenten nach Fläche, auch am Bildrand.",
+   "hi": "छोटे 4-संयोजित पृष्ठभूमि घटक क्षेत्रफल के आधार पर भरते हैं, सीमा से जुड़े घटक भी।"
   },
   "2d/sk_rolling_ball": {
    "fp": "1e1e21ea1e7b",
@@ -6586,13 +6586,13 @@
    "hi": "light field को microlens-array raw frame में फिर से interleave करता है (exact inverse)।"
   },
   "2d/tb_local_std": {
-   "fp": "c5051677ef4e",
-   "ja": "誤差限界つきの移動標準偏差。",
-   "zh": "带误差界的滑动标准差。",
-   "tw": "帶誤差界的移動標準差。",
-   "ko": "오차 한계를 함께 제시하는 이동 표준편차.",
-   "de": "Gleitende Standardabweichung mit angegebener Fehlerschranke.",
-   "hi": "घोषित error bound के साथ rolling standard deviation।"
+   "fp": "791737c5bdb1",
+   "ja": "端の窓を反射する移動標準偏差。",
+   "zh": "使用反射边缘窗口的滑动标准差。",
+   "tw": "使用反射邊緣視窗的移動標準差。",
+   "ko": "가장자리 창을 반사하는 이동 표준편차.",
+   "de": "Gleitende Standardabweichung mit gespiegelten Randfenstern.",
+   "hi": "किनारों पर प्रतिबिंबित विंडो के साथ चलायमान मानक विचलन।"
   },
   "2d/tb_lowpass": {
    "fp": "5d5b6502e354",
@@ -7765,13 +7765,13 @@
    "hi": "Total variation L1 noise removal (OpenCV ``cv2.denoise_TVL1``, Primal-Dual algorithm)। Edges बचाते हुए noise हटाने वाली total variation minimisation पर आधारित विधि, जिसमें सामान्य Gaussian smoothing से ज़्यादा sharp edges बचते हैं।"
   },
   "2d/xcv3_gray_hu1": {
-   "fp": "77fd298402f0",
-   "en": "The first Hu invariant moment of a grayscale image (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). A feature representing the rotation-, scale-, and translation-invariant spread, based on the second-order central moment, when the grayscale values themselves - rather than a binary shape - are treated as a mass distribution. Capped at 1.0.",
-   "zh": "灰度图像的第 1 个 Hu 不变矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。将灰度值本身(而非二值形状)视为质量分布时，表示旋转、缩放、平移不变的分布广度的特征量(基于二阶中心矩)。以 1.0 封顶。",
-   "tw": "灰階影像的第 1 個 Hu 不變矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。將灰階值本身(而非二值形狀)視為質量分布時，表示旋轉、縮放、平移不變之分布廣度的特徵量(基於二階中心矩)。以 1.0 封頂。",
-   "ko": "그레이스케일 이미지의 제1 Hu 불변 모멘트(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). 이진 형상이 아니라 농담 값 자체를 질량 분포로 보았을 때의, 회전·확대축소·평행이동에 불변인 퍼짐 정도를 나타내는 특징량(2차 중심 모멘트에 기반). 1.0으로 상한.",
-   "de": "Das erste Hu-Invariantenmoment eines Graustufenbildes (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). Ein auf dem Zentralmoment zweiter Ordnung basierendes Merkmal, das die rotations-, skalierungs- und translationsinvariante Streuung beschreibt, wenn man nicht eine binäre Form, sondern die Graustufenwerte selbst als Massenverteilung auffasst. Bei 1.0 gedeckelt.",
-   "hi": "Grayscale image का Hu invariant moment नंबर 1 (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)। Image को binary shape नहीं बल्कि intensity को ही mass distribution मानने पर, rotation, scaling और translation के प्रति invariant फैलाव दर्शाने वाला feature (क्रम 2 के central moments पर आधारित)। 1.0 पर सीमित।"
+   "fp": "e11966725372",
+   "en": "The first Hu invariant moment of a grayscale image, treating intensities as mass and capping the result at one.",
+   "zh": "将灰度值作为质量，计算灰度图像的第一 Hu 不变矩，结果上限为 1。",
+   "tw": "將灰階值視為質量，計算灰階影像的第一 Hu 不變矩，結果上限為 1。",
+   "ko": "회색조 값을 질량으로 삼아 첫 번째 Hu 불변 모멘트를 구하고 결과를 1로 제한한다.",
+   "de": "Erstes invariantes Hu-Moment eines Graustufenbildes mit Intensitäten als Masse. Der Wert ist auf 1 begrenzt.",
+   "hi": "ग्रेस्केल चित्र की तीव्रता को द्रव्यमान मानकर पहला Hu अपरिवर्ती आघूर्ण निकालें। परिणाम की अधिकतम सीमा 1 है।"
   },
   "2d/xcv3_inpaint_ns": {
    "fp": "665e89b23c2c",
@@ -11915,13 +11915,13 @@
    "hi": "3-D Sobel gradient magnitude ``sqrt(gz**2 + gy**2 + gx**2)``।"
   },
   "3d/vol_granulometry": {
-   "fp": "3acf04024ef5",
-   "ja": "二値ボリュームの気孔径・粒径の**分布**(開処理の系列から)。",
-   "zh": "二值体的孔径、粒径**分布**(来自开运算序列)。",
-   "tw": "二值體的孔徑・粒徑**分布**(來自開運算序列)。",
-   "ko": "이진 볼륨의 기공・입자 **크기 분포**(열림 연산 계열에서).",
-   "de": "**Größenverteilung** von Poren bzw. Partikeln eines Binärvolumens (Öffnungsreihe).",
-   "hi": "binary volume का pore / particle **size distribution** (opening series)।"
+   "fp": "446d9846d88d",
+   "ja": "離散的な局所肉厚から求めた気孔径・粒径の分布。",
+   "zh": "由离散局部厚度计算的孔径和粒径分布。",
+   "tw": "由離散局部厚度計算的孔徑和粒徑分布。",
+   "ko": "이산 국소 두께로 구한 기공과 입자의 크기 분포.",
+   "de": "Größenverteilung von Poren und Partikeln aus der diskreten lokalen Dicke.",
+   "hi": "विविक्त स्थानीय मोटाई से रंध्रों और कणों के आकार का वितरण।"
   },
   "3d/vol_hessian_blobness": {
    "fp": "97c9e7bb8a6e",
@@ -11960,13 +11960,13 @@
    "hi": "cubic window के अंदर unbiased local standard deviation।"
   },
   "3d/vol_local_thickness": {
-   "fp": "4d9d6de516a7",
-   "ja": "局所肉厚の地図 —— 各体素を覆える最大の球の直径。",
-   "zh": "局部厚度图 —— 能覆盖每个体素的最大球的直径。",
-   "tw": "局部厚度圖 —— 能覆蓋每個體素的最大球的直徑。",
-   "ko": "국소 두께 지도 —— 각 복셀을 덮을 수 있는 최대 구의 지름.",
-   "de": "Karte der lokalen Dicke — der Durchmesser der größten Kugel, die jedes Voxel überdeckt.",
-   "hi": "Local thickness map: हर voxel को ढकने वाली सबसे बड़ी ball का diameter।"
+   "fp": "7c224cfa285d",
+   "ja": "内接球から推定した離散的な局所肉厚マップ。",
+   "zh": "从内接球估算的离散局部厚度图。",
+   "tw": "從內接球估算的離散局部厚度圖。",
+   "ko": "내접구로 추정한 이산 국소 두께 지도.",
+   "de": "Karte der diskreten lokalen Dicke, geschätzt anhand einbeschriebener Kugeln.",
+   "hi": "अंतःस्थ गोलों से अनुमानित विविक्त स्थानीय मोटाई का मानचित्र।"
   },
   "3d/vol_orientation_coherence": {
    "fp": "1232bc041caf",
@@ -15023,13 +15023,13 @@
    "hi": "1-D sample को standardise करता है: ``(x - mean) / std`` (population ``ddof=0``)।"
   },
   "math/wave_fringe_period": {
-   "fp": "302887ba4d1c",
-   "ja": "縞模様の画像から周期を測り返す(画素)。",
-   "zh": "从条纹图像中反过来测出周期(像素)。",
-   "tw": "從條紋影像中反過來量出週期(像素)。",
-   "ko": "줄무늬 영상에서 주기를 되짚어 측정한다(픽셀)。",
-   "de": "Misst die Periode aus einem gestreiften Bild zurück (Pixel).",
-   "hi": "striped image का period, उसी image से वापस मापा गया (pixels)।"
+   "fp": "26178a3c3692",
+   "ja": "軸に平行な縞の周期を画素単位で測る。斜めの縞は ``wave_dominant_frequency`` を使う。",
+   "zh": "测量与坐标轴平行的条纹周期（像素）。斜条纹请用 ``wave_dominant_frequency``。",
+   "tw": "測量與座標軸平行的條紋週期（像素）。斜條紋請用 ``wave_dominant_frequency``。",
+   "ko": "축에 평행한 줄무늬의 주기를 픽셀로 측정합니다. 비스듬한 줄무늬에는 ``wave_dominant_frequency``를 사용하세요.",
+   "de": "Periode achsenparalleler Streifen in Pixeln. Für schräge Streifen ``wave_dominant_frequency`` verwenden.",
+   "hi": "अक्ष के समानांतर धारियों की अवधि पिक्सेल में मापें। तिरछी धारियों के लिए ``wave_dominant_frequency`` का उपयोग करें।"
   },
   "math/wave_grating_orders": {
    "fp": "e54a9ea73f80",
@@ -15860,13 +15860,13 @@
    "hi": "strict local maxima / minima के index (HALCON ``local_min_max_funct_1d``)।"
   },
   "oned/local_std": {
-   "fp": "c5051677ef4e",
-   "ja": "誤差限界つきの移動標準偏差。",
-   "zh": "带误差界的滑动标准差。",
-   "tw": "帶誤差界的移動標準差。",
-   "ko": "오차 한계를 함께 제시하는 이동 표준편차.",
-   "de": "Gleitende Standardabweichung mit angegebener Fehlerschranke.",
-   "hi": "बताई गई error सीमा के साथ rolling standard deviation।"
+   "fp": "791737c5bdb1",
+   "ja": "端の窓を反射する移動標準偏差。",
+   "zh": "使用反射边缘窗口的滑动标准差。",
+   "tw": "使用反射邊緣視窗的移動標準差。",
+   "ko": "가장자리 창을 반사하는 이동 표준편차.",
+   "de": "Gleitende Standardabweichung mit gespiegelten Randfenstern.",
+   "hi": "किनारों पर प्रतिबिंबित विंडो के साथ चलायमान मानक विचलन।"
   },
   "oned/lowpass": {
    "fp": "5d5b6502e354",
@@ -26832,13 +26832,13 @@
    "hi": "2 images का bitwise OR। HALCON के ``bit_or`` के समकक्ष। ★``bit_and`` की तरह 8bit में quantize करके operation करता है, इसलिए gray levels खो जाते हैं। ``a``, ``b`` का उपयोग नहीं होता।"
   },
   "2d/convol_image": {
-   "fp": "69c6ad660159",
-   "en": "Convolves with the 2nd input as the filter mask. Corresponds to HALCON's ``convol_image``. ★Like HALCON, it computes a **correlation** (overlays the mask as written) — scipy's ``convolve`` flips the mask, so with an asymmetric mask the image shifts in the opposite direction. The mask may be smaller than the image (the shapes need not match) and is normalized by dividing by the sum of absolute values + 1e-8 (so that a mask summing to 0 does not blow up the division; the output is therefore smaller by a relative 1e-8); borders use ``reflect``. ``a``, ``b`` are unused.",
-   "zh": "以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。",
-   "tw": "以第 2 個輸入作為濾波遮罩進行卷積。相當於 HALCON 的 ``convol_image``。★與 HALCON 一樣按**相關**(按遮罩原樣疊加)計算 —— scipy 的 ``convolve`` 會翻轉遮罩，因此若遮罩不對稱，影像會往相反方向偏移。遮罩可以比影像小(不要求形狀一致)，按絕對值之和 + 1e-8 相除正規化(避免總和為 0 的遮罩使除法發散；因此輸出相對小 1e-8)，邊界用 ``reflect``。``a``, ``b`` 未使用。",
-   "ko": "2번째 입력을 필터 마스크로 하여 컨볼루션한다. HALCON의 ``convol_image``에 해당한다. ★HALCON과 마찬가지로 **상관**(마스크를 쓴 그대로 겹침)으로 계산한다 — scipy의 ``convolve``는 마스크를 반전하므로 비대칭 마스크면 영상이 반대 방향으로 어긋난다. 마스크는 영상보다 작아도 되며(형상이 같을 필요 없음), 절댓값의 총합 + 1e-8로 나누어 정규화한다(총합이 0인 마스크에서 나눗셈이 발산하지 않도록; 그래서 출력은 상대 1e-8만큼 작아진다). 가장자리는 ``reflect``. ``a``, ``b``는 사용하지 않는다.",
-   "de": "Faltet mit dem 2. Eingang als Filtermaske. Entspricht HALCONs ``convol_image``. ★Wie HALCON rechnet es eine **Korrelation** (legt die Maske so auf, wie sie geschrieben ist) — scipys ``convolve`` spiegelt die Maske, sodass sich das Bild bei einer asymmetrischen Maske in die entgegengesetzte Richtung verschiebt. Die Maske darf kleiner als das Bild sein (die Formen müssen nicht übereinstimmen) und wird durch die Summe der Beträge + 1e-8 geteilt normiert (damit eine Maske mit Summe 0 die Division nicht sprengt; die Ausgabe ist daher relativ um 1e-8 kleiner); der Rand ist ``reflect``. ``a``, ``b`` werden nicht verwendet.",
-   "hi": "दूसरे इनपुट को filter mask मानकर convolve करता है। HALCON के ``convol_image`` के समकक्ष। ★HALCON की तरह **correlation** (mask को जैसा लिखा है वैसा ही रखकर) से गणना करता है —— scipy का ``convolve`` mask को उलट देता है, इसलिए asymmetric mask के साथ image उल्टी दिशा में खिसक जाती है। mask image से छोटा हो सकता है (shape मिलना ज़रूरी नहीं), और absolute values के योग + 1e-8 से भाग देकर normalise किया जाता है (ताकि जिस mask का योग 0 हो उसमें भाग न बिगड़े; इसलिए output सापेक्ष 1e-8 छोटा होता है), borders ``reflect``। ``a``, ``b`` का उपयोग नहीं होता।"
+   "fp": "2d76000766b2",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Convolves with the 2nd input as the filter mask. Corresponds to HALCON's ``convol_image``. ★Like HALCON, it computes a **correlation** (overlays the mask as written) — scipy's ``convolve`` flips the mask, so with an asymmetric mask the image shifts in the opposite direction. The mask may be smaller than the image (the shapes need not match) and is normalized by dividing by the sum of absolute values + 1e-8 (so that a mask summing to 0 does not blow up the division; the output is therefore smaller by a relative 1e-8); borders use ``reflect``. ``a``, ``b`` are unused.",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 以第 2 個輸入作為濾波遮罩進行卷積。相當於 HALCON 的 ``convol_image``。★與 HALCON 一樣按**相關**(按遮罩原樣疊加)計算 —— scipy 的 ``convolve`` 會翻轉遮罩，因此若遮罩不對稱，影像會往相反方向偏移。遮罩可以比影像小(不要求形狀一致)，按絕對值之和 + 1e-8 相除正規化(避免總和為 0 的遮罩使除法發散；因此輸出相對小 1e-8)，邊界用 ``reflect``。``a``, ``b`` 未使用。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 2번째 입력을 필터 마스크로 하여 컨볼루션한다. HALCON의 ``convol_image``에 해당한다. ★HALCON과 마찬가지로 **상관**(마스크를 쓴 그대로 겹침)으로 계산한다 — scipy의 ``convolve``는 마스크를 반전하므로 비대칭 마스크면 영상이 반대 방향으로 어긋난다. 마스크는 영상보다 작아도 되며(형상이 같을 필요 없음), 절댓값의 총합 + 1e-8로 나누어 정규화한다(총합이 0인 마스크에서 나눗셈이 발산하지 않도록; 그래서 출력은 상대 1e-8만큼 작아진다). 가장자리는 ``reflect``. ``a``, ``b``는 사용하지 않는다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Faltet mit dem 2. Eingang als Filtermaske. Entspricht HALCONs ``convol_image``. ★Wie HALCON rechnet es eine **Korrelation** (legt die Maske so auf, wie sie geschrieben ist) — scipys ``convolve`` spiegelt die Maske, sodass sich das Bild bei einer asymmetrischen Maske in die entgegengesetzte Richtung verschiebt. Die Maske darf kleiner als das Bild sein (die Formen müssen nicht übereinstimmen) und wird durch die Summe der Beträge + 1e-8 geteilt normiert (damit eine Maske mit Summe 0 die Division nicht sprengt; die Ausgabe ist daher relativ um 1e-8 kleiner); der Rand ist ``reflect``. ``a``, ``b`` werden nicht verwendet.",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). दूसरे इनपुट को filter mask मानकर convolve करता है। HALCON के ``convol_image`` के समकक्ष। ★HALCON की तरह **correlation** (mask को जैसा लिखा है वैसा ही रखकर) से गणना करता है —— scipy का ``convolve`` mask को उलट देता है, इसलिए asymmetric mask के साथ image उल्टी दिशा में खिसक जाती है। mask image से छोटा हो सकता है (shape मिलना ज़रूरी नहीं), और absolute values के योग + 1e-8 से भाग देकर normalise किया जाता है (ताकि जिस mask का योग 0 हो उसमें भाग न बिगड़े; इसलिए output सापेक्ष 1e-8 छोटा होता है), borders ``reflect``। ``a``, ``b`` का उपयोग नहीं होता।"
   },
   "2d/union2": {
    "fp": "ebd3cdc23448",
@@ -35483,6 +35483,16 @@
    "ko": "WAV 한 채널에서 주파수별 진폭이 시간에 따라 어떻게 변하는지 측정합니다.",
    "de": "Misst in einem WAV-Kanal, wie sich die Amplitude jeder Frequenz mit der Zeit ändert.",
    "hi": "WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।"
+  },
+  "mv/gray_features": {
+   "fp": "2d0dc54d4bed",
+   "ja": "一つの領域の灰色値の平均、標準偏差、最小、最大、中央値、画素数を測る。",
+   "en": "Measure the mean, deviation, minimum, maximum, median and pixel count of one grayscale region.",
+   "zh": "测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。",
+   "tw": "量測單一灰階區域的平均、標準差、最小值、最大值、中位數與像素數。",
+   "ko": "한 회색조 영역의 평균, 표준편차, 최솟값, 최댓값, 중앙값, 화소 수를 측정한다.",
+   "de": "Misst Mittelwert, Standardabweichung, Minimum, Maximum, Median und Pixelanzahl einer Grauwertregion.",
+   "hi": "एक ग्रेस्केल क्षेत्र का माध्य, मानक विचलन, न्यूनतम, अधिकतम, माध्यिका और पिक्सेल संख्या मापता है।"
   }
  }
 }

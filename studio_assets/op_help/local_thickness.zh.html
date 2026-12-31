@@ -21,6 +21,7 @@
 <p style="margin:2px 0 2px 12px">(3) 这是以像素为单位的量，因此直径低于 3 像素时量化步长会超过 30%。</p>
 <p style="margin:2px 0 2px 12px">(4) 数值以 2 像素为步长(半径为整数),<b>奇数宽度的带会偏粗 1 像素</b>(宽 1 → 2、3 → 4、9 → 10)。</p>
 <p>偶数宽度正确(4 → 4)。</p>
+<p style="margin:2px 0 2px 12px">(5) 图像边框不视为背景:接触边框的区域会测得偏厚(贴边、宽 5 像素的带得到 10);整幅都是前景时，数值没有意义。要把外侧当作背景测量，请先用 <code style="color:#22d3bf">np.pad</code> 补一圈 1 像素的 0。</p>
 <p><b>用途</b>：铸件气孔、发泡体的孔径分布，粉体的粒径，薄壁部位的检测，纤维的粗细。3-D 版是 <code style="color:#22d3bf">ops3d</code> 中的 <code style="color:#22d3bf">vol_wall_thickness</code>。HALCON 中没有对应的单个 op。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 族使用指南</a></p>

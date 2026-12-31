@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_morphology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cv_erode — 2D `morphology` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_erode: knob a sweep](../../_fig/cv_erode.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -39,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換える操作で、明るい領域を縮小・暗い領域を拡大する。
 
-HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。
+HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。境界は範囲内の最小値（この楕円窓では ``reflect`` と同じ。例 `2 1 | 1 2 3 4 5 | 5 4`）。 OpenCV uses its neutral erosion padding. For this centred ellipse, reflected samples repeat values already in the window and preserve its minimum.
 
 ## 詳しい使い方ガイド
 

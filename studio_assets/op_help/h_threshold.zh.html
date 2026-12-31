@@ -8,13 +8,13 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/h_threshold.a.jpg">h_threshold: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/h_threshold.inputs.jpg">h_threshold: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>带状阈值处理(满足<code style="color:#22d3bf">a &lt; x &lt; a+0.5+0.5*b</code>的像素视为前景)。HALCON的<code style="color:#22d3bf">threshold</code>(Segment an image using global threshold.)是直接指定Min/Max两个数值的运算符,但此替代实现是从<code style="color:#22d3bf">a</code>推导下限、从<code style="color:#22d3bf">b</code>推导带宽的简化版,相当于1个参数。由于<code style="color:#22d3bf">threshold</code>在Python端被当作类似保留字处理,注册名称改为<code style="color:#22d3bf">h_threshold</code>(spec的<code style="color:#22d3bf">halcon</code>字段仍保持<code style="color:#22d3bf">threshold</code>)。</p>
 <p><code style="color:#22d3bf">a</code> 调节下限阈值(0～1)，<code style="color:#22d3bf">b</code> 调节带宽(0～0.5 的附加量)。两者都使用。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的值（0 背景，1 前景）为 <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

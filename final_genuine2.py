@@ -8,6 +8,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+from backend_safe import FullseyeFallbackWarning, _clipping_details, _warn_clipping
 
 
 def _img(a):
@@ -52,24 +53,63 @@ def radial_distortion_self_calibration(line_points, cx, cy, kappa_range=(-1e-4, 
     return {"kappa": float(ks[int(np.argmin(costs))]), "cost": float(min(costs))}
 
 
-def radiometric_self_calibration(images, exposures):
+def radiometric_self_calibration(images, exposures, *, on_error=None):
     """異なる露光の画像群からカメラ応答関数(逆応答 LUT)を推定
-    (radiometric_self_calibration)。Debevec 風の相互性拘束の簡易版。"""
-    imgs = [np.clip(_img(im), 0, 1) for im in images]
-    exp = np.asarray(exposures, float)
-    # 各露光比での輝度対応から単調な応答 g を最小二乗推定(256 レベル)
+    (radiometric_self_calibration)。Debevec 風の相互性拘束の簡易版。
+
+    [0, 1] 外の画素は警告の上でクリップする。 / Materially out-of-range
+    pixels warn before clipping to [0, 1].
+    露光がゼロの画像があると、厳格モードでは ValueError、通常は知らせと従来の応答を返す。
+    A zero exposure raises ValueError in strict mode or returns the legacy response with a notice.
+    ``on_error`` は apply と同じ設定に従う / ``on_error`` follows the same policy as apply.
+    """
+    levels, clipped = [], []
     L = 256
+    for i, im in enumerate(images):
+        x = _img(im)
+        # Exposure bins stay fixed across iterations / 再反復でも露光ごとの階級は同じ。
+        if x.size:
+            lo, hi = x.min(), x.max()
+            if 0 <= lo and hi <= 1:
+                levels.append((x * (L - 1)).astype(int))
+                continue
+            if lo < 0 or hi > 1:
+                clipped.append((f"image {i}", _clipping_details(x, (lo, hi))))
+        levels.append(np.clip((np.clip(x, 0, 1) * (L - 1)).astype(int), 0, L - 1))
+    exp = np.asarray(exposures, float)
+    zero_exposure = exp.ndim > 0 and np.any(exp[:len(levels)] == 0)
+    if zero_exposure or on_error is not None:
+        from api import _policy
+
+        on_error = _policy(on_error)
+    if zero_exposure:
+        reason = "radiometric_self_calibration: zero exposure leaves the response undefined"
+        if on_error == "raise":
+            raise ValueError(reason)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            result = _radiometric_response(levels, exp, L)
+        warnings.warn(f"{reason}. Returned the legacy response. Use images with positive exposures.",
+                      FullseyeFallbackWarning, stacklevel=2)
+        return result
+    if clipped:
+        _warn_clipping("radiometric_self_calibration", "Scale all exposures to [0, 1] with a common intensity scale.", clipped)
+    return _radiometric_response(levels, exp, L)
+
+
+def _radiometric_response(levels, exp, L):
+    """階級から応答を推定する / Estimate the response from the intensity bins."""
+    # 各露光比での輝度対応から単調な応答 g を最小二乗推定(256 レベル)
     g = np.linspace(0, 1, L)                                    # 初期=線形
     for _ in range(20):
         # 参照露光 0 に対する期待輝度
-        E = np.zeros_like(imgs[0])
-        for im, e in zip(imgs, exp):
-            E += g[np.clip((im * (L - 1)).astype(int), 0, L - 1)] / e
-        E /= len(imgs)
+        E = np.zeros(levels[0].shape, dtype=float)
+        for lev, e in zip(levels, exp):
+            E += g[lev] / e
+        E /= len(levels)
         # g 更新: level ごとに観測輝度の平均へ
         acc = np.zeros(L); cnt = np.zeros(L)
-        for im, e in zip(imgs, exp):
-            lev = np.clip((im * (L - 1)).astype(int), 0, L - 1).ravel()
+        for lev, e in zip(levels, exp):
+            lev = lev.ravel()
             np.add.at(acc, lev, (E * e).ravel())
             np.add.at(cnt, lev, 1)
         newg = np.where(cnt > 0, acc / np.maximum(cnt, 1), g)

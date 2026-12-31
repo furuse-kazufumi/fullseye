@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Bernsen local binarisation (<code style="color:#22d3bf">mahotas.thresholding.bernsen</code>)। पड़ोस की अधिकतम और न्यूनतम brightness के बीच के मान को local threshold बनाता है, और केवल कम contrast वाले regions में global threshold पर fallback करता है।</p>
 <p><code style="color:#22d3bf">a</code> neighbourhood की radius (3–15 px) को sweep करता है, और <code style="color:#22d3bf">b</code> contrast threshold (5–55; इससे कम contrast वाले क्षेत्र global threshold 128 पर लौट आते हैं) को। असमान gray स्तरों वाली illumination में edge binarisation के लिए उपयुक्त है।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

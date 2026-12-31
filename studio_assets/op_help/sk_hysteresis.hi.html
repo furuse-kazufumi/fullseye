@@ -8,13 +8,13 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.a.jpg">sk_hysteresis: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.inputs.jpg">sk_hysteresis: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Hysteresis thresholding। 2 स्तर के threshold इस्तेमाल करता है: पहले ऊँचे threshold से ऊपर के pixels पक्के करता है, फिर निचले threshold से ऊपर और पक्के pixels से जुड़े pixels को भी अपनाता है —— Canny के edge-linking step वाले विचार को सामान्य response image पर लागू करना।</p>
 <p>HALCON के <code style="color:#22d3bf">hysteresis_threshold</code> (Perform a hysteresis threshold operation on an image.) के समकक्ष है। Implementation <code style="color:#22d3bf">filters.apply_hysteresis_threshold(v, 0.2+0.3*a, 0.5+0.3*b)</code> है —— a निचले threshold को 0.2–0.5 पर, और b ऊपरी threshold को 0.5–0.8 पर sweep करता है। ध्यान दें कि a को बड़ा और b को छोटा करने से 2 threshold उलट सकते हैं (low &gt; high), इसलिए चरम संयोजनों में व्यवहार skimage पर छोड़ा गया है।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–0.65</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.66–1</code> → <code style="color:#22d3bf">1</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

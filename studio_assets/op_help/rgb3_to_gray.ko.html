@@ -2,19 +2,21 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">rgb3_to_gray — 2D <code style="color:#22d3bf">color</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">color</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;rgb3_to_gray&quot;, a=0.5, b=0.5)</code>(2-D 는 이미지 1 장 + 스칼라 노브 2 개 <code style="color:#22d3bf">a,b∈[0,1]</code> 모델)</p>
+<p style="margin:2px 0 2px 12px">• <b>이름 있는 선택 항목</b>  <code style="color:#22d3bf">method</code> (bt601, bt709, mean, custom), <code style="color:#22d3bf">weights</code>. 실행 기록에 사용된 회색조 변환식과 경계 규칙이 표시된다. <code style="color:#22d3bf">fullseye.apply(image, &quot;rgb3_to_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;rgb3_to_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 대응</b>: <code style="color:#22d3bf">rgb3_to_gray</code>(의미·매개변수는 HALCON 레퍼런스가 참고가 됩니다)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 체인 안에서만(허용 목록의 기계적 GPU 경로, CuPy). 이웃 단계도 허용 목록일 때만 GPU에 올린 채 실행된다. 단독 호출은 CPU</p>
 <p><img src="fig/rgb3_to_gray.png" alt="rgb3_to_gray: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 a는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>단계</b>(앞에 오는 op → 이 op, 왼쪽에서 오른쪽으로):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb3_to_gray.chain.jpg">rgb3_to_gray: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb3_to_gray.inputs.jpg">rgb3_to_gray: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>RGB 이미지를 휘도(그레이스케일)로 변환한다. HALCON의 <code style="color:#22d3bf">rgb1_to_gray</code> / <code style="color:#22d3bf">rgb3_to_gray</code>(RGB 이미지를 그레이스케일 이미지로 변환) 둘 다 이 하나의 구현에 할당되어 있다.</p>
-<p>ITU-R BT.601 계열의 가중치 <code style="color:#22d3bf">0.299 R + 0.587 G + 0.114 B</code>로 휘도를 계산하는고정식. a, b는 사용하지 않는다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>既定の濃淡変換は BT.601: 0.299 R + 0.587 G + 0.114 B。<code style="color:#22d3bf">fullseye.apply(rgb, name, method=&quot;bt709&quot;)</code> は RGB 順に (0.2126, 0.7152, 0.0722)、<code style="color:#22d3bf">method=&quot;mean&quot;</code> は各 1/3。RGB 係数 <code style="color:#22d3bf">weights</code> を指定するときは非負で合計 1。Set <code style="color:#22d3bf">method=&quot;bt709&quot;</code> for (0.2126, 0.7152, 0.0722), <code style="color:#22d3bf">method=&quot;mean&quot;</code> for 1/3 each, or pass three nonnegative RGB <code style="color:#22d3bf">weights</code> summing to 1. a and b are unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>

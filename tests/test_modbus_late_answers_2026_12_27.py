@@ -262,7 +262,7 @@ class _Serial(ModbusRtuLoopback):
         return super().read(n)
 
 
-def test_serial_late_answer(plc):
+def test_serial_late_answer():
     line = _Serial(lambda n, a: (b"", a) if n == 0 else (a, b""), registers={0: 11, 1: 22})
     ch = ModbusRtuChannel(transport=line, unit=1, timeout=0.01)
     with pytest.raises(CommError, match="nothing was read"):

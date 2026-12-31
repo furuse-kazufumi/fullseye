@@ -6,14 +6,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <p><img src="fig/cv_otsu.png" alt="cv_otsu: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_otsu.inputs.jpg">cv_otsu: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Globale Schwellenwertbildung nach Otsus Diskriminanzanalyse (OpenCV-Implementierung). Derselbe Algorithmus wie sk_otsu, unterscheidet sich jedoch darin, dass intern vor der Berechnung auf 8 Bit quantisiert wird (Ergebnisse können leicht abweichen).</p>
-<p>Entspricht HALCONs <code style="color:#22d3bf">binary_threshold</code>. Die Implementierung ist das in Wahrheitswerte umgewandelte Ergebnis von <code style="color:#22d3bf">cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)</code>. a, b werden nicht verwendet.</p>
+<p>Binarisiert das 8-Bit-Bild mit einem Otsu-Schwellenwert. a und b sind unbenutzt. Liefern mehrere Masken dieselbe maximale Zwischenklassenvarianz, ist OpenCV erforderlich, weil Rundung die Auswahl der Maske beeinflussen kann.</p>
+<p><b>Gleichmäßiges Bild (gemessen)</b>: Bei Standardeinstellungen gilt Eingabehelligkeit → Wert aller Pixel (0 Hintergrund, 1 Vordergrund) <code style="color:#22d3bf">0</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.01–1</code> → <code style="color:#22d3bf">1</code>. Die Größen waren 24×24, 64×80 und die Helligkeitsschrittweite war 0.01.</p>
 <p><b>Andere Implementierungen derselben Operation (gemessen; <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: Bei gleichen Eingaben und gleichen a, b beträgt der Unterschied im Inneren (relativ zum Wertebereich; unter 5e-3 gilt als gleich) <code style="color:#22d3bf">otsu</code> 0.007, <code style="color:#22d3bf">sk_otsu</code> 0.012. Warum die abweichenden sich unterscheiden (Knopf-Abbildung, Fenster, Rand, Quantisierung, andere Definition), steht in der Tabelle.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">Leitfaden zur Familie gallery2d_segmentation</a></p>

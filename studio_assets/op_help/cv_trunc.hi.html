@@ -8,13 +8,13 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_trunc.a.jpg">cv_trunc: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_trunc.inputs.jpg">cv_trunc: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Tone की ऊपरी truncation (THRESH_TRUNC, OpenCV implementation)। दिए गए मान से ज़्यादा चमकीले सभी pixels को उसी मान पर ले आता है, उससे नीचे के pixels वैसे ही रहते हैं —— केवल highlights को दबाने वाला tone operation (अँधेरे हिस्सों को नहीं छूता)।</p>
-<p>HALCON के <code style="color:#22d3bf">scale_image</code>(Scale the gray values of an image.) के बराबर (approximation; linear scaling नहीं, बल्कि एक ओर का clipping)। implementation <code style="color:#22d3bf">cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)</code> है — a truncation level को 0-1 पर बदलता है। b उपयोग नहीं होता।</p>
+<p>पिक्सेल की चमक को दिए गए मान पर सीमित करें। गहरे पिक्सेल अपने मूल मान रखते हैं।</p>
+<p>ऊपरी सीमा लगाकर HALCON के <code style="color:#22d3bf">scale_image</code> का सन्निकटन करता है। OpenCV में <code style="color:#22d3bf">cv2.threshold</code> और NumPy में <code style="color:#22d3bf">np.minimum(v, a)</code> का उपयोग होता है। a [0,1] में ऊपरी सीमा तय करता है। b का उपयोग नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -9,9 +9,9 @@
 It chains typed operators, checks them against ground truth produced by physics simulation,
 and hands them to AI assistants through MCP and RAG.
 
-**Documentation: [furuse.work](https://furuse.work/)** — the operator index (4,076
+**Documentation: [furuse.work](https://furuse.work/)** — the operator index (4,077
 operators in the machine-readable index, `docs/OP_INDEX.json`: 949 single-input 2-D operators +
-17 n-ary + 3,110 in the typed ledgers, each with a per-operator note), the family guides, and the
+17 n-ary + 3,111 in the typed ledgers, each with a per-operator note), the family guides, and the
 release notes.
 
 **Ask an AI: [![?](https://furuse.work/assets/img/ask.svg) which operators fit your problem](https://furuse.work/README.en.html?ask)** —
@@ -111,7 +111,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**59,543 regression tests** — included in 1.4.2, commit `55160964a8`, counted with `pytest --collect-only` on 2026-12-30. The count depends on which optional backends are installed.
+**60,757 regression tests** — included in 1.4.3, commit `1626114a60`, counted with `pytest --collect-only` on 2026-12-31. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -135,7 +135,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.2); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
+The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.3); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -144,7 +144,7 @@ The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebu
 | `validated-public-real-data` | an example on public measured data runs in a gate | 9 |
 | `validated-hardware` | validated on hardware (only from accepted external reports) | 0 |
 
-Of 551 examples, 546 are actually run by a gate.
+Of 552 examples, 547 are actually run by a gate.
 
 ### Operator counts by version
 
@@ -169,6 +169,7 @@ Of 551 examples, 546 are actually run by a gate.
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
 | 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,902 |
 | 1.4.2 | 2026-12-31 | 4,076 | 3,110 | 1,017 | 320 | 59,543 |
+| 1.4.3 | 2026-12-31 | 4,077 | 3,111 | 1,017 | 320 | 60,757 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -440,6 +441,17 @@ Existing type keywords and flags still work and issue a deprecation warning. Sav
 Parameter bundles (a file of named values, handed to an operator as keyword arguments — guide: `docs/PARAM_BUNDLE.md`):
 
 ```python
+import fullseye, numpy as np
+from pathlib import Path
+
+img = np.random.default_rng(0).random((48, 64))                     # your picture / 自分の絵
+Path("rig.toml").write_text("""[camera]
+fx = 800.0
+fy = 800.0
+cx = 32.0
+cy = 24.0
+dist = [-0.1, 0.0, 0.0, 0.0, 0.0]
+""")                                                                # the values of your camera / 自分のカメラの値
 p   = fullseye.load_params("rig.toml")                              # JSON / TOML / YAML -> a bundle / ファイルから束を読む
 out = fullseye.undistort_image(img, **p.for_op("undistort_image"))   # only that op's arguments, units converted once / その op の引数だけ渡す
 cmp = fullseye.params_compare([p, p.with_(**{"camera.fx": 820})])   # bundles side by side / 束を並べて比べる
@@ -447,7 +459,7 @@ cmp = fullseye.params_compare([p, p.with_(**{"camera.fx": 820})])   # bundles si
 
 ## Operator library
 
-**4,076 typed operators** (966 2-D in the registry, 17 of them n-ary, + 3,110 in the typed ledgers,
+**4,077 typed operators** (966 2-D in the registry, 17 of them n-ary, + 3,111 in the typed ledgers,
 the 3-D ledger among them), covering denoising, smoothing, sharpening,
 thresholding/segmentation, morphology, edge/corner/blob detection, distance
 transforms, color-space conversion, texture/shape features, contours, and the 3-D
@@ -465,6 +477,7 @@ Coverage against HALCON's 2313 operators is measured, not asserted
 (`python -m fullseye coverage`).
 
 ```bash
+python -c "import fullseye, numpy as np; fullseye.write_image('in.png', np.random.default_rng(0).random((96, 128)))"   # or your own in.png
 python -m fullseye ops --search edge      # search implemented operators
 python -m fullseye apply gaussian in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
@@ -479,20 +492,20 @@ when the detailed report is needed.
 Adding one operator makes evolution, code generation, the catalog, and the
 machine-readable index (`docs/OP_INDEX.json`) follow automatically.
 
-**How to call one** — the 4,076 operators are not all reachable the same way. Measured on this
+**How to call one** — the 4,077 operators are not all reachable the same way. Measured on this
 version (`fullseye.list_ops(include_ledger=True)`, then `hasattr` per name):
 
 | way of calling | reaches | what it covers |
 |---|---|---|
 | `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (949 single-input + 17 n-ary, by name) | the evolvable vocabulary |
 | `fullseye.op.<name>(img)` | 949 (937 registry + 12 colour) | the same 2-D ops, by attribute |
-| `fullseye.ledger.<name>(...)` | all 3,110 typed-ledger ops | everything outside the 2-D registry |
-| `fullseye.<name>(...)` directly | only 871 of the 4,076 (868 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
+| `fullseye.ledger.<name>(...)` | all 3,111 typed-ledger ops | everything outside the 2-D registry |
+| `fullseye.<name>(...)` directly | only 881 of the 4,077 (878 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
 
 So `fullseye.<name>` is a convenience for a minority of names; when a name is not an attribute of
 `fullseye`, call it with `fullseye.apply` (2-D ops, `fullseye.op.<name>`) or `fullseye.ledger.<name>` /
 `fullseye.op_run("name")` (ledger ops). `fullseye.list_ops()` lists only the 966 2-D ops by default;
-pass `include_ledger=True` for the full 4,076.
+pass `include_ledger=True` for the full 4,077.
 
 ![Real outputs of classic 2-D vision operators — edges, segmentation, contour measurement](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/vision_ops_montage.png)
 
@@ -516,7 +529,14 @@ Hayabusa / Gaskell shape model):
 ![Asteroid 25143 Itokawa real point cloud — curvature analysis, ICP self-registration (rot err 0.027°), PCA canonical pose](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/itokawa_montage.png)
 
 ```python
-import fullseye as fs
+import fullseye as fs, numpy as np
+
+rng = np.random.default_rng(0)                             # small made-up data; put your own in its place
+left  = rng.random((48, 96)); right = np.roll(left, -6, axis=1)   # a rectified stereo pair, 6 px apart
+f, B  = 100.0, 0.1                                         # focal length [px], distance of the cameras [m]
+world_pts = np.c_[rng.random((4000, 2)) * 2.0, rng.random(4000) * 0.02]   # (N,3) points of a floor [m]
+frame = np.full((48, 96), 0.1); frame[10:30, 20:50] = 0.9  # a bright object on a dark ground
+
 disp  = fs.disparity_map(left, right, max_disp=16)         # dense stereo (block matching)
 Z     = fs.depth_from_disparity(disp, focal=f, baseline=B) # Z = f·B/d
 pts   = fs.reproject_to_points(Z, fx=f, fy=f)              # point cloud (N,3)
@@ -526,10 +546,15 @@ objs  = fs.segment_objects(frame, threshold="otsu")       # per-object records (
 rgb   = fs.colorize_depth(Z); fs.save_ply("cloud.ply", pts)   # visualise / export (no matplotlib)
 ```
 
-Motion, over time — feed it a real clip:
+Motion, over time — the example writes a short clip first; give `read_frames` the name of your own:
 
 ```python
-frames = fs.read_frames("clip.mp4", gray=True, step=2)     # (T,H,W) float64 [0,1] (mp4/gif)
+import fullseye as fs, numpy as np
+
+y, x = np.mgrid[:96, :128]                                 # a pattern that moves 1 px to the right per frame
+fs.write_video("clip.gif", [0.5 + 0.4 * np.sin((x - k) / 6) * np.cos(y / 8) for k in range(8)])
+
+frames = fs.read_frames("clip.gif", gray=True, step=2)     # (T,H,W) float64 [0,1] (mp4/gif)
 for a, b in fs.frame_pairs(frames):
     u, v = fs.optical_flow_lk(a, b)                         # dense flow; also track_points / motion_*
 ```
@@ -545,10 +570,13 @@ Fitness is measured on the **training** split only; a **held-out** split is trac
 **never selected on**, so the reported generalization is honest rather than a fit to the
 evaluation set.
 
+Run these inside a checkout of the repository (`git clone`, then `cd fullseye`), with Python 3.11 or later;
+the PyPI package does not contain the scripts.
+
 ```bash
-py -3.11 baseline.py --problem denoise --workdir out/mine     # honest floor first
-py -3.11 evolve.py   --problem denoise --workdir out/mine --gens 40 --pop 24
-py -3.11 robust.py   --problem denoise --workdir out/mine --seeds 5   # best-of-N, train-selected
+python baseline.py --problem denoise --workdir out/mine     # honest floor first
+python evolve.py   --problem denoise --workdir out/mine --gens 40 --pop 24
+python robust.py   --problem denoise --workdir out/mine --seeds 5   # best-of-N, train-selected
 ```
 
 ## Performance (optional GPU batch backend)
@@ -597,7 +625,7 @@ Everything below lives in the repo — start at the guide that matches what you 
 | **Read the whole story end to end (long-form)** | [`docs/articles/fullseye_overview_qiita_en.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/articles/fullseye_overview_qiita_en.md) · [日本語](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/articles/fullseye_overview_qiita_ja.md) |
 | See what the operators produce (result gallery) | `docs/GALLERY.en.md` |
 | Browse the paper exhibits (op demos and the PoC museum, en/ja; accession numbers in `exhibit_numbers.json`) | `docs/articles/exhibits/` |
-| Look up any of the 4,076 operators in the machine-readable index | `docs/ops/INDEX.en.md` (full TOC) · `docs/OP_CATALOG.en.md` (one-page catalog) |
+| Look up any of the 4,077 operators in the machine-readable index | `docs/ops/INDEX.en.md` (full TOC) · `docs/OP_CATALOG.en.md` (one-page catalog) |
 | Find real sample data (meshes / volumes / images, with licenses) | `docs/ops/SAMPLES.md` |
 | Use Fullseye as an AI/RAG knowledge base | `docs/AI_RAG_GUIDE.en.md` (+ `fullseye-rag`) |
 | Drive the Studio IDE | `docs/STUDIO_GUIDE.en.md` · `docs/HDEVELOP_DEV_OPS.en.md` (dev_* window ops) |

@@ -9,13 +9,13 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery_nary_image_algebra]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # div_image — 2D `nary` op
 
 - **データ種**: `image × image` → `image`
-- **呼び出し**: 入力 2 枚の op なので `fullseye.apply` では呼べない(あれは 1 画像モデル)。`g = fullseye.FullseyeGraph(); g.add("out", "div_image", ["$in1", "$in2"], a=0.5, b=0.5); g.run({"$in1": img1, "$in2": img2}, terminal="out")` (`$` 始まりが外から渡す入力)
+- **呼び出し**: 入力 2 個をリストで渡す。`fullseye.apply([img1, img2], "div_image")`。グラフでは `g = fullseye.FullseyeGraph(); g.add("out", "div_image", ["$in1", "$in2"], a=0.5, b=0.5); g.run({"$in1": img1, "$in2": img2}, terminal="out")` (`$` 始まりが外から渡す入力)
 - **HALCON 相当**: `div_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: 鎖の中だけ(許可リストの機械的 GPU 経路、CuPy)。隣の段も許可リストのときだけGPU に載せたまま走る。単独の呼び出しは CPU
 

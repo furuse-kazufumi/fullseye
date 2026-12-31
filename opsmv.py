@@ -78,6 +78,7 @@ _CATALOG = {
     "gray": [
         ("atan2_image", "filters_arith", ["image2d", "image2d"], "image2d"),
         ("area_center_gray", "image_gray", ["image2d"], "table"),
+        ("gray_features", "image_gray", ["image2d"], "table"),
         ("gray_histo", "image_gray", ["image2d"], "table"),
         ("gray_projections", "image_gray", ["image2d"], "table"),
         ("get_grayval_contour_xld", "mvimage", ["image2d", "keypoints"], "signal"),

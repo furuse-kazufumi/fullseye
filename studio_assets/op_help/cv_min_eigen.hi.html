@@ -9,15 +9,15 @@
 <p>*Output viridis जैसे pseudo-colour में है (गहरा बैंगनी = कम, पीला = अधिक), ताकि distance, phase, orientation, depth जैसे &quot;मात्राओं के field&quot; पढ़े जा सकें।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_min_eigen.a.jpg">cv_min_eigen: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_min_eigen.inputs.jpg">cv_min_eigen: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Minimum eigenvalue से corner strength (Shi-Tomasi परिवार, OpenCV implementation)। Gradient के structure tensor के 2 eigenvalues में से छोटा वाला लौटाता है —— Harris जैसी weighting (k पर निर्भर) नहीं होती, और यह &quot;अच्छा feature point&quot; होने को ज़्यादा सीधे मापने वाला संकेतक है (cv_good_features के अंदर इस्तेमाल होने वाले मानदंड जैसा ही)।</p>
-<p>HALCON के <code style="color:#22d3bf">points_harris</code> के समकक्ष है (लगभग; algorithm अलग है)। Implementation normalised <code style="color:#22d3bf">cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))</code> है —— a मूल्यांकन में उपयोग होने वाले पड़ोस के आकार (blockSize) को 3, 5, 7 पर sweep करता है। b उपयोग नहीं होता।</p>
+<p>HALCON के <code style="color:#22d3bf">points_harris</code> के समकक्ष है (लगभग; algorithm अलग है)। Implementation normalised <code style="color:#22d3bf">cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))</code> है —— a मूल्यांकन में उपयोग होने वाले पड़ोस के आकार (blockSize) को 3, 5, 7 पर sweep करता है। b उपयोग नहीं होता। राउंडिंग से आए ऋणात्मक eigenvalue शून्य किए जाते हैं। धनात्मक प्रतिक्रिया का मौजूदा सामान्यीकरण बना रहता है।</p>
 <p><b>Values की तुलना (मापा गया)</b>: output को <b>उसी image के अधिकतम से normalise</b> किया गया है (output का अधिकतम हमेशा 1.0 होता है, और input को किसी constant से गुणा करने पर भी output नहीं बदलता)। इसलिए <b>अलग-अलग images के values की तुलना नहीं की जा सकती</b> — समान ताकत वाले feature का value भी इस पर निर्भर करता है कि उस image में सबसे मज़बूत feature कौन-सा है। केवल कमज़ोर features वाली image में noise 1.0 तक उठ जाता है। images के बीच तुलना करनी हो तो किसी साझा reference से फिर से भाग दें।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी आउटपुट पिक्सेल का मान <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">gallery2d_edges family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

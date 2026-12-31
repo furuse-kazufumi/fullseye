@@ -27,7 +27,7 @@ Find the part with template matching (translation, or rotation in 30° steps), t
 
 **向く**: 据え置きの検査機で、ワークが平行移動(+ 粗い回転)だけする場面。テンプレートに**構造がある**とき(平坦なテンプレートはスコア 0)。
 
-**向かない**: ★30° 未満の回転や倍率変化。★繰り返し模様(格子・網点)—— NCC の最大は複数の同じ峰を持ち、スコアだけでは区別できない。★`ops.set_match_template` は**同じスレッド**で設定する(未設定なら 0 スコアの配列を返す fail-safe)。
+**向かない**: ★30° 未満の回転や倍率変化。★繰り返し模様(格子・網点)—— NCC の最大は複数の同じ峰を持ち、スコアだけでは区別できない。テンプレートは照合時に `template=` で渡す。
 
 ## 推奨パイプライン
 
@@ -54,22 +54,18 @@ Find the part with template matching (translation, or rotation in 30° steps), t
 
 ```python
 import fullseye as fs
-import ops
 import numpy as np
 
 yy, xx = np.mgrid[0:96, 0:96].astype(float)
 ref = np.where(np.hypot(yy - 40, xx - 40) < 8, 1.0, 0.2)        # 基準画像
 img = np.roll(ref, (7, -5), axis=(0, 1))                        # 動いたワーク
-ops.set_match_template(ref[28:52, 28:52].copy())                 # 同じスレッドで設定
-try:
-    score, row, col = fs.apply(img, "ncc_locate", 0.5, 0.5)
-finally:
-    ops.set_match_template(None)    # 解除する(スレッドに残すと、後の照合 op が黙ってこの型紙を使う)
+score, row, col = fs.apply(img, "ncc_locate", 0.5, 0.5, template=ref[28:52, 28:52])
 drow, dcol = row - 40.0, col - 40.0
 model = fs.ledger.create_metrology_model()
 fs.ledger.add_metrology_object_circle_measure(model, 40.0, 40.0, 8.0, n=40)
 moved = fs.ledger.align_metrology_model(model, drow, dcol)
-print(fs.ledger.apply_metrology_model(moved, img)[0]["params"])   # 中心 (47, 35) 付近
+params = fs.ledger.apply_metrology_model(moved, img)[0]["params"]
+print(round(params["row"], 2), round(params["col"], 2))  # Output: 47.0 35.0
 ```
 
 ## 裏づけ

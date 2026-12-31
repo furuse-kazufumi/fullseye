@@ -531,7 +531,8 @@ def check_tb_bridge(stem, index_by_name=None):
     fn = entry[4]
     kwargs, tunable, ranges, call_time = _bridge_parts(op)
     rec["tunable"] = [p for p, _ in tunable]
-    if (stem in typed_catalog.ADAPTERS or stem in bt.INPUT_ADAPTERS
+    adapter = typed_catalog.ADAPTERS.get(stem)
+    if (stem in bt.INPUT_ADAPTERS
             or stem in bt.OUTPUT_ADAPTERS_WITH_INPUT or call_time is not None):
         rec.update(result="標本外", why="入出力の加工つき(adapter / call-time 束縛)")
         return rec
@@ -553,7 +554,11 @@ def check_tb_bridge(stem, index_by_name=None):
                 val = default * {0.0: 0.25, 1.0: 2.0}.get(k, 1.0)
                 kw[pname] = max(1, int(round(val))) if isinstance(default, int) else val
         try:
-            want = bt._coerce(fn(v, **kw), op.out_sort)
+            raw = fn(v, **kw)
+            if adapter is not None and adapter(raw) is not raw:   # an adapter that leaves this answer alone changes nothing
+                rec.update(result="標本外", why="入出力の加工つき(adapter / call-time 束縛)")
+                return rec
+            want = bt._coerce(raw, op.out_sort)
             with _strict():
                 got = op.fn(v, k, k)
         except Exception as e:                            # noqa: BLE001

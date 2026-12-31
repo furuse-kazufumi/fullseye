@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 7b8e76645291 -->
+<!-- i18n-source-sha: e333aef71533 -->
 # Windows troubleshooting
 
 <!-- i18n-switcher -->
@@ -24,7 +24,7 @@ CLI, Studio, and MCP startup errors keep the original exception as detail and po
 | <!-- doctor: python_path --> `python_path` | `python` / `fullseye` is not found | Python Scripts is absent from PATH | `python/py found` | Use `py -3.11 -m fullseye doctor`, or activate the venv |
 | <!-- doctor: multiple_python --> `multiple_python` | install worked but `import fullseye` fails | pip installed into another Python | `PATH has ... Python-like entries` | Use the same `<python> -m pip install ...` and `<python> -m fullseye ...` |
 | <!-- doctor: pip_target --> `pip_target` | unexpected version or import location | pip distribution and imported package differ | `imported=...; distribution=...` | With the shown Python run `<python> -m pip install --upgrade fullseye`, then `<python> -c "import fullseye; print(fullseye.__file__)"` |
-| <!-- doctor: native_dll --> `native_dll` | `DLL load failed`, `Qt platform plugin`, or missing `python3XX.dll` | VC++ runtime, Qt plugin path, or Python DLL | `PySide6` and `QT_PLUGIN_PATH` | `<python> -m pip install --upgrade fullseye[gui]`; install VC++ 2015–2022 x64: `winget install Microsoft.VCRedist.2015+.x64`; follow SDK doctor for `python3XX.dll` |
+| <!-- doctor: native_dll --> `native_dll` | `DLL load failed`, `Qt platform plugin`, or missing `python3XX.dll` | VC++ runtime, Qt plugin path, or Python DLL | `PySide6` and `QT_PLUGIN_PATH` | `<python> -m pip install --upgrade PySide6-Essentials Pillow`; install VC++ 2015–2022 x64: `winget install Microsoft.VCRedist.2015+.x64`; follow SDK doctor for `python3XX.dll` |
 | <!-- doctor: antivirus_lock --> `antivirus_lock` | `PermissionError` while installing, or an exe/DLL is quarantined | Defender/AV lock or quarantine | `Get-MpThreatDetection`, Protection history | Verify source/hash, then restore/exclude only the Fullseye venv/project; never exclude all Python |
 | <!-- doctor: powershell_policy --> `powershell_policy` | `.ps1 cannot be loaded because running scripts is disabled` | execution policy | `Get-ExecutionPolicy -List` | Inspect first, then only for this process: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` |
 | <!-- doctor: proxy_certificate --> `proxy_certificate` | pip/MCP TLS certificate failure on a corporate network | proxy or corporate CA | doctor: `proxy configured` | Obtain the PEM from IT and set `$env:REQUESTS_CA_BUNDLE = Join-Path $env:USERPROFILE 'company-root.pem'`; do not routinely disable TLS (that includes `--trusted-host`) |
@@ -38,3 +38,9 @@ CLI, Studio, and MCP startup errors keep the original exception as detail and po
 For import, DLL-load, encoding, path, and permission errors, every entry point states what happened, the likely cause, copyable repairs, and `fullseye doctor`. `Original exception` is retained. Include it and `fullseye doctor --json` in a report.
 
 If Qt loaded, Studio also shows the text in a dialog. If Qt itself cannot load, or `pythonw.exe` has no console, it uses a Windows message box and falls back to standard error when that is unavailable.
+<!-- doctor: read_image_grey -->
+
+`read_image_grey` reports that OpenCV truncates and Pillow rounds 8-bit RGB PNG grey levels.
+For YCbCr JPEG, OpenCV reads luma directly. Pillow reconstructs chroma and clips the decoded RGB before converting it to grey.
+The gap reached 42 levels on a synthetic saturated palette.
+Pass method='bt601' to read_image for floating-point grey conversion on both backends.

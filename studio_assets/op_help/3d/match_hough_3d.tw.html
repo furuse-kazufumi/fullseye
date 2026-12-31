@@ -18,6 +18,8 @@
 <p style="margin:2px 0 2px 12px">• 模板沒有邊緣時為全 0 的 <code style="color:#22d3bf">(topk,4)</code>。模板不能完全容納的位置為 0。</p>
 <p>後續:用 <code style="color:#22d3bf">refine_translation_lk</code> / <code style="color:#22d3bf">refine_peak_newton</code> 細化各峰值。</p>
 <p>空輸入(<code style="color:#22d3bf">scene</code> 為 0 個元素)會引發 <code style="color:#22d3bf">ValueError</code>。</p>
+<p>軸長為 n 時，回傳的位置是角點 + n//2；n 為偶數時比真正的中心靠後半個體素。角點 = 位置 - n//2，真正的中心 = 角點 + (n-1)/2。</p>
+<p>這是整數峰值的約定，即次體素細化之前的位置。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

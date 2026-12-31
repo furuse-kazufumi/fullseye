@@ -2,19 +2,22 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">median_image — 2D <code style="color:#22d3bf">rank</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;median_image&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名选项</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). 执行记录显示实际使用的灰度公式和边界规则。<code style="color:#22d3bf">fullseye.apply(image, &quot;median_image&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;median_image&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">median_image</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(<code style="color:#22d3bf">median_image@twin</code>,<code style="color:#22d3bf">device=&quot;cuda&quot;</code> 走快速路径)</p>
 <p><img src="fig/median_image.png" alt="median_image: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/median_image.a.jpg">median_image: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/median_image.inputs.jpg">median_image: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>中值滤波(<code style="color:#22d3bf">ndimage.median_filter</code>,方形窗)。这是一种以窗口内中位数替换像素的降噪方法,与均值滤波不同,它能在保留边缘的同时去除椒盐噪声。相当于 HALCON 的 <code style="color:#22d3bf">median_image</code>(Compute a median filter with various masks.)(HALCON 可选择圆形、八边形等任意遮罩,这里固定为方形遮罩)。</p>
 <p><code style="color:#22d3bf">a</code> 在 <code style="color:#22d3bf">{3,5,7,9}</code>(<code style="color:#22d3bf">_k(a)</code>) 中调节窗口边长。<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>border=&#x27;constant&#x27; 补零，&#x27;nearest&#x27; 重复边缘，&#x27;reflect&#x27; 镜像包含边缘，&#x27;mirror&#x27; 镜像不包含边缘。</p>
+<p>默认为 <code style="color:#22d3bf">reflect</code>（2 1 | 1 2 3 4 5 | 5 4）。</p>
 <p><b>边界处理</b>：含端点的镜像折返 (d c b a | a b c d，scipy 默认的 <code style="color:#22d3bf">reflect</code>)（实测。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>）。</p>
 <p><b>旋钮（实测）</b>：<code style="color:#22d3bf">a</code> 以<b>离散档位</b>生效，切换点在 a ≈ 0.25、0.49、0.75（以步长 0.02 扫描实测）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>

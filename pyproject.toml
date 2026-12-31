@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.4.2"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,076 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+version = "1.4.3"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,077 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -181,7 +181,7 @@ all = [
 fullseye = "imgevolve:main"
 fullseye-studio = "studio:main"
 fullseye-rag = "fullseye.rag_setup:main"      # Claude Code RAG skill installer (docs/AI_RAG_GUIDE.md)
-fullseye-mcp = "fullseye.mcp.server:main"      # cwd-safe MCP stdio server entry point / cwd を読まない MCP stdio の入口
+fullseye-mcp = "fullseye.mcp.server:command"      # cwd-safe MCP stdio server entry point / cwd を読まない MCP stdio の入口
 
 [tool.setuptools]
 # The public facade is the `fullseye` package; the engine is a set of flat
@@ -198,7 +198,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # `torch_lazy` is the lazy torch/torch.nn.functional shim imported by
   # accel_match / match3d / feat_* — it MUST ship or those modules ImportError
   # on a pip install (it keeps `import torch`, ~700 ms, off every start-up).
-  "api", "param_specs", "ops", "backend_safe", "torch_lazy", "safe_xml", "json_safety", "fileio", "opsfileio", "_archive_tarxz", "_data_kind",
+  "api", "operator_options", "param_specs", "ops", "rank_window", "backend_safe", "torch_lazy", "safe_xml", "json_safety", "fileio", "opsfileio", "_archive_tarxz", "_data_kind",
   "geometry_validation", "jacobian_stats", "roughcontact",
   # arrayguard: shared pre-conversion array-size refusal formatter.  volops and
   # several public operators import it, so it must be present in every wheel.
@@ -332,7 +332,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # extra の話であって、ファイルが無いのとは別の失敗なので同梱する)。
   "fullseye_3dgs", "gaits", "gsplat_torch", "gsplat_train", "scene_registry",
   # fullseye_view3d: 3-D content (points, meshes, height maps) for the windows of fullseye_view.
-  "fullseye_view3d", "fullseye_view_cube",
+  "fullseye_view3d", "fullseye_view_cube", "_studio_viewer3d",
   # 第 3 層。1 段塞ぐごとに次の段が見える = 門が**配布物の側から**数えている証拠
   # ([[feedback_gate_must_stand_where_the_accident_happens]])。
   "gsplat_animate", "gsplat_cli",

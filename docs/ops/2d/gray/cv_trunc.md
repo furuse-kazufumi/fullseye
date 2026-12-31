@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cv_trunc — 2D `gray` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_trunc: knob a sweep](../../_fig/cv_trunc.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -37,9 +37,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-階調の上側切り詰め(THRESH_TRUNC、OpenCV 実装)。指定値より明るい画素はすべてその値に丸め、それ以下の画素はそのまま —— ハイライトだけを潰す階調操作(暗部には触れない)。
+階調の上側切り詰め(THRESH_TRUNC)。指定値より明るい画素はすべてその値に丸め、それ以下の画素はそのまま —— ハイライトだけを潰す階調操作(暗部には触れない)。
 
-HALCON の `scale_image`(Scale the gray values of an image.)に相当(近似。線形スケーリングではなく片側クリップ)。実装は ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` —— a は切り詰めレベルを 0〜1 に振る。b は未使用。
+HALCON の `scale_image`(Scale the gray values of an image.)に相当(近似。片側クリップ)。OpenCV があれば ``cv2.threshold``、無ければ ``np.minimum(v, a)`` で各画素を a 以下にする。a は切り詰めレベルを 0〜1 に振る。b は未使用。
 
 ## 詳しい使い方ガイド
 

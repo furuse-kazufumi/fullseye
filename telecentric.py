@@ -35,6 +35,7 @@ import copy
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 import raytrace as RT
 
@@ -78,8 +79,9 @@ def _int(v, name, op, lo, hi):
 
 def _system(system, op):
     if not isinstance(system, dict) or "surfaces" not in system or "stop" not in system:
-        raise ValueError("%s: expected the dict returned by raytrace.lens_system() or telecentric_lens(), got %r"
-                         % (op, type(system).__name__))
+        raise ValueError(result_dict_error(system,
+            '%s: expected the dict returned by fullseye.lens_system(), got %r' % (op, type(system).__name__),
+            unpack="'telecentric_lens'", system=True))
     obj = float(system["object_mm"])
     if not math.isfinite(obj):
         raise ValueError("%s: the object is at infinity — telecentricity is about a finite object "

@@ -7,7 +7,6 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/banding_map.a.jpg">banding_map: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/banding_map.inputs.jpg">banding_map: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
@@ -20,6 +19,7 @@
 <p><code style="color:#22d3bf">a</code> is the quantization bit count 1-8 (if the input is already quantized, give its level count). <code style="color:#22d3bf">b</code> is the window size (3-9 pixels).</p>
 <p><b>Why these 3 stages (measured)</b>: judging by peak-to-peak alone, white noise flagged <b>41.7 %</b> of pixels and an ordered-dithered image <b>97.7 %</b> as &quot;steps&quot; — because the local ptp merely happening to equal <code style="color:#22d3bf">Δ</code> satisfies the condition. Condition 1 drops the noise and condition 3 drops the dithering. On a gradient quantized to 3-bit, <b>7.0 %</b> (the step lines themselves) remains.</p>
 <p><b>Conditions of use</b>: (1) If the input bit count is wrong it has no effect at all — when unsure, measure it first with <code style="color:#22d3bf">effective_bit_depth</code>. (2) If the input has ever been smoothly interpolated or resampled, condition 1 breaks (it leaves the grid). To measure steps, <b>apply it to the image right after quantization</b>.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every output pixel&#x27;s value is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

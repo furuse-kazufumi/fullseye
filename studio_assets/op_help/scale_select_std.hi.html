@@ -20,6 +20,7 @@
 <p><b><code style="color:#22d3bf">local_std</code> से संबंध</b>: <code style="color:#22d3bf">local_std</code> window को fix रखता है। flat हिस्से का अनुमान कसने के लिए window बढ़ाने पर किनारे धुँधले होते हैं, इस trade-off को यह op हर जगह के हिसाब से हल करता है। <b>किनारों की तीक्ष्णता बनाए रखते हुए केवल flat हिस्से का error घटा सकना</b> इसकी खूबी है, बदले में computation window की संख्या जितना बढ़ता है।</p>
 <p><b>लागू होने की शर्तें</b>: (1) &quot;overlap करते हैं या नहीं&quot; का निर्णय error bound के सही होने पर निर्भर है — जो noise white नहीं है (spatially correlated) उसमें window ज़रूरत से ज़्यादा फैल जाती है। (2) यदि <code style="color:#22d3bf">gamma</code> बहुत छोटा हो तो हमेशा सबसे छोटी window चुनी जाती है, और result <code style="color:#22d3bf">local_std</code> के 3x3 जैसा हो जाता है (यह असर न होने को पहचानने का तरीका है)।</p>
 <p><b>Knobs (मापा गया)</b>: <code style="color:#22d3bf">a</code> <b>चरणों में</b> असर करता है, और बदलाव a ≈ 0.25、0.41、0.59、0.75、0.91 पर होता है (मापा गया; 0.02 के step वाले sweep से मापी गई स्थिति)।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी आउटपुट पिक्सेल का मान <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

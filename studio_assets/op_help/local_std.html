@@ -19,6 +19,7 @@
 <p><b><code style="color:#22d3bf">std_filter</code> との違いはここだけで、そこが肝心</b>: <code style="color:#22d3bf">std_filter</code> は出力をその画像の最大値で正規化するので、<b>画像をまたいで値を比較できない</b>(弱いテクスチャしか無い画像では雑音が 1.0 まで持ち上がる)。この op は割らないので、<b>別の画像・別の時刻の値とそのまま比べられる</b>。HALCON の <code style="color:#22d3bf">deviation_image</code> も正規化しないので、意味としてはこちらが忠実。平滑化フィルタの <code style="color:#22d3bf">sigma_image</code> とは別物(あちらは σ を使って平滑化する)。</p>
 <p><b>推定量と誤差(閉形式)</b>: 窓の画素数を <code style="color:#22d3bf">n = 幅 x 高さ</code> として、平均を引いた分散を <code style="color:#22d3bf">n/(n-1)</code> で不偏化し、さらに <code style="color:#22d3bf">sigma</code> の残る偏りを <code style="color:#22d3bf">c4(n) ≈ 1 - 1/(4n)</code> で抜く。したがって推定はほぼ無偏(実測: 真値の 99.8〜100.1%)。<b>1 画素あたりの相対標準誤差は <code style="color:#22d3bf">1/sqrt(2(n-1))</code></b> —— 3x3 窓で約 25%、9x9 窓で約 7.9%(実測が理論と一致)。粗さや雑音量を数字で言うときは、この幅を併記すること。</p>
 <p>入力が <code style="color:#22d3bf">[0,1]</code> なら出力は <code style="color:#22d3bf">0</code> 以上 <code style="color:#22d3bf">0.55</code> 以下(最大は窓の半分が 0・半分が 1 のとき)。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の出力値は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

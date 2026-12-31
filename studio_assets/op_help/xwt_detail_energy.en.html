@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/xwt_detail_energy.png" alt="xwt_detail_energy: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Energy ratio of the wavelet detail components. Decomposes with <code style="color:#22d3bf">db2</code> over 3 levels and returns the sum of mean squares of all detail coefficients (horizontal/vertical/diagonal at each level) divided by the total energy -- that sum plus the mean square of the approximation component. A measure of how much of the image&#x27;s total energy is high-frequency (texture/noise/edges); the range is roughly [0,1).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. A larger value indicates a rougher image / one with more edges, a smaller value a smoother image.</p>

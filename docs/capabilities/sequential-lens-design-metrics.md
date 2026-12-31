@@ -133,7 +133,7 @@ import raytrace as RT
 
 lens = RT.lens_system([{"f": 50.0, "t": None, "ap": 2.5}], stop=0)           # 理想レンズ f/10: 収差ゼロ
 psf = LI.psf_from_opd(lens, size=128, oversample=8, pixel_pitch_um=1.5)
-print(O.energy_radii(psf, 1.5, (0.5, 0.8, 0.9))["radius_um"])                 # [3.29, 5.5, 11.33]  Airy の 50/80/90 % 半径
+print([round(x, 2) for x in O.energy_radii(psf, 1.5, (0.5, 0.8, 0.9))["radius_um"]])  # Output: [3.29, 5.5, 11.33]
 tf = LI.through_focus_mtf(lens, frequency_cpmm=[30.0], defocus_mm=[-0.5, 0.0, 0.5])
 print(tf["tangential"][:, 0].round(3), tf["sagittal"][:, 0].round(3))          # 軸上は子午 = 球欠
 ```

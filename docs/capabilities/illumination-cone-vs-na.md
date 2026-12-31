@@ -69,7 +69,7 @@ for alpha in (beta, 4.0, 7.0):
     print(round(alpha, 2), round(b["invisible_below_deg"], 3), round(b["dark_beyond_deg"], 3))
 # 1.89 0.0 1.891 / 4.0 1.054 2.946 / 7.0 2.554 4.446
 r = ID.solid_angle_brightness(ID.solid_angle_light(4.0), view_na=na, slopes_deg=[0.5, 2.0, 4.0])["rows"]
-print([round(x["closed_form"], 3) for x in r])   # [1.0, 0.45, 0.0]: 0.5° の筋は消え、4° の傷は黒い
+print([round(x["closed_form"], 3) for x in r])  # Output: [1.0, 0.45, 0.0]
 ```
 
 走らせて見るなら `py -3.11 examples/poc_illumination_cone_vs_na.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

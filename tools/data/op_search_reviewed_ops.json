@@ -1324,6 +1324,7 @@
 "gray_erosion",
 "gray_erosion_rect",
 "gray_erosion_shape",
+"gray_features",
 "gray_histo",
 "gray_histo_abs",
 "gray_opening",

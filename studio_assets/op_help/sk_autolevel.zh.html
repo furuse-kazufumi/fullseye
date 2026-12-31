@@ -8,7 +8,7 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_autolevel.a.jpg">sk_autolevel: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_autolevel.inputs.jpg">sk_autolevel: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
@@ -16,7 +16,7 @@
 <p>局部自动色阶。将每个像素周围局部直方图的最小值〜最大值拉伸至完整的 0〜255 范围 —— 这是一种按位置(而非全局阶调)最大化对比度的自适应色阶校正。</p>
 <p>相当于 HALCON 的 <code style="color:#22d3bf">scale_image_max</code>(Maximum gray value spreading in the value range 0 to 255.)（近似。HALCON 版作用于整幅图像，这里按局部窗口）。实现为 <code style="color:#22d3bf">filters.rank.autolevel(_u8s(v), disk(1+int(a*3)))</code> 除以 255 —— a 把圆盘半径在 1〜4 之间调节。b 未使用。请注意，在几乎均匀的区域连噪声也会被强烈拉伸。</p>
 <p><b>精度（实测）</b>：内部<b>量子化为 8 bit（256 级）</b>——输出恰好落在 k/255 的栅格上。即使以 float64 传入，<b>该精度也不会被保留</b>：16-bit 相机的级差（约 1.5e-5）被舍入到 1/255 ≈ 3.9e-3，相差小于 1/255 的两幅图会返回相同结果。在测量微小灰度差、或将输出继续送入微分与回归时，量子化台阶会显现——请选用不经过 8 bit 的 op。</p>
-<p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的输出值为 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

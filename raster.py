@@ -185,18 +185,8 @@ def _cv2_read_rgb(path: str):
     cv2 = _cv2()
     if cv2 is None:
         return None
-    try:
-        buf = np.fromfile(path, dtype=np.uint8)
-    except OSError:
-        return None
-    im = cv2.imdecode(buf, cv2.IMREAD_UNCHANGED) if buf.size else None
-    if im is None:
-        return None
-    if im.ndim == 3 and im.shape[-1] == 3:
-        im = im[:, :, ::-1]                                # BGR -> RGB
-    elif im.ndim == 3 and im.shape[-1] == 4:
-        im = im[:, :, [2, 1, 0, 3]]                        # BGRA -> RGBA
-    return np.ascontiguousarray(im)
+    from imgio import _read_pixels
+    return _read_pixels(path)
 
 
 # ---- normalisation (explicit, never automatic) ----------------------------- #
@@ -323,7 +313,7 @@ def _tiff_first_page(data) -> dict:
     return tags
 
 
-def _deep_planar_tiff(data, src):
+def _deep_planar_tiff(data, src, *, normalize=True, report=None, sample_info=None):
     """Samples (H, W, channels) in ``[0, 1]`` of a colour TIFF that stores its channels one after another with more than 8 bits; else ``None``.
 
     OpenCV 5.1 returns such a file without an error, but with memory that it never wrote: every read gave another picture. *data* are the bytes
@@ -356,8 +346,21 @@ def _deep_planar_tiff(data, src):
     except Exception as e:
         raise ValueError("cannot decode TIFF: %s (%s: %s)" % (src, type(e).__name__, e)) from e
     arr = np.moveaxis(arr.reshape(samples, height, width), 0, -1)
+    if not normalize:
+        return arr
+    if sample_info is not None:
+        from operator_options import sample_format
+
+        sample_info.update(sample_format(arr.dtype, normalized=True))
     if arr.dtype.kind == "u" and isinstance(bits, int) and bits < 8 * arr.dtype.itemsize:      # 10, 12 or 14 bits in a 16-bit box
-        return arr.astype(np.float64) / float(2 ** bits - 1)
+        ceiling = 2 ** bits - 1
+        if report is not None:
+            report(arr, bits)
+        if sample_info is not None:
+            sample_info["full_scale"] = ceiling
+        return arr.astype(np.float64) / float(ceiling)
+    if report is not None:
+        report(arr, None)
     return to01(arr)
 
 
@@ -427,6 +430,8 @@ def _read_imageio(path: str, ext: str):
         try:
             import imageio.v2 as iio
             return np.asarray(iio.imread(path))
+        except (FileNotFoundError, PermissionError, IsADirectoryError):
+            raise
         except Exception:
             return None
 
@@ -480,7 +485,9 @@ def read_raster(path, keep_dtype: bool = True):
     unsupported extension, an undecodable file, or a pixel count over
     :data:`MAX_PIXELS`.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_raster")
     ext = _ext(p)
     if ext not in RASTER_FORMATS:
         raise ValueError("unsupported raster format %r for %s — read_raster handles %s"
@@ -522,7 +529,9 @@ def read_depth(path, scale: float = 0.001, invalid_value=0):
     Non-finite samples and samples equal to *invalid_value* are always marked
     invalid. A multi-channel source uses channel 0.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_depth")
     ext = _ext(p)
     if ext not in DEPTH_FORMATS:
         raise ValueError("unsupported depth format %r for %s — read_depth handles %s"
@@ -566,7 +575,9 @@ def read_pfm(path):
     size larger than the bytes actually present all raise ``ValueError``. A
     missing file raises ``FileNotFoundError``.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_pfm")
     if not os.path.isfile(p):
         raise FileNotFoundError(p)
     size = os.path.getsize(p)
@@ -629,6 +640,9 @@ def write_pfm(path, arr, scale: float = 1.0) -> None:
     magnitude is the scale factor recorded in the header. Rows are written
     bottom-first, so :func:`read_pfm` restores the original orientation exactly.
     """
+    from argcheck import check_path_order
+
+    check_path_order("write_pfm", path, arr, "arr", error=ValueError)
     a = np.asarray(arr)
     if a.dtype != np.float32:
         a = a.astype(np.float32)
@@ -669,7 +683,10 @@ def save16(path, arr) -> None:
     32-bit-float PNG is not a standard PNG sample format and is not produced —
     use a ``.tif`` to keep float precision.
     """
-    p = str(path)
+    from argcheck import check_path, check_path_order
+
+    check_path_order("save16", path, arr, "arr", error=ValueError)
+    p = check_path(path, "save16")
     ext = _ext(p)
     a = np.asarray(arr)
     if ext == ".png":

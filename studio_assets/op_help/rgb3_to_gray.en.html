@@ -2,19 +2,21 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">rgb3_to_gray — 2D <code style="color:#22d3bf">color</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">color</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;rgb3_to_gray&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">method</code> (bt601, bt709, mean, custom), <code style="color:#22d3bf">weights</code>. Execution records show the grey formula and border rule used. <code style="color:#22d3bf">fullseye.apply(image, &quot;rgb3_to_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;rgb3_to_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">rgb3_to_gray</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: inside a chain only (mechanical GPU path from the allow-list, CuPy). Stays resident on the GPU only when the neighbouring stage is also on the allow-list. A single call runs on the CPU</p>
 <p><img src="fig/rgb3_to_gray.png" alt="rgb3_to_gray: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb3_to_gray.chain.jpg">rgb3_to_gray: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb3_to_gray.inputs.jpg">rgb3_to_gray: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Converts an RGB image to luminance (grayscale). Both HALCON&#x27;s <code style="color:#22d3bf">rgb1_to_gray</code> and <code style="color:#22d3bf">rgb3_to_gray</code> (convert an RGB image to a grayscale image) are mapped to this single implementation.</p>
-<p>Computes the luminance with the ITU-R BT.601-style weights <code style="color:#22d3bf">0.299 R + 0.587 G + 0.114 B</code> as a fixed formula. a, b are unused.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>既定の濃淡変換は BT.601: 0.299 R + 0.587 G + 0.114 B。<code style="color:#22d3bf">fullseye.apply(rgb, name, method=&quot;bt709&quot;)</code> は RGB 順に (0.2126, 0.7152, 0.0722)、<code style="color:#22d3bf">method=&quot;mean&quot;</code> は各 1/3。RGB 係数 <code style="color:#22d3bf">weights</code> を指定するときは非負で合計 1。Set <code style="color:#22d3bf">method=&quot;bt709&quot;</code> for (0.2126, 0.7152, 0.0722), <code style="color:#22d3bf">method=&quot;mean&quot;</code> for 1/3 each, or pass three nonnegative RGB <code style="color:#22d3bf">weights</code> summing to 1. a and b are unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

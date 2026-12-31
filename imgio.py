@@ -7,6 +7,8 @@ opencv-python if present, else Pillow, else raises a clear error.
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 __all__ = [
@@ -195,17 +197,49 @@ def normalize(x, vmin=None, vmax=None):
     return (a - lo) / (hi - lo)
 
 
-def ensure_gray(x):
+_GREY_WEIGHTS = {"bt601": (0.299, 0.587, 0.114), "bt709": (0.2126, 0.7152, 0.0722),
+                 "mean": (1 / 3,) * 3}
+_BT601 = np.asarray(_GREY_WEIGHTS["bt601"])
+_BT601.flags.writeable = False
+
+
+def _grey_weights(method, weights):
+    """RGB 係数を検証する。 / Validate the RGB coefficients."""
+    if method is None:
+        method = "bt601" if weights is None else "custom"
+    if not isinstance(method, str) or (method not in _GREY_WEIGHTS and method != "custom"):
+        raise ValueError("grey method must be 'bt601', 'bt709', 'mean' or 'custom'")
+    if method != "custom":
+        if weights is not None:
+            raise ValueError("grey weights require method='custom'")
+        return _GREY_WEIGHTS[method]
+    w = np.asarray(weights)
+    if (w.dtype.kind not in "iuf" or (isinstance(weights, (tuple, list))
+                                    and any(isinstance(x, (bool, np.bool_)) for x in weights))):
+        raise ValueError("grey weights must be three real, finite, nonnegative RGB coefficients summing to 1")
+    w = w.astype(np.float64, copy=False)
+    if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or not np.isclose(
+            w.sum(), 1.0, rtol=0.0, atol=1e-12):
+        raise ValueError("grey weights must be three real, finite, nonnegative RGB coefficients summing to 1")
+    return w
+
+
+def ensure_gray(x, *, method=None, weights=None):
     """Collapse an ``(H, W, 3)`` RGB array to one channel (Rec.601 weights); anything else passes through.
 
     **Channels only — no rescaling**: a ``uint8`` image comes back as float64 in 0..255, a ``uint16``
     one in 0..65535. Bring the *values* onto [0, 1] with :func:`to_float01` (dtype-aware) or
     :func:`normalize` (min/max) — the two are different contracts on purpose (2026-09-20,
     GenSpark 第 34 報 N121: the three names looked interchangeable and were not).
+
+    RGB 順の実数係数を選べる。Select RGB coefficients: ``bt601`` (default: .299, .587, .114),
+    ``bt709`` (.2126, .7152, .0722), ``mean`` (1/3 each), or ``custom`` with three nonnegative
+    real ``weights`` summing to 1. Supplying only ``weights`` selects the custom formula.
     """
+    w = _BT601 if method is None and weights is None else np.asarray(_grey_weights(method, weights))
     a = np.asarray(x, np.float64)
     if a.ndim == 3 and a.shape[-1] == 3:
-        return a @ np.array([0.299, 0.587, 0.114])
+        return a @ w
     return a
 
 
@@ -664,34 +698,72 @@ def writable_extensions() -> list[str]:
     return [e for e in _WRITE_EXT_CANDIDATES if cv2.haveImageWriter("x" + e)]
 
 
-def _check_write_target(path, ext: str) -> None:
-    """★2026-09-20(GenSpark 第 18 報 N77 / N79): 未対応の拡張子は OpenCV の内部パスと errno が
-    そのまま出て、親ディレクトリが無い書き先は cv2.imwrite が False を返すだけで **ファイルが無いのに
-    成功に見えた**(facade 側)。書く前に 1 文で止める。"""
+def _check_write_target(path, ext: str, function="save") -> None:
+    """Reject impossible output paths before encoding / 符号化前に書き込めないパスを拒む。"""
     import os
-    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path):
-        raise TypeError("save: path must be a non-empty str or os.PathLike, got %s" % type(path).__name__)
+    if os.name == "nt" and os.path.basename(path).endswith((".", " ")):
+        raise ValueError(f"{function}: the file name must end with its extension, without a trailing dot or space")
     if not ext:
-        raise ValueError("save: %r has no extension — the image format is chosen by the extension; "
-                         "writable here: %s" % (os.fspath(path), ", ".join(writable_extensions())))
+        raise ValueError("%s: %r has no extension — the image format is chosen by the extension; "
+                         "writable here: %s" % (function, path, ", ".join(writable_extensions())))
     cv2 = _cv2()
     if cv2 is not None and hasattr(cv2, "haveImageWriter") and not cv2.haveImageWriter("x" + ext.lower()):
-        raise OSError("save: %r is not a writable image extension; writable here: %s"
-                      % (ext, ", ".join(writable_extensions())))
+        raise OSError("%s: %r is not a writable image extension; writable here: %s"
+                      % (function, ext, ", ".join(writable_extensions())))
     parent = os.path.dirname(os.fspath(path)) or "."
     if not os.path.isdir(parent):
-        raise FileNotFoundError("save: directory does not exist: %r (save does not create directories — "
-                                "os.makedirs it first)" % parent)
+        raise FileNotFoundError("%s: directory does not exist: %r (save does not create directories — "
+                                "os.makedirs it first)" % (function, parent))
 
 
-def save(path: str, arr, depth=None) -> None:
+class ImageSaveWarning(UserWarning):
+    """A saved picture was rendered with false colour or clipped / 保存時に疑似カラー化またはクリップされた。"""
+
+
+def _save_tolerance(dtype):
+    """Allow a few rounding steps at unit scale / 1 付近の丸め数回分を許容する。"""
+    if dtype.kind == "f" and dtype.itemsize in (2, 4):
+        return 4.0 * float(np.finfo(dtype).eps)
+    return 1e-9
+
+
+def _save_range_notice(a, tolerance, *, false_colour):
+    """Describe affected pixels and the finite input range / 対象画素数と入力の有限値範囲。"""
+    lo, hi = float(a.min()), float(a.max())
+    if lo >= -tolerance and hi <= 1 + tolerance:
+        return None
+    finite = np.isfinite(a)
+    outside = (a < -tolerance) | (a > 1 + tolerance)
+    affected = outside | ~finite
+    if a.ndim == 3:
+        affected = affected.any(axis=-1)
+    count = np.count_nonzero(affected)
+    nonfinite = np.count_nonzero(~(finite.all(axis=-1) if a.ndim == 3 else finite))
+    if nonfinite and finite.any():
+        lo = float(a.min(where=finite, initial=np.inf))
+        hi = float(a.max(where=finite, initial=-np.inf))
+    value_range = f"finite range [{lo:.12g}, {hi:.12g}]" if finite.any() else "no finite values"
+    action = ("the file was saved in false colour (viridis)" if false_colour
+              else "the file was saved with values clipped to [0, 1]")
+    return (f"{count} pixel{'s' if count != 1 else ''} outside [0, 1] or non-finite "
+            f"({nonfinite} with non-finite values, {value_range}). {action.capitalize()}. "
+            "Use np.clip(image, 0, 1) first for display and replace NaN explicitly.")
+
+
+def _warn_image_save(path, message):
+    """Emit each save notice, even on repeated saves / 同じ場所からの保存でも毎回通知する。"""
+    if message:
+        warnings.warn_explicit(f"{path}: {message}", ImageSaveWarning, "<image save>", 1, registry={})
+
+
+def save(path: str, arr, depth=None, *, _report=None, _caller="save") -> None:
     """Save an image/region/color array (or a colourised scalar field) to *path*.
 
     **Bit depth** (``depth``, 2026-09-20, GenSpark 第 18 報 N75): ``None`` honours the input dtype —
     ``uint16`` is written as 16-bit (PNG / TIFF; it used to be crushed to 8 bits although :func:`load`
     reads 16-bit losslessly), everything else as 8-bit. A ``float`` array in [0, 1] is therefore
     **quantised to 256 levels by default** (max round-trip error 1/510 ≈ 0.002); pass ``depth=16``
-    (PNG / TIFF, error 1/131070) or ``depth="float"`` (PFM / TIFF, float32, lossless to ~1e-7) to
+    (PNG / TIFF, error 1/131070) or ``depth="float"`` (PFM / TIFF, float32) to
     keep more. Any other extension with 16 / "float" raises ``ValueError`` naming the ones that can.
 
     The input **dtype is honoured first**: bool -> 0/1 and unsigned integers are
@@ -701,9 +773,16 @@ def save(path: str, arr, depth=None) -> None:
     saturated to white (a 2026-09-03 fix; before, every array was taken as raw
     float values). Signed-integer and float arrays are taken as raw values.
 
-    Then: a 2-D array already in [0, 1] saves as grayscale; a 2-D array with
-    values outside [0, 1] (a depth map, an int label map, NaN/inf) is colourised
-    (viridis) first; ``(H, W, 3)`` saves as RGB, ``(H, W, 4)`` as RGBA with the
+    At integer output depths, grey values outside [0, 1] or non-finite values
+    trigger viridis false colour. RGB(A) output clips to [0, 1]. Each such save
+    reports the affected pixel count and finite range. For display, use
+    ``np.clip(image, 0, 1)`` first and replace NaN explicitly. The rounding
+    margin is four machine epsilons at 1 for float16/float32 to allow rounding in
+    preceding filters. For float64 the margin is 1e-9.
+    A float output stores float32 samples, including out-of-range values,
+    NaN and infinity, at the original channel count. PFM defaults to float.
+
+    ``(H, W, 3)`` saves as RGB, ``(H, W, 4)`` as RGBA with the
     alpha channel kept (R/G/B/A land in the file's R/G/B/A — the cv2 path used to
     reverse *all four* channels and write R into alpha), ``(H, W, 1)`` as
     grayscale. Any other channel count raises ``ValueError``.
@@ -714,128 +793,231 @@ def save(path: str, arr, depth=None) -> None:
     naming the writable ones, a missing parent directory raises ``FileNotFoundError`` (directories are
     never created silently), and ``.ppm`` (a colour format) replicates a grey image to three channels
     instead of failing inside OpenCV.
+
+    整数深度では範囲外・非有限の濃淡画像は疑似カラー、RGB(A) はクリップし、画素数と有限値範囲を毎回通知する。
+    表示用は先に ``np.clip(image, 0, 1)`` で範囲を揃え、NaN を置き換える。
+    float16 / float32 は 1 付近の丸め誤差 4 eps、float64 は 1e-9 まで許容する。
+    float 出力は範囲外の値や NaN・inf を含む標本を float32 で保存する。
     """
     import os
-    # ★2026-10-18(外部レビュー 0.6.0 N209): 順は save(path, arr)。逆に呼ぶと「path must be ... got ndarray」で
-    #   止まってはいたが、逆順だとは言わなかった。配列が path に、文字列が arr に来たら、それを言う。
-    if isinstance(path, np.ndarray) and isinstance(arr, (str, os.PathLike)):
-        raise TypeError("save(path, arr, depth=None): arguments look swapped -- got path=ndarray and arr=%r; "
-                        "the file path comes first: save(%r, <array>)" % (os.fspath(arr), os.fspath(arr)))
-    ext = os.path.splitext(os.fspath(path) if isinstance(path, (str, os.PathLike)) else "")[1].lower()
-    _check_write_target(path, ext)
-    a0 = np.asarray(arr)
+    from argcheck import argument_repr, check_path, check_path_order, describe_argument
+
+    check_path_order(_caller, path, arr, "image")
+    if isinstance(arr, (str, bytes, os.PathLike)):
+        raise TypeError(f"{_caller}: expected a numeric image array, got {describe_argument(arr)}")
+    path = check_path(path, _caller)
+    ext = os.path.splitext(path)[1].lower()
+    _check_write_target(path, ext, _caller)
+    try:
+        a0 = np.asarray(arr)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{_caller}: expected a rectangular numeric image array, got {describe_argument(arr)}") from exc
     if depth is None:
         # ★2026-09-20(GenSpark 第 34 報 N120): PFM は float 専用の形式なのに、既定の 8 bit 経路が 0..255 の
         # 値を float32 として書き、読むと 0..1 に clip されて別画像になっていた(往復 max|Δ| 0.98)。
         # PFM の既定は float(無損失)。
         depth = "float" if ext == ".pfm" else (16 if a0.dtype == np.uint16 else 8)
-    if depth not in (8, 16, "float"):
-        raise ValueError("save: depth must be 8, 16 or 'float', got %r" % (depth,))
+    if isinstance(depth, (np.ndarray, list, tuple, dict)) or depth not in (8, 16, "float"):
+        raise ValueError(f"{_caller}: depth must be 8, 16 or 'float', got {argument_repr(depth)}")
     if depth == 16 and ext not in _EXT_16BIT:
-        raise ValueError("save: 16-bit output needs %s, got %r" % (" / ".join(_EXT_16BIT), ext))
+        raise ValueError(f"{_caller}: 16-bit output needs {' / '.join(_EXT_16BIT)}, got {ext!r}")
     if depth == "float" and ext not in _EXT_FLOAT:
-        raise ValueError("save: float output needs %s, got %r" % (" / ".join(_EXT_FLOAT), ext))
-    if a0.dtype == bool or a0.dtype.kind == "u":
-        a = to_float01(a0)                      # dtype-aware: uint8 stays grey/RGB
-    else:
-        a = np.asarray(a0, np.float64)          # signed ints / floats = raw values
+        raise ValueError(f"{_caller}: float output needs {' / '.join(_EXT_FLOAT)}, got {ext!r}")
+    if _caller == "write_image" and np.issubdtype(a0.dtype, np.integer) and a0.dtype not in (np.uint8, np.uint16):
+        a0 = np.clip(a0, 0, 255).astype(np.uint8)
+    try:
+        if a0.dtype == bool or a0.dtype.kind == "u":
+            a = to_float01(a0)
+        else:
+            a = np.asarray(a0, np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{_caller}: expected a numeric image array, got {describe_argument(a0)}") from exc
     if a.ndim == 3 and a.shape[-1] == 1:
         a = a[:, :, 0]
-    if a.ndim == 2 and (a.min() < -1e-9 or a.max() > 1 + 1e-9 or not np.isfinite(a).all()):
-        a = apply_cmap(a)
-    if a.ndim not in (2, 3) or (a.ndim == 3 and a.shape[-1] not in (3, 4)):
-        raise ValueError("save expects (H, W), (H, W, 1), (H, W, 3) or (H, W, 4), got "
-                         "shape %r" % (a.shape,))
+    if not a.size or a.ndim not in (2, 3) or (a.ndim == 3 and a.shape[-1] not in (3, 4)):
+        raise ValueError(f"{_caller} expects (H, W), (H, W, 1), (H, W, 3) or (H, W, 4), got shape {a.shape!r}")
+    notice = None
+    raw_float = False
+    if depth == "float":
+        # OpenCV versions may use LogLuv for RGB TIFF. Preserve exceptional samples
+        # with the raw TIFF writer while retaining the established in-range encoding.
+        # 範囲外・非有限の RGB TIFF は LogLuv を避けて標本を保持する。
+        raw_float = (ext in (".tif", ".tiff") and a.ndim == 3
+                     and not (a.min() >= 0 and a.max() <= 1))
+    else:
+        notice = _save_range_notice(a, _save_tolerance(a0.dtype), false_colour=a.ndim == 2)
+        if notice and a.ndim == 2:
+            a = apply_cmap(a)
     if depth == 16:
-        u8 = np.round(np.clip(np.asarray(a, np.float64), 0.0, 1.0) * 65535.0).astype(np.uint16)
+        with np.errstate(invalid="ignore"):
+            u8 = np.round(np.clip(a, 0.0, 1.0) * 65535.0).astype(np.uint16)
     elif depth == "float":
         u8 = np.asarray(a, np.float32)
     else:
-        u8 = to_uint8(a)
+        with np.errstate(invalid="ignore"):
+            u8 = to_uint8(a)
     if ext == ".ppm" and u8.ndim == 2:
         u8 = np.stack([u8] * 3, axis=-1)            # ppm は色の形式: 灰は 3 ch に複製
     if ext in (".pgm", ".pbm") and u8.ndim == 3:
-        raise ValueError("save: %r is a grey format; pass a 2-D image or use .ppm / .png" % ext)
+        raise ValueError(f"{_caller}: {ext!r} is a grey format; pass a 2-D image or use .ppm / .png")
+    _write_pixels(path, u8, ext, raw_float=raw_float)
+    if notice:
+        if _report is None:
+            _warn_image_save(path, notice)
+        else:
+            _report(notice)
+
+
+def _write_pixels(path, pixels, ext, *, raw_float=False):
+    """Write encoded pixels through a Python file / 符号化した画素を Python のファイルへ保存。"""
+    from io import BytesIO
+    import os
+
+    if ext in (".tif", ".tiff") and _cv2() is None and pixels.ndim == 3 and pixels.dtype != np.uint8:
+        try:
+            import tifffile
+        except ImportError as exc:
+            raise RuntimeError('save: this TIFF needs OpenCV or tifffile: pip install "fullseye[opencv]"') from exc
+        with open(path, "wb") as stream:
+            tifffile.imwrite(stream, pixels, photometric="rgb")
+        return
+    data = _encode_pixels(pixels, ext, raw_float=raw_float)
+    with open(os.fspath(path), "wb") as stream:
+        stream.write(data.getbuffer() if isinstance(data, BytesIO) else data)
+
+
+def _encode_deep_colour(pixels, ext):
+    """PNG of 16-bit RGB(A) or PFM of float32 RGB, which Pillow cannot write / Pillow に無い 16 bit カラー PNG と PFM。"""
+    import struct
+    import zlib
+
+    height, width, channels = pixels.shape
+    if ext == ".png" and pixels.dtype == np.uint16:
+        rows = np.zeros((height, 1 + 2 * width * channels), np.uint8)       # the first byte of a row: no filter
+        rows[:, 1:] = np.ascontiguousarray(pixels.astype(">u2")).view(np.uint8).reshape(height, -1)
+        chunks = ((b"IHDR", struct.pack(">IIBBBBB", width, height, 16, 2 if channels == 3 else 6, 0, 0, 0)),
+                  (b"IDAT", zlib.compress(rows.tobytes(), 6)), (b"IEND", b""))
+        return b"\x89PNG\r\n\x1a\n" + b"".join(
+            struct.pack(">I", len(body)) + name + body + struct.pack(">I", zlib.crc32(name + body)) for name, body in chunks)
+    if ext == ".pfm" and channels == 3:
+        return b"PF\n%d %d\n-1\n" % (width, height) + pixels[::-1].astype("<f4").tobytes()
+    if ext == ".pfm":
+        raise OSError("could not encode %s (%s): the format has no alpha channel; pass RGB" % (ext, pixels.dtype))
+    raise RuntimeError('save: 16-bit or float colour needs OpenCV for %s: pip install "fullseye[opencv]"' % ext)
+
+
+def _encode_pixels(pixels, ext, *, raw_float=False):
+    """Encode already-typed RGB(A) or grey pixels / 型付きの画素をメモリ内で符号化する。"""
     cv2 = _cv2()
     if cv2 is not None:
-        if u8.ndim == 3:
-            # RGB -> BGR, RGBA -> BGRA: the alpha channel stays in place.
-            order = [2, 1, 0, 3] if u8.shape[-1] == 4 else [2, 1, 0]
-            bgr = np.ascontiguousarray(u8[:, :, order])
-        else:
-            bgr = np.ascontiguousarray(u8)
-        # cv2.imencode RAISES cv2.error on an unknown extension (or returns False);
-        # tofile raises OSError on an unwritable path. Normalise ALL of them to a
-        # clean OSError so a caller's try/except sees one exception type.
+        if pixels.ndim == 3:
+            order = [2, 1, 0, 3] if pixels.shape[-1] == 4 else [2, 1, 0]
+            pixels = pixels[..., order]
         try:
-            ok, buf = cv2.imencode(ext, bgr)
-        except cv2.error as e:
-            raise OSError("could not encode image for %r (%s, dtype %s): %s"
-                          % (os.fspath(path), ext, bgr.dtype, str(e).strip().splitlines()[-1][:160]))
+            params = [cv2.IMWRITE_TIFF_COMPRESSION, 1] if raw_float else []
+            ok, buf = cv2.imencode(ext, np.ascontiguousarray(pixels), params)
+        except cv2.error as exc:
+            raise OSError("could not encode %s (%s): %s"
+                          % (ext, pixels.dtype, str(exc).strip().splitlines()[-1][:160])) from exc
         if not ok:
-            raise OSError("could not encode image for %r (%s does not take dtype %s / %d channel(s))"
-                          % (os.fspath(path), ext, bgr.dtype, 1 if bgr.ndim == 2 else bgr.shape[-1]))
-        try:
-            np.asarray(buf, np.uint8).ravel().tofile(path)
-        except OSError as e:
-            raise OSError("could not write image to %r (unwritable path?): %s" % (path, e))
-        return
-    if depth != 8:
-        raise RuntimeError("save: 16-bit / float output needs opencv-python")
+            raise OSError("could not encode %s (%s)" % (ext, pixels.dtype))
+        return memoryview(buf)
+
+    if pixels.ndim == 3 and pixels.dtype != np.uint8:
+        return _encode_deep_colour(pixels, ext)
+    from io import BytesIO
     try:
         from PIL import Image
-        Image.fromarray(u8).save(path)
-    except Exception as e:  # pragma: no cover
-        raise RuntimeError("save needs opencv-python or Pillow: %s" % e)
+    except ImportError as exc:
+        raise RuntimeError("save needs OpenCV or Pillow") from exc
+    stream = BytesIO()
+    Image.init()
+    image_format = Image.registered_extensions().get(ext)
+    if image_format is None:
+        raise OSError("cannot encode image format %s with Pillow" % ext)
+    Image.fromarray(pixels).save(stream, format=image_format)
+    return stream
+
+
+def _read_pixels(path, *, camera=False):
+    """Read native pixel values from a Python file / Python で開き画素値をそのまま読む。"""
+    from io import BytesIO
+
+    with open(path, "rb") as stream:
+        data = stream.read()
+    if data[:2] in (b"II", b"MM"):
+        import raster
+        planar = raster._deep_planar_tiff(data, str(path), normalize=False)
+        if planar is not None:
+            return planar[..., :3] if camera else planar
+    cv2 = _cv2()
+    if cv2 is not None:
+        image = _decode_cv(data, cv2.IMREAD_UNCHANGED, cv2)
+        if image is not None:
+            if image.ndim == 3 and image.shape[-1] in (3, 4):
+                order = [2, 1, 0, 3] if image.shape[-1] == 4 and not camera else [2, 1, 0]
+                return np.ascontiguousarray(image[..., order])
+            return image
+        return None
+    from PIL import Image
+    with Image.open(BytesIO(data)) as image:
+        return np.asarray(image)
+
+
+def _save_cli(path, value, depth, *, report=_warn_image_save):
+    """Save the CLI result and report clipping / CLI の結果を保存しクリップを通知する。"""
+    import os
+    from defs_io import atomic_write
+
+    ext = os.path.splitext(os.fspath(path))[1].lower()
+    v = np.asarray(value)
+    if ext == ".npy":
+        if depth is not None:
+            raise ValueError(".npy already preserves the exact array; omit --output-depth")
+        atomic_write(path, lambda target: np.save(target, v, allow_pickle=False), suffix=ext)
+        return
+    if v.ndim == 3 and v.shape[-1] == 1:
+        v = v[..., 0]
+    if not v.size or v.ndim not in (2, 3) or (v.ndim == 3 and v.shape[-1] not in (3, 4)):
+        raise ValueError("output must be a grey, RGB or RGBA image; use .npy for other shapes")
+    _check_write_target(path, ext)
+    notice = None
+    if depth == "float":
+        if ext not in (".tif", ".tiff"):
+            raise ValueError("--output-depth float needs .tif or .tiff; use .npy for exact values")
+        with np.errstate(over="ignore"):
+            out = v.astype(np.float32)
+        if np.any(np.isfinite(v) & ~np.isfinite(out)):
+            raise ValueError("values overflow float32 TIFF; use .npy for exact values")
+    elif depth == "16":
+        if ext not in _EXT_16BIT:
+            raise ValueError("--output-depth 16 needs PNG or TIFF")
+        if v.dtype == np.uint16:
+            out = v
+        else:
+            if not np.all(np.isfinite(v) & (v >= 0) & (v <= 1)):
+                raise ValueError("--output-depth 16 needs values in [0, 1]; use float TIFF or .npy")
+            out = np.rint(v * 65535.0).astype(np.uint16)
+    else:
+        notice = _save_range_notice(v, _save_tolerance(v.dtype), false_colour=False)
+        if v.ndim != 3 or v.shape[-1] != 3 or _cv2() is None:
+            v = v.astype(np.float64, copy=False)
+        with np.errstate(invalid="ignore", over="ignore"):
+            scaled = v * 255
+            # With a clean float64 range even the tolerated rounding margin truncates to a valid code.
+            # 許容誤差内の float64 では切り捨て後の画素値が有効範囲に収まる。
+            if notice is not None or v.dtype != np.float64:
+                np.clip(scaled, 0, 255, out=scaled)
+            out = scaled.astype(np.uint8)
+    atomic_write(path, lambda target: _write_pixels(target, out, ext, raw_float=depth == "float"),
+                 suffix=ext, durable=False, follow_symlinks=False)
+    if notice:
+        report(path, notice + " For measurements, use --output-depth float with TIFF or .npy for exact values.")
 
 
 _JPEG_MAGIC = b"\xff\xd8\xff"
 #: 切れた JPEG の EOI を探す末尾 byte 数。Tail size used for the JPEG EOI fallback check.
 _JPEG_TAIL_BYTES = 4096
-
-
-def _check_jpeg_complete(path: str) -> None:
-    """Fail closed on a truncated JPEG — run BEFORE any backend decodes it.
-
-    libjpeg-based readers *pad* a truncated JPEG with grey and return a partial
-    image without any error (``cv2.imread`` does; ``cv2.imdecode`` returns None
-    and the ``raster`` fallback then decodes the partial file), so a
-    half-downloaded photo silently loads as "top half picture, bottom half
-    grey". Pillow's decoder refuses instead (``OSError: image file is
-    truncated``), so when Pillow is available the file is decoded once by Pillow
-    in 1/8-scale ``draft`` mode (the entropy data must still be consumed in
-    full, so truncation is detected, at a fraction of a full decode). Without
-    Pillow the EOI marker ``FF D9`` is required to appear in the last 4 KiB of
-    the file (weaker: a file truncated right after an embedded EXIF thumbnail,
-    which carries its own EOI, would pass). Non-JPEG files (by magic bytes) and
-    unreadable paths return silently — the decoders report those.
-    Raises ``ValueError`` — the contract :func:`load` promises for a file no
-    backend can decode *correctly*.
-    """
-    try:
-        with open(path, "rb") as fh:
-            head = fh.read(3)
-            if not head.startswith(_JPEG_MAGIC):
-                return
-            fh.seek(0, 2)
-            fh.seek(max(0, fh.tell() - _JPEG_TAIL_BYTES))
-            tail = fh.read()
-    except OSError:
-        return
-    try:
-        from PIL import Image
-    except Exception:  # pragma: no cover - Pillow absent
-        if b"\xff\xd9" not in tail:
-            raise ValueError("cannot decode image: %s (truncated JPEG: no EOI marker "
-                             "in the file tail)" % path)
-        return
-    try:
-        with Image.open(path) as im:
-            im.draft(None, (max(1, im.width // 8), max(1, im.height // 8)))
-            im.load()
-    except OSError as e:
-        raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
-                         % (path, e))
 
 
 def _as_gray_or_color(f, color: bool):
@@ -871,16 +1053,44 @@ def _to01_by_depth(im):
     return np.clip(a.astype(np.float64), 0.0, 1.0)
 
 
-def _pil_read01(source, color: bool):
+def _note_raster_scale(a, report, bits=None):
+    """Explain file normalization before the dtype is lost / ファイル読み込み時の整数尺度を伝える。"""
+    if report is None or a.dtype.kind != "u" or a.dtype.itemsize < 2 or not a.size:
+        return
+    divisor = (2 ** bits - 1) if isinstance(bits, int) else int(np.iinfo(a.dtype).max)
+    hi = int(a.max())
+    from backend_safe import _possible_sensor_ceiling
+
+    if hi > divisor / 8 or not _possible_sensor_ceiling(a, hi):
+        return
+    report(a.dtype.name, {
+        "en": f"The largest value is {hi} in this {a.dtype.name} picture. Fullseye divides by {divisor}. "
+              f"If {hi} is the sensor's full scale, use raw, _ = fullseye.read_raster(path) "
+              f"and raw.astype(np.float64) / {hi}.0.",
+        "ja": f"この {a.dtype.name} 画像の最大値は {hi} です。Fullseye は {divisor} で割ります。"
+              f"センサーのフルスケールが {hi} なら raw, _ = fullseye.read_raster(path) で読み、"
+              f"raw.astype(np.float64) / {hi}.0 で正規化してください。",
+    })
+
+
+def _remember_sample_format(info, dtype):
+    if info is not None:
+        from operator_options import sample_format
+
+        info.update(sample_format(dtype, normalized=True))
+
+
+def _pil_read01(source, color: bool, scale_notice=None, sample_info=None):
     """Open *source* (a path or a binary file) with Pillow, honour the EXIF orientation, return float64 [0, 1]."""
     from PIL import Image, ImageOps
     with Image.open(source) as im:
         tags = getattr(im, "tag_v2", None) or {}
         bits, kind = (int((*np.ravel(tags.get(tag, default)), 0)[0]) for tag, default in ((258, 0), (339, 1)))
-        return _pil_to01(ImageOps.exif_transpose(im), color, {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)))
+        return _pil_to01(ImageOps.exif_transpose(im), color,
+                         {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)), scale_notice, sample_info)
 
 
-def _pil_to01(im, color: bool, stored=None):
+def _pil_to01(im, color: bool, stored=None, scale_notice=None, sample_info=None):
     """A picture opened by Pillow as float64 [0, 1], with the rules of the OpenCV path.
 
     ``convert("L")`` and ``convert("RGB")`` clip samples above 255, so without OpenCV a 16-bit picture was read as solid white.
@@ -893,12 +1103,18 @@ def _pil_to01(im, color: bool, stored=None):
             a = a.astype(np.int32).view(np.uint32) if stored is np.uint32 else a.astype(stored)
         elif a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
             a = a.astype(np.uint16)                 # 16-bit samples in a 32-bit box (mode "I" of older Pillow)
+        _note_raster_scale(a, scale_notice)
+        _remember_sample_format(sample_info, a.dtype)
         grey = _to01_by_depth(a)
         return np.repeat(grey[:, :, None], 3, axis=2) if color else grey
+    _remember_sample_format(sample_info, np.uint8)
+    if sample_info is not None and not color and im.mode not in ("L", "1"):
+        sample_info["grey_method"] = "bt601_pillow"
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
-def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>"):
+def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *,
+                _legacy_float=False, _scale_notice=None, _exact_float=False, _sample_info=None):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
     This is the consent path used by Studio: the caller hashes and passes the
@@ -923,38 +1139,49 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
             except OSError as exc:
                 raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
                                  % (source, exc)) from exc
-    import raster
-    planar = raster._deep_planar_tiff(data, source)
-    if planar is not None:
-        return _as_gray_or_color(planar, color)
+    float_tiff = False
+    if data[:2] in (b"II", b"MM"):
+        import raster
+        float_tiff = _exact_float and raster._tiff_first_page(data).get(339) == 3
+        planar = raster._deep_planar_tiff(data, source, report=(
+            None if _scale_notice is None else lambda a, bits: _note_raster_scale(a, _scale_notice, bits)),
+            normalize=not float_tiff, sample_info=_sample_info)
+        if planar is not None:
+            if _sample_info is not None and not color:
+                _sample_info["grey_method"] = "bt601"
+            return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
         flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
-        buf = np.frombuffer(data, dtype=np.uint8)
-        im = cv2.imdecode(buf, flag) if buf.size else None
-        if im is not None:
+        im = _decode_cv(data, flag, cv2)
+        if im is not None and (not float_tiff or im.dtype.kind == "f"):
             if color:
                 im = im[:, :, ::-1]
+            if _sample_info is not None:
+                _remember_sample_format(_sample_info, im.dtype)
+                if not color:
+                    _sample_info["grey_method"] = "decoder_luma" if data.startswith(_JPEG_MAGIC) else "bt601_opencv"
+            if (_legacy_float or float_tiff) and im.dtype.kind == "f":
+                return im.astype(np.float64)
+            _note_raster_scale(im, _scale_notice)
             return _to01_by_depth(im)
+    if float_tiff:
+        # Pillow can expose float TIFF as 8-bit RGB. Read the stored samples first.
+        # Pillow が 8 bit に変換する RGB float TIFF は格納された標本を直接読む。
+        samples, _ = raster._read_tiff(io.BytesIO(data))
+        return _as_gray_or_color(samples.astype(np.float64), color)
     try:
-        from PIL import Image, ImageOps
-        return _pil_read01(io.BytesIO(data), color)
+        return _pil_read01(io.BytesIO(data), color, _scale_notice, _sample_info)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
 
-def _deep_planar_file(path: str):
-    """:func:`raster._deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
-    with open(path, "rb") as fh:
-        if fh.read(2) not in (b"II", b"MM"):
-            return None
-        fh.seek(0)
-        data = fh.read()
-    import raster
-    return raster._deep_planar_tiff(data, path)
+def _decode_cv(data, flags, cv2):
+    """Decode an already-opened byte buffer / 読み込んだバイト列を復号する。"""
+    return cv2.imdecode(np.frombuffer(data, dtype=np.uint8), flags) if data else None
 
 
-def _load_via_fallback(path: str, color: bool):
+def _load_via_fallback(path: str, color: bool, scale_notice=None, sample_info=None):
     """Decode a file OpenCV could *see* but not decode (a 16-bit / float TIFF, a
     PFM, ...) via the bit-depth-preserving `raster` reader, then Pillow. Returns
     float64 [0, 1]. Raises a clear ValueError if no backend can decode it."""
@@ -962,15 +1189,20 @@ def _load_via_fallback(path: str, color: bool):
     try:
         import raster
         arr, meta = raster.read_raster(path, keep_dtype=True)
+        _note_raster_scale(arr, scale_notice)
         f = raster.to01(arr, meta)
-    except FileNotFoundError:
+        _remember_sample_format(sample_info, arr.dtype)
+    except PermissionError as exc:
+        raise PermissionError("load: permission denied for %r; check file permissions and "
+                              "run `fullseye doctor`" % path) from exc
+    except (FileNotFoundError, IsADirectoryError):
         raise
     except Exception:
         f = None
     if f is None:
         try:
             from PIL import Image, ImageOps
-            return _pil_read01(path, color)   # honour EXIF orientation
+            return _pil_read01(path, color, scale_notice, sample_info)   # honour EXIF orientation / EXIF の向きを適用
         except FileNotFoundError:
             raise
         except Exception:
@@ -994,11 +1226,15 @@ def _file_is_color(path: str) -> bool:
             bands = {"P": ("R", "G", "B"), "PA": ("R", "G", "B", "A")}.get(im.mode, im.getbands())
             alpha = "A" in bands or "a" in bands or "transparency" in im.info
             channels = len(bands)
-    except FileNotFoundError:
+    except PermissionError as exc:
+        raise PermissionError("load: permission denied for %r; check file permissions and "
+                              "run `fullseye doctor`" % path) from exc
+    except (FileNotFoundError, IsADirectoryError):
         raise
     except Exception:  # noqa: BLE001 - no Pillow, or not one of its formats: ask OpenCV
+        from pathlib import Path
         cv2 = _cv2()
-        im = None if cv2 is None else cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        im = None if cv2 is None else _decode_cv(Path(path).read_bytes(), cv2.IMREAD_UNCHANGED, cv2)
         if im is None:
             raise ValueError("cannot tell whether %s is in colour; read it in Python and pass the array" % path) from None
         channels = 1 if im.ndim == 2 else im.shape[2]
@@ -1009,7 +1245,8 @@ def _file_is_color(path: str) -> bool:
     return channels >= 3
 
 
-def load(path: str, color: bool = False):
+def load(path: str, color: bool = False, *, method=None, weights=None, _sample_info=None, _legacy_float=False, _scale_notice=None, _caller="load",
+         _exact_float=False):
     """Load *path* as float64 [0, 1] (grayscale by default).
 
     8-bit PNG/JPG go through OpenCV (or Pillow) divided by 255 — the contract the
@@ -1021,57 +1258,56 @@ def load(path: str, color: bool = False):
     reporting the failure as a missing file. A file that genuinely does not exist
     raises ``FileNotFoundError``; a file that exists but no backend can decode
     raises a clear ``ValueError`` — and so does a **truncated JPEG** (libjpeg
-    would otherwise hand back a partial image padded with grey, silently; see
-    :func:`_check_jpeg_complete`).
+    would otherwise hand back a partial image padded with grey).
 
-    The bytes are read by numpy and decoded with ``cv2.imdecode`` (not
+    The bytes are read by Python and decoded with ``cv2.imdecode`` (not
     ``cv2.imread``), so non-ASCII paths work on Windows too. EXIF orientation is
     honoured on every path (``imdecode`` applies it like ``imread``; the Pillow
     branches use ``ImageOps.exif_transpose``).
+
+    8-bit RGB PNG の既定の灰色化は OpenCV で切り捨て、Pillow で丸める。
+    For 8-bit RGB PNG, the default OpenCV conversion truncates, and Pillow
+    rounds to the nearest level. They can differ by one level (1/255).
+    YCbCr の JPEG は Y の直接復号と RGB 経由で差が出る（飽和色の合成画像で 42 階調）。
+    For YCbCr JPEG, direct Y decoding with OpenCV and RGB-to-grey after chroma
+    reconstruction and RGB clipping with Pillow differed by 25 levels on RGB
+    noise and 42 on a synthetic saturated palette.
+    An explicit ``method`` or ``weights`` uses :func:`ensure_gray` on the decoded
+    RGB data in floating point. Choose ``bt601`` (.299, .587, .114), ``bt709``
+    (.2126, .7152, .0722), ``mean`` (1/3 each) or supply custom RGB weights.
     """
     import os
-    # ★2026-09-20(GenSpark 第 18 報 N78): 無い・ディレクトリ・読めない、が全部同じ文だった。
-    if not isinstance(path, (str, os.PathLike)) or not os.fspath(path):
-        raise TypeError("load: path must be a non-empty str or os.PathLike, got %r" % (path,))
-    path = os.fspath(path)
+    from argcheck import check_path
+
+    path = check_path(path, _caller)
+    if method is not None or weights is not None:
+        if color:
+            raise ValueError("load: grey method and weights require a grayscale result")
+        w = _grey_weights(method, weights)
+        result = ensure_gray(load(path, color=True, _sample_info=_sample_info, _caller=_caller), weights=w)
+        if _sample_info is not None:
+            _sample_info["grey_method"] = method or ("custom" if weights is not None else "bt601")
+            _sample_info["grey_weights"] = list(w)
+        return result
     if os.path.isdir(path):
-        raise IsADirectoryError("load: %r is a directory, not an image file" % path)
+        raise IsADirectoryError(f"{_caller}: {path!r} is a directory, not an image file")
     if not os.path.exists(path):
-        raise FileNotFoundError("load: no such image file: %r; check the path and current directory, "
-                                "then run `fullseye doctor`" % path)
+        raise FileNotFoundError(f"{_caller}: no such image file: {path!r}; check the path and current directory, "
+                                "then run `fullseye doctor`")
     try:
         with open(path, "rb") as fh:
-            fh.read(1)
+            data = fh.read()
     except PermissionError as exc:
-        raise PermissionError("load: permission denied for %r; check file permissions and "
-                              "run `fullseye doctor`" % path) from exc
-    except OSError as exc:
-        raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
-                      % (path, exc)) from exc
-    _check_jpeg_complete(path)                  # before ANY backend touches it
-    planar = _deep_planar_file(path)
-    if planar is not None:
-        return _as_gray_or_color(planar, color)
-    cv2 = _cv2()
-    if cv2 is not None:
-        # ANYDEPTH keeps 16-bit / float samples native; the channel coercion
-        # (gray vs 3-channel) is untouched, so 8-bit files decode as before.
-        flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
-        try:
-            buf = np.fromfile(path, dtype=np.uint8)
-        except OSError:                         # a directory, a locked file, ...
-            buf = np.zeros(0, np.uint8)
-        im = cv2.imdecode(buf, flag) if buf.size else None
-        if im is not None:
-            if color:
-                im = im[:, :, ::-1]
-            return _to01_by_depth(im)
-        return _load_via_fallback(path, color)  # present -> undecodable by cv2
+        raise PermissionError(f"{_caller}: permission denied for {path!r}; check file permissions and run `fullseye doctor`") from exc
+    options = {"_scale_notice": _scale_notice} if _scale_notice is not None else {}
+    if _exact_float:
+        options["_exact_float"] = True
     try:
-        from PIL import Image, ImageOps
-        return _pil_read01(path, color)   # honour EXIF orientation
-    except Exception as e:  # pragma: no cover
-        raise ValueError("cannot decode image: %s (%s)" % (path, e))
+        return _load_bytes(data, color, path, _legacy_float=_legacy_float, _sample_info=_sample_info, **options)
+    except ValueError:
+        if (_exact_float and data[:2] in (b"II", b"MM")) or data.startswith(_JPEG_MAGIC) or _cv2() is None:
+            raise
+        return _load_via_fallback(path, color, _scale_notice, _sample_info)
 
 
 def save_ply(path: str, points, colors=None) -> None:
@@ -1082,6 +1318,9 @@ def save_ply(path: str, points, colors=None) -> None:
     """
     # ★2026-11-05 redteam I23: coordinates were "%g" (6 significant digits) under
     # "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
+    from argcheck import check_path_order
+
+    check_path_order("save_ply", path, points, "points", error=ValueError)
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cv_box — 2D `smoothing` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_box: knob a sweep](../../_fig/cv_box.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -40,6 +40,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 単純平均化フィルタ(box filter、OpenCV 実装)。正方形近傍内の単純平均を取るだけの最も基本的な平滑化 —— ガウス平滑化より計算は軽いが、リング状のアーティファクトが出やすい。
 
 HALCON の `mean_image`(Smooth by averaging.)に相当。実装は ``cv2.blur(v, (k,k))``、``k=3+2*int(a*3)`` —— a はカーネルサイズを 3, 5, 7, 9 に振る。b は未使用。
+
+しきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。
 
 **端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
 

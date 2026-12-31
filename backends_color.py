@@ -31,10 +31,10 @@ import os
 import numpy as np
 from lazy_scipy import ndimage
 import tilestat as _tilestat
+from backend_safe import opencv_fallback_raster
 from lazy_optional import lazy_module, module_available
 
-# This backend's generated operators require OpenCV.
-# この backend の生成 op は OpenCV を必要とする。
+# OpenCV is optional for this backend. / この backend の OpenCV は任意依存。
 OPTIONAL_DEPENDENCIES = ("cv2",)
 
 _HAS_CV = module_available("cv2")
@@ -141,18 +141,38 @@ def _safe(fn, out_sort=None):
 # color operator implementations                                              #
 # --------------------------------------------------------------------------- #
 def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demosaic (the bridge)
-    """Bayer 配列（CFA: Color Filter Array）から RGB 画像へのデモザイク処理。HALCON の
-    ``cfa_to_rgb``（単板カラーフィルタアレイ画像を RGB 画像に変換する）に近似。
+    """Bayer 生画像を双線形補間で RGB に変換する。 / Bilinearly demosaic a Bayer frame to RGB.
 
-    単一チャンネルのグレースケール画像を Bayer パターンの生データとみなし、
-    OpenCV の ``cv2.cvtColor`` でデモザイクして 3 チャンネル RGB に復元する。
-    `image` から `color` への橋渡し op（進化がカラー系統に入る唯一の入口）。
+    a で左上から BGGR / GBRG / RGGB / GRBG を選ぶ。b は未使用。両経路とも 8 bit に
+    量子化し、外周は直近の内側画素を複製する。高さか幅が 3 未満なら黒を返す。
+    OpenCV が無い場合は Fullseye の双線形補間を使う。位相が違うと色が入れ替わり、
+    正しい位相でも強い色の境界では色にじみが出る。
 
-    a は Bayer パターンの並び順を 4 通り（BG/GB/RG/GR の並び）から選ぶ
-    （``min(3, int(a * 4))`` で 0〜3 に量子化）。b は未使用。
-    パターンが実際の入力と合わない場合、色ズレ・モアレが出る（本来の Bayer
-    配置が分からない合成画像に対してはどれも「それらしい」RGB化でしかない）。
+    a selects BGGR / GBRG / RGGB / GRBG in order. b is unused. Both paths
+    quantise to 8 bits and copy the nearest interior pixel to the border.
+    Frames shorter or narrower than three pixels return black. Fullseye's
+    bilinear implementation runs without OpenCV. A wrong Bayer phase changes
+    the colours, and abrupt colour edges can bleed even with the correct phase.
+
+    線形 RGB 面の Bayer 標本からは、4 位相すべてで両経路が 8 bit の真値を厳密に復元した。
+    Both paths reconstructed the exact 8-bit affine RGB reference for all four Bayer phases.
     """
+    phase = min(3, int(a * 4))
+    if not _HAS_CV:
+        from gfx2d import raw_demosaic_bilinear
+
+        raw = opencv_fallback_raster(np.asarray(v, dtype=np.float64), channels=(1,), op="cfa_to_rgb")
+        raw = (_gray(raw) * 255).astype(np.uint8)
+        h, w = raw.shape
+        if min(h, w) < 3:
+            return np.zeros((h, w, 3), dtype=np.float64)
+        # 2 のべき乗で割ると 8 bit の平均と半整数の丸めが正確。
+        # Scale by a power of two to keep the byte averages and half ties exact.
+        raw = raw / 256.0
+        even = np.pad(raw, ((0, h % 2), (0, w % 2)), mode="reflect")
+        rgb = raw_demosaic_bilinear(even, ("BGGR", "GBRG", "RGGB", "GRBG")[phase])
+        interior = np.floor(rgb[1:h - 1, 1:w - 1] * 256 + 0.5) / 255.0
+        return np.pad(interior, ((1, 1), (1, 1), (0, 0)), mode="edge")
     u = (_gray(v) * 255).astype(np.uint8)
     # OpenCV's Bayer conversion aliases name the colour at the second row/column
     # convention used internally, which makes the superficially matching ``2RGB``
@@ -162,7 +182,7 @@ def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demos
     # misleading suffix. / Fullseye の color sort は RGB なので、定数名の末尾で
     # なく実測した出力順に合わせる。
     code = (cv2.COLOR_BayerBG2BGR, cv2.COLOR_BayerGB2BGR,
-            cv2.COLOR_BayerRG2BGR, cv2.COLOR_BayerGR2BGR)[min(3, int(a * 4))]
+            cv2.COLOR_BayerRG2BGR, cv2.COLOR_BayerGR2BGR)[phase]
     return cv2.cvtColor(u, code).astype(np.float64) / 255.0
 
 
@@ -217,13 +237,20 @@ def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB 
     Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
     出力は破綻した色になる。H は ``trans_from_rgb`` と同じ尺度（度 / 2 / 255）で渡す。
     ``colorsys`` や skimage の 0〜1 の色相は ``H * 180 / 255`` にしてから渡さないと
-    **別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では、同じ
-    8bit 出力になる NumPy 実装を使う。
-    Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.
+    **別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では
+    NumPy 実装を使う。OpenCV の答えは CPU と画像の幅によって 8bit の 1 段だけ変わることがあり、
+    NumPy 実装との差もその 1 段まで。
+    Without OpenCV, NumPy computes the HSV inverse. The answer of OpenCV itself can move by one 8-bit
+    level with the processor and the width of the picture; NumPy stays within that level of it.
     """
     c = _rgb_u8(v)
     out = cv2.cvtColor(c, cv2.COLOR_HSV2RGB) if _HAS_CV else _hsv_u8_to_rgb_numpy(c)
     return out.astype(np.float64) / 255.0
+
+
+_cfa_to_rgb.opencv_fallback = True
+_trans_from_rgb.opencv_fallback = True
+_trans_to_rgb.opencv_fallback = True
 
 
 def _linear_trans_color(v, a, b):                 # color -> color : 3x3 channel mixing matrix
@@ -270,15 +297,22 @@ def _principal_comp(v, a, b):                     # color -> color : PCA over th
     return proj.reshape(H, W, 3)
 
 
-def _rgb_to_gray(v, a, b):                        # color -> image : luminance
+def _rgb_to_gray(v, a, b, *, method=None, weights=None):
     """RGB 画像を輝度（グレースケール）に変換する。HALCON の ``rgb1_to_gray`` /
     ``rgb3_to_gray``（RGB 画像をグレースケール画像に変換する）の両方が、
     このひとつの実装に割り当てられている。
 
-    ITU-R BT.601 系の重み ``0.299 R + 0.587 G + 0.114 B`` で輝度を計算する
-    固定式。a, b は未使用。
+    既定の濃淡変換は BT.601: 0.299 R + 0.587 G + 0.114 B。
+    ``fullseye.apply(rgb, name, method="bt709")`` は RGB 順に (0.2126, 0.7152, 0.0722)、
+    ``method="mean"`` は各 1/3。RGB 係数 ``weights`` を指定するときは非負で合計 1。
+    Set ``method="bt709"`` for (0.2126, 0.7152, 0.0722), ``method="mean"`` for
+    1/3 each, or pass three nonnegative RGB ``weights`` summing to 1. a and b are unused.
     """
     c = _to_color(v)
+    if method is not None or weights is not None:
+        from imgio import ensure_gray
+
+        return ensure_gray(c, method=method, weights=weights)
     return c[..., 0] * 0.299 + c[..., 1] * 0.587 + c[..., 2] * 0.114
 
 
@@ -351,7 +385,8 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
     """等輝度の色境界も、RGB の勾配テンソルからサブピクセル輪郭として検出する。
 
     入力は有限な非負のグレー、1 チャネル、RGB、RGBA。α は使わない。
-    一様な正のゲインに対して強度以外は不変。一定画像の輪郭は空。
+    一様な正のゲインに対して強度以外は不変。全チャネルの勾配がそれぞれ画像全体で一定なら空を返す。
+    非線形の滑らかな勾配は検出されることがある。
     ``a`` は最大強度に対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。
     局所の接線に沿う複数の走査線から、ぼけた段差の法線と位置を推定する。
     曲がりが大きい箇所では窓を短くする。近接する境界や交差、飽和が疑われる窓では
@@ -384,7 +419,8 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
     For resolved images, uniform gains from 1e-12 to 1e12 preserve the geometry
     and uncertainty within floating-point roundoff. Strength uses input units.
     Extreme gains can lose contrast to floating-point underflow or overflow.
-    Spatially constant images yield empty contours.
+    A spatially affine field in every channel yields empty contours.
+    Smooth nonlinear gradients can still produce detections.
 
     Estimate each edge's normal and location from a blurred step fitted across
     nearby scans along its tangent. The tangent window shortens on bends.
@@ -473,6 +509,9 @@ def _step_contours(v, a, name):
 def _edges_sub_pix_step(v, a, b):
     """グレー画像の段差を局所の法線方向にサブピクセル精度で測る。
 
+    画像全体の勾配が一定なら空を返す。非線形の滑らかな勾配は検出されることがある。
+    A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.
+
     有限な非負の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
     対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を
     まとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。
@@ -528,10 +567,23 @@ def _lines_color(v, a, b):                        # color -> contour : ridges on
     ``0.2 + 0.4 * b`` でしきい値二値化して 8 連結ラベリングする。
     a はリッジの太さ（LoG のスケール）、b は検出しきい値を振る。
     3 画素未満の成分は捨てる。
+
+    輝度幅が最大絶対輝度の ``1e-9`` 以下なら空。応答が全面を選ぶ場合は輝度の直流分を引いて再計算する。
+    Return no lines if the luminance span is at most ``1e-9`` times its maximum absolute value.
+    Recompute without the luminance offset when the response covers the entire frame or is too weak for the initial normalization.
     """
+    from backend_safe import is_plain
+
     g = _rgb_to_gray(v, a, b)
-    r = _norm(np.abs(ndimage.gaussian_laplace(g, 0.5 + 2.5 * a)))
-    lab, n = ndimage.label(r > (0.2 + 0.4 * b), structure=np.ones((3, 3)))
+    if is_plain(g):
+        return {"shape": g.shape, "cs": []}
+    sigma, threshold = 0.5 + 2.5 * a, 0.2 + 0.4 * b
+    r = _norm(np.abs(ndimage.gaussian_laplace(g, sigma)))
+    band = r > threshold
+    if band.all() or not band.any():
+        r = np.abs(ndimage.gaussian_laplace(g - g.flat[0], sigma))
+        band = r > threshold * r.max()
+    lab, n = ndimage.label(band, structure=np.ones((3, 3)))
     cs = [np.stack(np.where(lab == i), 1).astype(np.float64) for i in range(1, n + 1)]
     return {"shape": g.shape, "cs": [c for c in cs if len(c) >= 3]}
 
@@ -565,13 +617,6 @@ _DEFS = [
     ("count_channels", "features", COLOR, "feature", _count_channels),
 ]
 
-# Only Bayer demosaicing is wholly unavailable without OpenCV. / Bayer だけ全体が利用不可。
-# The registered
-# ``trans_from_rgb`` op remains available for exact HSV, while its Lab/YUV/XYZ
-# modes fail closed instead of returning the old 1--2 LSB approximations.
-_CV_REQUIRED = frozenset({"cfa_to_rgb"})
-
-
 def _real_ops() -> set:
     """実在する HALCON 名。出荷される ``halcon_names_data`` を先に、checkout の JSON を次に読む。
 
@@ -592,13 +637,10 @@ def _real_ops() -> set:
 
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
-    """Return color Ops; omit only definitions that truly require cv2 / 必須 op だけ外す。"""
+    """Return the registered colour ops. / 登録するカラー演算を返す。"""
     real = _real_ops()
     out, dropped = [], []
     for (n, cat, i, o, fn) in _DEFS:
-        if not _HAS_CV and n in _CV_REQUIRED:
-            dropped.append(n + " (requires cv2)")
-            continue
         if real and n not in real:
             dropped.append(n)
             continue
@@ -616,8 +658,7 @@ build.dropped = []
 
 def coverage() -> dict:
     real = _real_ops()
-    names = sorted({n for (n, *_ ) in _DEFS
-                    if ((not real) or n in real) and (_HAS_CV or n not in _CV_REQUIRED)})
+    names = sorted({n for n, *_ in _DEFS if not real or n in real})
     return {"n_ops": len(names), "halcon_names": names, "has_cv2": _HAS_CV}
 
 
@@ -630,8 +671,6 @@ def verify() -> dict:
                   + 0.05 * np.random.default_rng(1).random((n, n, 3)), 0, 1)
     passed, failed = [], []
     for (name, cat, i, o, fn) in _DEFS:
-        if not _HAS_CV and name in _CV_REQUIRED:
-            continue
         base = gray if i == IMG else col
         try:
             knob_a = 0.0 if (not _HAS_CV and name == "trans_from_rgb") else 0.5

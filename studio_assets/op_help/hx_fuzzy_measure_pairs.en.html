@@ -8,7 +8,7 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fuzzy_measure_pairs.a.jpg">hx_fuzzy_measure_pairs: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Count edge pairs along the central horizontal profile (the rising boundary of a bright bar to its falling boundary) — 1-D metrology.</p>
 <p>Takes each boundary 1 time at the crossing of a level threshold (np.gradient is not usable because it smears a step over 2 pixels and double- counts it). The threshold lvl is variable via a. The return value is the number of pairs (a feature normalised by /10).</p>

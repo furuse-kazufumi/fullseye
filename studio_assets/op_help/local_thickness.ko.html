@@ -20,6 +20,7 @@
 <p style="margin:2px 0 2px 12px">(3) 화소 단위의 양이므로 직경이 3화소 아래로 내려가면 양자화 스텝이 30%를 넘는다.</p>
 <p style="margin:2px 0 2px 12px">(4) 값은 2화소 단위(반지름이 정수)이므로 <b>홀수 폭의 띠는 1화소 두껍게</b> 나온다(폭 1 → 2, 3 → 4, 9 → 10).</p>
 <p>짝수 폭은 그대로다(4 → 4).</p>
+<p style="margin:2px 0 2px 12px">(5) 영상 경계는 배경으로 보지 않는다. 경계에 닿는 영역은 실제보다 두껍게 나오며(경계에 붙은 폭 5 띠가 10), 전체가 전경인 영상의 값은 의미가 없다. 바깥을 배경으로 재려면 <code style="color:#22d3bf">np.pad</code>로 0을 1화소 덧댄다.</p>
 <p><b>용도</b>: 주조 기공·발포체의 기공경 분포, 분체의 입경, 얇은 벽 부위의 검출, 섬유의 굵기. 3-D 판은 <code style="color:#22d3bf">ops3d</code>의 <code style="color:#22d3bf">vol_wall_thickness</code>. HALCON에는 대응하는 단일 op가 없다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 패밀리 가이드</a></p>

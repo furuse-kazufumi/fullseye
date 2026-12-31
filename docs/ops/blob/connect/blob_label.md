@@ -8,13 +8,15 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [blob_split_tour, click_select_region, group_parts, object_table_select, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_em_split_merge_score, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_gravitational_lens_invariants, poc_leaf_disease_area, poc_machine_condition_fusion, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_pipe_wall_loss, poc_powder_grinding_ae, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_segmentation_gauntlet, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_timelapse_growth, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # blob_label — BLOB `connect` op
 
 - **データ種**: `mask` → `labels2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.blob_label(region: 'Any', connectivity: 'int' = 8) -> 'np.ndarray'` (実装を直接呼ぶなら `import blob2d; blob2d.blob_label(region: 'Any', connectivity: 'int' = 8) -> 'np.ndarray'`、台帳から引くなら `opsblob.get("blob_label")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.blob_label(region: 'Any', connectivity: 'int' = 8, *, check_connectivity: 'bool' = False) -> 'np.ndarray'` (実装を直接呼ぶなら `import blob2d; blob2d.blob_label(region: 'Any', connectivity: 'int' = 8, *, check_connectivity: 'bool' = False) -> 'np.ndarray'`、台帳から引くなら `opsblob.get("blob_label")`)
+- **名前付き選択肢**  `connectivity` (4, 8), `check_connectivity`. 対角の接触で個数が変わる場合に両方の個数を知らせる。
+  `fullseye.apply(image, "blob_label", params={...})` · `{"op": "blob_label", "params": {...}}` · `--params`
 - **GPU**: 鎖の中だけ(許可リストの機械的 GPU 経路、CuPy)。隣の段も許可リストのときだけGPU に載せたまま走る。単独の呼び出しは CPU
 
 ## 使い方
@@ -29,6 +31,10 @@ connectivity : {4, 8}
     斜めに触れる 2 画素をつなぐか。既定 8 は対角接続も同じ成分にする。
     ``ndimage.label`` の既定は 4 連結なので異なる。**4 にすると斜めに接した塊が
     別々に数えられる**。
+check_connectivity : bool
+    個数が異なる場合に両方を知らせる。既定では選んだ連結性だけでラベル付けする。
+    Report both counts if they differ. By default, only the chosen connectivity is labeled.
+    Use these labels with ``object_table`` for per-part measurements.
 
 Returns
 -------

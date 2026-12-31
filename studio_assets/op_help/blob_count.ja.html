@@ -2,17 +2,18 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_count — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;blob_count&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">check_connectivity</code>. 対角の接触で個数が変わる場合に両方の個数を知らせる。<code style="color:#22d3bf">fullseye.apply(image, &quot;blob_count&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;blob_count&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">count_obj</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 鎖の中だけ(<code style="color:#22d3bf">lbl_blob_count</code>)。隣の段も GPU のパイプラインでは GPU に載せたまま走る。単独の呼び出しは <code style="color:#22d3bf">device=&quot;cuda&quot;</code> でも CPU(単独では CPU に勝たないと実測した)</p>
 <p><img src="fig/blob_count.png" alt="blob_count: input → output"></p>
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
-<p>*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
+<p>*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
+<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
 <p><b>段階</b>(前置きの op → この op。左から順):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/blob_count.chain.jpg">blob_count: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>領域内の連結成分の個数(HALCON <code style="color:#22d3bf">count_obj</code>)。</p>
-<p><code style="color:#22d3bf">v &gt; 0.5</code> を前景として連結成分にラベルを付け、その個数を <code style="color:#22d3bf">np.float64</code> で返す(前景が無ければ 0)。<code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p><code style="color:#22d3bf">v &gt; 0.5</code> を前景として連結成分にラベルを付け、その個数を <code style="color:#22d3bf">np.float64</code> で返す(前景が無ければ 0)。<code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。既定では連結性の差を調べない。Check only with <code style="color:#22d3bf">fullseye.apply(..., check_connectivity=True)</code>. 4 連結と 8 連結の個数が異なると両方を知らせる。 The check reports both counts when they differ.</p>
 <p>2026-08-30: 8 連結既定に修正(HALCON パリティ — <code style="color:#22d3bf">connection</code>/計数の既定は 8 連結。従来は scipy.ndimage.label の既定 = 4 連結で、対角接触した 2 画素を 2 個と数えていた: KNOWN_ISSUES #1)。旧 4 連結は connectivity=4 で。</p>
 <p>Raises:</p>
 <p>FsValueError: NaN / inf を含む画像。</p>

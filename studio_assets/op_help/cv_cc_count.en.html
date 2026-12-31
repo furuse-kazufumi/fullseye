@@ -2,17 +2,18 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">cv_cc_count — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;cv_cc_count&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">check_connectivity</code>. Report both counts when corner contacts change them. <code style="color:#22d3bf">fullseye.apply(image, &quot;cv_cc_count&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;cv_cc_count&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">connection</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: inside a chain only (<code style="color:#22d3bf">lbl_cv_cc_count</code>). In a pipeline whose neighbouring stage is also on the GPU it stays resident on the GPU. A single call runs on the CPU even with <code style="color:#22d3bf">device=&quot;cuda&quot;</code> (measured: alone it does not beat the CPU)</p>
 <p><img src="fig/cv_cc_count.png" alt="cv_cc_count: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_cc_count.chain.jpg">cv_cc_count: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Connected component count (a single scalar feature, OpenCV implementation). Counts the number of connected components (blobs of foreground) in a binary region - returns the count after subtracting 1 for the background label.</p>
-<p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">connection</code> (Compute connected components of a region.) (approximation: returns only the count, not the segmentation result). The implementation is <code style="color:#22d3bf">cv2.connectedComponents(_u8(binm(v)))[0] - 1</code>. a, b are unused. connectivity stays at the OpenCV default (8-connectivity).</p>
+<p>The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity differ.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

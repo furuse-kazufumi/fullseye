@@ -158,16 +158,16 @@ def pipeline_states(stages, image, coerce=True):
     out = []
     if not norm or image is None:
         return [{"index": i, "op": n, "a": a, "b": b, "ran": False, "valid": None, "reasons": []}
-                for i, (n, a, b) in enumerate(norm)]
+                for i, (n, a, b, *_) in enumerate(norm)]
     policy = api._policy(None)
     try:
-        img, prep, ops_ = api._prepare_pipeline(image, [(n, a, b) for (n, a, b) in norm], 0.5, 0.5, policy)
+        img, prep, ops_ = api._prepare_pipeline(image, norm, 0.5, 0.5, policy)
         steps = iter(api._pipeline_steps(img, prep, ops_, coerce, policy, api._fast_on(None)))
     except Exception as e:                           # refused before any stage ran (e.g. sort mismatch)
         return [{"index": i, "op": n, "a": a, "b": b, "ran": False, "valid": None,
-                 "reasons": [], "error": str(e)} for i, (n, a, b) in enumerate(norm)]
+                 "reasons": [], "error": str(e)} for i, (n, a, b, *_) in enumerate(norm)]
     err = None
-    for i, (n, a, b) in enumerate(norm):
+    for i, (n, a, b, *_) in enumerate(norm):
         if err is not None:
             out.append({"index": i, "op": n, "a": a, "b": b, "ran": False, "valid": None,
                         "reasons": [], "error": err})
@@ -204,6 +204,14 @@ def _chain_remedy(out_sort: str, in_sort: str, name: str) -> str:
         return ("a mask can be used as an image only in a separate call: end this pipeline before %s, then apply %s to its result (the saved "
                 "file, or the returned array)" % (name, name))
     return "insert an op that converts %s -> %s between them" % (out_sort, in_sort)
+
+
+def _file_input_kind(operators):
+    """Look through leading pass-through stages to choose file channels / 通過段の先を見て色数を選ぶ。"""
+    for op in operators:
+        if op is not None and op.in_kind != _ANY:
+            return op.in_kind
+    return "image"
 
 
 def _thread_sort(cur, op) -> str:
@@ -408,8 +416,8 @@ class FullseyeEngine:
             #   以前はここだけ別の読み方で、dict 段の未知キー({"op": "threshold", "A": 0.9} の打ち間違い)と
             #   4 要素目(("threshold", 0.9, 0.5, 0.1))を黙って捨て、文字列ノブ "0.9" を float() で通していた
             #   —— run_pipeline は同じ段を TypeError で断る。同じ段は入口によらず同じ意味・同じ拒否。
-            _, a, b = api._normalise_stage(i, st, 0.5, 0.5)
-            self.stages.append([op, a, b])
+            _, *values = api._normalise_stage(i, st, 0.5, 0.5)
+            self.stages.append([op, *values])
 
     # ------------------------------------------------------------------ load --
     def _adopt(self, other: "FullseyeEngine") -> "FullseyeEngine":
@@ -473,7 +481,7 @@ class FullseyeEngine:
     def describe(self) -> list[dict]:
         """Per-stage metadata including data kinds / 段ごとのデータ種を含むメタデータ。"""
         out = []
-        for i, (name, a, b) in enumerate(self.stages):
+        for i, (name, a, b, *_) in enumerate(self.stages):
             op = api.find_op(name)
             out.append(_with_kind_keys({
                 "index": i, "op": name, "a": a, "b": b,
@@ -569,8 +577,10 @@ class FullseyeEngine:
             return image                             # no stages -> the input, unchanged
         return api.run_pipeline(image, stages, coerce=coerce, channel_mode=channel_mode)
 
-    def run_stepwise(self, image, coerce: bool = True) -> list:
+    def run_stepwise(self, image, coerce: bool = True, *, upto: int | None = None) -> list:
         """Return the intermediate result after each stage (length = #stages).
+
+        *upto* selects an inclusive prefix / 終点を含む前置き。
 
         The step-through a debugger shows: ``steps[i]`` is the value after stage
         ``i``. Efficient — threads the array through once rather than re-running
@@ -581,7 +591,7 @@ class FullseyeEngine:
         same up-front checks (sort chain, knobs), dtype contract and fallback guard.
         (2026-10-11: it called ``RT`` directly, so a uint8 frame skipped ``/255``
         and the last step disagreed with :meth:`run`.)"""
-        stages = self._stage_tuples()
+        stages = self._stage_tuples(upto)
         if not stages:
             return []
         policy = api._policy(None)
@@ -624,9 +634,11 @@ class FullseyeEngine:
         prefix = (_input_hash(img), policy, fast,
                   None if template is None else _input_hash(template),
                   repr(sorted(fssystem.system_snapshot().items())))
+        if samples := api._op_options.file_samples(img):
+            prefix += (repr(samples),)
         prev = v0
         for i, st in enumerate(norm):
-            prefix = prefix + (tuple(st),)
+            prefix = prefix + (tuple(st[:3]) + (_input_hash(st[3]),) if len(st) > 3 else tuple(st),)
             hit = cache.get(prefix)
             if hit is not None:
                 prev = hit
@@ -654,11 +666,15 @@ class FullseyeEngine:
         Returns the raw result. If *out_path* is given and the result is a raster
         (2-D/3-D) it is saved (a scalar/feature result is returned only).
 
-        The file is read as grey, except with ``channel_mode="split"``: then a colour
+        The file is read as RGB for a colour operator, or with ``channel_mode="split"``: then a colour
         file is read as RGB, and one with an alpha channel is refused."""
         import imgio
-        color = api._check_channel_mode(channel_mode) and imgio._file_is_color(os.fspath(in_path))
-        img = imgio.load(os.fspath(in_path), color=color)
+        split = api._check_channel_mode(channel_mode)
+        kind = _file_input_kind(api.find_op(s[0]) for s in self._stage_tuples(upto))
+        color = imgio._file_is_color(os.fspath(in_path)) if split else kind == "color"
+        samples = {}
+        img = imgio.load(os.fspath(in_path), color=color, _sample_info=samples)
+        api._op_options.remember_samples(img, samples)
         result = self.run(img, upto=upto, channel_mode=channel_mode)
         if out_path is not None and isinstance(result, np.ndarray) and result.ndim in (2, 3):
             imgio.save(os.fspath(out_path), result)
@@ -667,7 +683,7 @@ class FullseyeEngine:
     # ----------------------------------------------------------------- export --
     def to_dict(self) -> dict:
         return {"fullseye_pipeline": 1, "name": self.name,
-                "stages": [[op, a, b] for op, a, b in self.stages]}
+                "stages": [_saved_stage(s) for s in self.stages]}
 
     def to_ops(self) -> str:
         return ",".join(s[0] for s in self.stages)
@@ -679,7 +695,7 @@ class FullseyeEngine:
         書いていたので、信頼できない pipeline JSON の段名に改行を入れると(``"gaussian\nimport os; ..."``)
         **書き出したスクリプトを import しただけで任意のコードが走った**。registry の名前は識別子なので、
         在る名前だけを書き出せば注入は起きない —— 在らない名前の書き出しはどのみち動かないスクリプトになる。"""
-        bad = [(i, name) for i, (name, _, _) in enumerate(self.stages) if api.find_op(name) is None]
+        bad = [(i, name) for i, (name, *_) in enumerate(self.stages) if api.find_op(name) is None]
         if bad:
             raise ValueError("%s: stage(s) %s name operator(s) that are not in the registry -- refusing to "
                              "write them into generated code (check validate() first)"
@@ -701,9 +717,10 @@ class FullseyeEngine:
                      self.name, len(self.stages)),
                  "def %s(frame):" % _py_ident(self.name),
                  "    return fullseye.run_pipeline(frame, ["]
-        for name, a, b in self.stages:
+        for name, a, b, *options in self.stages:
             lines.append("        # %s" % _stage_comment(name))
-            lines.append("        (%r, %s, %s)," % (name, _knob_literal(a), _knob_literal(b)))
+            lines.append("        (%r, %s, %s%s)," %
+                         (name, _knob_literal(a), _knob_literal(b), ", %r" % options[0] if options else ""))
         lines += ["    ])"]
         return "\n".join(lines) + "\n"
 
@@ -722,10 +739,10 @@ class FullseyeEngine:
                  "# stage on its own, or insert your own if/for between stages.",
                  "def %s_staged(frame):" % fn,
                  "    x = frame"]
-        for name, a, b in self.stages:
+        for name, a, b, *options in self.stages:
             lines.append("    # %s" % _stage_comment(name))
-            lines.append("    x = fullseye.run_pipeline(x, [(%r, %s, %s)])"
-                         % (name, _knob_literal(a), _knob_literal(b)))
+            lines.append("    x = fullseye.run_pipeline(x, [(%r, %s, %s%s)])"
+                         % (name, _knob_literal(a), _knob_literal(b), ", %r" % options[0] if options else ""))
         lines += ["    return x"]
         return chr(10).join(lines) + chr(10)
 
@@ -897,14 +914,14 @@ class PipelineFile(FullseyeEngine):
     def __init__(self, stages=None, name: str = "pipeline", source: dict | None = None,
                  path: str | None = None):
         all_stages = [list(s) for s in (stages or [])]
-        live = [s[:3] for s in all_stages if not (len(s) > 3 and s[3] is True)]
+        live = [s for s in all_stages if s[-1] is not True]
         super().__init__(live, name=name)
         # super() は段を作り直すので、走る段と全体の列の対応を取り直す(set_knobs が両方に効くように)
         it = iter(self.stages)
         self._all = []
         for s in all_stages:
-            if len(s) > 3 and s[3] is True:
-                self._all.append([s[0], float(s[1]), float(s[2]), True])
+            if s[-1] is True:
+                self._all.append(s)
             else:
                 self._all.append(next(it))
         self.source = dict(source or {})
@@ -915,7 +932,7 @@ class PipelineFile(FullseyeEngine):
 
     def to_dict(self) -> dict:
         d = dict(self.source) if self.source else {"fullseye_pipeline": 1, "name": self.name}
-        d["stages"] = [list(s) for s in self._all]
+        d["stages"] = [_saved_stage(s) for s in self._all]
         return d
 
     def save(self, path: str) -> None:
@@ -953,8 +970,17 @@ STAGE_FORMS = (
     ('{"op": op, "a": a, "b": b} / {"name": op, ...}', "dict form (Engine, MCP a/b) -> canonical"),
     ('"op"', "a bare name: a = b = 0.5 -> canonical"),
     ('[op, {"a": a, "b": b}]', "name + knob dict (Engine) -> canonical"),
-    ('{"op": op, "params": {...}}', "REFUSED in version 1 (named physical parameters need version 2)"),
+    ('{"op": op, "params": {...}}', "operator choices declared for the selected operator"),
 )
+
+
+def _saved_stage(stage):
+    """名前付きの選択を JSON に保持する。 / Preserve named choices in pipeline JSON."""
+    name, a, b, *extra = stage
+    if extra and isinstance(extra[0], dict):
+        return {"op": name, "a": a, "b": b, "params": extra[0],
+                **({"bypass": True} if extra[-1] is True else {})}
+    return list(stage)
 
 
 def _canonical_stage(i: int, s, where: str) -> list:
@@ -966,9 +992,6 @@ def _canonical_stage(i: int, s, where: str) -> list:
         if not isinstance(s[3], bool):
             raise defs_io.DefinitionError("%s: stage %d: the bypass flag must be true or false" % (where, i))
         bypass, s = s[3], s[:3]
-    if isinstance(s, dict) and "params" in s:
-        raise defs_io.DefinitionError("%s: stage %d: named 'params' are not part of pipeline version 1 "
-                                      "(use a / b, or a newer file version)" % (where, i))
     if isinstance(s, dict) and "bypass" in s:
         b = s["bypass"]
         if not isinstance(b, bool):
@@ -976,7 +999,7 @@ def _canonical_stage(i: int, s, where: str) -> list:
         bypass = b
         s = {k: v for k, v in s.items() if k != "bypass"}
     try:
-        name, a, b = api._normalise_stage(i - 1, s, 0.5, 0.5)
+        name, a, b, *options = api._normalise_stage(i - 1, s, 0.5, 0.5)
     except (TypeError, ValueError) as e:
         raise defs_io.DefinitionError("%s: stage %d: %s" % (where, i, e)) from None
     if not isinstance(name, str):
@@ -990,7 +1013,7 @@ def _canonical_stage(i: int, s, where: str) -> list:
         if not math.isfinite(v) or not 0.0 <= v <= 1.0:
             raise defs_io.DefinitionError("%s: stage %d (%s): knob %s must be in [0, 1], got %r"
                                           % (where, i, op.name, label, v))
-    return [op.name, float(a), float(b)] + ([True] if bypass else [])
+    return [op.name, float(a), float(b), *options] + ([True] if bypass else [])
 
 
 def pipeline_from_dict(d, where: str = "pipeline") -> PipelineFile:

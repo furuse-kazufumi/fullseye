@@ -8,7 +8,7 @@ gpu: なし
 examples: [cable_stiffness_camera]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cable_shape — 3D `soft_body` op

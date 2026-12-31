@@ -68,6 +68,7 @@ import fringe
 import glassmirror
 import match3d
 import photometric
+from argcheck import result_dict_error
 
 __all__ = [
     "deflectometry_rig",
@@ -130,7 +131,9 @@ def _check_rig(rig, op):
     if rig is None:
         return deflectometry_rig()
     if not isinstance(rig, dict):
-        raise ValueError("%s: rig must be a dict from deflectometry_rig(), got %s" % (op, type(rig).__name__))
+        raise ValueError(result_dict_error(rig,
+            '%s: rig must be a dict from deflectometry_rig(), got %s' % (op, type(rig).__name__),
+            unpack="'deflectometry_rig'"))
     missing = [k for k in _RIG_KEYS if k not in rig]
     if missing:
         raise ValueError("%s: rig is missing keys %s (build it with deflectometry_rig())" % (op, missing))

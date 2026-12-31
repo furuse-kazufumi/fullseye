@@ -23,7 +23,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `mcp_task_score` — op: `blob_count`, `count_obj`, `gaussian`, `invert_image`, `m1_measure_pos`, `mean_box_wh`, `otsu`, `select_largest`, `threshold_sub_pix`, `tophat`, `xsitk_maxentropy_thresh` `py -3.11 examples/mcp_task_score.py`
 - `typed_results_markdown` — op:(没有 op 笔记链接到此例) `py -3.11 examples/typed_results_markdown.py`
 - `inspection_fixture` — op:(没有 op 笔记链接到此例) `py -3.11 examples/inspection_fixture.py`
-- `degenerate_inputs` — op: `add_image`, `fft_image`, `gaussian`, `lowpass`, `median_image`, `otsu`, `reg_erode`, `sobel_amp`, `structure_tensor_orientation`, `tophat` `py -3.11 examples/degenerate_inputs.py`
+- `degenerate_inputs` — op: `add_image`, `fft_image`, `gaussian`, `lowpass`, `median_image`, `otsu`, `reg_erode`, `sobel_amp`, `tophat`, `xsp_savgol` `py -3.11 examples/degenerate_inputs.py`
 - `genspark_external_review` — op: `abs_image`, `access_channel`, `add_image`, `blend_mode`, `color_lut`, `cv_cc_count`, `gaussian`, `invert`, `median`, `median_image`, `otsu`, `read_wav`(另有 6 个) `py -3.11 examples/genspark_external_review.py`
 - `golden_compare` — op:(没有 op 笔记链接到此例) `py -3.11 examples/golden_compare.py`
 - `inspection_workflow` — op: `gaussian` `py -3.11 examples/inspection_workflow.py`
@@ -923,9 +923,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4083 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 8 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 8 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 48 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -989,7 +989,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `aug_vignette` `image → image` GPU: 有(许可列表) — 遵循自然 cos^4 衰减定律的径向镜头渐晕（暗角）。设 ``r`` 为到图像中心的归一化距离，``R = 0.35 + 1.15*b`` 为衰减半径，则透过率为 ``cos(atan(r/R))^4 = 1/(1 + (r/R)^2)^2`` —— 即教科书式的 cos^4 定律。``a`` 用于混合强度：``out = v * (1 - a + a*falloff)``，因此 a=0 时无操作，a=1 时为完全渐晕。中心始终最亮；效果严格为变暗，绝不放大。 · 示例: `gallery2d_color_artistic`, `poc_solar_el_inspection`, `sim2real_and_alife`
 
 #### 2d / barcode (1)
-- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: 无 — 统计中央扫描线上明暗切换次数的简易条码风格特征量。它与 HALCON 的 ``find_bar_code``（Detect and read bar code symbols in an image.）貌似而实不同，完全不进行符号体系判定或数据解码(只是数条码的「数量」)。 · 示例: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
+- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: 无 — ``decode_barcode`` 及其别名 ``find_bar_code`` 只统计深色条的数量。读取条码文本请用 ``decode_barcode_profile``。 · 示例: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
 
 #### 2d / bridge (18)
 - `contour_to_img` `contour → image` GPU: 无 — **在 XLD 轮廓自身的坐标系中把它画回去** —— 有 43 个 op 会生成轮廓，却没有 1 个 op 能把它落到图像上。 · 示例: `gallery2d_bridge`
@@ -1016,7 +1016,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### 2d / color (8)
 - `access_channel` (halcon: `access_channel`) `color → image` GPU: 无 — 从多通道图像中提取一个通道。相当于 HALCON 的 ``access_channel``（访问多通道图像的一个通道）。 · 示例: `gallery2d_color_artistic`, `genspark_external_review`, `poc_leaf_disease_area`, `poc_solder_fillet_aoi`
-- `cfa_to_rgb` (halcon: `cfa_to_rgb`) `image → color` GPU: 无 — 从拜耳阵列（CFA：Color Filter Array）到 RGB 图像的去马赛克（demosaic）处理。近似于 HALCON 的 ``cfa_to_rgb``（将单板彩色滤镜阵列图像转换为 RGB 图像）。 · 示例: `gallery2d_color_artistic`
+- `cfa_to_rgb` (halcon: `cfa_to_rgb`) `image → color` GPU: 无 — 用双线性插值将 Bayer 原始帧转换为 RGB。 · 示例: `gallery2d_color_artistic`
 - `linear_trans_color` (halcon: `linear_trans_color`) `color → color` GPU: 仅在链中(许可列表) — 使用 3x3 混合矩阵在通道之间进行线性变换（仿射色彩变换）。相当于 HALCON 的 ``linear_trans_color``（计算多通道图像色值的仿射变换）（本实现是不含偏移项的纯线性变换）。 · 示例: `gallery2d_color_artistic`
 - `principal_comp` (halcon: `principal_comp`) `color → color` GPU: 无 — 对 3 通道执行主成分分析（PCA），按方差从大到小重新排列色彩空间。相当于 HALCON 的 ``principal_comp``（计算多通道图像的主成分）。 · 示例: `gallery2d_color_artistic`
 - `rgb1_to_gray` (halcon: `rgb1_to_gray`) `color → image` GPU: 无 — 将 RGB 图像转换为亮度（灰度）。HALCON 的 ``rgb1_to_gray`` / ``rgb3_to_gray``（将 RGB 图像转换为灰度图像）两者都分配给了这同一个实现。 · 示例: `colour_subpixel_edge`, `gallery2d_color_artistic`
@@ -1210,7 +1210,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xcv2_lap_var` `image → feature` GPU: 无 — 基于拉普拉斯方差的对焦（模糊）指标（``cv2.Laplacian``的方差）。 · 示例: `gallery2d_features`, `poc_focus_stacking`
 - `xcv3_agast_count` `image → feature` GPU: 无 — AGAST 特征点数(OpenCV AGAST 检测器，FAST 的自适应树结构版本)。将检测到的关键点数量作为 feature 返回。 · 示例: `gallery2d_features`
 - `xcv3_brisk_count` `image → feature` GPU: 无 — BRISK 特征点数(OpenCV BRISK 检测器)。将基于二值描述符的高速特征点检测器所检测到的关键点数量作为 feature 返回。 · 示例: `gallery2d_features`
-- `xcv3_gray_hu1` `image → feature` GPU: 无 — 灰度图像的第 1 个 Hu 不变矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。将灰度值本身(而非二值形状)视为质量分布时，表示旋转、缩放、平移不变的分布广度的特征量(基于二阶中心矩)。以 1.0 封顶。 · 示例: `gallery2d_features`
+- `xcv3_gray_hu1` `image → feature` GPU: 无 — 将灰度值作为质量，计算灰度图像的第一 Hu 不变矩，结果上限为 1。 · 示例: `gallery2d_features`
 - `xcv3_lsd_count` `image → feature` GPU: 无 — 检测到的直线段数量(通过 OpenCV ``cv2.createLineSegmentDetector`` 实现的 Line Segment Detector，LSD)。将图像中检测到的直线段数量作为 feature 返回(由于该实现在检测数为 0 时返回 ``None``，此时按 0 处理)。 · 示例: `gallery2d_features`
 - `xcv3_sift_count` `image → feature` GPU: 无 — SIFT 特征点数(OpenCV ``cv2.SIFT_create().detect``)。将图像中检测到的尺度不变特征点(SIFT keypoints)的数量作为 feature 返回——可作为纹理复杂度/可用于匹配的特征点丰富程度的指标。 · 示例: `gallery2d_features`
 - `xcv_orb_count` `image → feature` GPU: 无 — OpenCV 版 ORB（Oriented FAST and Rotated BRIEF）检测到的关键点数量。 · 示例: `gallery2d_features`
@@ -1254,7 +1254,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `affine_warp` (halcon: `affine_trans_image`) `image → image` GPU: 有(affine_warp) — 对图像应用任意仿射变换（旋转 + 剪切）。相当于 HALCON 的 ``affine_trans_image``（Apply an arbitrary affine 2D transformation to images.）。 · 示例: `gallery2d_geometry`
 - `deskew` `image → image` GPU: 无 — **测量倾斜并将其扶正**(deskew)。角度不是通过旋钮给出，而是从图像中估计。 · 示例: `gallery2d_geometry`
 - `it_add_image_border` (halcon: `add_image_border`) `image → image` GPU: 有(许可列表) — add_image_border:在图像四周填充宽度为 ``w`` 的反射边框,再将带边框的画布放回原始 HxW 尺寸内。``a`` 设置边框宽度 w = 1 + round(a*6);``b`` 被忽略。 · 示例: `gallery2d_geometry`
-- `it_change_format` (halcon: `change_format`) `image → image` GPU: 有(许可列表) — change_format:通过在原点处裁剪/填充,将图像矩阵尺寸改为最大边长的正方形(不做重采样,与 HALCON 的 change_format 完全一致)。正方形图像原样返回;非正方形图像会以零值扩展为正方形。``a``/``b`` 被忽略。 · 示例: `gallery2d_geometry`
+- `it_change_format` (halcon: `change_format`) `image → image` GPU: 有(许可列表) — 在图像的下方或右侧以零填充，得到边长等于图像最长边的正方形。原图留在左上角，不做重新采样。正方形图像原样返回。忽略 a 和 b。HALCON 的 change_format 需要指定宽度和高度。 · 示例: `gallery2d_geometry`
 - `it_crop_part` (halcon: `crop_part`) `image → image` GPU: 无 — crop_part:截取图像中心 a 比例的部分,再重新采样回 HxW —— 是对中心区域真正的放大。``b`` 被忽略。 · 示例: `gallery2d_geometry`
 - `it_crop_rectangle1` (halcon: `crop_rectangle1`) `image → image` GPU: 有(it_crop_rectangle1) — crop_rectangle1:截取覆盖行/列范围 [a .. 1-a] 的居中矩形,再重新采样回 HxW。a=0 时(近似)恒等;a 越大放大程度越高。``b`` 被忽略。 · 示例: `gallery2d_geometry`
 - `mirror_image` (halcon: `mirror_image`) `image → image` GPU: 无 — 依``a``的值切换3种镜像方式(``a<0.34``:上下翻转、``a<0.67``:左右翻转、其余:转置)。请注意这是离散的模式选择,而非连续的镜像变换。相当于HALCON的``mirror_image``(Mirror an image.)(HALCON以明确的模式参数选择上下/左右/对角,此处则是以``a``的值域伪选择的近似)。 · 示例: `gallery2d_geometry`
@@ -1284,7 +1284,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `clahe` `image → image` GPU: 有(许可列表) — 对比度受限的自适应直方图均衡(分块,双线性拼接)。 · 示例: `gallery2d_gray_arith`, `poc_dehazing`
 - `companding_mu_law` `image → image` GPU: 有(companding_mu_law) — μ 律压扩(compand = compress + expand)。``a`` 为 μ，``b`` 为位数。 · 示例: `gallery2d_gray_arith`
 - `cv_clahe` `image → image` GPU: 无 — CLAHE（对比度受限自适应直方图均衡化，OpenCV 实现）。与 sk_adapthist 思路相同的局部对比度增强，但使用 OpenCV 的实现方式和分块（tile）方案。 · 示例: `gallery2d_gray_arith`
-- `cv_trunc` (halcon: `scale_image`) `image → image` GPU: 无 — 高光阶调截断（THRESH_TRUNC，OpenCV 实现）。所有比指定值更亮的像素都会被截断为该值，其余像素保持不变 —— 一种只压缩高光而不触及暗部的阶调操作。 · 示例: `gallery2d_gray_arith`
+- `cv_trunc` (halcon: `scale_image`) `image → image` GPU: 无 — 将像素亮度限制在指定值以内。较暗的像素保留原值。 · 示例: `gallery2d_gray_arith`
 - `dither_floyd_steinberg` `image → image` GPU: 无 — 误差扩散抖动(Floyd–Steinberg)。``a`` 为位数 1〜8，``b`` 未使用。 · 示例: `gallery2d_gray_arith`
 - `dither_ordered` `image → image` GPU: 无 — 用有序抖动(Bayer 矩阵)进行量化。``a`` 为位数 1〜8，``b`` 为矩阵大小。 · 示例: `gallery2d_gray_arith`
 - `equ_histo_image` (halcon: `equ_histo_image`) `image → image` GPU: 无 — 对整幅图像做直方图均衡化(基于累积分布函数生成色调曲线,256 个直方图柱)。这是一种经典方法,通过拉平偏向暗部或亮部的灰阶分布来提升表观对比度。相当于 HALCON 的 ``equ_histo_image``(Histogram linearization of images)。 · 示例: `gallery2d_gray_arith`
@@ -1481,7 +1481,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `add_image` (halcon: `add_image`) `image × image → image` GPU: 无 — 将 2 幅图像相加。相当于 HALCON 的 ``add_image``。``out = clip((I1 + I2) * (0.5 + a) + (b - 0.5), 0, 1)`` —— ``a`` 为增益(0.5〜1.5 倍)，``b`` 为偏移(-0.5〜+0.5)。饱和部分在 0/1 处截断。 · 示例: `degenerate_inputs`, `gallery_nary_image_algebra`, `genspark_external_review`
 - `bit_and` (halcon: `bit_and`) `image × image → image` GPU: 有(许可列表) — 2 幅图像的按位 AND。相当于 HALCON 的 ``bit_and``。★先量化为 8bit 整数再运算，然后除以 255 还原，因此**浮点灰度会丢失**(0.501 与 0.503 变为同一值)。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
 - `bit_or` (halcon: `bit_or`) `image × image → image` GPU: 仅在链中(许可列表) — 2 幅图像的按位 OR。相当于 HALCON 的 ``bit_or``。★与 ``bit_and`` 一样先量化到 8bit 再运算，因此灰度会降级。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
-- `convol_image` (halcon: `convol_image`) `image × image → image` GPU: 无 — 以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
+- `convol_image` (halcon: `convol_image`) `image × image → image` GPU: 无 — 边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
 - `difference` (halcon: `difference`) `region × region → region` GPU: 无 — 2 个区域的差集(属于第 1 个而不属于第 2 个的像素)。相当于 HALCON 的 ``difference``。**顺序有意义**(交换减数与被减数会得到不同结果)。``a``, ``b`` 未使用。 · 示例: `color_inspection_under_changing_light`, `gallery_nary_image_algebra`, `gfx2d_scene`, `poc_granular_heap_repose`, `poc_powder_scoop_pour`, `poc_pxrd_phase_peel`
 - `div_image` (halcon: `div_image`) `image × image → image` GPU: 仅在链中(许可列表) — 将 2 幅图像逐像素相除。相当于 HALCON 的 ``div_image``。``out = clip(I1 / max(I2, 1e-3) * (0.1 + 0.9a), 0, 1)`` —— 为避免除以零，分母设下限 ``1e-3``(在该处商最多变为 1000 倍并饱和)。``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
 - `intersection` (halcon: `intersection`) `region × region → region` GPU: 无 — 2 个区域的交集(同时属于两者的像素)。相当于 HALCON 的 ``intersection``。输入以 ``> 0.5`` 二值化。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`, `poc_battery_electrode_tortuosity`, `poc_connectome_across_decades`, `poc_connectome_across_worms`, `poc_driving_crossing`, `poc_driving_japan_town`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_town`, `poc_real_sem_metal_layer`, `poc_worm_neurites_grow`
@@ -1554,7 +1554,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `erosion_seq` (halcon: `erosion_seq`) `region → region` GPU: 有(erosion_seq) — 使用固定十字形结构元素（4 邻域），根据 a 重复 1〜4 次收缩（erosion）的顺序腐蚀。b 未使用。迭代次数越多，腐蚀量越大（每次约相当于半径 1 像素）。 · 示例: `gallery2d_region`
 - `fill_holes` (halcon: `fill_up`) `region → region` GPU: 有(fill_holes) — 填充区域内的孔洞。相当于 HALCON 的 ``fill_up``（Fill up holes in regions.）。 · 示例: `click_select_region`, `gallery2d_region`, `object_table_select`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
 - `fill_up` (halcon: `fill_up`) `region → region` GPU: 有(fill_up) — 填补区域内部的孔洞(完全被背景包围的区域)(``ndimage.binary_fill_holes``)。只有未与外周相连的背景孔洞会被填补,与外周相连的凹陷不会被填补。相当于 HALCON 的 ``fill_up``(Fill up holes in regions.)。 · 示例: `gallery2d_region`, `poc_bev_sensor_fusion`, `poc_cloth_towel_corners_synth`
-- `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 仅在链中(lbl_fill_up_shape) — 填补区域内的小孔。仅填补面积在 ``area_threshold = 16+200a`` 像素以下的孔（skimage 的 ``remove_small_holes``）。b 未使用。 · 示例: `gallery2d_region`
+- `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 仅在链中(lbl_fill_up_shape) — 按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。面积规则与 scikit-image 的 ``remove_small_holes`` 相同。 · 示例: `gallery2d_region`
 - `get_region_contour` (halcon: `get_region_contour`) `region → region` GPU: 仅在链中(许可列表) — 提取区域的轮廓（边界线，1 像素宽）。通过从区域中减去其一次二值腐蚀版本来保留轮廓。**对于带孔的区域，除外周之外也会返回孔的轮廓**（实测 2026-09-16：在 8x8 的框上开 4x4 的孔，与孔相邻的 20 个前景像素中有 16 个成为轮廓）。「区域 − 腐蚀版」按定义会在外侧和孔侧各留下 1 个像素，因此若只需要外周，请先填孔。a、b 未使用。与 ``boundary`` seed op 实现相同。 · 示例: `gallery2d_region`, `poc_document_scan`
 - `get_region_convex` (halcon: `get_region_convex`) `region → region` GPU: 无 — 将区域的凸包（convex hull）作为填充区域返回（``skimage.morphology.convex_hull_image``）。a、b 未使用。与 ``shape_trans``（转换为凸包形状的 seed op）实现相同。 · 示例: `gallery2d_region`
 - `invert_region` (halcon: `complement`) `region → region` GPU: 有(invert_region) — 区域的补集（前景/背景反转）。相当于 HALCON 的 ``complement``（Return the complement of a region.）。 · 示例: `gallery2d_region`
@@ -1600,7 +1600,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_convex` (halcon: `shape_trans`) `region → region` GPU: 无 — 基于凸包(convex hull)的区域变形。求出包围前景区域的最小凸多边形,并返回其内部填充后的区域 —— 会填平所有的束缩与凹陷。 · 示例: `gallery2d_region`
 - `sk_find_boundaries` (halcon: `boundary`) `region → region` GPU: 无 — 区域边界提取。在标签图像(此处为布尔值区域)中,只将不同标签(前景/背景)相接触的像素设为 True,返回这样一个边界掩膜。 · 示例: `gallery2d_region`
 - `sk_medial` (halcon: `skeleton`) `region → region` GPU: 无 — 中心轴变换(medial axis transform)。这是一种与 sk_skeleton 不同的算法,通过提取距离变换的脊线来求得骨架,得到的骨架往往保留了距轮廓的距离信息。 · 示例: `gallery2d_region`, `poc_crack_width`, `poc_vessel_network`
-- `sk_remove_holes` (halcon: `fill_up`) `region → region` GPU: 仅在链中(lbl_sk_remove_holes) — 小孔洞填充。仅将前景区域内部背景孔(洞)中面积不大于阈值(含等于)的部分填平 —— 较大的孔洞(有意的开口)则保留。 · 示例: `gallery2d_region`
+- `sk_remove_holes` (halcon: `fill_up`) `region → region` GPU: 仅在链中(lbl_sk_remove_holes) — 按面积填补四连通的小背景成分，包括接触图像边框的成分。 · 示例: `gallery2d_region`
 - `sk_skeleton` (halcon: `skeleton`) `region → region` GPU: 无 — 区域骨架化(skeletonization)。在保持前景区域拓扑结构(连通关系、孔洞数量)不变的前提下,将其细化为宽度为 1 像素的线条。 · 示例: `gallery2d_region`, `poc_solar_el_inspection`
 - `sk_thin` (halcon: `thinning`) `region → region` GPU: 无 — 形态学细化(thinning)。与 sk_skeleton 一样都是将其变为 1 像素宽,但算法不同,基于击中或击不中变换(hit-or-miss transform),生成骨架分支(毛刺)的倾向较少。 · 示例: `gallery2d_region`
 - `skeleton` (halcon: `skeleton`) `region → region` GPU: 无 — 在保持拓扑结构的前提下,将区域细化为 1 像素宽的骨架线(``skimage.morphology.skeletonize``)。分支点和端点的位置得以保留,因此常用于分析带分支的形状(例如数手指的根数)。相当于 HALCON 的 ``skeleton``(Compute the skeleton of a region.)。 · 示例: `gallery2d_region`, `poc_crack_width`, `poc_em_branch_territory`, `poc_fresco_craquelure`, `poc_real_sem_metal_layer`, `poc_swc_tree_truth`, `poc_vessel_network`
@@ -1649,7 +1649,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `binary_threshold` (halcon: `binary_threshold`) `image → region` GPU: 有(许可列表) — 使用大津判别分析法(Otsu's method)进行自动阈值二值化(与核心的 ``otsu`` 为同一函数：将数据的实际范围分成 256 个 bin，在 argmax bin 的上端切分)。从图像直方图自动确定能使类间方差最大化的阈值。相当于HALCON的``binary_threshold``(Segment an image using binary thresholding.)(HALCON可在Otsu之外选择多种算法,此处固定使用Otsu)。 · 示例: `gallery2d_segmentation`, `threshold_family_agreement`
 - `canny` (halcon: `edges_image`) `image → region` GPU: 有(canny) — 简化版 Canny 风格边缘检测（返回 region）。对应 HALCON 的 ``edges_image``（Extract edges using Deriche, Lanser, Shen, or Canny filters.），但这是一个不进行非极大值抑制和滞后阈值处理的简化版本(近似)。 · 示例: `gallery2d_segmentation`, `poc_real_coin_metrology`, `poc_water_inspection_images`
 - `cv_adaptive_gauss` (halcon: `local_threshold`) `image → region` GPU: 无 — 基于局部高斯加权平均的阈值二值化（adaptive threshold，Gaussian 版本，OpenCV 实现）。与 cv_adaptive_mean 框架相同，但局部平均不是简单平均而是高斯加权平均，因此窗口边界附近不易出现剧烈变化。 · 示例: `gallery2d_segmentation`
-- `cv_adaptive_mean` (halcon: `dyn_threshold`) `image → region` GPU: 无 — 基于局部均值的阈值二值化（adaptive threshold，mean 版本，OpenCV 实现）。以各像素邻域的简单平均值减去一个常数作为阈值 —— 在光照不均的图像上比全局阈值更稳定。 · 示例: `gallery2d_segmentation`
+- `cv_adaptive_mean` (halcon: `dyn_threshold`) `image → region` GPU: 无 — 用局部平均阈值对灰度图像二值化，可适应不均匀照明。 · 示例: `gallery2d_segmentation`
 - `cv_canny` (halcon: `edges_image`) `image → region` GPU: 无 — Canny 边缘检测（区域版本，OpenCV 实现）。算法与 sk_canny 相同，但 OpenCV 版本的 API 是直接指定两个阈值，而不是高斯平滑的 σ。 · 示例: `gallery2d_segmentation`
 - `cv_otsu` (halcon: `binary_threshold`) `image → region` GPU: 无 — 基于大津判别分析法的全局阈值二值化（OpenCV 实现）。算法与 sk_otsu 相同，但内部会先量化为 8 位再计算，因此结果可能略有偏差。 · 示例: `gallery2d_segmentation`, `poc_vegetation_cover`, `threshold_family_agreement`
 - `dual_threshold` (halcon: `dual_threshold`) `image → region` GPU: 无 — 面向带符号图像的阈值处理。将中间值 0.5 视为“零”，把满足 ``|x - 0.5| > 0.1+0.35*a``（离 0.5 足够远）的像素判定为前景——对正负两侧都对称地作出反应。相当于 HALCON 的 ``dual_threshold``（Threshold operator for signed images.）（HALCON 可以为正负分别设置阈值，这里简化为以 0.5 为中心的对称带）。 · 示例: `gallery2d_segmentation`
@@ -1706,7 +1706,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### 2d / smoothing (50)
 - `anisotropic_diffusion` (halcon: `anisotropic_diffusion`) `image → image` GPU: 有(anisotropic_diffusion) — Perona-Malik型各向异性扩散。对上下左右4个方向的像素差乘以高斯型传导函数``exp(-(Δ/K)^2)``并反复累加——在差值大于阈值K(=边缘)的方向不进行扩散,只在差值小(=平坦)的方向上平滑,是一种保边平滑处理。相当于HALCON的``anisotropic_diffusion``(Perform an anisotropic diffusion of an image.)。 · 示例: `gallery2d_smoothing_rank`
 - `bilateral` (halcon: `bilateral_filter`) `image → image` GPU: 有(bilateral) — 保边平滑（双边滤波器）。相当于 HALCON 的 ``bilateral_filter``（bilateral filtering of an image.）。 · 示例: `gallery2d_smoothing_rank`, `quickstart`
-- `bilateral_filter` (halcon: `bilateral_filter`) `image → image` GPU: 无 — OpenCV的双边滤波器(``cv2.bilateralFilter``)。根据空间距离与亮度差两者对邻近像素加权平均,是一种在保留边缘的同时进行平滑的常用方法。相当于HALCON的``bilateral_filter``(bilateral filtering of an image.)。 · 示例: `gallery2d_smoothing_rank`
+- `bilateral_filter` (halcon: `bilateral_filter`) `image → image` GPU: 无 — 双边平滑按空间距离和亮度差为邻近像素加权。 · 示例: `gallery2d_smoothing_rank`
 - `binomial_filter` (halcon: `binomial_filter`) `image → image` GPU: 有(binomial_filter) — 以二项式系数(帕斯卡三角)为权重的可分离平滑滤波器。通过依次沿纵、横方向应用 ``ndimage.correlate1d``,用离散二项核来近似高斯核 —— 这与 HALCON 的 ``binomial_filter``(Smooth an image using the binomial filter.)所用核的思路相同。 · 示例: `gallery2d_smoothing_rank`
 - `coherence_enhancing_diff` (halcon: `coherence_enhancing_diff`) `image → image` GPU: 有(许可列表) — 实现与``anisotropic_diffusion``完全相同(``kind: "anisotropic"``)。真正的coherence-enhancing diffusion是沿结构张量特征向量方向控制扩散方向的方法(用于连接线状结构),但此替代实现并未进行结构张量计算,而是以简单的Perona-Malik各向异性扩散代替(近似的局限——无法重现线状结构的连接效果)。是HALCON``coherence_enhancing_diff``(Perform a coherence enhancing diffusion of an image.)的代用。 · 示例: `gallery2d_smoothing_rank`
 - `cv_bilateral` (halcon: `bilateral_filter`) `image → image` GPU: 无 — 双边滤波器(OpenCV 实现)。这是一种同时以空间接近度与亮度值接近度为权重的高斯式平滑,能在不模糊边缘(亮度差较大的边界)的情况下,只平滑平坦区域。 · 示例: `gallery2d_smoothing_rank`
@@ -1720,7 +1720,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `gauss_filter` (halcon: `gauss_filter`) `image → image` GPU: 有(gauss_filter@twin) — 通过高斯模糊(``scipy.ndimage.gaussian_filter``,sigma 为 ``0.3+2.7*a``)实现的平滑处理。是 HALCON 的 ``gauss_filter``(Smooth using discrete Gauss functions.)的替代实现 —— HALCON 使用离散高斯核(整数运算),这里则是连续高斯核的 scipy 实现,虽是近似,但结果非常接近。 · 示例: `gallery2d_smoothing_rank`, `poc_cell_counting`, `poc_document_scan`, `poc_focus_stacking`, `poc_gear_tooth_metrology`, `poc_pv_thermal_survey`, `poc_sea_ice_concentration`, `poc_search_sweep_width`, `poc_solar_limb_darkening`, `poc_vanishing_detail_and_morphing_area`, `poc_vessel_network`, `poc_white_balance`
 - `gauss_image` (halcon: `gauss_image`) `image → image` GPU: 有(gauss_image) — 实现与 ``gauss_filter`` 完全相同(同一个 ``kind: "gauss"`` 分支,sigma 为 ``0.3+2.7*a`` 的高斯模糊)。在 HALCON 中,``gauss_filter``(离散近似)与 ``gauss_image``(频域/连续高斯)是不同的算子,但此替代实现不作区分,指向同一函数。是 HALCON 的 ``gauss_image``(Smooth an image using discrete Gaussian functions.)的替代实现。 · 示例: `gallery2d_smoothing_rank`, `poc_colocalization_crosstalk`, `poc_moire_screen`, `poc_prnu_camera_fingerprint`, `poc_weld_radiograph_porosity`
 - `gaussian` (halcon: `gauss_filter`) `image → image` GPU: 有(gauss_filter) — 各向同性高斯平滑。相当于 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 · 示例: `coherence_scanning`, `color_transport`, `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `gallery2d_smoothing_rank`, `genspark_external_review`, `inspection_workflow`, `mcp_task_score`, `mcp_usability`, `perf_pointcloud_descriptors`, `photon_timeresolved`, `poc_ai_built_inspection_scored`, `poc_bone_trabecular_thickness`, `poc_caltab_chain_truth`, `poc_chromatic_confocal`, `poc_cloth_towel_corners_synth`, `poc_dtof_ranging`, `poc_flybrain_pointcloud`, `poc_interferometry_step`, `poc_itof_multifreq`, `poc_leaf_disease_area`, `poc_nir_silicon_transmission`, `poc_nuclei_ploidy`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_solar_el_inspection`, `poc_solar_limb_darkening`, `poc_star_astrometry`, `poc_wound_area_tracking`, `quickstart`, `select_contours_and_lines`, `typed_results_json`, `video_streaming`
-- `guided_filter` (halcon: `guided_filter`) `image → image` GPU: 无 — 实现与``bilateral_filter``完全相同(``kind: "bilateral"``)。真正的引导滤波(guided filter,基于局部线性模型的保边平滑)在数学上是不同的算法,但此替代实现以双边滤波代替(为满足相似用途=保边平滑的近似,结果数值并不一致)。是HALCON``guided_filter``(Guided filtering of an image.)的代用。 · 示例: `gallery2d_smoothing_rank`
+- `guided_filter` (halcon: `guided_filter`) `image → image` GPU: 无 — 在 Fullseye 1.4.x 中，此算子执行与 bilateral_filter 相同的双边平滑。 · 示例: `gallery2d_smoothing_rank`
 - `isotropic_diffusion` (halcon: `isotropic_diffusion`) `image → image` GPU: 有(许可列表) — 实现是简单的高斯模糊(``gaussian_filter``,sigma为``0.5+2.5*a``)。由于各向同性扩散方程的解在数学上等价于高斯核卷积,此近似在理论上也是成立的(不具备各向异性扩散那样的保边效果,而是无论方向如何都均匀平滑)。相当于HALCON的``isotropic_diffusion``(Perform an isotropic diffusion of an image.)。 · 示例: `gallery2d_smoothing_rank`
 - `kuwahara` `image → image` GPU: 有(许可列表) — Kuwahara 滤波（1976）。保边平滑：取四个相互重叠的窗口中方差最小者的均值作为输出。 · 示例: `gallery2d_smoothing_rank`
 - `mean_box` (halcon: `mean_image`) `image → image` GPU: 有(mean_image) — 矩形窗口的简单平均（box）滤波器。相当于 HALCON 的 ``mean_image``（Smooth by averaging.）。 · 示例: `gallery2d_smoothing_rank`
@@ -1749,7 +1749,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xsk3_rank_mean_bilateral` `image → image` GPU: 无 — 局部双边均值(skimage ``filters.rank.mean_bilateral``)。一种保边平滑，在圆盘邻域内仅对取值落在中心像素值下方 ``s0``、上方 ``s1`` 范围内的像素求平均。 · 示例: `gallery2d_smoothing_rank`
 - `xsp_cspline_smooth` `image → image` GPU: 无 — 三次样条平滑滤波器（``scipy.signal.cspline2d``）。 · 示例: `gallery2d_smoothing_rank`
 - `xsp_dct_denoise` `image → image` GPU: 无 — 通过对 DCT 系数进行硬阈值处理来去噪（小波收缩的 DCT 版本）。 · 示例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
-- `xsp_savgol` `image → image` GPU: 有(许可列表) — 使用 Savitzky-Golay 滤波器平滑图像（按列方向→行方向的顺序进行一维处理）。 · 示例: `gallery2d_smoothing_rank`
+- `xsp_savgol` `image → image` GPU: 有(许可列表) — 使用 Savitzky-Golay 滤波器平滑图像（按列方向→行方向的顺序进行一维处理）。 · 示例: `degenerate_inputs`, `gallery2d_smoothing_rank`
 - `xsp_wiener` `image → image` GPU: 有(许可列表) — 使用维纳自适应滤波器（``scipy.signal.wiener``）抑制噪声。 · 示例: `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
 - `xwt_firm_denoise` `image → image` GPU: 无 — 使用firm阈值处理（firm/semisoft thresholding、``pywt.threshold_firm``）的小波去噪。其特性介于软阈值与硬阈值之间，应用于``sym4``做2层分解后得到的各细节系数，再重建。 · 示例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`
 - `xwt_lf_reconstruct` `image → image` GPU: 无 — 低频重建图像。用``db2``分解，将所有细节系数归零，仅由近似成分逆变换重建 —— 结果是接近高斯模糊的多层小波平滑图像。 · 示例: `gallery2d_smoothing_rank`
@@ -1790,7 +1790,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_shape_index` `image → image` GPU: 无 — 形状指标(shape index)。根据 Hessian 矩阵的特征值,将局部曲面形状用一个从 -1(球状凹陷)经 0(鞍点)到 +1(球状凸起)的一维标量表示 —— 是概括曲率「方向」的描述符。 · 示例: `gallery2d_texture_freq`
 - `std_filter` (halcon: `deviation_image`) `image → image` GPU: 有(std_image) — 局部窗口内的标准差（纹理粗糙度的指标）。相当于 HALCON 的 ``deviation_image``（Calculate the standard deviation of gray values within rectangular windows.）。 · 示例: `gallery2d_texture_freq`
 - `structure_tensor_coherence` `image → image` GPU: 有(许可列表) — 以 ``[0,1]`` 返回局部**方向一致程度**(结构张量的各向异性)。 · 示例: `gallery2d_texture_freq`
-- `structure_tensor_orientation` `image → image` GPU: 有(许可列表) — 返回局部**条纹走向**(结构张量的主轴)，并映射到 ``[0,1]``。 · 示例: `degenerate_inputs`, `gallery2d_texture_freq`
+- `structure_tensor_orientation` `image → image` GPU: 有(许可列表) — 返回局部**条纹走向**(结构张量的主轴)，并映射到 ``[0,1]``。 · 示例: `gallery2d_texture_freq`
 - `texture_laws` (halcon: `texture_laws`) `image → image` GPU: 有(texture_laws) — 实现为局部方差(``deviation_image``的方差版本,即窗口内的``E[x^2]-E[x]^2``)。真正的Laws纹理滤波器是由L5/E5/S5/W5/R5等一维核对组成的25种卷积组(捕捉能量/边缘/波状/斑点/波纹),但此替代实现并非使用全部卷积组,而是以单一的局部方差代替(近似的局限——方向别、频率别的信息会丢失)。是HALCON``texture_laws``(Filter an image using a Laws texture filter.)的代用。 · 示例: `gallery2d_texture_freq`
 - `tf_census_transform` `image → image` GPU: 无 — census_transform：3x3 非参数化 census 位签名图像。 · 示例: `gallery2d_texture_freq`
 - `tf_rank_transform` `image → image` GPU: 有(许可列表) — rank_transform：每个像素在其邻域中的局部秩（rank）。 · 示例: `gallery2d_texture_freq`
@@ -1894,7 +1894,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tb_lf_subaperture` `lightfield → image` GPU: 无 — 一个子孔径视图——透过瞳孔上一个点所看到的图像。 · 示例: 无
 - `tb_lf_synthetic_aperture` `lightfield → image` GPU: 无 — 通过成形光圈重新对焦——若使用 ``reduce="median"``，还能穿透遮挡物。 · 示例: 无
 - `tb_lf_to_mla` `lightfield → image` GPU: 无 — 将光场重新交织为微透镜阵列原始帧（精确逆变换）。 · 示例: 无
-- `tb_local_std` `signal → signal` GPU: 无 — 带误差界的滑动标准差。 · 示例: 无
+- `tb_local_std` `signal → signal` GPU: 无 — 使用反射边缘窗口的滑动标准差。 · 示例: 无
 - `tb_lowpass` `signal → signal` GPU: 无 — 巴特沃斯低通滤波(scipy,零相位,二阶节(second-order sections))。*cutoff* 必须在 ``(0, rate/2)`` 范围内;超出奈奎斯特(Nyquist)频率的 cutoff 会抛出异常,而不是直接放行信号。信号长度不足以进行零相位 filtfilt 时同样会抛出异常(错误信息会给出确切的最小长度),而不是悄悄返回未滤波的原始信号。 · 示例: 无
 - `tb_magnus_lift_coefficient` `signal → signal` GPU: 仅在链中(许可列表) — 由旋转比 S = rω/|v| 求升力系数 C_L = 1 / (2 + 1/S)(S → 0 时为 0，S → ∞ 时为 0.5。球体文献中广泛使用的经验公式)。 · 示例: 无
 - `tb_mat_cond` `matrix → feature` GPU: 无 — 谱(2-范数)条件数 ``s_max / s_min``——整个线性代数(linalg)算子族的数值健康指标(canary)。 · 示例: 无
@@ -2121,11 +2121,11 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `vol_euler_number` `voxel → measurement` GPU: 无 — 二值体的欧拉示性数,并拆分为三个贝蒂数(物体、贯通孔、闭孔)。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_frangi` `voxel → voxel` GPU: 有(许可列表) — 3-D Frangi 血管度 —— 多尺度管状结构增强。 · 示例: `vessel_metrology`, `volume_downsampling`
 - `vol_gradient_magnitude` `voxel → voxel` GPU: 有(许可列表) — 3-D Sobel 梯度幅值 ``sqrt(gz**2 + gy**2 + gx**2)``。 · 示例: `vessel_metrology`
-- `vol_granulometry` `voxel → measurement` GPU: 无 — 二值体的孔径、粒径**分布**(来自开运算序列)。 · 示例: `ct_porosity_and_fibre_morphometry`
+- `vol_granulometry` `voxel → measurement` GPU: 无 — 由离散局部厚度计算的孔径和粒径分布。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_hessian_blobness` `voxel → voxel` GPU: 有(许可列表) — 由某 *scale* 下 Hessian 特征值得到的团块(球状)响应。 · 示例: `vessel_metrology`
 - `vol_local_maxima` `voxel → points` GPU: 有(许可列表) — 3-D 局部极大(峰)检测。 · 示例: `molecule_atom_count`, `vessel_metrology`
 - `vol_local_std` `voxel → voxel` GPU: 有(许可列表) — 立方窗口内的局部标准差(无偏)。 · 示例: `ct_porosity_and_fibre_morphometry`
-- `vol_local_thickness` `voxel → voxel` GPU: 无 — 局部厚度图 —— 能覆盖每个体素的最大球的直径。 · 示例: `ct_porosity_and_fibre_morphometry`
+- `vol_local_thickness` `voxel → voxel` GPU: 无 — 从内接球估算的离散局部厚度图。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_orientation_coherence` `voxel → voxel` GPU: 无 — 局部结构在多大程度上指向**同一方向**(3-D 结构张量)。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_sato` `voxel → voxel` GPU: 有(许可列表) — 3-D Sato 管状度 —— 只用两个特征值的更简线状滤波。 · 示例: `vessel_metrology`
 
@@ -2717,7 +2717,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### math / wave (7)
 - `wave_dominant_frequency` `image2d → table` GPU: 无 — 返回图像最强周期（二维 FFT 中除直流外的最大峰）的频率、周期和方向（``table``）。 · 示例: `wave_dominant_frequency_grating`
-- `wave_fringe_period` `image2d → measurement` GPU: 无 — 从条纹图像中反过来测出周期(像素)。 · 示例: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
+- `wave_fringe_period` `image2d → measurement` GPU: 无 — 测量与坐标轴平行的条纹周期（像素）。斜条纹请用 ``wave_dominant_frequency``。 · 示例: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
 - `wave_grating_orders` `无输入 → table` GPU: 无 — 光栅把各级次送往何处 —— 对角度求解 ``d (sin_out − sin_in) = m λ``。 · 示例: `poc_beats_fringes_and_screens`, `poc_spectrometer_illumination`
 - `wave_membrane_mode` `无输入 → matrix` GPU: 无 — 振动**膜**的一个本征模态 —— 沙子画出的那个图形(不是板)。 · 示例: `poc_beats_fringes_and_screens`
 - `wave_mode_frequencies` `无输入 → signal` GPU: 无 — 膜的本征值阶梯 —— 可用来核对的闭式解。 · 示例: `poc_beats_fringes_and_screens`
@@ -5464,7 +5464,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `capture_degrade` `image2d → image2d` GPU: 无 — 对反射率图像施加成像退化(照明、模糊、传感器噪声)(`image2d`)。 · 示例: `poc_symbol_lot_ocr`, `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 - `render_symbol` `table → image2d` GPU: 无 — 将符号(一维宽度或二维模块网格)绘制为平面的反射率图像(`image2d`)。 · 示例: `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 
-### mv (47 ops / 10 categories)
+### mv (48 ops / 10 categories)
 
 #### mv / classify (12)
 - `classify_class_gmm` (halcon: `classify_class_gmm`) `table × matrix → table` GPU: 无 — 按高斯混合模型逐行返回后验最大的类。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`, `poc_surface_defect_classifiers`
@@ -5488,10 +5488,11 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `find_ncc_models` (halcon: `find_ncc_models`) `table × image2d → table` GPU: 无 — 在一幅图像中查找一个或多个 NCC 模型。 · 示例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 - `points_lepetit` (halcon: `points_lepetit`) `image2d → keypoints` GPU: 无 — 比较圆周上相对的两点来检测关注点（Lepetit–Fua 检测器）。 · 示例: `machine_vision_tour`, `poc_real_chessboard_undistort`, `poc_real_stereo_multiscanline`
 
-#### mv / gray (5)
+#### mv / gray (6)
 - `area_center_gray` (halcon: `area_center_gray`) `image2d → table` GPU: 无 — 返回以灰度为权的质量与重心 `(row, col)`。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `atan2_image` (halcon: `atan2_image`) `image2d × image2d → image2d` GPU: 无 — 以弧度返回两幅图像逐像素的 `atan2(image1, image2)`。 · 示例: `machine_vision_tour`, `poc_real_bg_kalman_tracking`
 - `get_grayval_contour_xld` (halcon: `get_grayval_contour_xld`) `image2d × keypoints → signal` GPU: 无 — 沿轮廓点列插值读取灰度，得到一条信号。 · 示例: `machine_vision_tour`
+- `gray_features` (halcon: `gray_features`) `image2d → table` GPU: 无 — 测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。
 - `gray_histo` (halcon: `gray_histo`) `image2d → table` GPU: 无 — 以绝对频数与相对频率返回灰度直方图。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `gray_projections` (halcon: `gray_projections`) `image2d → table` GPU: 无 — 返回每行与每列的灰度平均值。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 
@@ -5699,7 +5700,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `envelope` `signal → signal` GPU: 有(许可列表) — 经解析(希尔伯特)信号求振幅包络——敲击/冲击/声发射猝发的形状。 · 示例: `coherence_scanning`, `poc_beam_modal_video`
 - `find_peaks` `signal → indices` GPU: 无 — 峰的索引(scipy.signal.find_peaks)——冲击/缺陷回波。 · 示例: `poc_multibeam_bathymetry`, `poc_tree_ring_dendro`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `highpass` `signal → signal` GPU: 无 — 巴特沃斯高通。奈奎斯特与长度约定与 :func:`lowpass` 相同。 · 示例: `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
-- `local_std` `signal → signal` GPU: 无 — 带误差界的滑动标准差。 · 示例: `gallery2d_texture_freq`
+- `local_std` `signal → signal` GPU: 无 — 使用反射边缘窗口的滑动标准差。 · 示例: `gallery2d_texture_freq`
 - `lowpass` `signal → signal` GPU: 无 — 巴特沃斯低通(scipy，零相位,二阶节(second-order sections))。*cutoff* 必须在 ``(0, rate/2)`` 之内；超出奈奎斯特的截止频率会抛出异常，而不是让信号直接通过。对零相位 filtfilt 而言过短的信号同样抛出异常(消息中写明确切的最小长度)，而不是悄悄返回未滤波的信号。 · 示例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: 无 — 样本**之间**的峰位置——过 3 点拟合曲线的顶点。 · 示例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: 无 — **事件位置**的周期图——缺陷、冲击、计数、到达。 · 示例: `poc_web_roll_periodicity`, `type_connectivity_tour`

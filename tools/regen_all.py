@@ -391,7 +391,7 @@ READS = {
     "tools/gen_doc_counts.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                   "docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json",
                                   "fullseye/data/GPU_ACCEL_USE.json"],
-    "tools/gen_first_run.py": ["README.md", "pyproject.toml"],
+    "tools/gen_first_run.py": ["README.md", "pyproject.toml", "fullseye/data/OP_INDEX.json"],
     # registry(api)を組むときに op のつまみ表を読む(書く段 gen_mcp_data は鎖の前にある)
     "tools/gen_device_rules.py": ["fullseye/data/op_knob.json"],
     "tools/gen_gpu_routes.py": ["fullseye/data/DEVICE_RULES.json", "fullseye/data/RECIPE_INDEX.json",
@@ -1403,34 +1403,20 @@ def _run(args: list[str]) -> dict:
         return trace
 
 
-def _content_changed(path: str) -> bool:
-    """追跡済みファイルの中身が本当に変わっているか(`git diff --quiet` の exit code)。"""
-    r = subprocess.run(["git", "diff", "--quiet", "--", path], cwd=_ROOT,
-                       capture_output=True)
-    return r.returncode != 0
-
-
 def _dirty() -> list[str]:
-    # Windows では改行コードだけが違う(中身は同じ)再生成物が `git status` に
-    # 「変更」として出て、--check が偽の食い違いを報告した(2026-10-19 に 28 本、
-    # `git diff` は空)。stat キャッシュを更新してから読み、さらに追跡済みで
-    # `git diff --quiet` が 0 のもの(=中身が同じ)は落とす。未追跡 `??` と
-    # 本当の内容変更は残す。
+    # Compare the worktree to the index once. Staged files are the baseline of a drift check.
+    # ステージ済みの索引を基準に、作業ツリーの内容差を一括で調べる。改行だけの差は Git が除く。
     subprocess.run(["git", "update-index", "-q", "--refresh"], cwd=_ROOT,
                    capture_output=True)
-    r = subprocess.run(["git", "status", "--porcelain"], cwd=_ROOT,
-                       capture_output=True, text=True, errors="replace")
-    out = []
-    for ln in r.stdout.splitlines():
-        if not ln.strip():
-            continue
-        # 毎ターン自動で書き換わるので、回し忘れの証拠にはならない。
-        if ln.endswith("docs/SESSION_SUMMARY.md"):
-            continue
-        if not ln.startswith("??") and ln[:2].strip() in ("M", "MM", "AM", "TM")                 and " -> " not in ln and not _content_changed(ln[3:].strip().strip('"')):
-            continue
-        out.append(ln)
-    return out
+    tracked = subprocess.check_output(["git", "diff", "--name-status", "--no-renames", "-z"], cwd=_ROOT)
+    # An empty folder is no generated file; git cannot commit one. / 空のフォルダは commit できないので数えない。
+    untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--directory",
+                                         "--no-empty-directory", "-z"], cwd=_ROOT)
+    fields = iter(os.fsdecode(tracked).split("\0")[:-1])
+    changes = [f" {status} {path}" for status, path in zip(fields, fields, strict=True)]
+    changes.extend(f"?? {path}" for path in os.fsdecode(untracked).split("\0") if path)
+    # This file is updated independently of generation. / このファイルは生成器と無関係に更新される。
+    return sorted(change for change in changes if change[3:] != "docs/SESSION_SUMMARY.md")
 
 
 def main(argv=None) -> int:

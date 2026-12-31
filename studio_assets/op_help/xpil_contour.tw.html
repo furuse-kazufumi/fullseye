@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/xpil_contour.png" alt="xpil_contour: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xpil_contour.inputs.jpg">xpil_contour: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
@@ -15,7 +15,7 @@
 <p>a、b 未使用（固定核）。</p>
 <p>核為 3x3 的 <code style="color:#22d3bf">[-1,-1,-1; -1,8,-1; -1,-1,-1]</code>（scale 1、offset 255），輸出是將 <code style="color:#22d3bf">255 + (8*中心 - 8 鄰域之和)</code> 飽和到 0~255 的結果。平坦部為 255（白），比周圍暗的像素變暗，比周圍亮的像素在 255 處飽和。也就是說，階躍的「暗側」會出現 1 像素寬的黑線，亮側維持白色（<code style="color:#22d3bf">xpil_find_edges</code> 使用相同的核但 offset 為 0，因此兩側都顯示為亮）。</p>
 <p>輸入截斷(clip)到 [0,1]，經 <code style="color:#22d3bf">*255</code> 捨去成 8 位元的 L 影像，輸出再用 <code style="color:#22d3bf">/255</code> 回到 [0,1]（引入 1/255 的量化）。影像外側以邊緣像素複製來計算（到 1.3.3 為止，最外周 1 個像素保留輸入值）。0 尺寸的影像會以 ValueError 被拒絕，並 fail-soft 地退回到輸入的截斷版（記錄在台帳中）。它對雜訊也有響應，因此在前級放置 <code style="color:#22d3bf">xpil_smooth_more</code> 或 <code style="color:#22d3bf">median</code> 可以讓線條變整齊。若要把線條當作區域使用，請先用 <code style="color:#22d3bf">invert</code> 讓黑線一側變亮，再接到 <code style="color:#22d3bf">threshold</code>。</p>
-<p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，全部像素都成為前景（1）</b>。過曝、被遮擋或沒有被攝物的影格會被報為「<b>缺陷 100%</b>」，因此應在上游判定是否均勻並加以剔除。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">gallery2d_edges 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

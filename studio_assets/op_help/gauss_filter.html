@@ -2,19 +2,21 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">gauss_filter — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;gauss_filter&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。<code style="color:#22d3bf">fullseye.apply(image, &quot;gauss_filter&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gauss_filter&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">gauss_filter</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: あり(<code style="color:#22d3bf">gauss_filter@twin</code>、<code style="color:#22d3bf">device=&quot;cuda&quot;</code> で高速経路)</p>
 <p><img src="fig/gauss_filter.png" alt="gauss_filter: input → output"></p>
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
 <p><b>つまみ a を振る</b>(0.1 / 0.5 / 0.9、もう一方は既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gauss_filter.a.jpg">gauss_filter: つまみ a を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
+<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gauss_filter.inputs.jpg">gauss_filter: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>ガウシアンぼかし(<code style="color:#22d3bf">scipy.ndimage.gaussian_filter</code>、シグマ <code style="color:#22d3bf">0.3+2.7*a</code>) による平滑化。HALCON の <code style="color:#22d3bf">gauss_filter</code>（Smooth using discrete Gauss functions.）の代役 ―― HALCON は離散ガウス核(整数演算)、こちらは連続ガウス核の scipy 実装で、近似ではあるが結果は非常に近い。</p>
 <p><code style="color:#22d3bf">a</code> がシグマを 0.3〜3.0 の範囲で振る。<code style="color:#22d3bf">b</code> は未使用。実装は <code style="color:#22d3bf">gauss_image</code> と同一。</p>
+<p><code style="color:#22d3bf">border</code> で <code style="color:#22d3bf">constant</code> (0)、<code style="color:#22d3bf">nearest</code> (端の繰り返し)、<code style="color:#22d3bf">reflect</code> (端を含む鏡映)、<code style="color:#22d3bf">mirror</code> (端を含まない鏡映) を指定できる。既定は <code style="color:#22d3bf">reflect</code> (2 1 | 1 2 3 4 5 | 5 4)。 Set <code style="color:#22d3bf">border</code> to choose zero fill, repetition, or reflection with or without the edge sample.</p>
 <p><b>端の扱い</b>: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 <code style="color:#22d3bf">reflect</code>)(実測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank ファミリ ガイド</a></p>

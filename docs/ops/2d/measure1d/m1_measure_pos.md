@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_contour_measure, mcp_task_score, poc_dimensional_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # m1_measure_pos — 2D `measure1d` op
@@ -42,6 +42,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 中心を通るキャリパー線上のサブピクセルエッジ位置を抽出する（HALCON``measure_pos`` に相当: 矩形/円弧に垂直な直線エッジを検出する）。
 
 線は画像中心を通り、``a`` で向きを ``theta = a*pi`` に振る。輝度プロファイルをガウシアンで軽く平滑化してから ``|d/ds gray|`` のピークをサブピクセル（3 点放物線補間）で検出し、``b``（0〜1）を最大振幅に対する相対しきい値として弱いエッジを捨てる。戻り値は CONTOUR（``{"shape": (H,W), "cs": [1x2 の (row, col) 点, ...]}``）、座標単位は入力画像のピクセル。主な使い道はエッジ数を ``count_contours``で数えること。
+
+生のプロファイルで勾配が一定なら空を返す。非線形の滑らかな勾配は検出されることがある。A linear unsmoothed profile returns no edges. Smooth nonlinear gradients can still produce detections.
 
 **同じ語幹の別の op**: `measure_pos` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 

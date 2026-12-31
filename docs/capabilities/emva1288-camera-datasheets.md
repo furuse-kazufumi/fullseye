@@ -91,7 +91,7 @@ for blend in (0.0, 0.3):
 
 w = np.full((3, 3), 0.3 / 9)
 w[1, 1] += 0.7
-print(round(fs.ledger.emva_filter_distortion(w)["eta_factor"], 3))   # 1.829(η が何倍に見えるかの閉形式)
+print(round(fs.ledger.emva_filter_distortion(w)["eta_factor"], 3))  # Output: 1.829
 ```
 
 ## 裏づけ

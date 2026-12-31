@@ -63,7 +63,7 @@ import op_probe                                           # noqa: E402
 KNOWN_DEAD_KNOBS = {
     # binomial_filter / mean_image の b は 2026-10-24 に外した: 説明は「``b`` は<改行>未使用」と
     # 正直に書いてあったが、続きの行が字下げ無しで始まるため折り返しを戻せず、主張と誤読していた。
-    ("erosion_circle", "b"), ("gray_erosion", "b"),
+    ("erosion_circle", "b"),
     ("sp_local_max_sub_pix", "a"), ("sp_local_min_sub_pix", "a"),
     ("xcv3_sift_count", "a"), ("xcv_grabcut", "a"), ("xsk_orb_count", "a"),
     ("tb_beamform_delay_sum", "a"), ("tb_env_studio", "a"), ("tb_mat_pinv", "a"),

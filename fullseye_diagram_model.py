@@ -17,7 +17,7 @@ import json
 import math
 import os
 import shlex
-import tempfile
+from defs_io import _open_temporary
 import time
 import unicodedata
 
@@ -1013,7 +1013,7 @@ def write(path, data):
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise FileNotFoundError("no folder %s" % folder)
-    handle, temporary = tempfile.mkstemp(prefix=".fullseye-", dir=folder)
+    handle, temporary = _open_temporary(prefix=".fullseye-", dir=folder)
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(data)

@@ -43,12 +43,15 @@ Turn the tone of a picture into a single closed line a pen could draw without li
 
 ```python
 import fullseye as fs
+import numpy as np
 
-img = fs.read_image("photo.png")
-pts = fs.ledger.stipple_points_from_image(img, 9000, gamma=1.6)  # 濃いところに点
-tour = fs.ledger.stroke_tour_closed(pts)                          # 1 本の閉じた線
-err = fs.ledger.stroke_tone_error(img, tour)                      # 何を保ったかを数で
-print(err["corr"], err["length_px"])
+row, col = np.ogrid[-1:1:48j, -1:1:64j]
+img = 1 - np.exp(-4 * (row**2 + col**2))
+# 自分の画像は img = fs.read_image(path) / Set img = fs.read_image(path) for your own image.
+pts = fs.ledger.stipple_points_from_image(img, 180, gamma=1.6)
+tour = fs.ledger.stroke_tour_closed(pts)
+err = fs.ledger.stroke_tone_error(img, tour)
+print(round(err["corr"], 2), round(err["length_px"], 1))  # Output: 0.94 646.1
 ```
 
 ## 裏づけ

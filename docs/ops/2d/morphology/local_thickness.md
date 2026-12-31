@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_morphology, poc_bone_trabecular_thickness]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # local_thickness — 2D `morphology` op
@@ -54,6 +54,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 (3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
 (4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
 偶数の幅はそのまま(4 → 4)。
+(5) 画像の縁は背景とみなさない。縁に触れる領域は実際より太く出る(縁に接した幅 5 の帯が 10 など)。全面が前景の絵の
+値には意味が無い。縁の外を背景として測るには、``np.pad`` で 0 を 1 画素足してから渡す。
+The frame is not background: a region that touches it reads thicker than it is. Pad the picture with one pixel of 0
+to measure it with a background outside.
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。

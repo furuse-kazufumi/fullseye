@@ -147,6 +147,7 @@ from functools import lru_cache
 from math import comb
 
 import numpy as np
+from argcheck import result_dict_error
 
 __all__ = [
     # transform
@@ -635,8 +636,8 @@ def istft(transform):
     """
     op = "istft"
     if not isinstance(transform, dict):
-        raise ValueError("%s: expected the dict returned by stft(), got %r"
-                         % (op, type(transform).__name__))
+        raise ValueError(result_dict_error(transform,
+            '%s: expected the dict returned by stft(), got %r' % (op, type(transform).__name__)))
     need = ("spectra", "rate", "win", "hop", "nfft", "length", "pad_left",
             "padded", "scale", "window_values")
     miss = [k for k in need if k not in transform]

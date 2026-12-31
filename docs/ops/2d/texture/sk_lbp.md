@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_texture_freq, poc_real_texture_invariance]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_lbp — 2D `texture` op
@@ -46,8 +46,6 @@ HALCON に直接対応するものは無い。実装は ``feature.local_binary_p
 実写のテクスチャで測ると、**回転不変な符号化にしても異方な素材は救えない** ―― brick / grass / gravel で、回転による自分自身からのずれを素材間の最小距離で割った比は ``'default'`` で 9.64 / 0.17 / 0.19、``'uniform'`` で **1.72** / 0.02 / 0.01。等方な 2 つは 10 倍良くなるのに、brick は 1 を割らない(回した自分より別の素材のほうが近い)。LBP の回転不変性は**局所パターンの巡回**に対するもので、**素材そのものの向きの分布**は消せないため。詳細 = ``examples/poc_real_texture_invariance.py``。
 
 **値の比較可能性(実測)**: 出力を**その画像の最大値で正規化**している(出力の最大が常に 1.0、入力を定数倍しても出力が変わらない)。したがって**画像をまたいで値を比較できない** —— 同じ強さの特徴でも、その画像の中で最も強い特徴が何かによって値が変わる。弱い特徴しか無い画像では雑音が 1.0 まで持ち上がる。画像間で比べたいときは、共通の基準で割り直すこと。
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・被写体が無いフレームは「**欠陥 100%**」として返るので、上流で「一様かどうか」を判定して弾くこと。
 
 ## 詳しい使い方ガイド
 

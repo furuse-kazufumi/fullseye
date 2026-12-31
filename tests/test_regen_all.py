@@ -520,11 +520,19 @@ def test_dirty_ignores_touched_but_identical_files(tmp_path, monkeypatch):
     real.write_bytes(b"y\n")
     (tmp_path / "new.txt").write_bytes(b"n\n")
     monkeypatch.setattr(RA, "_ROOT", str(tmp_path))
+    git("add", "real.txt")
+    assert RA._dirty() == ["?? new.txt"]
+    real.write_bytes(b"z\n")
     lines = RA._dirty()
     assert len([ln for ln in lines if ln.endswith("same.txt")]) == 0, lines
     assert len([ln for ln in lines if ln.endswith("real.txt")]) == 1, lines
     assert len([ln for ln in lines if ln.startswith("??") and ln.endswith("new.txt")]) == 1, lines
     assert len(lines) == 2, lines
+    # an empty folder that a generator prepares is no output; one with a file in it is / 空のフォルダは生成物に数えない
+    (tmp_path / "guides").mkdir()
+    assert RA._dirty() == lines
+    (tmp_path / "guides" / "a.md").write_bytes(b"a\n")
+    assert [ln for ln in RA._dirty() if ln not in lines] == ["?? guides/"]
 
 
 # ----------------------------------------------------------------------------- 2026-10-25

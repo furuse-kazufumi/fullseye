@@ -7,6 +7,7 @@
 <p>재투영 오차 최소로 카메라 자세와 3D 점을 동시에 최적화. → dict{cameras, points, rmse, cost}.</p>
 <p>cameras (nc,6)=[rvec(3)|t(3)] 의 초기값, points (m,3) 의 초기값, 관측 obs_cam/obs_pt/obs_uv. fix_first=True 로 첫 카메라를 [I|0] 상당(초기값 그대로)으로 고정하여 gauge 를 제거한다.</p>
 <p><b>scale gauge</b>: 재투영 오차는 &quot;카메라 0 의 중심을 기준으로 장면 전체를 닮음 확대&quot;해도엄밀히 변하지 않으므로, 그것만으로는 해의 scale 이 정해지지 않아 LM 이 임의의 배율로 미끄러진다(실측 ×0.7〜×213, rmse≈0 인 채로). 본 함수는 <b>구조의 카메라 0 중심으로부터의 RMS 거리(<code style="color:#22d3bf">scale_anchor</code>)를 초기값으로 유지하는 잔차</b> <code style="color:#22d3bf">w·(rms/rms0 − 1)</code> 를 1 개 추가하여 고정한다. 재투영 비용은 scale 방향으로 기울기가 0 이므로, 이 잔차는 최적해에서 엄밀히 0 이 되고, 반환되는 scale 은 초기 구조의 것과 일치한다(기선 길이 <code style="color:#22d3bf">‖t₁‖</code> 로 고정하는 것보다, 점 수로평균되는 만큼 초기 섭동의 영향이 작다). 초기 구조가 퇴화(모든 점이 카메라 0 중심과일치)해 있으면 구속을 걸지 않는다. 반환 dict 의 <code style="color:#22d3bf">scale_anchor</code> 에 채택한 RMS 거리를 싣는다. 원점이 먼 장면은 국소 좌표에서 풀고, 자세와 점은 입력 좌표계로 되돌린다.</p>
+<p>재투영 RMSE가 작다는 것은 화소에 맞는다는 뜻일 뿐이다. 시차가 작거나 관측이 끊겨 있으면 자세와 점의 위치가 정해지지 않을 수 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

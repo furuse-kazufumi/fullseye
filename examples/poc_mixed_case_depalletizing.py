@@ -2968,18 +2968,18 @@ class BlenderColor:
         self.used = 0
 
     def __call__(self, scene, key):
-        import cv2
+        from imgio import _read_pixels
 
         d = self.root / (scene_dir_name(scene))
         f = d / ("rgb_%s.png" % frame_key(key))
         if not f.is_file() and BlenderColor.on_missing is not None:
             BlenderColor.on_missing(scene, tuple(key), f)
-        a = cv2.imread(str(f), cv2.IMREAD_UNCHANGED) if f.is_file() else None
+        a = _read_pixels(f) if f.is_file() else None
         if a is None:
             self.missing.setdefault(scene_dir_name(scene), set()).add(tuple(key))
             return None
         self.used += 1
-        lin = srgb_to_linear(a[..., ::-1].astype(np.float64) / 65535.0)
+        lin = srgb_to_linear(a[..., :3].astype(np.float64) / 65535.0)
         import hashlib
 
         h = hashlib.sha256(("blender/%s/%d/%s" % (scene.condition, scene.seed, tuple(key))).encode()).digest()

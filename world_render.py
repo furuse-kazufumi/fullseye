@@ -14,6 +14,7 @@ import re
 
 import numpy as np
 from video import gif_delay_ms
+from lazy_optional import mujoco_feature
 
 _GEOM_T = {"box": "mjGEOM_BOX", "ellipsoid": "mjGEOM_ELLIPSOID", "sphere": "mjGEOM_SPHERE",
            "capsule": "mjGEOM_CAPSULE", "cylinder": "mjGEOM_CYLINDER", "plane": "mjGEOM_PLANE"}
@@ -57,7 +58,7 @@ def _build_model(walker, terrain, log):
     wspec = R.resolve(walker); tspec = R.resolve(terrain)
     if wspec is None or tspec is None:
         raise ValueError(f"failed to resolve walker '{walker}' / terrain '{terrain}'")
-    spec = mujoco.MjSpec.from_file(wspec["xml"])            # include/mesh 解決つき
+    spec = mujoco_feature(mujoco, "MjSpec", "build_model").from_file(wspec["xml"])            # include/mesh 解決つき
     _add_terrain_geoms(spec, open(tspec["xml"], encoding="utf-8").read(), log)
     return spec.compile(), tspec
 

@@ -44,6 +44,7 @@ import math
 import os
 
 import numpy as np
+from argcheck import result_dict_error
 
 import arrayguard as _arrayguard
 
@@ -71,8 +72,9 @@ _MODEL_CACHE: dict = {}
 # --------------------------------------------------------------------------- #
 def _system(system):
     if not isinstance(system, dict) or "surfaces" not in system or "stop" not in system:
-        raise ValueError("expected the dict returned by raytrace.lens_system(), got %r"
-                         % type(system).__name__)
+        raise ValueError(result_dict_error(system,
+            'expected the dict returned by raytrace.lens_system(), got %r' % type(system).__name__,
+            system=True))
     RT.paraxial_trace(system)                       # validates the prescription too
     if system.get("afocal"):
         raise ValueError("an afocal system has no image plane and no F-number: the PSF / MTF / image-formation ops need a "

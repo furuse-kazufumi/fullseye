@@ -5,15 +5,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
 <p><img src="fig/macro_denoise.png" alt="macro_denoise: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/macro_denoise.inputs.jpg">macro_denoise: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>由進化搜尋（<code style="color:#22d3bf">evolve.py</code> / <code style="color:#22d3bf">robust.py</code>）發現的固定管線：<code style="color:#22d3bf">bilateral(a=0.10,b=0.76)</code> → <code style="color:#22d3bf">bilateral(a=0.12,b=0.27)</code> → <code style="color:#22d3bf">bilateral(a=0.73,b=0.11)</code>（將既有 op 的雙邊濾波器以不同強度參數串接 3 段）。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 已凍結且未使用 —— 這條管線本身就是由演化選出的 1 個固定配置。在 denoise 任務(PSNR)中鎖定的保留集為 26.28dB,超過手工基準線 22.83dB(無論在 train/holdout/locked_holdout 哪一個上量測都勝過手工基準線)。沒有對應的單一 HALCON 運算子(<code style="color:#22d3bf">halcon=&quot;&quot;</code>)。</p>
-<p><b>旋鈕（實測）</b>：將 <code style="color:#22d3bf">a</code> 從 0 掃到 1 <b>輸出不變</b>（以 5 種輸入實測）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

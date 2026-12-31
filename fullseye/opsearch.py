@@ -171,14 +171,15 @@ def near_names(value: str, choices, limit: int = 3) -> list[str]:
         return []
     pool = tuple(sorted({str(item) for item in choices if item is not None}))
     normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
+    normalized_pool = sorted(set(normalized.values()))
     query_fold = value.casefold()
     query = query_fold.replace("_", "")
     query_tokens = tuple(token for token in query_fold.split("_") if len(token) >= 4)
     quick_names = set(get_close_matches(
-        query, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+        query, normalized_pool, n=max(20, int(limit) * 8), cutoff=0.45))
     for token in query_tokens:
         quick_names.update(get_close_matches(
-            token, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+            token, normalized_pool, n=max(20, int(limit) * 8), cutoff=0.45))
     quick_names.update(right for right in normalized.values()
                        if query.startswith(right) or right.startswith(query))
     quick_names.update(normalized[candidate] for candidate in pool
@@ -1130,7 +1131,7 @@ def prefer_mcp_executable(rows: list[dict], runnable, limit: int,
     ranked = []
     for i, row in enumerate(rows):
         key = _variant_key(row)
-        executable = row["name"] in runnable or key in runnable
+        executable = not row.get("unavailable") and (row["name"] in runnable or key in runnable)
         ranked.append(((i + (0 if executable else slots), 0 if executable else 1, i), row, executable))
     return [dict(row, executable=executable) for _key, row, executable in sorted(ranked)[:limit]]
 
@@ -2011,7 +2012,8 @@ def load_index(path: str | None = None) -> dict:
              "ja_detail_avg": sum(sum(x.values()) for x in ja_detail_docs) / n,
              "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
-             "n_ops": n + len(unranked), "languages": raw.get("languages") or list(LANGS)}
+             # 同名の別ファミリーも検索するが件数は名前で数える。 / Search every family row and count unique names.
+             "n_ops": len({r["n"] for r in rows + unranked}), "languages": raw.get("languages") or list(LANGS)}
     for _row in unranked:
         for field in ("docs", "ja_docs", "ja_summary_docs", "ja_detail_docs"):
             built[field].append(Counter())
@@ -2407,7 +2409,14 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         probes = _probe_map()
     except (FileNotFoundError, ValueError):
         probes = {}
-    out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r, surface=_surface)) for r in out]
+    from backends import opencv_unavailable_hint
+
+    out = [_with_probe(r, probes) for r in out]
+    for row in out:
+        if (unavailable := opencv_unavailable_hint(row["name"])) is not None:
+            row.update(unavailable=unavailable, next_call=unavailable)
+        else:
+            row["next_call"] = _next_call_skeleton(row, surface=_surface)
     hint = None
     for place, row in functions:                    # functions for a whole task are no operators: they have no row in the index
         out.insert(min(place, len(out)), dict(row, score=ops_ranked[0]["score"] if ops_ranked else 1.0))
@@ -2491,6 +2500,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     shown_ops = out or retry_ops
     if everyday:
         hint_value = hint
+    elif shown_ops and shown_ops[0].get("unavailable"):
+        hint_value = shown_ops[0]["unavailable"]
     elif _surface == "mcp":
         hint_value = hint or "call fullseye_plan with the selected input and output data kinds"
     elif _surface == "cli":

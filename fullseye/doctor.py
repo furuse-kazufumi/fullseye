@@ -36,7 +36,7 @@ TROUBLESHOOTING_IDS = (
     "console_encoding", "long_path", "unicode_space_path", "onedrive_known_folders",
     "store_python", "conda_pythonw", "python_path", "multiple_python", "pip_target",
     "native_dll", "antivirus_lock", "powershell_policy", "proxy_certificate",
-    "write_permission", "high_dpi", "cuda_driver", "smartscreen",
+    "write_permission", "high_dpi", "cuda_driver", "smartscreen", "read_image_grey",
 )
 
 
@@ -133,7 +133,7 @@ def _repair_commands(exe: str) -> dict[str, tuple[Command, ...]]:
         "multiple_python": (_argv(exe, "-m", "pip", "--version"),),
         "pip_target": (_argv(exe, "-m", "pip", "install", "--upgrade", "fullseye"),
                        _argv(exe, "-c", "import fullseye; print(fullseye.__file__)")),
-        "native_dll": (_argv(exe, "-m", "pip", "install", "--upgrade", "fullseye[gui]"),
+        "native_dll": (_argv(exe, "-m", "pip", "install", "--upgrade", "PySide6-Essentials", "Pillow"),
                        _argv("winget", "install", "Microsoft.VCRedist.2015+.x64")),
         "antivirus_lock": (_shell(("Get-MpThreatDetection",),
                                    ("powershell.exe", "-NoProfile", "-Command", "Get-MpThreatDetection")),),
@@ -399,6 +399,14 @@ def collect(*, env: Optional[dict[str, str]] = None, executable: Optional[str] =
         "Verify the download's source and hash, then use Properties > Unblock for that file only; do not disable SmartScreen.",
         commands["smartscreen"] if windows else (),
     ))
+    findings.append(_item(
+        "read_image_grey", "info", "read_image colour-to-grey rounding",
+        "For 8-bit RGB PNG, OpenCV truncates and Pillow rounds. They can differ by one level (1/255). "
+        "For YCbCr JPEG, OpenCV reads decoded Y directly while Pillow converts clipped RGB after chroma "
+        "reconstruction. The observed gap was 25 levels on RGB noise and 42 on a saturated palette. "
+        "Direct Y was closer to the original grey on the palette and colour swatches.",
+        _EN_FIX["read_image_grey"],
+    ))
     result: dict[str, Any] = {"schema": 1, "python": {"executable": exe, "version": sys.version.split()[0]},
                               "findings": findings, "setup_environment": _setup_environment()}
     if include_sdk:
@@ -411,6 +419,7 @@ def _has_failures(report: dict[str, Any]) -> bool:
 
 
 _EN_FIX = {
+    "read_image_grey": "Pass method='bt601' to read_image for floating-point grey conversion on both backends.",
     "console_encoding": "chcp 65001; $env:PYTHONUTF8='1' in the same PowerShell",
     "long_path": "Enable Windows long paths as Administrator and reboot; meanwhile use a short root such as $env:SystemDrive\\src",
     "unicode_space_path": "Quote paths as \"...\"; for an old DLL that still fails, make the venv at $env:USERPROFILE\\fullseye-venv",
@@ -420,7 +429,7 @@ _EN_FIX = {
     "python_path": "Use py -3.11 -m fullseye doctor, or activate the venv",
     "multiple_python": "Use the same <python> -m pip install ... and <python> -m fullseye ...",
     "pip_target": "With the shown Python run <python> -m pip install --upgrade fullseye, then <python> -c \"import fullseye; print(fullseye.__file__)\"",
-    "native_dll": "<python> -m pip install --upgrade fullseye[gui]; install VC++ 2015–2022 x64: winget install Microsoft.VCRedist.2015+.x64; follow SDK doctor for python3XX.dll",
+    "native_dll": "<python> -m pip install --upgrade PySide6-Essentials Pillow; install VC++ 2015–2022 x64: winget install Microsoft.VCRedist.2015+.x64; follow SDK doctor for python3XX.dll",
     "antivirus_lock": "Verify source/hash, then restore/exclude only the Fullseye venv/project; never exclude all Python",
     "powershell_policy": "Inspect first, then only for this process: Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned",
     "proxy_certificate": "Obtain the PEM from IT and set $env:REQUESTS_CA_BUNDLE = Join-Path $env:USERPROFILE 'company-root.pem'; do not routinely disable TLS",
@@ -432,6 +441,8 @@ _EN_FIX = {
 
 
 _JA_TEXT = {
+    "read_image_grey": ("read_image の濃淡変換での丸め",
+                        "read_image に method='bt601' を渡すと、両方の経路で浮動小数の濃淡変換を使います。"),
     "console_encoding": ("コンソールの文字エンコーディング", "chcp 65001; $env:PYTHONUTF8='1' を同じ PowerShell で実行"),
     "long_path": ("Windows の長いパスの対応", "管理者で Windows の「長いパスを有効にする」を有効化して再起動。急ぎなら $env:SystemDrive\\src のような短い場所へ置く"),
     "unicode_space_path": ("パス中の日本語または空白", "パスを常に \"...\" で引用。直らない古い DLL は $env:USERPROFILE\\fullseye-venv に venv を作る"),
@@ -441,7 +452,7 @@ _JA_TEXT = {
     "python_path": ("PATH 上の Python コマンド", "py -3.11 -m fullseye doctor のように Python を明示、または venv を activate"),
     "multiple_python": ("複数の Python インストール", "常に同じ <python> -m pip install ... と <python> -m fullseye ... を使う"),
     "pip_target": ("pip の配布先と読み込んだ Fullseye の一致", "doctor が示す Python で <python> -m pip install --upgrade fullseye、続けて <python> -c \"import fullseye; print(fullseye.__file__)\""),
-    "native_dll": ("ネイティブ DLL と Qt plugin の読み込み", "<python> -m pip install --upgrade fullseye[gui]。VC++ 2015–2022 x64 を入れる: winget install Microsoft.VCRedist.2015+.x64。SDK の python3XX.dll は SDK doctor の指示に従う"),
+    "native_dll": ("ネイティブ DLL と Qt plugin の読み込み", "<python> -m pip install --upgrade PySide6-Essentials Pillow。VC++ 2015–2022 x64 を入れる: winget install Microsoft.VCRedist.2015+.x64。SDK の python3XX.dll は SDK doctor の指示に従う"),
     "antivirus_lock": ("ウイルス対策ソフトによるロックまたは隔離", "出所・ハッシュを確認後、Fullseye の venv/プロジェクトだけを復元・除外。Python 全体を除外しない"),
     "powershell_policy": ("PowerShell の実行ポリシー", "内容を確認後、現在のプロセスだけ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned。全体のポリシーは下げない"),
     "proxy_certificate": ("社内 proxy と TLS 証明書", "IT から PEM を受け $env:REQUESTS_CA_BUNDLE = Join-Path $env:USERPROFILE 'company-root.pem'。--trusted-host や TLS 無効化を常用しない"),
@@ -464,6 +475,11 @@ def _checked_text(finding: dict[str, Any], lang: str) -> str:
         return finding["checked"]
     value = finding["checked"]
     ident = finding["id"]
+    if ident == "read_image_grey":
+        return ("8 bit の RGB PNG では OpenCV が切り捨て、Pillow が丸めるため、最大 1 階調 (1/255) ずれます。"
+                "YCbCr の JPEG では OpenCV は復号した輝度 Y を読み、Pillow は色差を復元して RGB を"
+                "クリップした後に濃淡へ変換します。合成 RGB ノイズで 25 階調、飽和色パレットで"
+                "42 階調の差が出ました。飽和色パレットと色票では Y が元の濃淡値に近くなりました。")
     prefix = {
         "console_encoding": "標準出力の文字エンコーディング: ",
         "long_path": "LongPathsEnabled=",

@@ -39,7 +39,7 @@ import numpy as np
 
 img = np.tile(np.linspace(1.0, 0.0, 64), (32, 1))       # 左が明るい傾斜
 rep = fs.annotate_invert_visibility(img, np.ones(img.shape, bool))
-print('最悪のコントラスト比', round(rep['min_contrast'], 3))   # 中間調で 1 に近づく
+print('最悪のコントラスト比', round(rep['min_contrast'], 3))  # Output: 最悪のコントラスト比 1.057
 safe = fs.annotate_invert_path(img, [(4.0, 16.0), (59.0, 16.0)],
                                width=2.0, mode='contrast')
 print('逃げ道で描いた図', np.asarray(safe).shape)

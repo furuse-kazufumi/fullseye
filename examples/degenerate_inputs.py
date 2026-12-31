@@ -73,11 +73,11 @@ def main() -> int:
     # 2. 極小画像: 生の例外に op 名と形の注記
     if hasattr(BaseException, "add_note"):
         try:
-            fs.apply(np.full((1, 1), 0.5), "structure_tensor_orientation", on_error="raise")
-            raise AssertionError("1x1 の勾配が通った")
+            fs.apply(np.full((1, 1), 0.5), "xsp_savgol", on_error="raise")
+            raise AssertionError("1x1 の平滑化が通った")
         except ValueError as e:
             notes = getattr(e, "__notes__", [])
-            assert any("structure_tensor_orientation" in n and "(1, 1)" in n for n in notes), notes
+            assert any("xsp_savgol" in n and "(1, 1)" in n for n in notes), notes
             print("2. tiny  : %s: %s" % (type(e).__name__, str(e)[:60]))
             print("   note  :", notes[0][:110], "...")
     else:

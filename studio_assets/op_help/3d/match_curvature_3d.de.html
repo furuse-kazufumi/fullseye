@@ -16,6 +16,9 @@
 <p style="margin:2px 0 2px 12px">• Krümmung ist eine Ableitung 2. Ordnung und daher rauschempfindlich. Verrauschte Volumes zuerst glätten, etwa mit</p>
 <p><code style="color:#22d3bf">smooth</code> von <code style="color:#22d3bf">points_to_voxel</code>. <code style="color:#22d3bf">subvoxel=True</code> verfeinert auf den Schwerpunkt der ±2-Nachbarschaft des NCC-Maximums.</p>
 <p>Leere Eingabe (<code style="color:#22d3bf">scene</code> mit 0 Elementen) löst <code style="color:#22d3bf">ValueError</code> aus.</p>
+<p>Bei der Achsenlänge n ist die gelieferte Position Ecke + n//2, bei geradem n also ein halbes Voxel hinter der wahren Mitte. Die Ecke ist Position - n//2, die wahre Mitte Ecke + (n-1)/2.</p>
+<p>Das gilt für die ganzzahlige Spitze vor einer Verfeinerung unterhalb eines Voxels.</p>
+<p>Maßgeblich sind die Maße der ausgeschnittenen Vorlage.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

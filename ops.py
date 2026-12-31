@@ -34,11 +34,12 @@ import normalized_threshold as _normalized_threshold
 import gausskern
 import tilestat as _tilestat
 from native_filters import _try_native_filter
+import rank_window
 import splinecoef
 
 from _data_kind import _kind_fields
 from fslib import FsValueError
-from backend_safe import PLAIN_RANGE
+from backend_safe import PLAIN_RANGE, _CONNECTIVITY_8, _check_component_count, _gradient_2d
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -211,49 +212,59 @@ def _identity(v, a, b):
 
 ``a``, ``b`` は未使用。データ種が ``ANY``（image/region/feature いずれの入力にも一致）なのはこの op だけの特別扱いで、パイプラインの型を変えずに「何もしない」スロットを置くために使う（進化がスロット数を埋めたいだけのとき等）。値を作り直さず入力をそのまま返すため、呼び出し側で戻り値を書き換えると入力の配列も一緒に変わる点に注意。"""
     return v
-def _gaussian(v, a, b):
+def _gaussian(v, a, b, *, border=None):
     """等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。
 
 ``a`` が標準偏差 σ を ``0.3〜3.0`` に線形に振る（``σ = 0.3 + 2.7a``）。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**σ が 0.375 未満(``a`` が約 0.028 未満)だと ``reflect`` と ``nearest`` が原理的に一致する**(``scipy`` の窓の半径は ``int(4σ + 0.5)`` で、ここでは 1 画素。はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず σ の小ささを疑うこと(σ = 1 では最大 0.05 程度変わる)。実装は ``scipy.ndimage.gaussian_filter``。ノイズ除去や後段のエッジ検出前のぼかしに使う。σ が大きいほど細部が失われる。"""
-    native = _try_native_filter("gauss_filter", v, a, b)
+    native = _try_native_filter("gauss_filter", v, a, b) if border is None else None
     if native is not None:
         return native
-    return ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b))
-def _mean_box(v, a, b):
+    return ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b) if border is None else border)
+def _mean_box(v, a, b, *, border=None):
     """矩形窓の単純平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
+
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
 
 ``a`` が窓の一辺を ``3,5,7,9`` の4段階（``_k(a)``、``a`` を4分割して丸める）に切り替える。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。ガウシアンより計算は軽いがリンギングが出やすく、エッジがぼやける。
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(2026-09-16 に実測して記録)。"""
-    native = _try_native_filter("mean_box", v, a, b)
+    native = _try_native_filter("mean_box", v, a, b) if border is None else None
     if native is not None:
         return native
-    return _tilestat.uniform_filter(v, size=_k(a), mode=_border(b))
+    return _tilestat.uniform_filter(v, size=_k(a), mode=_border(b) if border is None else border)
 
 
-def _mean_box_wh(v, a, b):
+def _mean_box_wh(v, a, b, *, border="reflect"):
     """幅と高さを独立に選ぶ平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
 
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
+
 ``a`` が窓の幅、``b`` が窓の高さで、各ノブは ``1 + 2 * min(7, int(8 * clip(knob, 0, 1)))`` で
-奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界は常に
+奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界の既定は
 ``reflect``。幅と高さが同じなら、同じ窓・``reflect`` の ``mean_box`` とビット一致する。
 例: ``_mean_box_wh(np.eye(5), 0.2, 0.4)``。
 
-NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。
+通常の ``fullseye.apply`` は NaN を拒否する。累積和のため、NaN をそのまま渡すと窓の届く範囲を越えて伝播し得る。
+``allow_nonfinite=True`` で既定のエラー方針を使うと、非有限の出力は記録され、有限化した入力の対応画素で埋められる。
+By default ``fullseye.apply`` rejects NaN. A NaN passed into the running sum can spread beyond
+the windows that contain that pixel. With ``allow_nonfinite=True`` and the default error policy,
+non-finite outputs are recorded and filled from the corresponding pixels of the sanitized input.
     """
     width = 1 + 2 * min(7, int(8 * np.clip(a, 0.0, 1.0)))
     height = 1 + 2 * min(7, int(8 * np.clip(b, 0.0, 1.0)))
-    return _tilestat.uniform_filter(v, size=(height, width), mode="reflect")
-def _median(v, a, b, *, byte_samples=None):
+    return _tilestat.uniform_filter(v, size=(height, width), mode=border)
+def _median(v, a, b, *, byte_samples=None, border=None):
     """メディアン（中央値）フィルタ。HALCON の ``median_image``（Compute a median filter with various masks.）に相当。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に振る。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。塩胡椒ノイズなど外れ値に強く、ガウシアン平滑よりエッジを保ちやすい。
 
 NaN を含む画像では scipy の中央値選択により NaN が一部の窓の出力へ伝播する。"""
-    native = _try_native_filter("median", v, a, b)
+    native = _try_native_filter("median", v, a, b) if border is None else None
     if native is not None:
         return native
-    k, mode = _k(a), _border(b)
+    k, mode = _k(a), _border(b) if border is None else border
     if byte_samples is not None:
         from fast import _HAS_CV2, _median_bytes_cv, cv2
 
@@ -267,7 +278,7 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
         else:
             selected = ndimage.median_filter(byte_samples, size=k, mode=mode)
         return np.divide(selected, 255.0, dtype=np.float64)
-    return ndimage.median_filter(v, size=k, mode=mode)
+    return rank_window.median_filter(v, k, mode=mode, compiled=False)
 
 
 _BYTE_UNIT = byte_table(lambda values: np.divide(values, 255.0, dtype=np.float64))
@@ -330,7 +341,7 @@ def _percentile(v, a, b):
     """任意パーセンタイルのランクフィルタ。HALCON の ``rank_image``（Compute a rank filter with arbitrary masks.）に相当。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に、``b`` が抽出するパーセンタイルを ``5〜95%``（``int(5+90b)``）に振る。``b`` が 0 に近いほど ``_min_filter``、1 に近いほど ``_max_filter``、中間で ``_median`` に近づく——3 op を 1 つに統合した一般形。"""
-    return ndimage.percentile_filter(v, percentile=int(5 + 90 * b), size=_k(a))
+    return rank_window.percentile_filter(v, _k(a), int(5 + 90 * b))
 
 
 def _percentile_bytes(v, a, b, *, byte_samples):
@@ -580,17 +591,20 @@ def _bilateral(v, a, b):
     return out / np.maximum(wsum, 1e-8)
 
 
-def _bilateral_tiles(v, ss, sr, radius):
+def _bilateral_tiles(v, ss, sr, radius, *, mode="edge", disk=False):
     """近傍の加算順を保って行帯ごとに処理。 / Filter row bands in the original tap order."""
-    height, width = v.shape
-    padded = np.pad(v, radius, mode="edge")
+    height, width = v.shape[:2]
+    color = v.ndim == 3
+    pad = ((radius, radius), (radius, radius), (0, 0)) if color else radius
+    padded = np.pad(v, pad, mode=mode)
     out = np.empty_like(v)
     rows = min(64, max(1, 131072 // width))
     weight = np.empty((rows, width))
-    product = np.empty_like(weight)
+    product = np.empty((rows, width, v.shape[-1])) if color else np.empty_like(weight)
     total = np.empty_like(weight)
     taps = [(dy, dx, np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)))
-            for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)]
+            for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)
+            if not disk or dx * dx + dy * dy <= radius * radius]
     denom = 2 * sr * sr
     for start in range(0, height, rows):
         end = min(height, start + rows)
@@ -602,17 +616,24 @@ def _bilateral_tiles(v, ss, sr, radius):
         for dy, dx, spatial in taps:
             col = radius - dx
             neighbor = padded[start + radius - dy:end + radius - dy, col:col + width]
-            np.subtract(neighbor, center, out=w)
+            if color:
+                # OpenCV uses one weight based on the sum of channel differences.
+                # OpenCV はチャンネルごとの絶対差の和から一つの重みを求める。
+                np.subtract(neighbor, center, out=p)
+                np.abs(p, out=p)
+                np.sum(p, axis=-1, out=w)
+            else:
+                np.subtract(neighbor, center, out=w)
             np.square(w, out=w)
             np.negative(w, out=w)
             np.divide(w, denom, out=w)
             np.exp(w, out=w)
             np.multiply(w, spatial, out=w)
-            np.multiply(w, neighbor, out=p)
+            np.multiply(w[..., None] if color else w, neighbor, out=p)
             np.add(result, p, out=result)
             np.add(t, w, out=t)
         np.maximum(t, 1e-8, out=t)
-        np.divide(result, t, out=result)
+        np.divide(result, t[..., None] if color else t, out=result)
     return out
 
 
@@ -889,7 +910,7 @@ def _structure_tensor(x, sigma, rho):
     テンソルの階数が 1 に落ちて向きしか残らない(異方度が常に 1 になる)。
     """
     g = ndimage.gaussian_filter(np.asarray(x, np.float64), sigma)
-    gy, gx = np.gradient(g)
+    gy, gx = _gradient_2d(g)
     return (ndimage.gaussian_filter(gx * gx, rho),
             ndimage.gaussian_filter(gy * gy, rho),
             ndimage.gaussian_filter(gx * gy, rho))
@@ -931,6 +952,7 @@ def _st_orientation(v, a, b):
 ``0.5`` を返す —— ここで床を置かないと、一様な面で丸め屑が ``arctan2`` に増幅されて
 **明るさを 0.01 変えただけで向きが一斉に反転する**。向きの確からしさは
 ``structure_tensor_coherence`` で別に測ること。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **用途**: 繊維強化材の繊維配向、圧延・研磨の条痕方向、木目、結晶粒の伸長方向。
 HALCON に対応する単体 op は無い。"""
@@ -953,6 +975,7 @@ def _st_coherence(v, a, b):
 ``(lambda1 - lambda2) / (lambda1 + lambda2)`` そのもの。``1`` は完全に一方向(理想的な縞)、
 ``0`` は等方(平坦面・白色雑音・十字の交点)。``a``/``b`` は
 ``structure_tensor_orientation`` と同じ 2 つのスケール。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **``structure_tensor_orientation`` と対で使う**: 向きの図は全画素に値が入るので、
 向きが意味を持たない所も色がつく。この op を重みにして初めて「どこの向きを信じてよいか」
@@ -995,6 +1018,10 @@ def _local_thickness(v, a, b):
 (3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
 (4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
 偶数の幅はそのまま(4 → 4)。
+(5) 画像の縁は背景とみなさない。縁に触れる領域は実際より太く出る(縁に接した幅 5 の帯が 10 など)。全面が前景の絵の
+値には意味が無い。縁の外を背景として測るには、``np.pad`` で 0 を 1 画素足してから渡す。
+The frame is not background: a region that touches it reads thicker than it is. Pad the picture with one pixel of 0
+to measure it with a background outside.
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。"""
@@ -1630,6 +1657,9 @@ def _threshold(v, a, b):
 
 ``a`` がしきい値そのもの（``0〜1``）で、``v > a`` を満たす画素を前景（1）とする region を返す。``b`` は未使用。HALCON の ``threshold`` は下限・上限の 2 値を取れる帯域しきい値だが、この実装は下限のみの片側しきい値。
 
+前処理の濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the upstream grey formula and smoothing border rule without a warning.
+
 Raises:
     FsValueError: NaN / inf を含む画像。"""
     _require_finite_image(v, "threshold")
@@ -1841,11 +1871,13 @@ def _invert_region(v, a, b):
 
 
 # --- region -> feature (measurement) ----------------------------------------- #
-def _blob_count(v, a, b, connectivity=8):
+def _blob_count(v, a, b, connectivity=8, *, check_connectivity=False):
     """Number of connected components in the region (HALCON `count_obj`).
 
     ``v > 0.5`` を前景として連結成分にラベルを付け、その個数を ``np.float64`` で返す
     (前景が無ければ 0)。``a``, ``b`` は未使用。
+    既定では連結性の差を調べない。Check only with ``fullseye.apply(..., check_connectivity=True)``.
+    4 連結と 8 連結の個数が異なると両方を知らせる。 The check reports both counts when they differ.
 
     2026-08-30: 8 連結既定に修正(HALCON パリティ — `connection`/計数の既定は
     8 連結。従来は scipy.ndimage.label の既定 = 4 連結で、対角接触した 2 画素を
@@ -1855,9 +1887,13 @@ def _blob_count(v, a, b, connectivity=8):
         FsValueError: NaN / inf を含む画像。
     """
     _require_finite_image(v, "blob_count")
-    st = ndimage.generate_binary_structure(2, 2 if int(connectivity) == 8 else 1)
-    _, n = ndimage.label(_bin(v), structure=st)
-    return np.float64(n)
+    mask = _bin(v)
+    connectivity = 8 if int(connectivity) == 8 else 4
+    st = _CONNECTIVITY_8 if connectivity == 8 else None
+    count = ndimage.label(mask, structure=st)[1]
+    if check_connectivity:
+        _check_component_count(mask, count, connectivity, "blob_count")
+    return np.float64(count)
 
 
 def _area_frac(v, a, b):
@@ -2201,7 +2237,13 @@ def _ncc_locate(v, a, b):
 
 ``a``, ``b`` は未使用——テンプレートは引数ではなく ``set_match_template`` でスレッドローカルな ``_MATCH_CTX`` に事前登録しておく（マッチング系 op 共通の作法、``_MatchCtx`` の docstring 参照）。``_ncc_map``（NCC 相関マップ、Lewis 1995 の定義で ``[-1,1]``）を計算し、その最大値の位置を ``[相関値, y, x]`` で返す。テンプレート未設定、または入力が 2 次元画像でない場合は ``[0,0,0]``（no-match）を返す——fail-closed。回転・スケール変化には非対応（``_shape_locate`` は回転を扱う）。
 
-**縁の規則**: 調べるのはテンプレートの窓が画像に全部入る位置だけ（``cv2.matchTemplate`` の valid と同じ）。画像の縁で切れた対象は真の位置で調べられず、別の位置（同形の別物体など）を答えることがある。はみ出しを扱うのは ``fullseye.ncc_map_partial`` / ``fullseye.ncc_locate_ex``（重なった画素だけで相関を計り、重なり率と状態を返す）。**NaN / inf を含む画像**は例外 ``FsValueError``（``fs.op.ncc_locate`` / ``fs.apply`` は入口で拒否）。パイプライン経路（``ops.RT`` / ``run_stages``）では例外を guard が握って no-match の ``[0,0,0]`` を返し、``fs.fallbacks()`` に記録する（★2026-11-09 op 点検: 以前は NaN 1 画素でマップ全体が黙って 0 になり、記録なしに ``[0,0,0]`` を返していた）。"""
+**縁の規則**: 調べるのはテンプレートの窓が画像に全部入る位置だけ（``cv2.matchTemplate`` の valid と同じ）。画像の縁で切れた対象は真の位置で調べられず、別の位置（同形の別物体など）を答えることがある。はみ出しを扱うのは ``fullseye.ncc_map_partial`` / ``fullseye.ncc_locate_ex``（重なった画素だけで相関を計り、重なり率と状態を返す）。**NaN / inf を含む画像**は例外 ``FsValueError``（``fs.op.ncc_locate`` / ``fs.apply`` は入口で拒否）。パイプライン経路（``ops.RT`` / ``run_stages``）では例外を guard が握って no-match の ``[0,0,0]`` を返し、``fs.fallbacks()`` に記録する（★2026-11-09 op 点検: 以前は NaN 1 画素でマップ全体が黙って 0 になり、記録なしに ``[0,0,0]`` を返していた）。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     T = _MATCH_CTX.get("template")
     if T is None or not (isinstance(v, np.ndarray) and v.ndim == 2):
         return np.array([0.0, 0.0, 0.0])
@@ -2543,7 +2585,13 @@ def _shape_locate(v, a, b):
 
 ``a``, ``b`` は未使用——テンプレートは ``_ncc_locate`` と同じく ``set_match_template`` で事前登録する。テンプレートを ``0°〜330°`` まで ``30°`` 刻みで回転させながらそれぞれ ``_ncc_map``（NCC）を計算し、全位置・全角度を通じて最良の相関を ``[相関値, y, x, 角度]`` で返す。角度の刻みが粗い（30°）ぶん、HALCON の ``find_shape_model`` のような連続的な角度精度は出ない——大まかな向き検出用（刻みを指定し副刻みまで詰めるのは ``matching.shape_locate_fine``）。テンプレート未設定時は ``[0,0,0,0]``。
 
-**回転テンプレートの四隅は相関に入れない**（★2026-11-09 op 点検）。``reshape=False`` で回すと四隅が外から来るので、その画素をマスクで除き、残りの画素だけで Pearson 相関を計る（``matching._MaskedNCC``）。以前は四隅を 0 で埋めたまま相関を取っていたので、背景が 0 でない画像では正しい角度でも得点が構造的に下がった（背景 0.5・30° 回転で 0.7794 → 修正後 0.981）。調べる位置は、回したテンプレートの有効画素が全部画像の内側に入る位置だけ（角度 0 では ``ncc_locate`` の full-overlap と同じで、得点も丸め誤差で一致）。NaN / inf を含む画像は ``FsValueError``（パイプライン経路 ``ops.RT`` / ``run_stages`` では 4 要素の ``[0,0,0,0]`` を返して ``fs.fallbacks()`` に記録）。"""
+**回転テンプレートの四隅は相関に入れない**（★2026-11-09 op 点検）。``reshape=False`` で回すと四隅が外から来るので、その画素をマスクで除き、残りの画素だけで Pearson 相関を計る（``matching._MaskedNCC``）。以前は四隅を 0 で埋めたまま相関を取っていたので、背景が 0 でない画像では正しい角度でも得点が構造的に下がった（背景 0.5・30° 回転で 0.7794 → 修正後 0.981）。調べる位置は、回したテンプレートの有効画素が全部画像の内側に入る位置だけ（角度 0 では ``ncc_locate`` の full-overlap と同じで、得点も丸め誤差で一致）。NaN / inf を含む画像は ``FsValueError``（パイプライン経路 ``ops.RT`` / ``run_stages`` では 4 要素の ``[0,0,0,0]`` を返して ``fs.fallbacks()`` に記録）。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     T = _MATCH_CTX.get("template")
     if T is None or not (isinstance(v, np.ndarray) and v.ndim == 2):
         return np.array([0.0, 0.0, 0.0, 0.0])
@@ -2582,9 +2630,13 @@ def _classify_shape(v, a, b):
 
 # --- barcode-lite (image -> feature; count dark bars on the mid scanline) ---- #
 def _decode_barcode(v, a, b):
-    """中央走査線上の明暗の切り替わり回数を数える簡易バーコード風特徴量。HALCON の ``find_bar_code``（Detect and read bar code symbols in an image.）とは似て非なるもので、シンボル体系の判定やデータのデコードは一切行わない（バー「数」を数えるだけ）。
+    """``decode_barcode`` と別名 ``find_bar_code`` は暗いバーの本数だけを数え、文字列の読み取りには ``decode_barcode_profile`` を使う。
 
-``a`` が「暗い」とみなすしきい値を ``0.3〜0.7`` に振る。``b`` は未使用。画像中央の行（``v.shape[0]//2``）だけを見て、``v < しきい値`` の画素を 1 とした列に対し、0→1 に立ち上がる回数（暗いバーの本数）を数える。実際のバーコードのデータ（数字・文字列）は得られない。"""
+``a`` が「暗い」とみなすしきい値を ``0.3〜0.7`` に振る。``b`` は未使用。画像中央の行（``v.shape[0]//2``）だけを見て、``v < しきい値`` の画素を 1 とした列に対し、0→1 に立ち上がる回数（暗いバーの本数）を数える。実際のバーコードのデータ（数字・文字列）は得られない。
+
+``decode_barcode`` and its alias ``find_bar_code`` count dark bars in the centre row. Use
+``fullseye.ledger.decode_barcode_profile`` to read the text from a scan profile.
+"""
     row = (v[v.shape[0] // 2] < (0.3 + 0.4 * a)).astype(int)
     return np.float64(int((np.diff(np.concatenate([[0], row, [0]])) == 1).sum()))
 
@@ -3326,14 +3378,14 @@ def _wrap_native_crash_guards() -> int:
         if not why:
             continue
 
-        def _pre(v, a, b, _inner=_op.fn, _name=_op.name, _why=why):
+        def _pre(v, a, b, _inner=_op.fn, _name=_op.name, _why=why, **options):
             arr = None if isinstance(v, dict) else np.asarray(v)
             if arr is not None:
                 if arr.size == 0:
                     raise ValueError("%s: 0 サイズ入力は拒否(%s)" % (_name, _why))
                 if arr.dtype.kind in "fc" and not np.all(np.isfinite(arr)):
                     raise ValueError("%s: 非有限を含む入力は拒否(%s)" % (_name, _why))
-            return _inner(v, a, b)
+            return _inner(v, a, b, **options)
 
         _pre.__doc__ = getattr(_op.fn, "__doc__", None)
         _op.fn = _bs.guard(_pre, _op.out_kind, name=_op.name)

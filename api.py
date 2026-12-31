@@ -26,8 +26,11 @@ Discover ops with :func:`list_ops` / :func:`op_names`, or the CLI
 """
 from __future__ import annotations
 
+from argcheck import argument_repr
+
 from _data_kind import _kind_keywords, _with_kind_keys
 
+from functools import lru_cache
 import os
 import warnings
 import sys
@@ -1226,6 +1229,7 @@ from grouping import (  # noqa: E402,F401
 from mtmethod import mt_space, mt_distance, mt_items, mt_limit, mt_ranges, mt_optimize  # noqa: E402,F401  (Mahalanobis-Taguchi on a table of features)
 from partlearn import object_learn, object_judge  # noqa: E402,F401  (good or bad by learned features, with the errors to expect)
 from objtable import object_table, object_select, object_items, object_suggest  # noqa: E402,F401  (features of regions, and the choice by them)
+import operator_options as _op_options  # noqa: E402
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
@@ -1816,6 +1820,15 @@ _ALIAS_CANONICAL = {
 }
 
 
+@lru_cache(maxsize=len(_op_options.LEDGER))
+def _measurement_op(name):
+    """既存の台帳関数のパイプライン入口。 / Pipeline entry for an existing ledger function."""
+    import importlib
+
+    module, in_sort, out_sort = _op_options.LEDGER[name]
+    return _ops.Op(name, "features", name, in_sort, out_sort, getattr(importlib.import_module(module), name))
+
+
 def find_op(name: str):
     """op 名か HALCON 別名から 2-D レジストリの :class:`ops.Op` を引く(無ければ ``None``)。
 
@@ -1837,6 +1850,8 @@ def find_op(name: str):
     for o in _ops.REGISTRY:
         if o.name == name:
             return o
+    if name in _op_options.LEDGER:
+        return _measurement_op(name)
     # Canonical alias (opnames.REGISTRY_ALIASES, phase 1 of the naming cleanup, 2026-10-07): a lookup
     # name for an EXISTING op, never a new Op - evolution genomes decode by ops.REGISTRY index order.
     # Checked after the exact name and before the HALCON alias; tests forbid a canonical name that
@@ -1969,7 +1984,7 @@ def _course(show):
     return show if isinstance(show, fullseye_view.Steps) else fullseye_view.Steps(show, speak=True)
 
 
-def _stage_label(name, a, b) -> str:
+def _stage_label(name, a, b, options=None) -> str:
     """``"median 9 px (a=0.8)"``: a stage with the knobs that it uses, for the title of the window and the strip of steps.
 
     The value in real units comes from the table that Studio shows (``param_specs``); an op that is not in it keeps ``a=0.6``."""
@@ -2022,9 +2037,8 @@ def _resolve(name: str):
             # ★2026-09-20(GenSpark 第 35 報 N124): 台帳 op の名前を apply に渡すと「unknown operator」と言い、
             # op_names() を案内していた(そこにも無い)。索引は tier を知っているので、正しい入口を言う。
             raise UnknownOperatorError(
-                "%r is a typed-ledger operator (ledger %r, module %r), not a single-image op: run it with "
-                "fullseye.op_run(%r, <inputs>) — fullseye.op_assist(%r) shows its inputs and parameters"
-                % (name, row.get("ledger"), row.get("module"), name, name))
+                "%r is a typed-ledger operator (ledger %r, module %r). %s"
+                % (name, row.get("ledger"), row.get("module"), _ledger_run_help(name)))
         raise UnknownOperatorError(
             "unknown operator %r — try the op name or its HALCON alias; search with "
             "fullseye.op_find('<words>'), list with fullseye.op_names(); "
@@ -2043,9 +2057,35 @@ def _refuse_other_op(name, op) -> None:
     """
     if op.name != name and (_shipped_index().get(name) or {}).get("tier") == "ledger":
         raise UnknownOperatorError(
-            "%r is a typed-ledger operator with its own inputs, not an op for apply or a pipeline: fullseye.op_run(%r, <inputs>); "
-            "fullseye.op_assist(%r) shows its inputs. For %s that apply gave under this name up to 1.3.3, write %r"
-            % (name, name, name, "the number" if op.out_kind == "feature" else "the result", op.name))
+            "%r is a typed-ledger operator with its own inputs. %s "
+            "For %s that apply gave under this name up to 1.3.3, write %r"
+            % (name, _ledger_run_help(name), "the number" if op.out_kind == "feature" else "the result", op.name))
+
+
+def _ledger_run_help(name, *, entry=None):
+    """Show the call and its value to pass on. / 呼び出しと次に渡す値を示す。"""
+    import inspect
+
+    from opassist import _ledger_entry, _ledger_parameters
+
+    args = [repr(name)]
+    try:
+        if entry is None:
+            _, entry = _ledger_entry(name)
+        signature = inspect.signature(entry["func"])
+    except (KeyError, TypeError, ValueError):
+        args.append("*inputs")
+    else:
+        for param, role, _ in _ledger_parameters(entry, signature.parameters.values()):
+            default = param.default
+            if role == "data":
+                literal = repr(default) if type(default) in (int, float, bool, str, type(None)) else param.name
+                args.append(param.name if literal in ("nan", "inf", "-inf") else literal)
+            elif default is inspect.Parameter.empty:
+                args.append(f"{param.name}={param.name}")
+    call = f"fullseye.op_run({', '.join(args)})"
+    return (f"Use value, record = {call} and pass value to the next operator. "
+            f"fullseye.op_assist({name!r}) shows its inputs and parameters.")
 
 
 #: 登録はされているが、その環境に無い optional 依存を要する op が投げる(fail-closed)。本体は backend_safe。
@@ -2067,7 +2107,7 @@ class MissingBackendError(KeyError):
         try:
             fullseye.apply(img, "sk_canny")
         except fullseye.MissingBackendError as e:
-            print(e)      # operator 'sk_canny' exists but ... pip install "fullseye[skimage]"
+            print(e)      # operator 'sk_canny' exists but ... pip install scikit-image
 
     ★2026-09-19 の外部レビュー #1 / #2: core install で ``sk_canny`` が「存在しない」と
     案内され、しかも存在しない CLI(``imgevolve.py``)を勧めていた。
@@ -2142,7 +2182,7 @@ def _shipped_knobs() -> dict:
             with open(p, encoding="utf-8") as f:
                 rows = json.load(f)
             table = {r["op"]: r for r in rows
-                     if isinstance(r, dict) and r.get("op") and r.get("status") == "determined"}
+                     if isinstance(r, dict) and r.get("op") and (r.get("status") == "determined" or r.get("help_sweep"))}
             if table:
                 break
         except Exception:  # noqa: BLE001 - missing/corrupt copy: try the next candidate
@@ -2161,7 +2201,7 @@ def knob_summary(name: str) -> dict | None:
     ``fullseye/data/op_knob.json``. Rows of :func:`list_ops` carry this under ``"knobs"``.
     """
     r = _shipped_knobs().get(name)
-    if r is None:
+    if r is None or r.get("status") != "determined":
         return None
     return {"a": r.get("a_kind"), "b": bool(r.get("b_used")),
             "breakpoints": [float(x) for x in (r.get("breakpoints") or [])]}
@@ -2169,6 +2209,11 @@ def knob_summary(name: str) -> dict | None:
 
 def _explain_unregistered(name: str) -> str | None:
     """*name* が索引に在るのに登録されていない理由を 1 文で。索引に無ければ None。"""
+    from backends import opencv_unavailable_hint
+
+    hint = opencv_unavailable_hint(name)
+    if hint is not None:
+        return hint
     row = _shipped_index().get(name)
     if row is None:
         return None
@@ -2181,7 +2226,7 @@ def _explain_unregistered(name: str) -> str | None:
         pips = ", ".join(deps.get(m, (m, None))[0] for m in missing)
         extras = sorted({deps[m][1] for m in missing if m in deps and deps[m][1]})
         standard = [m for m in missing if m in deps and deps[m][1] is None]
-        lines = (["pip install --upgrade fullseye"] if standard else [])
+        lines = [f"pip install {deps[m][0]}" for m in standard]
         lines += ['pip install "fullseye[%s]"' % e for e in extras]
         lines += ["pip install %s" % m for m in missing if m not in deps]   # 語彙に無い依存も置き去りにしない
         pip_line = " or ".join(lines)
@@ -2233,7 +2278,14 @@ def _needs_binarise(a) -> bool:
         return bool(vals.size > 2 or vals.min() < 0.0 or vals.max() > 1.0)
     if mn < 0.0 or mx > 1.0:
         return True
-    return bool(mn != mx and not np.all((a == mn) | (a == mx)))
+    if mn == mx:
+        return False
+    block_size = 64 * 1024
+    if a.size <= block_size:
+        return not np.all((a == mn) | (a == mx))
+    # 大画像の比較をキャッシュに収まる範囲で行う。 / Bound the temporary masks for large images.
+    with np.nditer(a, flags=["external_loop", "buffered"], buffersize=block_size) as blocks:
+        return any(not np.all((block == mn) | (block == mx)) for block in blocks)
 
 
 def _coerce_input(v, op):
@@ -2338,15 +2390,16 @@ def explain_device(device: str = "auto", *, stages=None, shape=None, n: int = 1)
     return {k: v for k, v in _decide(device, stages, shape, n).items() if not k.startswith("_")}
 
 
-def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
+def _decide(device, stages, shape, n, assume_cuda: bool = False, *, force_cpu: bool = False) -> dict:
     """:func:`resolve_device` と :func:`explain_device` の本体。``_paths`` / ``_reasons`` は段ごとの経路と理由(内部用)。
 
     *assume_cuda* = CUDA と CuPy が在り、空き VRAM も足りる機械として**経路表だけで**決める
     (:func:`explain_pipeline` が GPU の無い機械でも段の並びを検査するため)。
     """
-    requested = os.environ.get("FULLSEYE_DEVICE", device).strip().lower()
-    if requested not in ("auto", "cpu", "cuda"):
-        raise ValueError("device must be 'auto', 'cpu', or 'cuda'; got %r" % requested)
+    requested = os.environ.get("FULLSEYE_DEVICE", device)
+    if not isinstance(requested, str) or requested.strip().lower() not in ("auto", "cpu", "cuda"):
+        raise ValueError("device must be 'auto', 'cpu', or 'cuda'; got %s" % argument_repr(requested))
+    requested = requested.strip().lower()
     source = "FULLSEYE_DEVICE" if "FULLSEYE_DEVICE" in os.environ else "argument"
     dec = {"requested": str(device), "source": source}
     names = None
@@ -2371,6 +2424,8 @@ def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
     def all_cpu(reason, resolved="cpu"):
         return finish(resolved, [("cpu", reason)] * (len(names) if names else 1))
 
+    if force_cpu:
+        return all_cpu("explicit_options")
     if requested == "cpu":
         return all_cpu("env_cpu" if source == "FULLSEYE_DEVICE" else "requested_cpu")
     if not assume_cuda and not cuda_available():
@@ -2614,9 +2669,9 @@ def _policy(on_error):
     if on_error is None and _bs.is_strict():
         return "raise"
     p = on_error if on_error is not None else os.environ.get("FULLSEYE_ON_ERROR", "fallback")
-    if p not in _ON_ERROR_CHOICES:
-        raise ValueError("on_error must be one of %s, or None (= FULLSEYE_ON_ERROR, default 'fallback'); got %r"
-                         % (_ON_ERROR_CHOICES, p))
+    if not isinstance(p, str) or p not in _ON_ERROR_CHOICES:
+        raise ValueError("on_error must be one of %s, or None (= FULLSEYE_ON_ERROR, default 'fallback'); got %s"
+                         % (_ON_ERROR_CHOICES, argument_repr(p)))
     return p
 
 
@@ -3043,25 +3098,46 @@ _DTYPE_CONTRACT_SORTS = frozenset({"image", "color", "volume",
 _DTYPE_FULL_SCALE = {"uint8": 255.0, "uint16": 65535.0}
 
 
-def _dtype_scale(a):
+def _dtype_scale(dtype, lo, hi):
     """Divisor mapping *a*'s integer dtype onto the float64 [0,1] contract.
 
     uint8 / uint16 are the documented sensor dtypes and get their full scale. Any
     other integer dtype has no agreed full scale, so an array that is already inside
     [0,1] (an int mask) is only re-typed, and anything wider is divided by the
     dtype's maximum. Whichever branch runs, the conversion is recorded.
+    既知のセンサー型は型の最大値で割り、それ以外の 0 / 1 は型だけ変える。
     """
-    s = _DTYPE_FULL_SCALE.get(a.dtype.name)
+    s = _DTYPE_FULL_SCALE.get(_dtype_facts(dtype)[0])
     if s is not None:
         return s
-    if a.size == 0:
-        return 1.0
-    if float(a.min()) >= 0.0 and float(a.max()) <= 1.0:
+    if lo >= 0 and hi <= 1:
         return 1.0                                   # already contract-valued; only the dtype is off
-    try:
-        return float(np.iinfo(a.dtype).max)
-    except ValueError:                               # not an integer dtype after all
-        return 1.0
+    return float(_dtype_facts(dtype)[1])
+
+
+@lru_cache(maxsize=32)
+def _dtype_facts(dtype):
+    """Name, largest value and ledger slot of a dtype, worked out once / 型の名前・最大値・台帳の区分を 1 度だけ求める。"""
+    return dtype.name, 1 if dtype.kind == "b" else int(np.iinfo(dtype).max), f"dtype:{dtype.name}"
+
+
+def _record_picture_conversion(name, dtype, out_kind, scale, lo=0, hi=0, *, array=None):
+    """Record the conversion and tell its scale / 写真の型変換とその尺度を記録する。"""
+    # A 16-bit picture without a sensor-shaped range gets the plain text of 1.4.2, not the advice about its scale.
+    # センサーらしい値域でない 16-bit の絵には、尺度の助言でなく 1.4.2 と同じ文を出す。
+    dtype_name, full, slot = _dtype_facts(dtype)
+    plain = dtype_name == "uint8" or (dtype_name == "uint16" and not _bs._possible_sensor_ceiling(array, hi))
+    if dtype.kind == "b":
+        how, notice, conditions = "bool -> float64 {0,1}", None, ()
+    else:
+        divisor = full if scale != 1 else 1
+        how = f"{dtype_name if dtype.isnative else dtype} -> float64 (/{divisor})"
+        notice, conditions = (None, ()) if plain else _bs.integer_picture_notice(dtype, lo, hi, divisor)
+    details = f"dtype_converted: {how}; the contract is float64 in [0,1]"
+    if notice:
+        details += ". " + notice["en"]
+    _bs.record(name, ValueError(details), out_kind, source="input", slot=slot,
+               notice=notice, conditions=conditions)
 
 
 def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
@@ -3088,20 +3164,18 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     if kind not in "bui":
         return pu                                    # complex etc.: unchanged, as dense
     if kind == "b":
-        s, how = 1.0, "bool -> float64 {0,1}"
+        s = 1.0
     else:
         s = _DTYPE_FULL_SCALE.get(pu.dtype.name)
         if s is None:
             return None                              # data-dependent divisor: materialise
-        how = "%s -> float64 (/%g)" % (pu.dtype, s)
     if policy == "raise":
         raise ValueError(
             "op %r expects a %s of float64 in [0,1] (the fullseye contract), got a "
             "PrecisionUnion of dtype %s. Convert explicitly (e.g. pu.scale_shift(1/255, 0) "
             "for uint8) or build the union from a float array." % (name, in_sort, pu.dtype))
-    _bs.record(name,
-               ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_kind, source="input")
+    hi = int(pu.max()) if kind == "u" and all(pu.shape) else 0
+    _record_picture_conversion(name, pu.dtype, op.out_kind, s, hi=hi)
     return pu.scale_shift(1.0 / s, 0.0)
 
 
@@ -3218,16 +3292,11 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
             "operators run scipy.ndimage with no dtype argument, so an integer image is "
             "filtered as an integer and the result is a different image, not a slower one."
             % (name, in_sort, a.dtype))
-    if a.dtype.kind == "b":
-        out = a.astype(np.float64)
-        how = "bool -> float64 {0,1}"
-    else:
-        s = _dtype_scale(a)
-        out = a.astype(np.float64) if s == 1.0 else a.astype(np.float64) / s
-        how = "%s -> float64 (/%g)" % (a.dtype, s)
-    _bs.record(name,
-               ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_kind, source="input")
+    hi = int(a.max()) if a.size and a.dtype.kind != "b" else 0
+    lo = int(a.min()) if a.size and a.dtype.kind == "i" else 0
+    s = 1.0 if a.dtype.kind == "b" else _dtype_scale(a.dtype, lo, hi)
+    out = a.astype(np.float64) if s == 1.0 else a.astype(np.float64) / s
+    _record_picture_conversion(name, a.dtype, op.out_kind, s, lo, hi, array=a)
     return out
 
 
@@ -3342,7 +3411,9 @@ def _run_told(op, fn, policy, v, held=None):
         if held is not None:
             _bs._notice(op.name, held)
         e._fullseye_misfit = misfit.sentence(op, v, refused=True)
-        if hasattr(e, "add_note"):
+        if op.name in misfit.SAYS_WHAT_TO_DO and type(e) in (IndexError, ValueError):
+            e.args = (e._fullseye_misfit["en"],)
+        elif hasattr(e, "add_note"):
             e.add_note("fullseye: " + e._fullseye_misfit["en"])
         raise
     failed = any(e["source"] == "op" and not _bs._is_dtype_conversion(e["error"]) for e in _bs.events_since(mark))
@@ -3634,7 +3705,7 @@ def _check_channel_mode(channel_mode) -> bool:
     if isinstance(channel_mode, str) and channel_mode == "split":
         return True
     raise ChannelModeError("channel_mode must be None (default: the array goes to the operator as it is) or "
-                           "'split' (one grey call per colour channel); got %r" % (channel_mode,))
+                           "'split' (one grey call per colour channel); got %s" % argument_repr(channel_mode))
 
 
 def _split_out_sort(ops_) -> str:
@@ -3712,10 +3783,10 @@ def _run_split(image, ops_, policy, grey_call):
     return np.stack(outs, axis=-1).astype(dtype, copy=False)
 
 
-def _apply_split(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite):
+def _apply_split(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite, options=None):
     """``apply(channel_mode="split")``: same signature as :func:`_apply_unrecorded`."""
     def grey_call(x):
-        return _apply_unrecorded(x, name, a, b, coerce, device, policy, template, fast, allow_nonfinite)
+        return _apply_unrecorded(x, name, a, b, coerce, device, policy, template, fast, allow_nonfinite, options)
 
     if image is None or isinstance(image, str) or not isinstance(name, str):
         return grey_call(image)                      # wrong call: the ordinary entry names the mistake
@@ -3744,11 +3815,37 @@ def _run_pipeline_split(image, stages, a, b, coerce, device, on_error, fast, sta
     return out
 
 
+def _run_measurement_op(op, value, options):
+    """台帳の数値を保つ。 / Run the ledger operator in its sample units."""
+    _refuse_masked(value, op.name)
+    if op.name == "object_table":
+        from objruns import _integral_labels
+
+        value = _integral_labels(value)
+    return op.fn(value, **(options or {}))
+
+
+def _merge_operator_options(name, params, **named):
+    """段と単独呼び出しで同じ選択肢を使う。 / Share operator options across entrances."""
+    if params is not None and not isinstance(params, dict):
+        raise TypeError("operator params must be a dict")
+    options = dict(params or {})
+    named = {key: value for key, value in named.items() if value is not None}
+    if options.keys() & named.keys():
+        raise ValueError("operator option supplied twice")
+    options.update(named)
+    if not options:
+        return options
+    op = find_op(name)
+    return _op_options.validate(op.name if op else name, options)
+
+
 def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
           device: str = "cpu", on_error: str | None = None, template=None,
           fast: bool | None = None, allow_nonfinite: bool = False,
           execution_context=None, audit_sink=None, show=None,
-          channel_mode: str | None = None):
+          channel_mode: str | None = None, *, method=None, weights=None, border=None,
+          check_connectivity: bool | None = None, full_scale=None, connectivity=None, params=None):
     """Apply one operator to *image* and return its raw output.
 
     image  -> image/region  : returns a float64 ndarray
@@ -3829,12 +3926,38 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     moves pixels. **An operator that scales by the range of its image scales each channel by itself**: the ratios between
     the channels, i.e. the colour balance, are lost (a weak blue is stretched as far as a strong red), so do not read
     colour, hue or white balance from its result.
+
+    RGB-to-grey operators accept ``method`` and ``weights`` (see :func:`imgio.ensure_gray`).
+    The named ``border`` option is listed in the help of the smoothing operators that accept it.
+    ``gaussian`` accepts ``constant`` (zero), ``nearest`` (repeat), ``reflect``
+    (mirror with the edge sample), ``mirror`` (without it) and ``wrap`` (periodic).
+    ``cv_gaussian`` defaults to ``mirror``. For ``border="wrap"``, use ``gaussian``.
+    明示した濃淡変換式と境界規則は CPU で適用する。 Explicit choices run on the CPU.
+    For labeled parts, pass ``params={"image": picture, "features": "gray"}`` to
+    ``object_table``. It and the single-region ``gray_features`` and
+    ``area_center_gray`` accept ``full_scale`` in stored sample units.
+    段ごとの同じ選択肢は ``{"op": name, "params": {...}}`` で渡せる。
+    For ``blob_label``, ``blob_count``, ``connect_and_holes``, ``count_obj`` and ``cv_cc_count``,
+    ``check_connectivity=True`` compares 4- and 8-connectivity on the CPU and reports both
+    counts if they differ. 既定の計数では連結性による個数の差を調べない。
+    灰色計測と連結性の知らせは警告だけで、劣化の台帳には入らない。警告は演算子と種類ごとに異なる先頭 3 画像と
+    続きの案内 1 回に限る。
+    Grey measurement and connectivity notices are warnings only and stay out of ``fallbacks()``. Warnings
+    for each operator and notice kind show the first three distinct pictures, then one summary.
     """
+    if check_connectivity is False:
+        check_connectivity = None
+    options = params
+    if (params is not None or method is not None or weights is not None or border is not None
+            or full_scale is not None or check_connectivity is not None or connectivity is not None):
+        options = _merge_operator_options(name, params, method=method, weights=weights, border=border,
+                                          full_scale=full_scale, check_connectivity=check_connectivity,
+                                          connectivity=connectivity)
     run = _apply_split if _check_channel_mode(channel_mode) else _apply_unrecorded
     if show:
         course = _course(show)
         out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink,
-                    channel_mode=channel_mode)
+                    channel_mode=channel_mode, params=options)
         op = find_op(name)
         several = isinstance(image, (list, tuple)) and op is None
         for i, x in enumerate(image if several else [image], 1):
@@ -3856,32 +3979,39 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         }
         if channel_mode is not None:                 # absent by default: existing audit records keep their bytes
             parameters["channel_mode"] = channel_mode
+        if options:
+            parameters.update({key: value for key, value in options.items()
+                               if key in _op_options.schema(op_name)})
+        choices = _op_options.choice_record(op_name, b, options)
+        if choices:
+            stages[0]["choices"] = choices
         inputs = [image] + ([] if template is None else [template])
+        inputs.extend((options or {})[key] for key in ("image", "region", "pattern") if (options or {}).get(key) is not None)
         return _execute_recorded(
             context=execution_context, audit_sink=audit_sink, stages=stages,
             normalized_parameters=parameters, inputs=inputs, requested_device=device,
             stochastic=op_name in _STOCHASTIC_OPERATOR_NAMES,
-            operation=lambda: run(image, name, a, b, coerce, "cpu", "raise", template, fast, False),
-            degraded_reader=_bs.fallbacks,
+            operation=lambda: run(image, name, a, b, coerce, "cpu", "raise", template, fast, False, options),
+            degraded_reader=lambda: _bs.events_since(0),
         )
     policy = _policy(on_error)
     if policy == "warn":
         # 入力検査と実行の記録をまとめる。 / Include input checks and execution in one report.
         mark = _bs.mark()
         with _bs.quiet_warnings():
-            out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite)
+            out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite, options)
         _warn_call_fallbacks(name, mark, stacklevel=3)
         return out
     return _with_2_0_notice(on_error, lambda: run(image, name, a, b, coerce, device, policy, template, fast,
-                                                           allow_nonfinite), stacklevel=3)
+                                                           allow_nonfinite, options), stacklevel=3)
 
 
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
-                      allow_nonfinite):
+                      allow_nonfinite, options=None):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
     if isinstance(name, str) and name == _SHOW:                              # shows its picture and hands it on: nothing is computed
         return _show_stage(image, None, "")
-    decision = _decide(device, (name,), getattr(image, "shape", None), 1)
+    decision = _decide(device, (name,), getattr(image, "shape", None), 1, force_cpu=bool(options))
     _DECISION.value = decision
     device = decision["resolved"]
     if decision.get("reason") == "chain_only":
@@ -3894,14 +4024,16 @@ def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
         device = "cpu"
     shadow = decision.get("path") == "allow_single" and decision["device"] == "cuda"
     if template is None:
-        out = _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        out = _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow,
+                          options=options)
         _notice_hidden_template(name)
         return out
     template = _check_template(template, name, policy, allow_nonfinite)
     prev = _ops._MATCH_CTX.get("template")
     _ops.set_match_template(template)
     try:
-        return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow,
+                           options=options)
     finally:
         _ops.set_match_template(prev)
 
@@ -4153,20 +4285,22 @@ def _cpu_core(op, v, a, b, source):
     return _ops.RT[op.name](v, a, b)
 
 
-def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
+def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False,
+                options=None):
     a, b = _check_call_args(image, name, a, b, policy)
-    known = find_op(name) is not None                     # looked up once: the search walks the registry / 引くのは 1 回
-    nop = None if known else _nary_by_name().get(name)
+    if name in _op_options.LEDGER:
+        return _run_measurement_op(_measurement_op(name), _unwrap_image(image), options)
+    op = find_op(name)
+    nop = _nary_by_name().get(name) if op is None else None
     if nop is not None and isinstance(image, (list, tuple)):
         # ★2026-11-05(敵対的検証 C12): 単入力の apply / run_pipeline は fullseye.Image を剥がすのに、
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
-    known = known or nop is not None
-    if known:
+    if nop is not None or op is not None:
         _refuse_masked(image, name)
-    if known and not allow_nonfinite:
-        _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
+        if not allow_nonfinite:
+            _refuse_nonfinite(image, name)      # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
         if isinstance(image, np.ndarray) or not isinstance(image, (list, tuple)):
             raise TypeError(
@@ -4251,7 +4385,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         # pick its scale, or an op not in the table, materialises once instead.
         lazy = _PU_LAZY.get(name)
         feat = _PU_LAZY_FEAT.get(name)
-        if lazy is not None or feat is not None:
+        if not options and (lazy is not None or feat is not None):
             pu = _pu_contract(image, _resolve(name), policy)
             if pu is not None:
                 # a feature (union -> scalar) is computed from the headers where the
@@ -4259,7 +4393,10 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return lazy(pu, a, b) if lazy is not None else float(feat(pu, a, b))
         image = image.to_dense()
 
-    op = _resolve(name)
+    if op is None:
+        op = _resolve(name)
+    else:
+        _refuse_other_op(name, op)
     image = _unwrap_image(image)
     _reject_untyped(image, op)
     v = _coerce_input(image, op) if coerce else image
@@ -4268,6 +4405,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     use_fast = _fast_on(fast)
 
     def _call():
+        if options:
+            return _ops.RT[op.name](v, a, b, **options)
         if device != "cpu":
             res = _try_accel(op, v, a, b, device)
             if res is not _NOACCEL:
@@ -4331,8 +4470,8 @@ def _stage_knob(i, name, label, x) -> float:
         return float(x)
     if not isinstance(x, _KNOB_NUMERIC):
         raise TypeError("stage %d (%r): expected numbers in 0..1; knobs a and b must be numbers "
-                        "(the rule of fullseye.apply), got %s=%r (%s)" %
-                        (i, name, label, x, type(x).__name__))
+                        "(the rule of fullseye.apply), got %s=%s (%s)" %
+                        (i, name, label, argument_repr(x), type(x).__name__))
     return float(x)
 
 
@@ -4340,34 +4479,41 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
     """段 1 つ(5 形のどれか)を ``(name, a, b)`` にする。:func:`_normalise_stages` /
     ``engine.FullseyeEngine`` / ``engine.pipeline_states`` が共有する唯一の読み方
     (C3 / C13、2026-11-05): 未知のキー・3 個を超える位置ノブ・数値でないノブは TypeError。"""
+    options = None
     if isinstance(st, str):
         name, sa, sb = st, a, b
     elif isinstance(st, dict):
-        if "op" in st and "name" in st and st["op"] != st["name"]:
+        if "op" in st and "name" in st and (
+                not isinstance(st["op"], str) or not isinstance(st["name"], str) or st["op"] != st["name"]):
             raise TypeError(
-                "stage %d: 'op' is %r but 'name' is %r. It is refused because one stage must name exactly one "
-                "operator. Keep one key, or give both the same operator name. / stage %d: 'op' は %r、'name' は %r "
+                "stage %d: 'op' is %s but 'name' is %s. It is refused because one stage must name exactly one "
+                "operator. Keep one key, or give both the same operator name. / stage %d: 'op' は %s、'name' は %s "
                 "です。1 段が指せる operator は 1 つだけなので拒否します。片方の key を残すか、両方を同じ operator 名にしてください。"
-                % (i, st["op"], st["name"], i, st["op"], st["name"]))
+                % (i, argument_repr(st["op"]), argument_repr(st["name"]),
+                   i, argument_repr(st["op"]), argument_repr(st["name"])))
         name = st.get("op", st.get("name"))
         if not isinstance(name, str):
             raise TypeError("stage %d: a dict stage needs 'op' (or 'name'), got keys %s"
                             % (i, sorted(st)))
-        bad = set(st) - {"op", "name", "a", "b"}
+        bad = set(st) - {"op", "name", "a", "b", "params"}
         if bad:
             raise TypeError("stage %d (%r): unknown key(s) %s — ops take only the knobs a and b"
                             % (i, name, sorted(bad)))
         sa, sb = st.get("a", a), st.get("b", b)
+        options = st.get("params")
     elif isinstance(st, (tuple, list)):
         if not st or not isinstance(st[0], str):
-            raise TypeError("stage %d: a tuple stage starts with the op name, got %r" % (i, st))
+            raise TypeError("stage %d: a tuple stage starts with the op name, got %s" % (i, argument_repr(st)))
         name, rest = st[0], list(st[1:])
         if len(rest) == 1 and isinstance(rest[0], dict):
-            bad = set(rest[0]) - {"a", "b"}
+            bad = set(rest[0]) - {"a", "b", "params"}
             if bad:
                 raise TypeError("stage %d (%r): unknown knob(s) %s — ops take only a and b"
                                 % (i, name, sorted(bad)))
             sa, sb = rest[0].get("a", a), rest[0].get("b", b)
+            options = rest[0].get("params")
+        elif len(rest) == 3 and isinstance(rest[2], dict):
+            sa, sb, options = rest
         elif len(rest) <= 2:
             # bool は int の部分型: apply と同じく 1.0 / 0.0 として受ける(C4、dict 形と揃える)
             # ★2026-11-04(外部監査 v0.9.0 F1): 以前は ``(rest + [a, b])[:2]`` で、``("op", 0.2)`` の
@@ -4376,12 +4522,18 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
             sa, sb = (rest + [a, b][len(rest):])
         else:
             raise TypeError(
-                "stage %d (%r): expected (name), (name, a), (name, a, b) or (name, {'a': .., 'b': ..}), got %r"
-                % (i, name, st))
+                "stage %d (%r): expected (name), (name, a), (name, a, b) or (name, {'a': .., 'b': ..}), got %s"
+                % (i, name, argument_repr(st)))
     else:
         raise TypeError("stage %d: expected an op name, a (name, a, b) tuple or a dict, got %s"
                         % (i, type(st).__name__))
-    return (name, _stage_knob(i, name, "a", sa), _stage_knob(i, name, "b", sb))
+    row = (name, _stage_knob(i, name, "a", sa), _stage_knob(i, name, "b", sb))
+    if options is not None:
+        try:
+            options = _merge_operator_options(name, options)
+        except (TypeError, ValueError) as exc:
+            raise type(exc)(f"stage {i} ({name!r}): {exc}") from exc
+    return (*row, options) if options else row
 
 
 def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> None:
@@ -4426,20 +4578,20 @@ def _prepare_pipeline(image, stages, a, b, policy, stage_offset=0):
     image = _unwrap_image(image)
     norm = _normalise_stages(image, stages, a, b, stage_offset)
     ops_ = []
-    for stage, (name, _, _) in enumerate(norm, 1 + stage_offset):
+    for stage, (name, *_) in enumerate(norm, 1 + stage_offset):
         try:
             ops_.append(_resolve(name))
         except (UnknownOperatorError, MissingBackendError) as exc:
             raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
     _check_chain_sorts(ops_, stage_offset=stage_offset)
     checked = []
-    for stage, ((name, sa, sb), op) in enumerate(zip(norm, ops_), 1 + stage_offset):
+    for stage, ((name, sa, sb, *options), op) in enumerate(zip(norm, ops_), 1 + stage_offset):
         try:
             sa, sb = _check_call_args(image, op.name, sa, sb, policy)
         except (TypeError, ValueError) as exc:
             raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
-        checked.append((name, sa, sb))
-    if ops_:
+        checked.append((name, sa, sb, *options))
+    if ops_ and ops_[0].name not in _op_options.LEDGER:
         _refuse_masked(image, ops_[0].name)
         try:
             _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
@@ -4458,6 +4610,8 @@ def _pipeline_entry(v, op, coerce, policy):
     :func:`_pipeline_steps` の ``entry=True`` と ``FullseyeEngine.run_cached`` が共有する 1 本 ——
     run_cached はキャッシュに当たっても毎回ここを通す(2026-11-05 敵対的検証 C6)。"""
     _refuse_masked(v, op.name)
+    if op.name in _op_options.LEDGER:
+        return v
     _reject_untyped(v, op)
     v = _coerce_input(v, op) if coerce else v
     v = _contract_dtype(v, op, policy)
@@ -4475,11 +4629,16 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
     v = image
     first = bool(entry)       # entry=False: *image* is already a mid-chain value (Studio's stage cache resumes here)
     label = "input"
-    for (name, sa, sb), op in zip(norm, ops_):
+    for (name, sa, sb, *options), op in zip(norm, ops_):
         if op is _SHOW_OP:
             yield _show_stage(v, course, label)
             continue
         label = (name, sa, sb)
+        if op.name in _op_options.LEDGER:
+            v = _run_measurement_op(op, v, options[0] if options else None)
+            first = False
+            yield v
+            continue
         if isinstance(v, PrecisionUnion):
             # lazy stages keep the union (see _apply_impl); the first non-lazy stage
             # materialises once and is then coerced/contracted as the entry array.
@@ -4496,6 +4655,8 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
             first = False
 
         def _stage(_op=op, _v=v, _a=sa, _b=sb):
+            if options:
+                return _ops.RT[_op.name](_v, _a, _b, **options[0])
             if use_fast:
                 res = _try_fast(_op, _v, _a, _b)
                 if res is not _NOACCEL:
@@ -4504,6 +4665,18 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
 
         v = _run_told(op, _stage, policy, v) if _misfit(v, op) else _run_guarded(op.name, _stage, policy, op.out_kind, v)
         yield v
+
+
+def _audit_pipeline_stage(i, stage):
+    name, a, b, *extra = stage
+    name = _audit_op_name(name)
+    result = {"index": i, "name": name, "a": a, "b": b}
+    choices = _op_options.choice_record(name, b, extra[0] if extra else None)
+    if choices:
+        result["choices"] = choices
+    if extra:
+        result["params"] = {k: v for k, v in extra[0].items() if k in _op_options.schema(name)}
+    return result
 
 
 def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
@@ -4566,8 +4739,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
             prepared["stages"] = value
             prepared["norm"] = norm
             audit_stages[:] = [
-                {"index": i, "name": _audit_op_name(name), "a": sa, "b": sb}
-                for i, (name, sa, sb) in enumerate(norm)
+                _audit_pipeline_stage(i, stage) for i, stage in enumerate(norm)
             ]
 
         parameters = {
@@ -4582,11 +4754,11 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
             context=execution_context, audit_sink=audit_sink, stages=audit_stages,
             normalized_parameters=parameters, inputs=[image], requested_device=device,
             stochastic=lambda: any(_audit_op_name(name) in _STOCHASTIC_OPERATOR_NAMES
-                                   for name, _sa, _sb in prepared.get("norm", ())),
+                                   for name, *_ in prepared.get("norm", ())),
             prepare=_prepare_recorded_pipeline,
             operation=lambda: run(
                 image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset, _course(show)),
-            degraded_reader=_bs.fallbacks,
+            degraded_reader=lambda: _bs.events_since(0),
         )
     return _with_2_0_notice(on_error, lambda: run(image, stages, a, b, coerce, device, on_error, fast,
                                                                   _stage_offset, _course(show)), stacklevel=3)
@@ -4631,14 +4803,16 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
     norm = [s for s in full if s[0] != _SHOW]               # what computes; show_image only shows
     shadow_paths = None
     if norm:
-        decision = _decide(requested, [s[0] for s in norm], getattr(image, "shape", None), 1)
+        decision = _decide(requested, [s[0] for s in norm], getattr(image, "shape", None), 1,
+                           force_cpu=any(len(s) > 3 or op.name in _op_options.LEDGER
+                                         for s, op in zip(full, ops_)))
         _DECISION.value = decision
         if device != "cpu":
             device = decision["resolved"]
             if decision["device"] == "cuda" and decision["_paths"]:
                 # 段ごとの経路(allow_* は影の区間、chain_only で cpu になった手書き経路は CPU 区間)
                 shadow_paths = list(decision["_paths"])
-            elif decision.get("reason") == "parity":
+            elif decision.get("reason") in ("parity", "explicit_options"):
                 # A CUDA request with only CPU/parity stages stays on the CPU.
                 # (CPU/境界経路だけの CUDA 要求は CPU で実行する。)
                 device = "cpu"
@@ -4851,7 +5025,7 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
         if raw_key not in {_fold(k) for k in known} and sort_key not in {_fold(k) for k in known} \
                 and normalize_data_kind(requested_sort) not in {normalize_data_kind(k) for k in known}:
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
-            raise ValueError("list_ops: unknown data kind %r; choose from: %s" % (data_kind, ", ".join(known)))
+            raise ValueError("list_ops: unknown data kind %s; choose from: %s" % (argument_repr(data_kind), ", ".join(known)))
     out = []
     for r in rows:
         if sort_key:
@@ -4896,36 +5070,78 @@ def categories() -> list[str]:
 
 # ---- optional file helpers (cv2) ------------------------------------------- #
 @_kind_keywords(sort="data_kind")
-def read_image(path: str, data_kind: str = "image"):
-    """Load *path* as a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
+def read_image(path: str, data_kind: str = "image", *, method=None, weights=None):
+    """Read grey (BT.601: 0.299 R + 0.587 G + 0.114 B), colour or a thresholded region.
+
+    Return a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
     ``"region"`` = grey > 0.5). Goes through :func:`imgio.load` (needs opencv-python or Pillow):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
+    ファイルの格納型と上限を灰色計測に引き継ぐ。
+    Grey measurements can use the stored sample type and ceiling of the returned image.
+
     ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
     same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
 
-    データ種を指定して読み込む。未指定なら濃淡画像。
+    For 8-bit RGB PNG the default decoder truncates grey levels with OpenCV and
+    rounds with Pillow, up to one level (1/255) apart. For a YCbCr JPEG, OpenCV
+    reads the decoded Y (luma) channel directly. Pillow converts decoded RGB back
+    to luma after chroma reconstruction and RGB channel clipping. The JPEG gap
+    reached 25 levels on synthetic RGB noise and 42 on a saturated palette.
+    Direct luma was closer to the original BT.601 grey on the saturated palette
+    and on colour swatches. The result depends on the image and JPEG settings.
+    For explicit floating-point
+    conversion choose ``method="bt601"``, ``"bt709"`` (0.2126, 0.7152, 0.0722),
+    ``"mean"`` (1/3 per channel), or supply three RGB ``weights`` summing to 1.
+    RGB PNG を既定の濃淡画像として読むと、OpenCV は切り捨て、Pillow は丸めるため、
+    8 bit で最大 1 階調ずれる。YCbCr の JPEG では OpenCV は復号した輝度 Y を読み、
+    Pillow は色差の復元と RGB のクリップ後に濃淡へ変換する。合成 RGB ノイズでは
+    25 階調、飽和色パレットでは 42 階調の差が出た。飽和色パレットと色票では Y が
+    元の BT.601 濃淡値に近かった。差は画像と JPEG の設定に依存する。
+    ``method`` または ``weights`` を指定すると浮動小数で変換する。
 
     ★2026-09-20(GenSpark 第 18 報 N78): 以前は cv2.imread の None を全部 FileNotFoundError にしていた
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
+    explicit = method is not None or weights is not None
+    color = data_kind == "color"
+    samples = {}
+    if explicit and color:
+        raise ValueError("read_image: grey method and weights require a grayscale result")
     if isinstance(path, str) and path[:8].lower().startswith("window:"):
         from fullseye_view import source_window, window_image
-        g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
+        if explicit:
+            g = imgio.ensure_gray(window_image(source_window(path), "color")[0], method=method, weights=weights)
+        else:
+            g = window_image(source_window(path), "color" if color else "image")[0]
+    elif explicit:
+        g = imgio.load(path, method=method, weights=weights, _sample_info=samples)
     else:
-        g = imgio.load(path, color=(data_kind == "color"))
+        def report_scale(dtype, notice):
+            _bs._notice("read_image", notice["en"], slot=f"file:{dtype}")
+
+        g = imgio.load(path, color=color, _caller="read_image", _sample_info=samples,
+                       _scale_notice=report_scale if data_kind in ("image", "color") else None)
     if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
-    return np.asarray(g, np.float64)
+    return _op_options.remember_samples(np.asarray(g, np.float64), samples)
 
 
 def write_image(path: str, v, depth=None) -> None:
     """Save an image/region array to *path* through :func:`imgio.save`.
 
-    float は **[0,1]** として書く(既定 8 bit = 256 段階、``depth=16`` で PNG / TIFF に 16 bit、
-    ``depth="float"`` で PFM / TIFF に float32)。整数型はそのまま画素値: ``uint8`` は 8 bit、
+    For integer-depth files, grey samples outside [0, 1] or non-finite samples
+    trigger false colour and RGB(A) samples are clipped. Each such save reports
+    the affected pixel count and finite range. Use ``np.clip(v, 0, 1)`` and
+    replace NaN first for grayscale display. See :func:`imgio.save` for the
+    rounding margin. ``depth="float"`` (PFM or TIFF) keeps float32 samples
+    including NaN, infinity and values outside [0, 1].
+
+    整数深度の範囲外・非有限の濃淡画像は疑似カラー、RGB(A) はクリップし、毎回件数と範囲を通知する。
+    濃淡表示には先に ``np.clip(v, 0, 1)`` を使い、NaN を置き換える。値の保存には ``depth="float"``。
+    既定は 8 bit、``depth=16`` で PNG / TIFF に 16 bit。整数型は画素値として扱い、``uint8`` は 8 bit、
     ``uint16`` は **16 bit のまま**(以前は上位 8 bit に潰していた)。
 
     ★2026-09-06 に踏んだ不具合: 以前は型を見ずに ``v * 255`` していたので、
@@ -4936,10 +5152,7 @@ def write_image(path: str, v, depth=None) -> None:
     いまは imgio.save が書く前に 1 文で止める(ディレクトリは作らない)。
     """
     import imgio
-    v = np.asarray(v)
-    if np.issubdtype(v.dtype, np.integer) and v.dtype not in (np.uint8, np.uint16):
-        v = np.clip(v, 0, 255).astype(np.uint8)
-    imgio.save(path, v, depth=depth)
+    imgio.save(path, v, depth=depth, _caller="write_image")
 
 
 # convenience re-exports

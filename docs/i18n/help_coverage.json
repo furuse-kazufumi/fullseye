@@ -2,67 +2,67 @@
  "_": "Studio op ヘルプの多言語被覆(生成物 —— tools/opdocs.py coverage が書く)。frame_strings = 枠の対訳表の訳済み件数(枠は全言語そろっている)、languages.* = 本文側の実測(要約が訳されているか・かなの残る頁)。tests/test_help_rendering.py が後退(訳済み比率の低下・未訳の増加)を落とす。",
  "languages": {
   "ja": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_ja_summary_of_english_source": 1076
+   "pages_ja_summary_of_english_source": 1075
   },
   "en": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_with_kana": 575,
+   "pages_with_kana": 582,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.859
+   "kana_free_share": 0.8574
   },
   "zh": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_with_kana": 577,
+   "pages_with_kana": 584,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8585
+   "kana_free_share": 0.8569
   },
   "tw": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_with_kana": 577,
+   "pages_with_kana": 584,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8585
+   "kana_free_share": 0.8569
   },
   "ko": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_with_kana": 577,
+   "pages_with_kana": 584,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8585
+   "kana_free_share": 0.8569
   },
   "de": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_with_kana": 577,
+   "pages_with_kana": 584,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8585
+   "kana_free_share": 0.8569
   },
   "hi": {
-   "pages": 4079,
+   "pages": 4080,
    "pages_with_example": 3985,
-   "pages_with_kana": 577,
+   "pages_with_kana": 584,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8585
+   "kana_free_share": 0.8569
   }
  },
  "frame_strings": {
-  "keys": 133,
-  "en": 133,
-  "zh": 133,
-  "tw": 133,
-  "ko": 133,
-  "de": 133,
-  "hi": 133
+  "keys": 134,
+  "en": 134,
+  "zh": 134,
+  "tw": 134,
+  "ko": 134,
+  "de": 134,
+  "hi": 134
  },
  "knowledge_guide_titles": {
   "guides": 17,

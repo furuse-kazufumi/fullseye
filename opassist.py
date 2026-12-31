@@ -695,6 +695,28 @@ def _documented_kind(line):
     return _ANNOTATION_KINDS[match[1]] if match else None
 
 
+def _ledger_parameters(entry, parameters):
+    """引数と台帳上の役割を返す / Yield each parameter with its ledger role."""
+    inputs = list(entry.get("in") or [])
+    index = 0
+    for param in parameters:
+        if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
+            continue
+        has_data = index < len(inputs)
+        # ★2026-09-20(GenSpark 第 15 報 N71): ``write_wav(path, x, rate)`` は in=["signal"] なので、
+        # 第 1 引数の ``path`` に signal が割り当てられ、``op_run("write_wav")`` が配列をファイル名として
+        # 開こうとしていた。パス名の引数は、宣言データ種 が "file" のときだけデータ(読む側)で、
+        # それ以外は書き先のパラメータ —— データ型は次の引数へ送る。
+        # An output path does not consume an input kind, so the signal binds to the next argument.
+        if param.name in _PATH_PARAMS and entry.get("out") == "file" and not (has_data and inputs[index] == "file"):
+            yield param, "path", None
+        elif has_data:
+            yield param, "data", inputs[index]
+            index += 1
+        else:
+            yield param, "parameter", None
+
+
 def param_spec(op_name: str) -> list[dict]:
     """台帳 op の**実引数**の仕様を返す(UI がフォームを組める形)。
 
@@ -711,33 +733,22 @@ def param_spec(op_name: str) -> list[dict]:
 
     Parameter kinds follow the ledger input data kinds, explicit choices, defaults and signature documentation.
     """
-    mod_name, entry = _ledger_entry(op_name)
+    _, entry = _ledger_entry(op_name)
     if entry is None:
         raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     fn = entry.get("func")
-    ins = list(entry.get("in") or [])
     doc = inspect.getdoc(fn) or entry.get("doc") or ""
     try:
         params = list(inspect.signature(fn).parameters.values())
     except (TypeError, ValueError):
         params = []
     out = []
-    di = 0                                           # 次に割り当てる宣言 in 型の番号
-    for p in params:
-        if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD):
-            continue
+    for p, role, data_kind in _ledger_parameters(entry, params):
         spec = {"name": p.name, "doc": _doc_line(doc, p.name), "unit": _unit_for(p.name)}
-        # ★2026-09-20(GenSpark 第 15 報 N71): ``write_wav(path, x, rate)`` は in=["signal"] なので、
-        # 第 1 引数の ``path`` に signal が割り当てられ、``op_run("write_wav")`` が配列をファイル名として
-        # 開こうとしていた。パス名の引数は、宣言データ種 が "file" のときだけデータ(読む側)で、
-        # それ以外は書き先のパラメータ —— データ型は次の引数へ送る。
-        is_path = (p.name in _PATH_PARAMS and entry.get("out") == "file"
-                   and not (di < len(ins) and ins[di] == "file"))
-        if di < len(ins) and not is_path:
-            spec.update(kind="data", sort=ins[di], data_kind=ins[di], required=True, default=None,
-                        container=dict(SCALAR_CONTAINER, form="data", role=ins[di]))
+        if role == "data":
+            spec.update(kind="data", sort=data_kind, data_kind=data_kind, required=True, default=None,
+                        container=dict(SCALAR_CONTAINER, form="data", role=data_kind))
             out.append(spec)
-            di += 1
             continue
         default = None if p.default is inspect.Parameter.empty else p.default
         spec["default"] = default
@@ -749,7 +760,7 @@ def param_spec(op_name: str) -> list[dict]:
         if default is None:
             declared = (_TEXT_PARAM_KINDS.get((_ledger_key(op_name), p.name))
                         or annotated or _documented_kind(spec["doc"]))
-        if is_path:
+        if role == "path":
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
             spec.update(kind="choice", choices=choices)
@@ -1614,6 +1625,16 @@ def find(query: str, limit: int = 20) -> list[dict]:
     q = str(query).strip().lower()
     if not q:
         raise ValueError("opassist.find: query must not be empty")
+    from backends import opencv_unavailable_hint
+
+    exact_name = q.replace("-", "_")
+    if (hint := opencv_unavailable_hint(exact_name)) is not None:
+        from api import _shipped_index
+
+        row = _shipped_index().get(exact_name, {})
+        return [{"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
+                 "category": row.get("category"), "doc": hint, "call": hint,
+                 "score": 100, "match": "exact", "next_call": hint}]
     q_tokens = _WORD_RE.findall(q)
     hits = []
     for mod_name, table in _LEDGERS:
@@ -1814,7 +1835,8 @@ def find(query: str, limit: int = 20) -> list[dict]:
                       "name" if sc >= 59 else "stem" if sc >= 40 else "doc")
     if not any(h["match"] in ("exact", "name", "stem") or h.get("near") for h in hits):
         hits = _with_meaning_rows(query, hits, max(int(limit), 1))
-    hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"]))
+    # at one score an operator stands before a warning or an error class
+    hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"].endswith(("Warning", "Error")), h["op"]))
     return _with_next_call(hits[: max(int(limit), 1)])
 
 
@@ -1956,6 +1978,10 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
 
     返り値: ``(result, notes)``。result は**台帳の宣言 out 型**(adapter 適用後)なので、
     そのまま次の op へ渡せる ―― 素の関数のタプル返しを呼び手が剥がす必要が無い。
+
+    ``value, record = fullseye.op_run(name, *inputs)`` と展開し、次の op には value を渡す。
+    Unpack ``value, record = fullseye.op_run(name, *inputs)`` and pass only
+    ``value`` to the next operator. ``record`` is the list of preflight notes.
     """
     # ★2026-09-20(GenSpark 第 55 報 N200): op_run(img, "gaussian") が `unhashable type: 'numpy.ndarray'`、
     #   op_run("gaussian", img) が「not in any ledger」で終わり、registry op は apply で走ることを言わなかった。

@@ -7,7 +7,7 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fractal_dimension.a.jpg">fractal_dimension: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Minkowski–Bouligand (box-counting) fractal dimension, which measures the complexity of a texture.</p>
 <p>Binarize with the required threshold a and define the structure for box sizes s = 1, 2, 4, …. Count the number N(s) of containing s×s boxes&#x27;&#x27; and perform least squares regression of log N(s) on log(1/s). Returns the slope (Mandelbrot 1982). Linear structure is ~1, area filling the plane is ~2, self Similar edges are intermediate non-integers (log 3 / log 2 ≈ 1.585 for Sierpinski triangles). surface It can be used for inexpensive complexity features such as roughness, tissue texture, topography, and fracture surfaces.</p>

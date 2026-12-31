@@ -74,9 +74,9 @@ values; and Richardson-Lucy stopped by the Poisson discrepancy principle (tau = 
 import fullseye as fs
 
 r = fs.ledger.iterate_fixed_point("cos", method="anderson")   # x = cos x
-print(round(r["x"], 10), r["n_iter"], r["n_evals"])           # 0.7390851332 6 7
+print(round(r["x"], 10), r["n_iter"], r["n_evals"])  # Output: 0.7390851332 6 7
 g = fs.ledger.conv_gci()                                       # Celik ら 2008 Table 1 の第 1 列
-print(round(g["p"], 2), round(g["gci_fine21_pct"], 1))         # 1.53 2.2
+print(round(g["p"], 2), round(g["gci_fine21_pct"], 1))  # Output: 1.53 2.2
 ```
 
 ## 裏づけ

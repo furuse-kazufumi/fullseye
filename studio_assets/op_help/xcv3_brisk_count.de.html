@@ -7,7 +7,7 @@
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv3_brisk_count.a.jpg">xcv3_brisk_count: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>BRISK-Merkmalspunktanzahl (OpenCV-BRISK-Detektor). Gibt als Feature die Anzahl der Keypoints zurück, die von diesem schnellen, auf binären Deskriptoren basierenden Merkmalspunktdetektor erkannt wurden.</p>
 <p><code style="color:#22d3bf">a</code> variiert den Detektionsschwellwert <code style="color:#22d3bf">thresh</code> (10-70 über <code style="color:#22d3bf">int(10+60*a)</code>; je höher, desto weniger Detektionen). <code style="color:#22d3bf">b</code> wird nicht verwendet. Implementierungshinweis: Da <code style="color:#22d3bf">BRISK_create</code> in cv2 5.0.0 nach <code style="color:#22d3bf">cv2.xfeatures2d</code> verschoben wurde, ist der Code als Kompatibilitätscode geschrieben, der beide Orte per <code style="color:#22d3bf">getattr</code> versucht.</p>

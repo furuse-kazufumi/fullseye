@@ -9,13 +9,15 @@ gpu: あり(median_image)
 examples: [astro_stacking, blas_thread_budget, ct_reconstruction, find_ops_by_meaning, gallery2d_smoothing_rank, genspark_external_review, lightfield_depth, photon_timeresolved, piv_flow_from_particles, poc_ai_built_inspection_scored, poc_am_thermal_to_ct, poc_astro_photometry, poc_compound_eye, poc_dtof_ranging, poc_geodetic_height_frames, poc_hyperspectral_foreign_matter, poc_lidar_terrain_change, poc_mixed_case_depalletizing, poc_nuclei_ploidy, poc_pv_thermal_survey, poc_river_surface_velocity, poc_sheet_deformation_ffd, poc_solar_el_inspection, poc_tacscalib_sphere_lut, poc_web_roll_periodicity, poc_weld_bead_profile, quickstart, show_in_windows, specular_photometric]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # median — 2D `rank` op
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "median", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "median", params={...})` · `{"op": "median", "params": {...}}` · `--params`
 - **HALCON 相当**: `median_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`median_image`、`device="cuda"` で高速経路)
 

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hx_select_xld_point — 2D `halcon_ext` op
@@ -23,7 +23,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **つまみ b を振る**(0.1 / 0.5 / 0.9、もう一方は既定):
 
@@ -50,6 +49,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 判定は外接矩形であって contour の内側(多角形の内外)ではないので、L 字や環状の contour では contour の外の
 点でも選ばれる。厳密な内外判定が要るなら ``contours_to_region`` で region 化して ``hx_test_region_point``。
 点に最も近い contour までの距離は ``hx_distance_pc``。該当が無ければ空の contour 集合。
+点を持たない輪郭は選ばない。 / Contours with zero points are skipped.
 
 ## 詳しい使い方ガイド
 
@@ -66,7 +66,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 hx_select_xld_point 0.50 0.50
 ```

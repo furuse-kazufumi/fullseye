@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Schätzt die Starrkörpertransformation (R, t) aus Korrespondenzen mit dem geschlossenen Kabsch-Verfahren (pts_from[i] -&gt; pts_to[i]).</p>
-<p>Gibt aus 2 Punktmengen (N, 3), deren Zeilen i einander entsprechen, die <code style="color:#22d3bf">|| (R·p + t) - q ||</code> minimierende proper rotation (det = +1, keine Spiegelung) und Translation zurück. Dünner Wrapper um <code style="color:#22d3bf">registration.kabsch</code> mit Eingabeprüfung (für N &gt;= 3 ist die Rotation eindeutig).</p>
+<p>Gibt aus 2 Punktmengen (N, 3), deren Zeilen i einander entsprechen, die <code style="color:#22d3bf">|| (R·p + t) - q ||</code> minimierende proper rotation (det = +1, keine Spiegelung) und Translation zurück. Dünner Wrapper um <code style="color:#22d3bf">registration.kabsch</code> mit Eingabeprüfung (mindestens drei Paare). Liegen alle Punkte auf einer Geraden, bleibt die Drehung um sie auch bei exakter Passung unbestimmt.</p>
 <p>Args:</p>
 <p>pts_from: (N, 3) Quelle (in Korrespondenzreihenfolge).</p>
 <p>pts_to: (N, 3) Ziel (in Korrespondenzreihenfolge).</p>

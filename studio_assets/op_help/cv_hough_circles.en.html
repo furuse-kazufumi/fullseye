@@ -6,8 +6,6 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/cv_hough_circles.png" alt="cv_hough_circles: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Circle detection via the Hough transform (a single scalar feature, OpenCV implementation). Detects circle centers and radii by voting, using the HOUGH_GRADIENT method that relies on edge gradient information - here, only the number of detected circles is returned (0 if none).</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">hough_circles</code> (Detect centers of circles for a specific radius using the Hough transform.) (approximate: returns only the count, not the centre coordinates). Implemented as <code style="color:#22d3bf">cv2.HoughCircles(_u8(v), HOUGH_GRADIENT, dp=1, minDist=10+int(a*20), param1=100, param2=20+int(b*20), minRadius=3, maxRadius=20)</code> — a sets the minimum distance between detected centres to 10–30, b sets the centre-voting threshold param2 (smaller gives more false detections) to 20–40. param1 (the internal Canny high threshold) and the radius range (3–20) are fixed.</p>

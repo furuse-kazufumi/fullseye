@@ -25,6 +25,7 @@ import os
 
 import numpy as np
 from video import gif_delay_ms
+from lazy_optional import mujoco_feature
 
 #: MuJoCo Menagerie の置き場。**配布物にローカル絶対パスを焼き込まない**
 #: (環境ごとに違うものを既定値にすると、他人の手元では黙って落ちる)。
@@ -52,7 +53,7 @@ def _build(n_cubes, seed):
     The bin is raised on a table so top-down grasps land in the panda's comfortable
     workspace instead of near the floor (where it can't push the fingers down)."""
     import mujoco
-    spec = mujoco.MjSpec.from_file(_PANDA_SCENE)
+    spec = mujoco_feature(mujoco, "MjSpec", "build").from_file(_PANDA_SCENE)
     spec.visual.global_.offwidth = 1280                          # allow larger offscreen frames
     spec.visual.global_.offheight = 960
     wb = spec.worldbody

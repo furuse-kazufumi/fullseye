@@ -31,14 +31,19 @@ version: 0.2.1
 ```python
 import fullseye as fs
 import numpy as np
+from scipy.spatial.transform import Rotation
 
-# 平面格子の (x, y)(ミリ等の実単位)と、各視点で撮った角点 (row, col)。
 gx, gy = np.meshgrid(np.arange(7), np.arange(6))
-obj = np.column_stack([gx.ravel().astype(float), gy.ravel().astype(float)])
-views = [pts_view0, pts_view1, pts_view2, pts_view3]     # 各 (N, 2) の (row, col)、板を傾けて 3 枚以上
+obj = np.column_stack([gx.ravel(), gy.ravel()]).astype(float)
+xyz = np.column_stack([obj, np.zeros(len(obj))])
+truth = fs.intrinsic_matrix(800, 820, 320, 240)
+poses = Rotation.from_euler("xy", [[0, 0], [25, 0], [0, 30], [-20, 15]], degrees=True)
+views = [fs.project_points(xyz, truth, R, [0, 0, 20])[0][:, ::-1] for R in poses.as_matrix()]
+# 実写では obj と views をグリッドの実座標と各画像の角点に置換 / For your own files, replace obj and views with grid coordinates and measured (row, col) corners.
 res = fs.camera_calibration(obj, views)
 K = fs.intrinsic_matrix(res["fx"], res["fy"], res["cx"], res["cy"], res["skew"])
-print(res["orientation_rank_ratio"])                     # 小さいなら板をもっと傾ける
+print(round(res["fx"], 1), round(res["fy"], 1))  # Output: 800.0 820.0
+print(round(res["orientation_rank_ratio"], 6))  # Output: 0.000193
 ```
 
 ## 裏づけ

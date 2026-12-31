@@ -397,14 +397,6 @@
    "ja": "元の数値と表示中の画像を .npy と .png ファイルに保存", "zh": "将原始数值和当前图像分别保存为 .npy 和 .png 文件", "tw": "將原始數值與目前影像分別儲存為 .npy 與 .png 檔案",
    "ko": "원시 값과 표시된 이미지를 .npy 및 .png 파일로 저장", "de": "Rohwerte und angezeigtes Bild als .npy- und .png-Dateien speichern", "hi": "कच्चे मान और दिखाई गई छवि को .npy और .png फ़ाइलों के रूप में सहेजें"
   },
-  "Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) as a PNG (Ctrl+S); use ▼ to save the displayed view": {
-   "ja": "処理手順の出力(元の配列。LUT・重ね描きの表示ではない)を PNG に保存(Ctrl+S)。▼ から表示中のまま保存できます",
-   "zh": "将处理流程输出（原始数组，不是 LUT/叠加视图）保存为 PNG（Ctrl+S）；使用 ▼ 保存当前显示视图",
-   "tw": "將處理流程輸出（原始陣列，不是 LUT/疊加視圖）儲存為 PNG（Ctrl+S）；使用 ▼ 儲存目前顯示視圖",
-   "ko": "처리 파이프라인 출력(원시 배열, LUT/오버레이 보기 아님)을 PNG로 저장(Ctrl+S); ▼에서 표시된 화면을 저장",
-   "de": "Die Pipeline-Ausgabe (Roharray, nicht LUT/Overlay-Ansicht) als PNG speichern (Strg+S); ▼ speichert die angezeigte Ansicht",
-   "hi": "पाइपलाइन आउटपुट (कच्ची array, LUT/ओवरले दृश्य नहीं) को PNG में सहेजें (Ctrl+S); ▼ से दिखाया गया दृश्य सहेजें"
-  },
   "Save result (pipeline output)": {
    "ja": "結果を保存(処理手順の出力)", "zh": "保存结果（处理流程输出）", "tw": "儲存結果（處理流程輸出）",
    "ko": "결과 저장(처리 파이프라인 출력)", "de": "Ergebnis speichern (Pipeline-Ausgabe)", "hi": "परिणाम सहेजें (पाइपलाइन आउटपुट)"
@@ -3054,9 +3046,13 @@
    "ja": "画像を保存…", "zh": "保存图像…", "tw": "儲存影像…",
    "ko": "이미지 저장…", "de": "Bild speichern…", "hi": "छवि सहेजें…"
   },
-  "Save this window's image as a PNG": {
-   "ja": "この窓の画像を PNG で保存する", "zh": "将此窗口的图像保存为 PNG", "tw": "將此視窗的影像儲存為 PNG",
-   "ko": "이 창의 이미지를 PNG로 저장", "de": "Bild dieses Fensters als PNG speichern", "hi": "इस विंडो की छवि को PNG के रूप में सहेजें"
+  "Save the pipeline output as a PNG (Ctrl+S). Grey outside [0, 1] or non-finite grey becomes false colour and RGB(A) clips. The save reports the affected pixel count and range. Use np.clip(image, 0, 1) and replace NaN first for display, or use ▼ to save raw values (.npy) or the displayed image.": {
+   "ja": "処理手順の出力を PNG に保存(Ctrl+S)。[0, 1] の外や NaN などを含む濃淡画像は疑似カラーになり、RGB(A) は範囲内に切り詰めます。保存すると、当てはまる画素の数と値の範囲を知らせます。見せるための画像なら、先に np.clip(image, 0, 1) を使い NaN を置き換えてください。元の値(.npy)や表示中の画像は ▼ から保存できます。", "zh": "将处理流程的输出保存为 PNG（Ctrl+S）。灰度值超出 [0, 1] 或含 NaN 等非有限值时会变成伪彩色，RGB(A) 会被截断。保存时会告知受影响的像素数和数值范围。用于显示时，请先使用 np.clip(image, 0, 1) 并替换 NaN；也可以用 ▼ 保存原始值（.npy）或当前显示的图像。", "tw": "將處理流程的輸出儲存為 PNG（Ctrl+S）。灰階值超出 [0, 1] 或含 NaN 等非有限值時會變成偽彩色，RGB(A) 會被截斷。儲存時會告知受影響的像素數和數值範圍。用於顯示時，請先使用 np.clip(image, 0, 1) 並替換 NaN；也可以用 ▼ 儲存原始值（.npy）或目前顯示的影像。",
+   "ko": "파이프라인 출력을 PNG로 저장합니다(Ctrl+S). [0, 1]을 벗어나거나 NaN 등이 있는 회색조는 의사 색상이 되고 RGB(A)는 범위 안으로 잘립니다. 저장하면 해당 픽셀 수와 값의 범위를 알려 줍니다. 표시용이라면 먼저 np.clip(image, 0, 1)을 쓰고 NaN을 바꾸세요. ▼에서 원래 값(.npy)이나 표시된 이미지를 저장할 수도 있습니다.", "de": "Speichert die Ausgabe der Pipeline als PNG (Strg+S). Grauwerte außerhalb von [0, 1] oder nicht endliche Werte werden zu Falschfarben, RGB(A) wird begrenzt. Beim Speichern werden Anzahl und Wertebereich der betroffenen Pixel gemeldet. Für die Anzeige zuerst np.clip(image, 0, 1) verwenden und NaN ersetzen, oder mit ▼ die Rohwerte (.npy) oder das angezeigte Bild speichern.", "hi": "पाइपलाइन का आउटपुट PNG में सहेजें (Ctrl+S)। [0, 1] से बाहर या NaN जैसे मानों वाली ग्रे छवि कृत्रिम रंगों में बदलती है और RGB(A) सीमा पर काटा जाता है। सहेजते समय प्रभावित पिक्सेल की संख्या और मानों की सीमा बताई जाती है। दिखाने के लिए पहले np.clip(image, 0, 1) का उपयोग करें और NaN बदलें, या ▼ से मूल मान (.npy) या दिखाई गई छवि सहेजें।"
+  },
+  "Save this window's image as a PNG and report any false colour or clipping": {
+   "ja": "この窓の画像を PNG で保存し、疑似カラーや切り詰めがあれば知らせる", "zh": "将此窗口的图像保存为 PNG，并告知是否出现伪彩色或截断", "tw": "將此視窗的影像儲存為 PNG，並告知是否出現偽彩色或截斷",
+   "ko": "이 창의 이미지를 PNG로 저장하고 의사 색상이나 잘림이 있으면 알림", "de": "Bild dieses Fensters als PNG speichern und Falschfarben oder Begrenzung melden", "hi": "इस विंडो की छवि PNG में सहेजें और कृत्रिम रंग या काटे गए मान हों तो बताएं"
   },
   "Copy this window's image to the clipboard": {
    "ja": "この窓の画像をクリップボードへ写す", "zh": "将此窗口的图像复制到剪贴板", "tw": "將此視窗的影像複製到剪貼簿",
@@ -5496,8 +5492,8 @@
     "Show the line of the selected stage's implementation that uses a and b": {
      "ja": "選んだ段の実装のうち、a と b を使う行を見せます"
     },
-    "the output did not change at 0.1 / 0.5 / 0.9 on the sample input (measured)": {
-     "ja": "見本の入力では 0.1 / 0.5 / 0.9 で出力が変わらなかった(実測)"
+    "No output change on the tested inputs across the 0–1 knob sweep": {
+     "ja": "複数の入力でつまみを 0〜1 に振り、検査した点で出力の変化は観測されなかった"
     },
     "Nothing to run yet: add an operator first (type in the operator search box and press Enter, or select one and press +)": {
      "ja": "まだ実行する物がありません。先に op を入れてください(op の検索欄に打って Enter、または選んで +)"

@@ -8,7 +8,7 @@ gpu: なし
 examples: [matching_localize]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # match_hough_3d — 3D `match_localize` op
@@ -42,6 +42,12 @@ fibonacci 球で一様。方向が粗いほど回転に寛容だが偽ピーク�
 後段: 各ピークを ``refine_translation_lk`` / ``refine_peak_newton`` で精緻化。
 
 空の入力(``scene`` が 0 要素)は ValueError。
+
+整数ピークの規約。 / For the integer peak (before optional subvoxel refinement):
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+For each axis of length n, the returned position is corner + n//2, half a voxel
+after the true centre on even axes. Recover the corner with position - n//2
+and the true centre with corner + (n-1)/2.
 
 ## 参考(サンプルデータ・文献)
 

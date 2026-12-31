@@ -61,6 +61,7 @@ import native_kernels
 import numpy as np
 
 from symrs import QR_FIELD, RSDecodeError, rs_decode, rs_encode
+from argcheck import result_dict_error
 
 __all__ = ["QRDecodeError", "qr_encode", "qr_decode_modules", "qr_locate",
            "qr_sample", "qr_read"]
@@ -1313,7 +1314,9 @@ def qr_sample(image, located=None) -> dict:
     if located is None:
         located = qr_locate(img)
     if not isinstance(located, dict) or "homography" not in located or "size" not in located:
-        raise ValueError("qr_sample: located must be a dict from qr_locate")
+        raise ValueError(result_dict_error(located,
+            'qr_sample: located must be a dict from qr_locate',
+            unpack="'qr_locate', image"))
     H = np.asarray(located["homography"], np.float64)
     n = int(located["size"])
     if H.shape != (3, 3) or not np.all(np.isfinite(H)):

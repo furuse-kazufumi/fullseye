@@ -150,7 +150,7 @@ def _distribution_package_roots() -> set[str]:
     return roots
 
 
-def _refuse_untrusted_package_for_mcp_server() -> None:
+def _require_installed_package_for_mcp() -> None:
     """Fail closed when ``-m`` selects a package outside the installed allow-list.
 
     ``python -m fullseye.mcp`` can select a package from cwd or from another
@@ -179,8 +179,6 @@ def _refuse_untrusted_package_for_mcp_server() -> None:
     """
     import os
 
-    if not _mcp_module_invocation():
-        return
     try:
         package_dir = os.path.normcase(os.path.realpath(os.path.dirname(__file__)))
     except (OSError, ValueError):
@@ -208,8 +206,8 @@ def _refuse_untrusted_package_for_mcp_server() -> None:
             "python -P -m fullseye.mcp を使ってください。" % (package_dir, package_dir))
 
 
-_refuse_untrusted_package_for_mcp_server()
-del _refuse_untrusted_package_for_mcp_server
+if _mcp_module_invocation():
+    _require_installed_package_for_mcp()
 
 
 def _drop_the_cwd_entry_for_the_mcp_server() -> None:
@@ -728,6 +726,9 @@ with warnings.catch_warnings():
         psf_from_opd, psf_field_grid, through_focus_mtf, distortion_map, render_through_lens, defect_dataset,
         calibration_views,
     )
+    from blob2d import blob_label  # noqa: E402,F401
+    from image_gray import area_center_gray, gray_features  # noqa: E402,F401
+
     # Public coordinate/projection utilities that complement the typed omni360 ledger ops.
     from omni360 import (  # noqa: E402,F401
         anaglyph_preview, cubemap_to_dir, dir_to_cubemap, dir_to_equirect,
@@ -743,7 +744,7 @@ with warnings.catch_warnings():
     from filters_arith import min_max_gray_n  # noqa: E402,F401
     from filters_flow import gen_gauss_bandpass, apply_bandpass  # noqa: E402,F401
     from gsplat_sugar import gaussians_to_mesh  # noqa: E402,F401  (open3d は呼んだときだけ要る)
-    from imgio import ensure_gray, ensure_color  # noqa: E402,F401
+    from imgio import ImageSaveWarning, ensure_gray, ensure_color  # noqa: E402,F401
     from normalized_threshold import image_standardize_raw  # noqa: E402,F401
     from morph_minkowski import dilation2  # noqa: E402,F401
     from objmodel3d import get_bounding_box_object_model_3d  # noqa: E402,F401
@@ -890,7 +891,7 @@ class _OpNamespace:
 
         _call.__name__ = name
         _call.__qualname__ = "fullseye.op." + name
-        body = op.doc or ""
+        body = op.doc or getattr(op.fn, "__doc__", None) or ""
         if not body:
             runtime = RT.get(op.name)
             body = getattr(runtime, "__doc__", None) or ""
@@ -1195,7 +1196,7 @@ __all__ = [
     "ValidationProfile", "AuditSink", "AuditCheckpoint", "AuditVerification",
     "ValidationProfileError", "SoftwareProvenanceError", "AuditWriteError", "AuditIntegrityError",
     "canonical_json", "canonical_json_bytes", "artifact_ref", "verify_audit_file",
-    "fallbacks", "fallback_counts", "fallback_overflow", "clear_fallbacks", "FullseyeFallbackWarning",
+    "fallbacks", "fallback_counts", "fallback_overflow", "clear_fallbacks", "FullseyeFallbackWarning", "ImageSaveWarning",
     "strict_mode", "set_match_template", "FAILED_BACKENDS", "ambiguous_aliases", "reset_gpu", "gpu_open_ops",
     "reset_fast", "fast_open_ops", "MissingBackendError", "UnknownOperatorError", "MissingDependencyError", "near_op_names",
     "read_image", "write_image", "image_standardize_raw", "RT", "REGISTRY", "__version__", "version",
@@ -1499,6 +1500,7 @@ __all__ = [
     "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
     "group_labelimage", "group_label_convert",
     "object_table", "object_select", "object_items", "object_suggest", "object_learn", "object_judge",
+    "blob_label", "area_center_gray", "gray_features",
     "mt_space", "mt_distance", "mt_items", "mt_limit", "mt_ranges", "mt_optimize",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "mesh_decimate_preserving", "pc_density", "pc_poisson_disk", "pc_fill_sparse",
@@ -1785,35 +1787,54 @@ def _lazy_namespace_attribute_error(name, namespace):
     return _LazyNamespaceAttributeError(name, namespace)
 
 
+_NAMESPACE_HINT_NAMES = None
+
+
+def _namespace_hint_names():
+    """Index live attribute names for both namespaces / 両方の名前空間で実際に引ける名前を索引化する。"""
+    global _NAMESPACE_HINT_NAMES
+    if _NAMESPACE_HINT_NAMES is None or _NAMESPACE_HINT_NAMES[0] != len(REGISTRY):
+        registry = {name for op in REGISTRY for name in (op.name, op.halcon) if name and not name.startswith("_")}
+        registry.update(name for name in _opnames.REGISTRY_ALIASES if find_op(name) is not None)
+        tables = ledger._tables()
+        entries = {mod.__name__: table for mod, table in tables}
+        typed = {name for table in entries.values() for name, row in table.items()
+                 if not name.startswith("_") and callable(row.get("func"))}
+        typed.update(alias for alias, (module, key) in _opnames.LEDGER_ALIASES.items()
+                     if callable(entries.get(module, {}).get(key, {}).get("func")))
+        _NAMESPACE_HINT_NAMES = (len(REGISTRY), registry, typed, tuple(sorted(registry | typed)))
+    return _NAMESPACE_HINT_NAMES[1:]
+
+
 def _namespace_attr_hint(name, namespace):
-    """Explain a missing ``op``/``ledger`` attribute in English. / 名前空間別の案内を英語で返す。"""
+    """Explain a missing namespace attribute and show callable names / 呼べる名前で候補を案内する。"""
     import api as _api
 
+    registry, typed, pool = _namespace_hint_names()
     if namespace == "op":
+        if name in typed:
+            return f"{name!r} is a typed-ledger operator: use fullseye.ledger.{name}(<inputs>)"
         backend = _api._explain_unregistered(name)
         if backend:
             return backend
-        row = _api._shipped_index().get(name) or {}
-        if row.get("tier") == "ledger":
-            return ("%r is a typed-ledger operator, not a 2-D operator: use "
-                    "fullseye.ledger.%s or fullseye.op_run(%r, <inputs>); "
-                    "search with fullseye.op_find(%r)" % (name, name, name, name))
-        near = _api.near_op_names(name)
-        suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
-        return ("%r is not a 2-D operator; search with fullseye.op_find(%r)%s" %
-                (name, name, suffix))
-
-    if _api.find_op(name) is not None:
-        return ("%r is a 2-D registry operator, not a typed-ledger operator: use "
-                "fullseye.op.%s(image) or fullseye.apply(image, %r)" % (name, name, name))
-    row = _api._shipped_index().get(name) or {}
-    if row.get("tier") == "registry":
-        return ("%r is a 2-D registry operator, not a typed-ledger operator: use "
-                "fullseye.op.%s(image) or fullseye.apply(image, %r)" % (name, name, name))
-    near = _api.near_op_names(name)
-    suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
-    return ("%r is not a typed-ledger operator; search with fullseye.op_find(%r)%s" %
-            (name, name, suffix))
+        primary, other = registry, "ledger"
+    else:
+        if _api.find_op(name) is not None:
+            return f"{name!r} is a 2-D registry operator: use fullseye.op.{name}(image)"
+        primary, other = typed, "op"
+    near = _api.near_op_names(name, candidates=pool)
+    here = [f"fullseye.{namespace}.{candidate}({'image' if namespace == 'op' else '<inputs>'})"
+            for candidate in near if candidate in primary]
+    elsewhere = [f"fullseye.{other}.{candidate}({'image' if other == 'op' else '<inputs>'})"
+                 for candidate in near if candidate not in primary]
+    hint = f"{name!r} has no callable here"
+    if here:
+        hint += " — did you mean " + ", ".join(here) + "?"
+    if elsewhere:
+        hint += (" Try " if here else " — try ") + ", ".join(elsewhere) + "."
+    if not near:
+        hint += "."
+    return hint + f" Search with fullseye.op_find({name!r})."
 
 
 def _op_attr_hint(name):
@@ -1836,8 +1857,7 @@ def _op_attr_hint(name):
             return hint
         row = _api._shipped_index().get(name) or {}
         if row.get("tier") == "ledger":
-            return ("%r is a typed-ledger operator: run it with fullseye.op_run(%r, <inputs>); "
-                    "fullseye.op_assist(%r) shows its inputs and parameters" % (name, name, name))
+            return "%r is a typed-ledger operator. %s" % (name, _api._ledger_run_help(name))
         near = _api.near_op_names(name)
         if near:
             return "did you mean %s?" % ", ".join(repr(x) for x in near)

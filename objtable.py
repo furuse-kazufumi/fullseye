@@ -548,13 +548,42 @@ _PERCENT = {"p05_gray": 0.05, "p25_gray": 0.25, "median_gray": 0.5, "p75_gray": 
 @_gives("mean_gray deviation_gray min_gray max_gray sum_gray", _BOTH, 2)
 def _grey(j):
     r = j.r
+    grey_rail = j.kept.get("grey_rail")
     total, dev, low, high = (np.zeros(r.n) for _ in range(4))
     for part, s, e, v in _values(j, j.grey()):
         f, n = s.first_pixel, s.area
         total[part] = np.add.reduceat(v, f)
         dev[part] = np.sqrt(np.add.reduceat((v - (total[part] / n)[e]) ** 2, f) / n)
         low[part], high[part] = np.minimum.reduceat(v, f), np.maximum.reduceat(v, f)
+        if grey_rail is not None and high[part].max() >= grey_rail[0]:
+            _grey_rails(j, v, f, n, part, s, high[part])
     return {"mean_gray": total / r.area, "deviation_gray": dev, "min_gray": low, "max_gray": high, "sum_gray": total}
+
+
+def _grey_rails(job, values, first, sizes, part, runs, maxima):
+    """上限に達した部品だけを記録する。 / Record only parts at or above the rail."""
+    from image_gray import _CLIPPED_FRACTION_DENOMINATOR
+
+    state = job.kept.get("grey_rail")
+    ceiling, _, explicit = state
+    hits = np.flatnonzero(maxima >= ceiling)
+    if not hits.size:
+        return
+    if job.image.dtype.kind in "iu" and job.image.dtype.itemsize >= 8:
+        _, z, y, x = runs.pixels
+        values = job.image.reshape(-1)[(z * job.r.shape[-2] + y) * job.r.shape[-1] + x]
+    counts = np.add.reduceat(values == ceiling, first)
+    over = np.add.reduceat(values > ceiling, first) if explicit else None
+    labels = job.r.labels[part]
+    rows = job.kept.setdefault("saturation", {})
+    for k in hits:
+        at, size = int(counts[k]), int(sizes[k])
+        above = int(over[k]) if over is not None else 0
+        clipped = at * _CLIPPED_FRACTION_DENOMINATOR >= size
+        if clipped or above:
+            label = int(labels[k])
+            rows[label] = {"label": label, "at_full_scale": at, "pixels": size,
+                           "above_full_scale": above, "clipped": clipped}
 
 
 _RING = 3
@@ -1043,7 +1072,7 @@ def _sort_name(sort, job):
 # The four functions                                                                                                     #
 # --------------------------------------------------------------------------------------------------------------------- #
 def object_table(regions: Any, image: Any = None, features: str | list[str] | None = None, spacing: Any = None, only: Any = None,
-                 sort: str | None = None, pattern: Any = None) -> dict:
+                 sort: str | None = None, pattern: Any = None, *, full_scale: float | None = None) -> dict:
     """Measure every region of a picture or a volume: one row per region, one column per item, from area to texture.
 
     Region features as in HALCON's ``region_features`` and scikit-image's ``regionprops``, for all regions at once.
@@ -1053,6 +1082,11 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
     regions : array_like
         A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,
         an ``(N, H, W)`` bool array or a ``realrun.RunFamily``. The number of a region is its label, or its place in the list from 1.
+        Floating-point labels must be finite, exactly whole, nonnegative and within the int32 range.
+        A float array containing only 0 and 1, such as a threshold result, is a mask. Label it with ``blob_label``
+        for an image or ``vol_label`` for a volume. To measure an entire mask as one region, pass ``[mask]``.
+        浮動小数点のラベルは、int32 の範囲の有限な非負整数値に限る。0 と 1 だけの浮動小数点配列はマスク。
+        画像は ``blob_label``、体積は ``vol_label`` でラベル付けする。全体を一領域として測るには ``[mask]`` を渡す。
     image : ndarray, optional
         The picture itself, grey or ``(H, W, 3)``, for the groups ``gray``, ``color`` and ``texture``.
     features : str or list, optional
@@ -1068,6 +1102,11 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
         Order of the rows: ``"area"`` rising, ``"-area"`` falling. Default by number.
     pattern : ndarray, optional
         A sample region (mask of the same size) for the group ``pattern``: distance, overlap, does it fit in.
+    full_scale : float, optional
+        灰色原画像の上限。上限に達した部品と超過を ``saturation`` に記録する。
+        White level in stored grayscale sample units. Defaults to the integer type's ceiling.
+        The table reports the labels and pixel shares of clipped parts when measuring grey
+        means or sums, and reports samples above a declared full scale. RGB grey items use BT.601.
 
     Returns
     -------
@@ -1104,8 +1143,39 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
     names = _wanted(features, job)
     extra = _sort_name(sort, job)
     job = _narrow(job, only, "object_table")
+    if job.image is not None and job.image.ndim == job.r.ndim:
+        from operator_options import rail
+
+        state = rail(job.image, full_scale, job.op)
+        if state[0] is not None:
+            job.kept["grey_rail"] = state
+    elif full_scale is not None:
+        raise ValueError("object_table: full_scale requires a grayscale image")
     cols, lost = _measure(job, names + [n for n in extra if n not in names])
     table = _as_table(job, cols, lost, sort)
+    if saturation := job.kept.get("saturation"):
+        from fullseye.misfit import tell_advice
+        from image_gray import _report_full_scale
+
+        rows = list(saturation.values())
+        scale = job.kept["grey_rail"][1]
+        table["saturation"] = rows
+        table["full_scale"] = scale
+        notices = []
+        for key, selected in (
+            ("at_full_scale", [row for row in rows if row["clipped"]]),
+            ("above_full_scale", [row for row in rows if row["above_full_scale"]]),
+        ):
+            if selected:
+                notices += _report_full_scale(
+                    job.op, "both", scale,
+                    sum(row[key] for row in selected) if key == "at_full_scale" else 0,
+                    sum(row["pixels"] for row in selected),
+                    sum(row[key] for row in selected) if key == "above_full_scale" else 0,
+                    part_count=len(selected),
+                )
+        table["notes"] += [notice["en"] for notice in notices]
+        tell_advice(job.op, "saturation", notices, job.image)
     table["columns"] = ["label", *names]
     for n in extra:
         if n not in names:

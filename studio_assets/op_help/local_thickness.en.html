@@ -21,6 +21,7 @@
 <p style="margin:2px 0 2px 12px">(3) It is a pixel-unit quantity, so once the diameter drops below 3 pixels the quantization step exceeds 30%.</p>
 <p style="margin:2px 0 2px 12px">(4) Values come in steps of 2 pixels (the radius is an integer), so <b>bands of odd width read 1 pixel too thick</b> (width 1 → 2, 3 → 4, 9 → 10).</p>
 <p>Even widths are right (4 → 4).</p>
+<p style="margin:2px 0 2px 12px">(5) The frame is not background: a region that touches it reads thicker than it is (a strip 5 pixels wide at the frame gives 10), and the values of a picture that is all foreground mean nothing. Pad the picture with one pixel of 0 (<code style="color:#22d3bf">np.pad</code>) to measure it with a background outside.</p>
 <p><b>Uses</b>: pore-size distribution in casting voids and foams, powder particle size, detection of thin-walled sections, fibre thickness. The 3-D version is <code style="color:#22d3bf">vol_wall_thickness</code> in <code style="color:#22d3bf">ops3d</code>. HALCON has no corresponding single op.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology family guide</a></p>

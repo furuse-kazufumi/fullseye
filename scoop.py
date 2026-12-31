@@ -869,11 +869,11 @@ def pour_scene_mjcf(L: float = 0.06, B: float = 0.04, h0: float = 0.016, radius:
 # ----------------------------------------------------------------------------------------------
 # facade(mujoco が要る、台帳の外)
 # ----------------------------------------------------------------------------------------------
-def _mujoco():
+def _mujoco(op):
     try:
         import mujoco
     except ImportError as exc:
-        raise ValueError("needs mujoco: %s" % exc)
+        raise ValueError(f"{op}: needs MuJoCo (tested with MuJoCo 3.2.7 to 3.13.0): {exc}") from exc
     return mujoco
 
 
@@ -883,7 +883,7 @@ def scoop_mujoco_fill(n_spheres: int = 500, radius: float = 0.002, *, duration: 
     残った球 = 軸からの距離が ``a + r`` 以内で、底より ``2r`` 下より上(床に落ちた球と、縁の外を落ちている途中の球は
     数えない)。返り: ``pos``(全球の最終中心)、``retained``(残った球の bool)、``n_retained``(**真値**)、``max_speed_end``、
     ``elapsed_s``、``info``(場面の info + steps)。**Raises** ``ValueError``: mujoco が無い / 場面の引数。"""
-    mujoco = _mujoco()
+    mujoco = _mujoco("scoop_mujoco_fill")
     import time as _time
     sc = scoop_scene_mjcf(n_spheres, radius, **scene)
     info = dict(sc["info"])
@@ -912,9 +912,23 @@ def scoop_mujoco_pour(L: float = 0.06, B: float = 0.04, h0: float = 0.016, radiu
     **真値**)を記録する。数えるのは傾け始めの時点で器の中にあった球だけ(置く間にこぼれた球は初めの量に入れない)。
     返り: ``frames``, ``times``, ``theta_deg``, ``n_out``(各コマで外に出た数)、``n_start``(傾け始めに器にあった数)、
     ``start_index``(傾け始めのコマ)、``in_start``(その球の bool)、``elapsed_s``、``info``。
-    **Raises** ``ValueError``: mujoco が無い / 引数の範囲。"""
-    mujoco = _mujoco()
+    **Raises** ``ValueError``: mujoco が無い / 引数の範囲。
+    時間は ``settle``、``omega_deg_s``、``theta_end_deg`` で決まる。
+    The run time follows from ``settle``, ``omega_deg_s`` and ``theta_end_deg``.
+    Scene keywords are the keyword-only parameters of :func:`pour_scene_mjcf`.
+    """
+    mujoco = _mujoco("scoop_mujoco_pour")
     import time as _time
+    if scene:
+        from inspect import Parameter, signature
+
+        accepted = [p.name for p in signature(pour_scene_mjcf).parameters.values()
+                    if p.kind == Parameter.KEYWORD_ONLY]
+        unexpected = [name for name in scene if name not in accepted]
+        if unexpected:
+            raise TypeError(f"scoop_mujoco_pour: unexpected scene parameter(s) {', '.join(unexpected)}. "
+                            f"Accepted scene parameters are {', '.join(accepted)}. "
+                            "Use settle, omega_deg_s and theta_end_deg to control the run time.")
     sc = pour_scene_mjcf(L, B, h0, radius, **scene)
     info = dict(sc["info"])
     n, r, ts, zl = info["n"], info["radius"], info["timestep"], info["lip_height"]

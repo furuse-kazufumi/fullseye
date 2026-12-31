@@ -572,12 +572,13 @@ def test_m3_ops_missing_from_the_role_table_are_not_called_unused():
     assert studio.knob_use("otsu", "b") == ("unused", "table")
     assert studio.knob_use("gaussian", "a")[0] == "used"
     # 実測だけ(図の 1 枚の入力)では「未使用」と言わず、止めもしない
-    measured = [(n, k) for n in ("erosion_circle", "fill_up", "select_shape") for k in "ab"
+    # 1.4.3: a sweep over more inputs saw knob a of select_shape act, so it is no longer an example; kuwahara (b) still is.
+    measured = [(n, k) for n in ("erosion_circle", "fill_up", "kuwahara") for k in "ab"
                 if studio.knob_use(n, k) == ("unknown", "measured")]
     if studio.knob_dead_measured("erosion_circle"):                      # docs のある checkout だけ
         assert measured
         n, k = measured[0]
-        assert "(unused)" not in _knob_line(n, k) and "measured" in _knob_line(n, k)
+        assert "(unused)" not in _knob_line(n, k) and "tested inputs" in _knob_line(n, k)   # the 1.4.3 wording of "(measured)"
 
 
 @pytest.mark.parametrize("name,dead", [("sobel_amp", "ab"), ("otsu", "ab"), ("gaussian", ""), ("threshold", "b")])

@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # local_std — 2D `texture` op
@@ -48,6 +48,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 **推定量と誤差(閉形式)**: 窓の画素数を ``n = 幅 x 高さ`` として、平均を引いた分散を ``n/(n-1)`` で不偏化し、さらに ``sigma`` の残る偏りを ``c4(n) ≈ 1 - 1/(4n)`` で抜く。したがって推定はほぼ無偏(実測: 真値の 99.8〜100.1%)。**1 画素あたりの相対標準誤差は ``1/sqrt(2(n-1))``** —— 3x3 窓で約 25%、9x9 窓で約 7.9%(実測が理論と一致)。粗さや雑音量を数字で言うときは、この幅を併記すること。
 
 入力が ``[0,1]`` なら出力は ``0`` 以上 ``0.55`` 以下(最大は窓の半分が 0・半分が 1 のとき)。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

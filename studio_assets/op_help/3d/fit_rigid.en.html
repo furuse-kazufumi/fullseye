@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Estimate the rigid transform (R, t) from correspondences by the closed-form Kabsch algorithm (pts_from[i] -&gt; pts_to[i]).</p>
-<p>From 2 (N, 3) point sets whose rows i correspond, returns the proper rotation that minimises <code style="color:#22d3bf">|| (R·p + t) - q ||</code> (det = +1, no reflection) and the translation. A thin wrapper around <code style="color:#22d3bf">registration.kabsch</code> that adds input validation (the rotation is unique for N &gt;= 3).</p>
+<p>From 2 (N, 3) point sets whose rows i correspond, returns the proper rotation that minimises <code style="color:#22d3bf">|| (R·p + t) - q ||</code> (det = +1, no reflection) and the translation. A thin wrapper around <code style="color:#22d3bf">registration.kabsch</code> that adds input validation (at least three pairs). When all points lie on one line, the fit can be exact and the turn about that line is still undetermined.</p>
 <p>Args:</p>
 <p>pts_from: (N, 3) source (in correspondence order).</p>
 <p>pts_to: (N, 3) destination (in correspondence order).</p>

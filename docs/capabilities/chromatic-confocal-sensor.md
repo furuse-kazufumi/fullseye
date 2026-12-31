@@ -41,12 +41,12 @@ Six ops in `chromconf` (category `confocal`): the probe calibration from a lens 
 import chromconf as C
 
 P = C.chromatic_confocal_probe()          # 重フリントの非球面単レンズ(f 16 mm、NA 0.16)、450〜700 nm
-print(round(P["range_um"]))                # 1191 —— 焦点が並ぶ長さ(測定範囲)
+print(round(P["range_um"]))  # Output: 1191
 
 # ホウケイ酸クラウン 500 µm の板: 表と裏の 2 ピーク → 見かけの厚さ × n(λ)、NA の補正つき
 s = C.chromatic_confocal_spectrum(P, 300.0, stack=((C.GLASS_CROWN, 500.0),), substrate=1.0)
 r = C.chromatic_confocal_readout(C.chromatic_confocal_peaks(s), P, C.GLASS_CROWN)
-print(round(r["thickness_um"], 1))         # 500.0(近軸の補正だけなら 498.8)
+print(round(r["thickness_um"], 1))  # Output: 500.0
 ```
 
 走らせて見るなら `py -3.11 examples/poc_chromatic_confocal.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

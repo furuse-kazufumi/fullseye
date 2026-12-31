@@ -13,6 +13,7 @@
 <p>return value: <code style="color:#22d3bf">R</code> (3,3) rotation (det=+1), <code style="color:#22d3bf">t</code> (3,) (world coordinates जैसी ही unit)। convention <code style="color:#22d3bf">Xc = R X + t</code>, <code style="color:#22d3bf">x ≅ K Xc</code>।</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code>: <code style="color:#22d3bf">points_2d</code> (N,2) न हो (image देने पर नाम लेकर अस्वीकार) / <code style="color:#22d3bf">points_3d</code> (N,3) न हो / non-finite / 6 से कम points / points की संख्या मेल न खाए / सभी points एक रेखा पर या एक ही point पर।</p>
 <p>सावधानी: outliers के सामने असुरक्षित (सभी points को बराबर इस्तेमाल करता है)। ग़लत correspondences हों तो <code style="color:#22d3bf">pnp_ransac</code>। deterministic (कोई random नहीं)। evaluation <code style="color:#22d3bf">reprojection_error</code> से, GT से तुलना <code style="color:#22d3bf">pose_error</code> से।</p>
+<p>बिंदु लगभग एक रेखा पर हों तो पिक्सेल अवशेष छोटा होने पर भी उस रेखा के चारों ओर का घुमाव ठीक से तय नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

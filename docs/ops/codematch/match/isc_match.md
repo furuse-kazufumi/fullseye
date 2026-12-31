@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_code_matching_breakdown]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # isc_match — CODEMATCH `match` op
@@ -33,6 +33,11 @@ ValueError(平坦なテンプレートは符号が雑音で決まり、位置を
 [0, 1] の明るさで 8 ビットの約 2.5 階調 —— これより小さい増分の符号は撮像の雑音と同じ桁で
 決まる。この判定は
 テンプレートだけを見るので、上の不変性を壊さない。拒否までの余裕は ``refusal_margin``。
+
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+For each axis of length n, the returned position is corner + n//2, half a pixel
+after the true centre on even axes. Recover the corner with position - n//2
+(e.g. row - h//2) and the true centre with corner + (n-1)/2.
 
 ## 詳しい使い方ガイド
 

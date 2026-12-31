@@ -2,13 +2,14 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">mean_image — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;mean_image&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). Das Ausführungsprotokoll zeigt die Grauwertformel und die Randregel. <code style="color:#22d3bf">fullseye.apply(image, &quot;mean_image&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;mean_image&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">mean_image</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (<code style="color:#22d3bf">mean_image@twin</code>, schneller Pfad mit <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
 <p><img src="fig/mean_image.png" alt="mean_image: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/mean_image.a.jpg">mean_image: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/mean_image.inputs.jpg">mean_image: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
@@ -16,7 +17,10 @@
 <p>Rechteckiger Mittelwertfilter (Box-Filter). Eine Näherung, die HALCONs <code style="color:#22d3bf">mean_image</code> (Smooth by averaging.) entspricht und den betrachteten Pixel durch den Mittelwert eines Fensters der Seitenlänge k ersetzt.</p>
 <p><code style="color:#22d3bf">a</code> variiert die Fensterseitenlänge k in den 4 Stufen <code style="color:#22d3bf">{3,5,7,9}</code> (<code style="color:#22d3bf">_k(a)</code>). <code style="color:#22d3bf">b</code> wird nicht verwendet. Schneller als ein Gauß, doch statt Kanten zu verwischen, hinterlässt es leicht kantige, blockartige Artefakte.</p>
 <p>Bei einem Bild mit NaN breitet sich NaN auf die Ausgabe der Mittelwertfenster aus, die dieses Pixel einbeziehen.</p>
-<p><b>Randbehandlung</b>: mit Wiederholung des Randpixels spiegeln (d c b a | a b c d — scipys Standard <code style="color:#22d3bf">reflect</code>) (gemessen; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
+<p>border=&#x27;constant&#x27; füllt mit Null, &#x27;nearest&#x27; wiederholt den Rand, &#x27;reflect&#x27; spiegelt mit und &#x27;mirror&#x27; ohne Randpixel.</p>
+<p><code style="color:#22d3bf">border</code> wählt <code style="color:#22d3bf">constant</code> (0), <code style="color:#22d3bf">nearest</code> (Rand wiederholen), <code style="color:#22d3bf">reflect</code> (Spiegelung mit Randpixel) oder <code style="color:#22d3bf">mirror</code> (ohne Randpixel).</p>
+<p>Das Protokoll jeder Stufe hält die Grauformel für ein Farbbild und die Randregel einer Glättung fest. Eine Warnung erscheint dafür nicht.</p>
+<p>Voreinstellung ist <code style="color:#22d3bf">reflect</code> (2 1 | 1 2 3 4 5 | 5 4).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">Leitfaden zur Familie gallery2d_smoothing_rank</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

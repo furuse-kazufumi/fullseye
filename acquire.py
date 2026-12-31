@@ -187,9 +187,9 @@ def axes() -> dict:
 
 #: UVC 1.5 controls -- the vocabulary of the devices the ``opencv`` backend opens.
 #:
-#: A webcam is a USB Video Class device, and UVC names and (sometimes) dimensions its
-#: controls exactly as SFNC does for GenICam cameras. Carrying the names means a
-#: webcam's exposure can be read by its standard name instead of an integer index.
+#: USB Video Class names its own controls and specifies units for some of them.
+#: The available UVC-to-SFNC mappings below translate selected names and units.
+#: UVC は独自の制御名と一部の単位を定める。対応が分かる項目だけを下の表で SFNC に変換する。
 #:
 #: Value is ``(interface, unit)``. ``interface`` is the standard's own grouping:
 #: ``CT`` camera terminal, ``PU`` processing unit, ``VS`` video streaming.
@@ -851,7 +851,8 @@ class Camera:
         cv2 = _cv2()
         if cv2 is None:
             raise RuntimeError("opencv backend needs opencv-python")
-        cap = cv2.VideoCapture(self.source)
+        source = os.fspath(self.source) if isinstance(self.source, os.PathLike) else self.source
+        cap = cv2.VideoCapture(source)
         if not cap.isOpened():
             raise RuntimeError("could not open camera/source %r" % (self.source,))
         self._handle = cap
@@ -1002,20 +1003,7 @@ class Camera:
             path = self._dir_files[self._dir_pos % len(self._dir_files)]
             self._dir_pos += 1
             import imgio
-            if imgio._deep_planar_file(path) is not None:    # OpenCV returns memory it never wrote for these
-                import raster
-                im = raster.read_raster(path)[0]
-                return np.moveaxis(im.reshape((-1,) + im.shape[-2:])[:3], 0, -1), {"frame_id": self._dir_pos - 1}
-            cv2 = _cv2()
-            if cv2 is not None:
-                im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
-                if im is None:
-                    return None, {}
-                if im.ndim == 3 and im.shape[2] >= 3:
-                    im = im[:, :, :3][:, :, ::-1]        # BGR -> RGB
-                return im, {"frame_id": self._dir_pos - 1}
-            from PIL import Image
-            return np.asarray(Image.open(path)), {"frame_id": self._dir_pos - 1}
+            return imgio._read_pixels(path, camera=True), {"frame_id": self._dir_pos - 1}
         if b == "opencv":
             ok, bgr = self._handle.read()
             if not ok or bgr is None:

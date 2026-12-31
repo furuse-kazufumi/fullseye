@@ -6,16 +6,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:僅在鏈中(<code style="color:#22d3bf">lbl_fill_up_shape</code>)。相鄰階段也在 GPU 上的管線中,資料留在 GPU 上執行。單獨呼叫即使 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 也在 CPU 上執行(實測:單獨執行贏不了 CPU)</p>
 <p><img src="fig/fill_up_shape.png" alt="fill_up_shape: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 b，用 4 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.chain.jpg">fill_up_shape: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>填補區域內的小孔洞。僅填補面積在 <code style="color:#22d3bf">area_threshold = 16+200a</code> 像素以下的孔洞（skimage 的 <code style="color:#22d3bf">remove_small_holes</code>）。b 未使用。</p>
+<p>依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 <code style="color:#22d3bf">int(16+200a)</code>。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。面積規則與 scikit-image 的 <code style="color:#22d3bf">remove_small_holes</code> 相同。</p>
 <p>與 HALCON 的 <code style="color:#22d3bf">fill_up_shape</code>（只填補依面積、圓形度等形狀特徵選出之孔洞的運算）不同，此實作是僅依面積上限篩選孔洞的簡化近似 —— 無法依圓形度、凸性等其他形狀特徵進行過濾。</p>
-<p><b>旋鈕（實測）</b>：<code style="color:#22d3bf">a</code> 以<b>離散檔位</b>生效，切換點在 a ≈ 0.29、0.65（以步長 0.02 掃描實測）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

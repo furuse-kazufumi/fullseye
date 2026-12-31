@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # tb_deflicker — 2D `typed` op
@@ -25,7 +25,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![tb_deflicker: knob a sweep](../../_fig/tb_deflicker.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **段階**(前置きの op → この op。左から順):
 

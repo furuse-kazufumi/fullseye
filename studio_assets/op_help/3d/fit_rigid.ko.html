@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>대응점에서 닫힌 식 Kabsch 로 강체 변환 (R, t) 를 추정(pts_from[i] -&gt; pts_to[i]).</p>
-<p>행 i끼리 대응하는 (N, 3) 2 점 집합으로부터 <code style="color:#22d3bf">|| (R·p + t) - q ||</code>를 최소화하는 proper rotation(det = +1, 반사 없음)과 병진을 반환한다. <code style="color:#22d3bf">registration.kabsch</code>의얇은 래퍼로, 입력 검증을 붙인다(N &gt;= 3에서 회전이 유일).</p>
+<p>행 i끼리 대응하는 (N, 3) 2 점 집합으로부터 <code style="color:#22d3bf">|| (R·p + t) - q ||</code>를 최소화하는 proper rotation(det = +1, 반사 없음)과 병진을 반환한다. <code style="color:#22d3bf">registration.kabsch</code>의얇은 래퍼로, 입력 검증을 붙인다(적어도 3쌍). 모든 점이 한 직선 위에 있으면 정확히 맞아도 그 직선 둘레의 회전은 정해지지 않는다.</p>
 <p>Args:</p>
 <p>pts_from: (N, 3) 변환 원본(대응 순).</p>
 <p>pts_to: (N, 3) 변환 대상(대응 순).</p>

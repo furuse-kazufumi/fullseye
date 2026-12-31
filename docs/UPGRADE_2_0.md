@@ -3,23 +3,48 @@
 Run `fullseye upgrade-check PATH` on your Python files and saved pipelines. It finds the uses below and gives the replacement. It reads the code and does
 not run it, so a name built at run time or a result that depends on your data is not found.
 
+The command ends with 1 when it finds something, 0 when it checked everything and found nothing, and 3 when it found nothing but could not
+check everything. In a script or in CI, 1 is therefore no failure of the command.
+
 2.0.0 で変わる事の一覧。`fullseye upgrade-check PATH` が、自分のプログラムと保存した手順の中から下の使い方を見つけ、直し方を示します。
+終わりの値は、見つけた時が 1、全部調べて無かった時が 0、見つからず調べきれない所が残った時が 3 です。
 
 | Id | What changes | What to do |
 |---|---|---|
 | `d4_locate_empty` | Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results. | Use fullseye.apply(image, name, template=template) for explicit templates now. The planned locate result uses found and an explicit min_score. |
 | `strict_empty_fallback` | Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results. | Request fullseye.apply(image, name, on_error='fallback') or fullseye.run_pipeline(image, stages, on_error='fallback') where explicit fallback remains supported. |
 | `sort_names` | Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas. | Use data_kind=, in_kind=, out_kind=, --data-kind, --in-kind or --out-kind on the corresponding boundary. Follow the planned schema migration for saved fields. |
-| `algo_aliases` | Remove the two deprecated algo aliases after checking generated C aliases. | Use algo.graph_component_count(...) and algo.convex_hull_2d(...). |
+| `algo_aliases` | Remove the two deprecated algo aliases after checking generated C aliases. | Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq). |
 | `region_moments_alias` | Remove the old moments alias while preserving its stored genome slot and rewriting saved references. | Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available. |
 | `whole_image_tiling` | Refuse diagnosed whole-image operations through simple tilers. | Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits. |
-| `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
+| `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | From 1.4.1 on, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
+| `read_image_grey_rounding` | Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly. | Pass method='bt601' to use the 2.0.0 formula in 1.4.3. Review thresholds calibrated on quantized grey levels or on JPEG's directly decoded luma. |
 | `unsafe_axes` | Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths. | Call fullseye.apply(rgb, name, channel_mode='split') where supported, convert explicitly to grey, or use the correct volume operator. |
 | `realrun_positions_out` | Return positions and geometry in frame units instead of run coordinates. | Use the returned frame coordinates directly in 2.0 and use X.frame.to_run(position) for a consumer that requires run coordinates. |
 | `realrun_positions_in` | Interpret points, centres, rings and offsets in frame units with a containing-pixel convention where specified. Preserve raw runs. | Pass X.frame.to_physical(old_point) to a migrated position argument. Use pitch scaling for offsets and the appropriate axis component for a centre. |
 | `realrun_centroid_empty` | Return a declared NaN centroid for an empty scalar region. Preserve NaN rows for family results. | Check np.isnan(center).all() for the planned NaN coordinate result and migrate existing None checks. |
 | `realrun_ellipsoid` | Use the 3-D equivalent ellipsoid radius formula sqrt(5 * eigenvalue) for physical covariance. | Read the 3-D radii from the corrected realrun.moments(X) and refit limits calculated using the old radius formula. |
 | `realrun_records_validation` | Retire the approved spellings, adopt named records and refuse input cases identified by the validation plan. | Use named record fields, pass a valid nonnegative index, and replace a NaN bound with the intended explicit selection behavior. |
+| `zero_quaternion_rotation` | Raise ValueError for a zero quaternion in quat_rotate_point_3d. | Pass a unit quaternion to rotate the point, or return the origin explicitly if the collapse is intentional. |
+
+## CLI output depth
+
+Under `cli_output_depth`, `fullseye apply` and `fullseye pipeline` will require an explicit output depth in 2.0.0 when the result would lose values in the legacy
+8-bit conversion. Choose `--output-depth 8` to keep that conversion. Use `.npy` for exact arrays, `--output-depth float` with TIFF
+for float32 output, or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples. The CLI in 1.4.3 reports the loss when it occurs.
+
+CLI の暗黙の 8 ビット保存で値を失う場合は、2.0.0 で出力深度を指定する必要があります。従来の変換は `--output-depth 8` で選べます。
+
+## Integer pictures and image exports
+
+- `wide_integer_picture_scale`: Give wide integer pictures an explicit sensor full scale. For example, convert 12-bit samples to
+  `image.astype(np.float64) / 4095.0`. Use the same scale across pictures.
+- `signed_integer_picture_range`: Map signed integer pictures with negative samples into `[0, 1]` before calling a normalized image operator.
+- `grey_image_save_range`: The proposed integer-depth export clips grayscale and reports the affected pixels, using a tolerance based on the
+  input dtype. Use `apply_cmap` for intentional false colour. Float output keeps float32 samples.
+
+広い整数型の画像はセンサーのフルスケールを指定し、負値を含む符号つき画像は先に `[0, 1]` に写してください。
+濃淡画像の整数深度保存は、入力型に応じた丸め許容幅を用い、範囲外をクリップして通知する予定です。疑似カラーは `apply_cmap` で指定します。
 
 ## Waiting for a replacement
 
@@ -51,7 +76,8 @@ they are announced in another way.
 - `d6_names_and_ids`: D6 canonical operator names, stable IDs and provisional names
 - `d7_halcon_ownership`: D7 HALCON ownership and compatibility namespace
 - `d8_integer_results`: D8 integer input and per-operator result dtype/range
-- `border_angle_coordinates`: R-A, R-C, R-D borders, angle sign/units and coordinates
+- `border_angle_coordinates`: R-A, R-C, R-D borders, angle sign/units and coordinates. Evaluate explicit exterior background for `sk_medial`, `sk_find_boundaries`, `xmh_bwperim` and `xsitk_signed_maurer_dist`. These operators keep their finite-image behavior in 1.4.3. / この 4 演算子は 1.4.3 で従来の画像内の規約を維持し、画像外を背景とする指定は 2.0.0 の候補とする。
+- `holes_open_to_frame`: Holes open to the frame. Evaluate keeping frame-connected background open for `fill_up_shape` and `sk_remove_holes`, as `fill_up` already does. / 枠につながる背景を `fill_up` と同様に残す規約を検討する。
 - `output_range`: R-T2/R-P output clipping, normalization and dtype
 - `argument_spellings`: R-B/R-I old argument names, explicit units and unknown kwargs
 - `seeds_and_determinism`: R-G/R-M explicit seeds and determinism
@@ -65,8 +91,56 @@ they are announced in another way.
 - `realrun_winding`: Realrun hull and outer contour winding
 - `realrun_positive_zero`: Realrun canonical positive zero
 - `realrun_measure_units`: Realrun measurements in frame units
-- `other_numeric_candidates`: Other candidate numeric changes
+- `xld_small_polygon_moments`: Scale-independent moments and eccentricity for small XLD polygons
+- `other_numeric_candidates`: Other candidate numeric changes, including how `contlength` and `compactness` measure one-pixel-wide parts
 - `sequential_mean_coverage`: Sequential Monte Carlo mean with small batches
 - `pod_small_sample_bound`: a90/95 with few parts
 - `table_unresolved_direction`: Table angles of shapes that a pixel grid cannot tell from a disc or a square
 - `undefined_measurements`: Measurements that are not defined for the input
+- `signal_local_std_reflected_edges`: Report rolling noise estimates for complete windows with explicit edge validity
+- `barcode_count_name_and_contract`: Give the bar counter an explicit name and keep barcode text reading separate
+- `local_thickness_voxel_edges`: Measure local thickness to voxel edges
+- `coincident_point_angles`: Reject coincident endpoints in direction measurements
+- `degenerate_plane_fit`: Give degenerate primitive fits a consistent missing result
+
+### Local thickness at voxel edges
+
+The proposed diameter is twice the distance from an inscribed ball's centre to
+the nearest exposed face of the union of foreground voxels. On a flat axis-aligned
+surface, the edge is half a voxel nearer than the adjacent background centre on
+each side. The prototype evaluates candidate centres on a half-voxel grid so
+centres between voxels are included. The table gives maximum diameters.
+
+各前景ボクセルの実体を合わせた領域に内接する球を考え、中心から露出面までの最短距離を
+半径とする。軸に平行な平面では、背景ボクセル中心より両側で半ボクセルずつ近い。
+試作では半ボクセル格子上で中心を探し、表はその最大径を示す。
+
+| Shape | Nominal diameter | 1.4.x | Voxel edges |
+|---|---:|---:|---:|
+| Cubes and flat slabs, axis-aligned | 1, 3, 4, 5, 9, 15 | 2, 4, 4, 6, 10, 16 | 1, 3, 4, 5, 9, 15 |
+| Slab widths 3 and 4, pitch (2, 1, 1) mm | 6, 8 mm | 8, 8 mm | 6, 8 mm |
+| Cube of 3 voxels, pitch (2, 1, 1) mm | 3 mm | 4 mm | 3 mm |
+| Flat slab, half-voxel shift normal to face | 3, 4, 5 | 4, 4, 6 | 4, 4, 6 |
+| 45° slabs, centred | 3, 4, 5, 6 | 4, 4, 4, 6 | 3.16, 3.16, 4.47, 5.83 |
+| 45° slabs, shifted 0.5 voxels along normal | 3, 4, 5, 6 | 2, 4, 4, 4 | 2.24, 3.61, 4.47, 5.00 |
+| Balls centred on a voxel | 3, 5, 9, 10, 11, 15, 16 | 2, 4, 8, 10, 10, 14, 16 | 1.73, 4.24, 7.68, 8.66, 9.90, 13.38, 14.53 |
+| Balls shifted half a voxel on each axis | 3, 5, 9, 10, 11, 15, 16 | 2, 2, 6, 8, 8, 12, 14 | 2.00, 3.46, 7.48, 8.72, 9.38, 13.42, 14.56 |
+
+Widths are in voxels unless specified. The cubes and first slab row have exactly
+the listed voxel counts. The shifted and tilted slab and ball masks include
+voxels whose centres lie on the ideal surface. On the grid `-13..13` along
+each axis, flat slabs have `abs(y), abs(x) <= 11` and tilted slabs use the
+normal `(z+x)/sqrt(2)` with `abs(y) < 12` and `abs(z-x) < 17`. A shift can change the number of
+sampled layers. The prototype removes parity bias on the counted flat layers,
+improves these shifted ball results, and reduces the recovered diameter of centred
+balls that previously had the nominal diameter. Require a tolerance for sampling
+phase and angle before choosing a replacement.
+
+The same check on interior 2-D strips of widths 1, 3, 4, 5, 9 and 15 px gave
+2, 4, 4, 6, 10 and 16 px in 1.4.x. At the image edge widths 3 and 4 gave 6
+and 8 px here. The pixel-edge prototype gave the counted width in each case.
+For centred digital disks of diameters 3, 4, 5 and 9 px, the legacy results
+were 4, 4, 4 and 10 px and the prototype gave 3, 3.16, 4.24 and 8.60 px.
+Thresholding the legacy thickness of a 3 px square at diameters 2, 3 and 4
+retained fractions 1, 1 and 1. Disk openings retained 0.556, 1 and 0.
+This proposal concerns the diameter convention. Verify border handling independently.
