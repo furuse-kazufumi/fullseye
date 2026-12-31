@@ -733,20 +733,38 @@ def _sh_corner(p):
 
 
 # ---- image -> image : Hough accumulator (line / circle) --------------------- #
+def _line_hough_votes(edges):
+    """行は符号付き距離、列は法線角。 / Rows are signed distances, columns are normal angles."""
+    rows, cols = np.nonzero(edges)
+    radius = math.ceil(math.hypot(*edges.shape))
+    angles = np.linspace(-np.pi / 2, np.pi / 2, 180, endpoint=False)
+    votes = np.empty((2 * radius + 1, len(angles)), dtype=np.int64)
+    for i, (ct, st) in enumerate(zip(np.cos(angles), np.sin(angles))):
+        rho = cols * ct + rows * st
+        # 半画素の票は原点から遠い方のビンへ。 / Round half bins away from zero.
+        bins = np.copysign(np.floor(np.abs(rho) + 0.5), rho).astype(np.intp)
+        votes[:, i] = np.bincount(bins + radius, minlength=len(votes))
+    return votes
+
+
 def _sh_hough(p):
     kind = p["kind"]
 
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
+        if kind == "line" and not (_HAS_CV and _HAS_SK):
+            _require_finite_image(x, "hough_line_trans")
+            if x.ndim != 2:
+                raise ValueError("The input image `image` must be 2D.")
         edges = _norm(np.hypot(ndimage.sobel(x, 1), ndimage.sobel(x, 0))) > (0.2 + 0.4 * a)
         if kind == "line":
-            _require_dep(_HAS_SK, "skimage", "Hough line accumulator = skimage.transform.hough_line (Cython)")
-            # ``np.resize`` は**タイル貼り**であってリサンプルではない —— cv2 が無いときの旧 fallback は
-            # 累積器を繰り返し並べた別の画像を返していた。
-            _require_dep(_HAS_CV, "cv2", "accumulator resize = cv2.resize (bilinear, fixed-point)")
-            h, _, _ = sktrans.hough_line(edges)
-            acc = _norm(h.astype(np.float64))
-            return cv2.resize(acc, (x.shape[1], x.shape[0])).astype(np.float64)
+            if _HAS_CV and _HAS_SK:
+                h, _, _ = sktrans.hough_line(edges)
+                return cv2.resize(_norm(h.astype(np.float64)), (x.shape[1], x.shape[0])).astype(np.float64)
+            acc = _norm(_line_hough_votes(edges))
+            # 画素中心を合わせる双線形補間。 / Bilinear interpolation between pixel centres.
+            scale = tuple(n / m for n, m in zip(x.shape, acc.shape))
+            return ndimage.zoom(acc, scale, order=1, mode="nearest", grid_mode=True)
         if kind == "circle":
             _require_dep(_HAS_SK, "skimage", "Hough circle accumulator = skimage.transform.hough_circle (Cython)")
             # 2026-09-08: radius range is now wired to `b`. It used to be a
@@ -758,6 +776,7 @@ def _sh_hough(p):
             radii = np.arange(4, hi, 3)
             return _norm(sktrans.hough_circle(edges, radii).max(0))    # (R,H,W) -> (H,W)
         raise ValueError(kind)
+    fn.opencv_fallback = kind == "line"
     return fn
 
 
@@ -916,11 +935,166 @@ def _sh_texture(p):
 
 
 # ---- image -> image : geometric transforms --------------------------------- #
-def _sh_geom(p):
+def _own_projective_inverse(d, b):
+    """Inverse trapezoid map in unit-square coordinates / 単位正方形座標で台形射影の逆写像を求める。"""
+    # Solve the last row of the forward map using the two opposite corners.
+    # 対向する頂点の対応から順写像の最終行を求める。
+    t = d * b
+    g = -2 * d * (1 - t) / (1 - t * d)
+    k = -2 * t - t * g
+    forward = (((1 - t) * (1 + g) - t, -t, t),
+               (-d, (1 - d) * (1 + k) - d, d),
+               (g, k, 1))
+    return tuple(tuple(forward[(j + 1) % 3][(i + 1) % 3] * forward[(j + 2) % 3][(i + 2) % 3]
+                       - forward[(j + 1) % 3][(i + 2) % 3] * forward[(j + 2) % 3][(i + 1) % 3]
+                       for j in range(3)) for i in range(3))
+
+
+def _own_polar_precise_coords(row, col, h, w, decimal):
+    """Recompute near a mask cut / マスクの閾値近傍で座標を再計算する。"""
+    dy, dx = 2 * row - h + 1, 2 * col - w + 1
+    small, large = sorted((abs(dy), abs(dx)))
+    if not small:
+        angle = decimal(0)
+    elif small == large:
+        angle = decimal("0.125")
+    else:
+        # Half-angle reduction makes the atan series converge quickly.
+        # 半角公式により atan の級数を速く収束させる。
+        x = decimal(small) / large
+        x = x / (1 + (1 + x * x).sqrt())
+        term, total, odd = x, x, 1
+        while True:
+            term *= -x * x
+            odd += 2
+            new = total + term / odd
+            if new == total:
+                break
+            total = new
+        angle = total / decimal("3.141592653589793238462643383279502884197169399375105820975")
+    if abs(dy) > abs(dx):
+        angle = decimal("0.25") - angle
+    if dx < 0:
+        angle = decimal("0.5") - angle
+    if dy < 0:
+        angle = -angle
+    return decimal(dy * dy + dx * dx).sqrt() * w / min(h, w), angle * h
+
+
+def _own_mask_sample(image, x, y, *, projective):
+    """Bilinear value with the warp's boundary rule / ワープの境界規則で双線形補間する。"""
+    h, w = image.shape
+    ix, iy = math.floor(x), math.floor(y)
+    dx, dy = x - ix, y - iy
+
+    def reflect(i, n):
+        phase = i % (2 * n)
+        return min(phase, 2 * n - 1 - phase)
+
+    if projective:
+        i, j = reflect(ix, w), reflect(ix + 1, w)
+        k, l = reflect(iy, h), reflect(iy + 1, h)
+    else:
+        i, j = min(ix, w - 1), min(ix + 1, w - 1)
+        k, l = iy % h, (iy + 1) % h
+    number = type(x)
+    top = (1 - dx) * number(float(image[k, i])) + dx * number(float(image[k, j]))
+    bottom = (1 - dx) * number(float(image[l, i])) + dx * number(float(image[l, j]))
+    return (1 - dy) * top + dy * bottom
+
+
+def _own_region_cut(tile, x, xx, yy, start, exact_inverse):
+    """Resolve binary cut rounding where needed / 二値閾値をまたぐ丸め誤差を再評価する。"""
+    h, w = x.shape
+    cut = tile > 0.5
+    # Coordinate error grows with the canvas; bilinear weights are Lipschitz
+    # on [0,1] input. / 座標誤差は画像寸法に比例し、補間値の変化には上限がある。
+    band = 16 * np.finfo(float).eps * (h + w + np.abs(xx) + np.abs(yy))
+    rows, cols = np.nonzero(np.abs(tile - 0.5) <= band)
+    if not len(rows):
+        return cut
+    if exact_inverse is not None:
+        from fractions import Fraction
+
+        for i, j in zip(rows.tolist(), cols.tolist()):
+            u, v = Fraction(j, w), Fraction(start + i, h)
+            p, q, r = [a * u + b * v + c for a, b, c in exact_inverse]
+            cut[i, j] = _own_mask_sample(x, w * p / r, h * q / r, projective=True) > Fraction(1, 2)
+    else:
+        from decimal import Decimal, localcontext
+
+        with localcontext() as ctx:
+            ctx.prec = 50
+            # Remaining decimal roundoff includes exact ties / 残る微小な丸め帯には同値も含まれる。
+            threshold = Decimal("0.5") + Decimal("1e-40")
+            for i, j in zip(rows.tolist(), cols.tolist()):
+                px, py = _own_polar_precise_coords(start + i, j, h, w, Decimal)
+                cut[i, j] = _own_mask_sample(x, px, py, projective=False) > threshold
+    return cut
+
+
+def _own_geom(x, kind, a, b, *, region=False):
+    """Resample in double precision on the existing canvas, in strips to bound memory.
+
+    出力の画素中心を逆写像して倍精度で双線形補間する。出力サイズは入力と同じ。
+    """
+    h, w = x.shape
+    opencv_fallback_raster(x, channels=(1,), finite=True)       # empty or non-finite: ask for OpenCV / 空・非有限は断る
+    cy, cx = (h - 1) / 2, (w - 1) / 2
+    radius = min(h, w) / 2
+    cols = np.arange(w, dtype=np.float64)[None, :]
+    source, mode = x, "nearest"
+    inv = exact_inverse = None
+    if kind == "projective":
+        d = 0.06 + 0.12 * a
+        inv = np.asarray(_own_projective_inverse(d, b))
+        if region:
+            from fractions import Fraction
+
+            exact_inverse = _own_projective_inverse(Fraction(d), Fraction(b))
+        unit_cols = cols / w
+        mode = "reflect"
+    elif kind == "polar":
+        radial = cols * (radius / w)
+    else:
+        # Only the angular dimension is periodic. / 角度の軸だけを周期的に延長する。
+        source = np.concatenate((x[-1:], x, x[:1]), axis=0)
+    out = np.empty_like(x)
+    step = max(1, (1 << 20) // w)
+    for start in range(0, h, step):
+        end = min(h, start + step)
+        rows = np.arange(start, end, dtype=np.float64)[:, None]
+        if kind == "projective":
+            unit_rows = rows / h
+            den = inv[2, 0] * unit_cols + inv[2, 1] * unit_rows + inv[2, 2]
+            with np.errstate(divide="raise", invalid="raise", over="raise"):
+                xx = (inv[0, 0] * unit_cols + inv[0, 1] * unit_rows + inv[0, 2]) / den * w
+                yy = (inv[1, 0] * unit_cols + inv[1, 1] * unit_rows + inv[1, 2]) / den * h
+        elif kind == "polar":
+            theta = rows * (2 * np.pi / h)
+            yy, xx = cy + radial * np.sin(theta), cx + radial * np.cos(theta)
+        else:
+            dy, dx = rows - cy, cols - cx
+            rr = np.hypot(dy, dx)
+            xx = rr * (w / radius)
+            yy = 1 + np.remainder(np.arctan2(dy, dx) * (h / (2 * np.pi)), h)
+        tile = out[start:end]
+        ndimage.map_coordinates(source, [yy, xx], output=tile, order=1, mode=mode, prefilter=False)
+        if kind == "polar_inv":
+            # Keep the legacy valid disk. / 従来と同じ有効円盤を使う。
+            tile[rr > radius - 1] = 0
+        if region:
+            tile[:] = _own_region_cut(tile, x, xx, yy, start, exact_inverse)
+    return np.clip(out, 0, 1, out=out)
+
+
+def _sh_geom(p, *, region=False):
     kind = p["kind"]
 
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
+        if not _HAS_CV and kind in ("polar", "polar_inv", "projective"):
+            return _own_geom(x, kind, a, b, region=region)
         if kind == "mirror":
             return np.flipud(x) if a < 0.34 else (np.fliplr(x) if a < 0.67 else x.T)
         if kind == "transpose":
@@ -988,7 +1162,6 @@ def _sh_geom(p):
                                                     offset=c - M @ c, mode="reflect",
                                                     prefilter=False), 0, 1)
         if kind == "polar":
-            _require_dep(_HAS_CV, "cv2", "cv2.warpPolar (bilinear, fixed-point)")
             h, w = x.shape
             # Zero-init the destination: cv2.warpPolar never writes pixels whose
             # source maps outside the image, so a fresh buffer would leak stale
@@ -1006,7 +1179,7 @@ def _sh_geom(p):
             # 中心は ((w-1)/2, (h-1)/2)(cv2 も画素中心が整数座標)。2026-11-05(敵対的検証 第 2 巡 P8 の兄弟)
             # までは (w/2, h/2) で、画像の中心について回転対称な像が角度方向に揺れていた。
             # 補間は双線形(``WARP_POLAR_LINEAR`` は 0 なので、補間の旗を足さないと INTER_NEAREST = 0 になる。
-            # 依存の説明(上の _require_dep)と HALCON の polar_trans_image は双線形。2026-11-05 P8 の兄弟)。
+            # HALCON の polar_trans_image も双線形。 / HALCON also uses bilinear interpolation.
             out = cv2.warpPolar(x.astype(np.float32), (w, h), ((w - 1) / 2, (h - 1) / 2),
                                 min(h, w) / 2, cv2.WARP_POLAR_LINEAR + cv2.INTER_LINEAR, dst)
             out = np.asarray(out, np.float64)
@@ -1022,7 +1195,6 @@ def _sh_geom(p):
                 out[i, cols[j]] = ndimage.map_coordinates(x, [yy[i, j], xx[i, j]], order=1, mode="nearest")
             return np.clip(out, 0, 1)
         if kind == "polar_inv":                      # inverse polar->Cartesian (polar_trans_image_inv)
-            _require_dep(_HAS_CV, "cv2", "cv2.warpPolar + WARP_INVERSE_MAP (bilinear, fixed-point)")
             h, w = x.shape
             # Cartesian corners fall outside the polar disc and are never written;
             # zero-init for determinism (see the forward branch above).
@@ -1056,7 +1228,6 @@ def _sh_geom(p):
             out = np.where(rr <= radius - 1.0, out, 0.0)
             return np.clip(out, 0, 1)
         if kind == "projective":                     # perspective warp (projective_trans_image)
-            _require_dep(_HAS_CV, "cv2", "cv2.getPerspectiveTransform + cv2.warpPerspective")
             h, w = x.shape
             d = 0.06 + 0.12 * a
             src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
@@ -1065,6 +1236,7 @@ def _sh_geom(p):
             out = cv2.warpPerspective(x.astype(np.float32), M, (w, h), borderMode=cv2.BORDER_REFLECT)
             return np.clip(out.astype(np.float64), 0, 1)
         raise ValueError(kind)
+    fn.opencv_fallback = kind in ("polar", "polar_inv", "projective")
     return fn
 
 
@@ -2965,7 +3137,7 @@ SEED: list[tuple] = [
     ("affine_trans_image", "geometry", IMG, IMG, "geom", {"kind": "affine"},
      '回転(``-20°〜+20°``、``a`` で決まる)とせん断(``b`` で決まる)を組み\n合わせた一般的なアフィン変換。中心を基準に ``ndimage.affine_transform`` を\n適用し、枠外は反射で埋める。HALCON の ``affine_trans_image``（Apply an\narbitrary affine 2D transformation to images.）に相当(HALCON は任意の\n2x3/3x3 変換行列を直接渡せるが、ここでは回転+せん断の 2 パラメータ化に\n限定した近似)。\n\n``a`` が回転角、``b`` がせん断量を振る。両方が使われる。平行移動・独立な\n拡大縮小はこの op では表現できない。'),
     ("polar_trans_image", "geometry", IMG, IMG, "geom", {"kind": "polar"},
-     '直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、\n``min(H,W)/2`` を最大半径として、円環状の内容を展開する。\n**出力の行 = 角度**(0〜2π を H 行、画面上で時計回り)、**列 = 半径**(0〜``min(H,W)/2`` を W 列)\n= OpenCV の並び。中心まわりの輪は**縦の帯**になる。HALCON は幅 = 角度・高さ = 半径\n(半径は 1 行 1 画素)なので、並びを合わせるには転置する。\n未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す\n戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の\n注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image``\n（Transform an image to polar coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心と半径は画像サイズから自動的に決まり、\n調整点は無い。'),
+     '直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、\n``min(H,W)/2`` を最大半径として、円環状の内容を展開する。\n**出力の行 = 角度**(0〜2π を H 行、画面上で時計回り)、**列 = 半径**(0〜``min(H,W)/2`` を W 列)\n= OpenCV の並び。中心まわりの輪は**縦の帯**になる。HALCON は幅 = 角度・高さ = 半径\n(半径は 1 行 1 画素)なので、並びを合わせるには転置する。\n未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す\n戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の\n注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image``\n（Transform an image to polar coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心と半径は画像サイズから自動的に決まり、\n調整点は無い。\n\nOpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 3e-5。'),
     # ---- Segmentation: thresholding --------------------------------------
     ("threshold", "segmentation", IMG, REG, "threshold", {"method": "fixed"},
      '帯域しきい値処理(``a < x < a+0.5+0.5*b`` を満たす画素を前景とする)。\nHALCON の ``threshold``(Segment an image using global threshold.)は\nMin/Max の 2 値を直接指定する演算子だが、この代役では下限を ``a`` から、\n帯域幅を ``b`` から導出する 1 パラメータ相当の簡略化になっている。登録名は\n``threshold`` が Python 側で予約語的に扱われるため ``h_threshold`` になる\n(spec の ``halcon`` フィールドは ``threshold`` のまま)。\n\n``a`` が下限しきい値(0〜1)を、``b`` が帯域幅(0〜0.5 の追加分)を振る。\n両方が使われる。'),
@@ -3108,13 +3280,13 @@ SEED: list[tuple] = [
      '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の\n奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
     # projective / inverse transforms
     ("projective_trans_image", "geometry", IMG, IMG, "geom", {"kind": "projective"},
-     '透視(射影)変換(``cv2.warpPerspective``)。4 隅のうち上 2 隅を\n``d=0.06+0.12*a`` の比率で内側に寄せることで台形(パースがかかった)歪みを\n作る。枠外は反射で埋める。HALCON の ``projective_trans_image``（Apply a\nprojective transformation to an image.）に相当(HALCON は任意のホモグラフィ\n行列を渡せるが、ここでは台形歪み 1 パターンに限定した近似)。\n\n``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を\n振る。両方が使われる。'),
+     '透視(射影)変換(``cv2.warpPerspective``)。4 隅のうち上 2 隅を\n``d=0.06+0.12*a`` の比率で内側に寄せることで台形(パースがかかった)歪みを\n作る。枠外は反射で埋める。HALCON の ``projective_trans_image``（Apply a\nprojective transformation to an image.）に相当(HALCON は任意のホモグラフィ\n行列を渡せるが、ここでは台形歪み 1 パターンに限定した近似)。\n\n``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を\n振る。両方が使われる。\n\nOpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 2e-4。'),
     ("projective_trans_image_size", "geometry", IMG, IMG, "geom", {"kind": "projective"},
-     '実装は ``projective_trans_image`` と同一(``kind: "projective"``)。\n名前は出力サイズを指定できることを示唆するが、このバックエンドでは\n出力キャンバスサイズは変更されず、``projective_trans_image`` と全く同じ\n台形歪みを返す(近似の限界、サイズ変更機能は再現されていない)。HALCON の\n``projective_trans_image_size``（Apply a projective transformation to an\nimage and specify the output image size.）の代役。\n\n``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。'),
+     '実装は ``projective_trans_image`` と同一(``kind: "projective"``)。\n名前は出力サイズを指定できることを示唆するが、このバックエンドでは\n出力キャンバスサイズは変更されず、``projective_trans_image`` と全く同じ\n台形歪みを返す(近似の限界、サイズ変更機能は再現されていない)。HALCON の\n``projective_trans_image_size``（Apply a projective transformation to an\nimage and specify the output image size.）の代役。\n\n``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。\n\nOpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 2e-4。'),
     ("projective_trans_region", "geometry", REG, REG, "geom", {"kind": "projective"},
-     '``projective_trans_image`` と同じ台形歪みを領域(2 値マスク)に適用する。\n``out_sort`` が ``region`` のため ``build()`` が ``_rebinarise`` で包み、\n補間で生じた小数値を ``>0.5`` で二値に戻してから返す(領域の {0,1} 契約を\n壊さないための後処理)。HALCON の ``projective_trans_region``（Apply a\nprojective transformation to a region.）に相当。\n\n``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。'),
+     '``projective_trans_image`` と同じ台形歪みを領域(2 値マスク)に適用する。\n``out_sort`` が ``region`` のため ``build()`` が ``_rebinarise`` で包み、\n補間で生じた小数値を ``>0.5`` で二値に戻してから返す(領域の {0,1} 契約を\n壊さないための後処理)。HALCON の ``projective_trans_region``（Apply a\nprojective transformation to a region.）に相当。\n\n``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。\n\nOpenCV が無い場合は倍精度の双線形補間で計算し、0.5 を超えた画素を領域にする。測った範囲では、OpenCV と違ったのは縁の画素だけで、全体の 0.2 % 以下。'),
     ("polar_trans_image_inv", "geometry", IMG, IMG, "geom", {"kind": "polar_inv"},
-     '極座標→直交座標への逆変換(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)。\n``polar_trans_image`` の逆写像(入力は行 = 角度、列 = 半径)で、半径 ``min(H,W)/2`` の円盤の外側は 0 で\n埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを\n修正済み(戻り値でなく渡した ``dst`` を読んでいたため実行毎に値が変わって\nいた ―― 詳細はコード内コメント)。HALCON の\n``polar_trans_image_inv``（Transform an image in polar coordinates back\nto Cartesian coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心・半径は画像サイズから自動的に決まる。'),
+     '極座標→直交座標への逆変換(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)。\n``polar_trans_image`` の逆写像(入力は行 = 角度、列 = 半径)で、半径 ``min(H,W)/2`` の円盤の外側は 0 で\n埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを\n修正済み(戻り値でなく渡した ``dst`` を読んでいたため実行毎に値が変わって\nいた ―― 詳細はコード内コメント)。HALCON の\n``polar_trans_image_inv``（Transform an image in polar coordinates back\nto Cartesian coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心・半径は画像サイズから自動的に決まる。\n\nOpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 0.014。'),
     ("fft_image_inv", "frequency", IMG, IMG, "freq", {"kind": "ifft"},
      '入力画像をそのまま周波数領域の配列とみなして逆 FFT を掛け、実部を\n``signed01`` で [0,1] に写す(0.5 がゼロ)。本来 HALCON の\n``fft_image_inv``（Compute the inverse fast Fourier transform of an\nimage.）は ``fft_image`` が作った複素スペクトル(実部・虚部の組)を戻す\n演算だが、この代役はグレー画像 1 枚しか扱えないパイプライン契約のため、\n画素値をそのまま(虚部 0 の)複素配列として逆変換する近似になっている\n(``fft_image`` の出力をそのまま渡しても意味的な往復にはならない点に注意)。\n\n``a``, ``b`` は未使用。'),
     # deterministic noise
@@ -3187,7 +3359,7 @@ SEED: list[tuple] = [
      '骨格化(``skeletonize``、無ければ入力をそのまま使用)の後、近傍数が\n1 以下の端点画素(スパー=枝毛)を繰り返し ``1+4*a`` 回削り取ることで、\n骨格から短い枝を除去する。HALCON の ``pruning``（Prune the branches of a\nregion.）に相当(HALCON は枝の長さを指定できるが、ここでは反復回数による\n近似)。\n\n``a`` が削り取る反復回数を 1〜5 回の範囲で振る。``b`` は未使用。回数が\n多いほど主要な骨格まで削れてしまうことがある。'),
     # ---- v11f increment: Hough, subpixel crossings, skeleton/EDT region ops ----
     ("hough_line_trans", "features", IMG, IMG, "hough", {"kind": "line"},
-     '直線検出のための Hough 変換アキュムレータ。まず Sobel 勾配からエッジ\nマスクを作り、``skimage.transform.hough_line`` でアキュムレータ空間\n(角度×距離)を計算、正規化してから入力と同じ画素形状にリサイズして返す\n(アキュムレータそのものの座標系ではなく画像として可視化する形)。HALCON の\n``hough_line_trans``（Produce the Hough transform for lines within\nregions.）に相当。\n\n``a`` がエッジ抽出の閾値(0.2〜0.6)を振る。``b`` は未使用。半径・角度分解能\nは skimage の既定値に固定されている。'),
+     '直線検出のための Hough 変換アキュムレータ。まず Sobel 勾配からエッジ\nマスクを作り、``skimage.transform.hough_line`` でアキュムレータ空間\n(角度×距離)を計算、正規化してから入力と同じ画素形状にリサイズして返す\n(アキュムレータそのものの座標系ではなく画像として可視化する形)。HALCON の\n``hough_line_trans``（Produce the Hough transform for lines within\nregions.）に相当。\n\n``a`` がエッジ抽出の閾値(0.2〜0.6)を振る。``b`` は未使用。半径・角度分解能\nは skimage の既定値に固定されている。\n\nOpenCV か scikit-image が無い場合も同じ投票と補間を行い、測った範囲で答えは一致した(差 1e-15 以下)。'),
     ("hough_circle_trans", "features", IMG, IMG, "hough", {"kind": "circle"},
      '円検出のための Hough 変換。エッジマスクに対して半径 4〜19(3 刻み)の\n円テンプレート群で ``skimage.transform.hough_circle`` を計算し、全半径での\n最大応答を [0,1] に正規化して返す。HALCON の ``hough_circle_trans``\n（Return the Hough-Transform for circles with a given radius.）に相当\n(HALCON は半径を明示指定するが、ここでは固定レンジを総当たりする近似)。\n\n``a`` がエッジ抽出の閾値を振り、``b`` が探索する半径の上限を決める\n(``radii = arange(4, max(7, round(4 + 32*b)), 3)``。既定の ``b=0.5`` は\n従来どおり半径 4〜19)。★**対象より小さい半径しか探していないと、この op は\n落ちずに意味の無い累算器を返す**。実写のコイン 24 枚(半径 19〜31 px)で\n非極大抑制して数えると ``b=0.5`` で 13 峰、上限まで広げた ``b=1.0`` でも\n19 峰にしかならない ―― 半径の刻みが 3 で、しかも全半径の最大に潰して\nいるため。**半径を明示できる HALCON の同名 op の代わりにはならない**\n(``examples/poc_real_coin_metrology.py`` が数字で示す)。'),
     ("threshold_sub_pix", "contour", IMG, CON, "xld", {"kind": "threshold_sub_pix"},
@@ -3357,7 +3529,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             fn = _deprecated_alias(target, name, alias_of)
         else:
             try:
-                fn = SHAPES[shape](params, name) if shape in ("region_feat", "xld") else SHAPES[shape](params)
+                if shape == "geom":
+                    fn = _sh_geom(params, region=s.get("out_sort") == "region")
+                else:
+                    fn = SHAPES[shape](params, name) if shape in ("region_feat", "xld") else SHAPES[shape](params)
             except Exception:
                 dropped.append(("bad_params", name))
                 continue

@@ -1643,13 +1643,13 @@
    "hi": "साधारण averaging filter (box filter, OpenCV implementation)। Square पड़ोस का केवल साधारण औसत लेने वाली सबसे बुनियादी smoothing —— Gaussian smoothing से गणना में हल्की, लेकिन ring जैसे artifacts आने की संभावना ज़्यादा।"
   },
   "2d/cv_canny": {
-   "fp": "1d83b4f9c005",
-   "en": "Canny edge detection (region variant, OpenCV implementation). Same algorithm as sk_canny, but the OpenCV version's API takes two thresholds directly rather than the sigma of Gaussian smoothing.",
-   "zh": "Canny 边缘检测（区域版本，OpenCV 实现）。算法与 sk_canny 相同，但 OpenCV 版本的 API 是直接指定两个阈值，而不是高斯平滑的 σ。",
-   "tw": "Canny 邊緣偵測（區域版本，OpenCV 實作）。演算法與 sk_canny 相同，但 OpenCV 版本的 API 是直接指定兩個閾值，而非高斯平滑的 σ。",
-   "ko": "Canny 에지 검출(영역 버전, OpenCV 구현). sk_canny와 같은 알고리즘이지만, OpenCV 버전은 가우시안 평활화의 σ가 아니라 두 개의 임계값을 직접 지정하는 API로 되어 있다.",
-   "de": "Canny-Kantenerkennung (Bereichsvariante, OpenCV-Implementierung). Derselbe Algorithmus wie sk_canny, jedoch nimmt die API der OpenCV-Version nicht das Sigma der Gaußschen Glättung, sondern zwei Schwellenwerte direkt entgegen.",
-   "hi": "Canny edge detection (region संस्करण, OpenCV implementation)। sk_canny जैसा ही algorithm, लेकिन OpenCV संस्करण का API Gaussian smoothing का σ नहीं, बल्कि 2 thresholds सीधे लेता है।"
+   "fp": "45b47d4f33f5",
+   "en": "Canny edge detection (region variant, OpenCV implementation).",
+   "zh": "Canny 边缘检测（区域版本，OpenCV 实现）。",
+   "tw": "Canny 邊緣偵測（區域版本，OpenCV 實作）。",
+   "ko": "Canny 에지 검출(영역 버전, OpenCV 구현).",
+   "de": "Canny-Kantenerkennung (Bereichsvariante, OpenCV-Implementierung).",
+   "hi": "Canny edge detection (region संस्करण, OpenCV implementation)।"
   },
   "2d/cv_cc_count": {
    "fp": "6dd0c5595115",
@@ -1688,13 +1688,13 @@
    "hi": "Harris corner response (OpenCV implementation)। sk_corner_harris जैसा ही Harris का विचार, लेकिन gradient गणना और smoothing के block size आदि को fixed parameters से गणना करने वाला OpenCV संस्करण।"
   },
   "2d/cv_dilate": {
-   "fp": "d46c8c01f3d3",
-   "en": "Grayscale morphological dilation (OpenCV implementation). Replaces each pixel with the maximum value of its neighborhood, expanding bright regions and shrinking dark ones (the opposite of cv_erode).",
-   "zh": "灰度形态学膨胀（dilation，OpenCV 实现）。将像素替换为其邻域的最大值，从而扩大明亮区域、缩小暗色区域（与 cv_erode 相反）。",
-   "tw": "灰階形態學膨脹（dilation，OpenCV 實作）。將像素替換為其鄰域的最大值，藉此擴大明亮區域、縮小暗色區域（與 cv_erode 相反）。",
-   "ko": "그레이스케일 모폴로지 팽창(dilation, OpenCV 구현). 이웃의 최댓값으로 치환하는 연산으로, 밝은 영역을 확대하고 어두운 영역을 축소한다(cv_erode의 반대).",
-   "de": "Graustufen-morphologische Dilatation (dilation, OpenCV-Implementierung). Ersetzt jeden Pixel durch den Maximalwert seiner Umgebung, wodurch helle Bereiche wachsen und dunkle Bereiche schrumpfen (das Gegenteil von cv_erode).",
-   "hi": "Gray value morphological dilation (OpenCV implementation)। पड़ोस के अधिकतम मान से बदलने वाला operation, जो चमकीले regions को बड़ा और अँधेरे regions को छोटा करता है (cv_erode का उल्टा)।"
+   "fp": "62a30e2ce789",
+   "en": "Grayscale morphological dilation (OpenCV implementation). Replaces each pixel with the maximum value of its neighborhood, expanding bright regions and shrinking dark ones.",
+   "zh": "灰度形态学膨胀（dilation，OpenCV 实现）。将像素替换为其邻域的最大值，从而扩大明亮区域、缩小暗色区域。",
+   "tw": "灰階形態學膨脹（dilation，OpenCV 實作）。將像素替換為其鄰域的最大值，藉此擴大明亮區域、縮小暗色區域。",
+   "ko": "그레이스케일 모폴로지 팽창(dilation, OpenCV 구현). 이웃의 최댓값으로 치환하는 연산으로, 밝은 영역을 확대하고 어두운 영역을 축소한다.",
+   "de": "Graustufen-morphologische Dilatation (dilation, OpenCV-Implementierung). Ersetzt jeden Pixel durch den Maximalwert seiner Umgebung, wodurch helle Bereiche wachsen und dunkle Bereiche schrumpfen.",
+   "hi": "Gray value morphological dilation (OpenCV implementation)। पड़ोस के अधिकतम मान से बदलने वाला operation, जो चमकीले regions को बड़ा और अँधेरे regions को छोटा करता है।"
   },
   "2d/cv_dist": {
    "fp": "4e85c7875fdf",
