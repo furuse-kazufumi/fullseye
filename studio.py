@@ -1049,6 +1049,7 @@ class PipelineModel:
         self._told = {}                       # stage index -> notices of its last computation (fullseye/misfit.py)
         self._fail = None                     # (stage index, stage key, image version, exception) of the last failed run
         self._thumbs: dict = {}               # stage index -> (image version, stage key, small uint8 thumb or None, kind)
+        self._hold, self._states = -1, {}      # the input of the moving knob; what step_states last said of a stage
         self._image = self._snapshot_image(image)
         self._stages: list[list] = []         # [ [name, a, b], ... ]
         #: display / config directive lines (dev_* / set_system / disp_*) that belong
@@ -1173,6 +1174,10 @@ class PipelineModel:
             self._lru.remove(i)
         self._lru.append(i)
 
+    def hold(self, i):
+        """Give up the value of stage *i* last when memory runs short: it is the input of the knob that is being moved."""
+        self._hold = int(i)
+
     def _touch(self, i):
         """Mark stage *i* most-recently-used (it was just served from the cache)."""
         if i in self._lru:
@@ -1187,7 +1192,7 @@ class PipelineModel:
             if i >= len(self._lru):
                 break
             k = self._lru[i]
-            if k == protect:
+            if k == protect or (k == self._hold and any(j not in (k, protect) for j in self._lru)):
                 i += 1
                 continue
             key, val, ms = self._cache[k]
@@ -1427,8 +1432,7 @@ class PipelineModel:
                 state = {"kind": "error", "message": str(live[1]), "ran": False, "valid": None, "reasons": []}
             elif pv["status"] == "ready":
                 val = self._cache[i][1]
-                state = inspect_result(val)
-                valid, reasons = assess_validity(val)
+                state, (valid, reasons) = _inspected(val)
                 state.update(ran=True, valid=valid, reasons=reasons)
             out.append({"index": i, "op": op, "a": a, "b": b, "state": state,
                         "status": "error" if (state and state.get("kind") == "error") else pv["status"],
@@ -1527,6 +1531,7 @@ class PipelineModel:
         walked forward once (each runs at most once; cached ones not at all)."""
         out = []
         err = None
+        known = self._states
         if self.image is not None and self.stages:
             try:
                 self._ensure(len(self.stages) - 1)
@@ -1537,10 +1542,15 @@ class PipelineModel:
             try:
                 if err is not None:
                     raise err
+                mark = (self._img_ver, self._ctx, tuple(_stage_key(s) for s in self._stages[:i + 1]))
+                if i < len(self._cache) and self._cache[i][1] is _EVICTED and known.get(i, (None,))[0] == mark:
+                    state = dict(known[i][1])                # its array gave way to the memory budget: not run again to be described
+                    out.append({"index": i, "op": op, "a": a, "b": b, "state": state, "bypass": _is_bypassed(self.stages[i])})
+                    continue
                 val = self.result_upto(i)
-                state = inspect_result(val)
-                valid, reasons = assess_validity(val)
+                state, (valid, reasons) = _inspected(val)
                 state.update(ran=True, valid=valid, reasons=reasons)
+                known[i] = (mark, dict(state))
             except Exception as e:                       # this op failed on its input
                 err = e if err is None else err
                 state = {"kind": "error", "message": str(e), "ran": False, "valid": None, "reasons": []}
@@ -1911,6 +1921,24 @@ def histogram_image(arr, bins=64, w=256, h=64):
         top = int((1 - hist[i]) * (h - 1))
         out[top:h, col0:max(col1, col0 + 1)] = 1.0
     return out
+
+
+_INSPECTED = {}                     # id of a large array -> (weak reference, inspection, validity): see _inspected
+
+
+def _inspected(val):
+    """``(inspect_result(val), assess_validity(val))``, measured once for a large array while it lives.
+
+    The rows, the variables and the inspector ask for the same results again at every step of a knob: twelve
+    measurements of 12 million pixels each took most of the time (2027-01-01)."""
+    if not isinstance(val, np.ndarray) or val.size < 1 << 16:
+        return inspect_result(val), assess_validity(val)
+    rec = _INSPECTED.get(id(val))
+    if rec is None or rec[0]() is not val:
+        import weakref
+        rec = (weakref.ref(val, lambda _r, k=id(val): _INSPECTED.pop(k, None)), inspect_result(val), assess_validity(val))
+        _INSPECTED[id(val)] = rec
+    return dict(rec[1]), (rec[2][0], list(rec[2][1]))
 
 
 def inspect_result(val):
@@ -11566,14 +11594,20 @@ def build_window(model=None, start_mode="pipeline"):
             win._img_info.setText("pipeline error")
             hist_view.clear(); state["result"] = None; state["raw"] = None
             return
-        d = inspect_result(val)
+        d, (_v, _why) = _inspected(val)
         words = _result_words(d)
         state["insp_dict"], state["insp_words"] = d, words
         win._img_info.setText(words["info"])
         insp = words["head"]
+        state["insp_later"] = None
         if isinstance(val, np.ndarray) and val.ndim == 2 and _is_binary(val) and val.any():
             try:
-                insp += _region_inspection(val)
+                if state.get("knob_moving") and val.size >= 1 << 20:      # described when the knob stops; the text says so
+                    wait = "\n\n" + tr("Region features: when the knob stops")
+                    state["insp_later"] = (val, wait)
+                    insp += wait
+                else:
+                    insp += _region_inspection(val)
             except Exception as e:
                 # Best-effort enrichment only: the region table is a bonus on top of
                 # a result that is already correct and displayable, and `detect`'s
@@ -11589,7 +11623,6 @@ def build_window(model=None, start_mode="pipeline"):
             prev = result_preview(val)
             if prev is not None:
                 insp += "\n\nPreview: %s" % prev["note"]
-        _v, _why = assess_validity(val)
         if _v is False:
             insp += "\n\n⚠ result needs review: %s" % "; ".join(_why)
         state["insp_base"], state["insp_val"] = insp, val          # ROI を後から動かした時、本文はここから作り直す
@@ -12358,7 +12391,12 @@ def build_window(model=None, start_mode="pipeline"):
         _rows = _now - getattr(win, "_knob_rows_t", 0.0) >= 0.1     # 段の欄の作り直しは 100ms に 1 回まで(ドラッグ中の負荷)
         if _rows:
             win._knob_rows_t = _now
-        show_result(refresh_rows=_rows)
+        model.hold(i - 1)
+        state["knob_moving"] = True
+        try:
+            show_result(refresh_rows=_rows)
+        finally:
+            state["knob_moving"] = False
         knob_timer.start(KNOB_DEBOUNCE_MS)
 
     def on_knob_a(val):
@@ -12382,6 +12420,14 @@ def build_window(model=None, start_mode="pipeline"):
     def on_knob_settled():
         """Debounce tail: refresh the summaries + commit ONE undo entry for the drag."""
         i = selected_index()
+        (later, wait), state["insp_later"] = state.get("insp_later") or (None, ""), None
+        if later is not None and later is state.get("raw") and state.get("insp_base"):
+            try:
+                table = _region_inspection(later)
+            except Exception as e:                    # the same best effort as in _render
+                table = "\n\n(region features unavailable: %s)" % truncate(e, 80)
+            state["insp_base"] = state["insp_base"].replace(wait, table, 1)
+            inspector.setPlainText(state["insp_base"] + _roi_inspection(later))
         try:
             if not run_ctl.running:
                 model.step_states()                       # the settled drag runs the pipeline once (O(n))
@@ -15972,7 +16018,7 @@ def build_window(model=None, start_mode="pipeline"):
                 state["var_not_computed"] = True
                 var_inspect.setPlainText(tr("not computed (run or step to this stage)"))
             else:
-                state["var_insp"] = inspect_result(val)
+                state["var_insp"] = _inspected(val)[0]
                 var_inspect.setPlainText(format_inspection(state["var_insp"], _inspector_word))
         except Exception as e:
             var_inspect.setPlainText(tr("inspect error: %s") % e)
@@ -16072,10 +16118,25 @@ def build_window(model=None, start_mode="pipeline"):
                     p.drawPolyline(poly)
         return QtGui.QIcon(pm)                         # empty XLD -> honest blank thumbnail
 
+    _var_icons = {}
+
     def _var_icon(val):
         """A small thumbnail for an iconic variable: image/region shows its raster
         shape, a contour (XLD) shows its polylines. None for control scalars."""
         if isinstance(val, np.ndarray) and val.ndim in (2, 3):
+            if val.size >= 1 << 16:                    # one picture per result, not one per refresh
+                import weakref
+                key = (id(val), display.currentData())
+                rec = _var_icons.get(key)
+                if rec is None or rec[0]() is not val:
+                    qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
+                    if qi is None:
+                        return None
+                    rec = (weakref.ref(val, lambda _r, k=key: _var_icons.pop(k, None)),
+                           QtGui.QIcon(QtGui.QPixmap.fromImage(qi).scaled(
+                               _VAR_THUMB, _VAR_THUMB, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)))
+                    _var_icons[key] = rec
+                return rec[1]
             qi = _to_qimage(apply_display(val, display.currentData()), QtGui)
             if qi is not None:
                 pm = QtGui.QPixmap.fromImage(qi).scaled(
