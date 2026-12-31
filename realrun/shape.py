@@ -23,7 +23,7 @@ import numpy as np
 from . import family as FM
 from .contour import contours
 from .runset import RunSet, symmetric_difference, translate
-from .family import dispatch as _dispatch
+from .family import _dispatch
 
 __all__ = ["circularity", "roundness", "central_moments", "hu_moments", "perimeter_crofton"]
 

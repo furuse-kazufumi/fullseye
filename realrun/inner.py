@@ -22,7 +22,7 @@ import numpy as np
 from . import family as FM
 from .distance import distance_transform
 from .runset import RunSet
-from .family import dispatch as _dispatch
+from .family import _dispatch
 
 __all__ = ["inner_circle", "inner_rectangle1"]
 

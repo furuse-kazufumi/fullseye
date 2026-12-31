@@ -1668,7 +1668,7 @@ def complement_each(F) -> RunFamily:
     return setop("difference", full, F, family="each")
 
 
-def dispatch(X, family, name):
+def _dispatch(X, family, name):
     check_mode(family)
     if not is_family(X):
         if not isinstance(X, RunSet):

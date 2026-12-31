@@ -12,6 +12,11 @@ import scratches as S
 H, W = 180, 200
 Y, X = np.mgrid[:H, :W].astype(float)
 DATA = Path(__file__).parent / "data" / "linedefects_142.json"
+#: The sum of the score map as 1.4.2 gives it on Linux; the file has the one of Windows. tan(45 degrees) is 1 on one of them and
+#: 1 - 1e-16 on the other, so in that direction the lines at the edge of the picture lie one row apart (about 6 % of the pixels,
+#: all with low scores). Lines, labels and thresholds are the same on both.
+LINUX_SUMS = {"clean": -150601.30304246853, "dark": -357785.56060314894, "ring": -215916.02622294473,
+              "ring and dark": -331486.03284821904, "wide": -1440523.0262159025}
 
 
 def _bar(cx, cy, length, width, deg):
@@ -65,7 +70,10 @@ def _same(a, b, where=""):
 @pytest.mark.parametrize("name", list(pictures()))
 def test_the_default_answers_as_1_4_2(name):
     image, args = pictures()[name]
-    _same(json.loads(DATA.read_text(encoding="utf-8"))[name], record(L.line_defects, S.scratch_regions, image, args))
+    want, got = json.loads(DATA.read_text(encoding="utf-8"))[name], record(L.line_defects, S.scratch_regions, image, args)
+    if name in LINUX_SUMS and got["score"][1] == pytest.approx(LINUX_SUMS[name], rel=1e-5):
+        want["score"][1] = LINUX_SUMS[name]
+    _same(want, got)
 
 
 def test_what_was_not_examined_is_counted_and_told():

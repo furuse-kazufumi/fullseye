@@ -65,7 +65,9 @@ def test_a_round_edge_alone_is_no_line(radius, step):
     img = _picture(5) + step * (np.hypot(X - 100, Y - 90 - 0.6 * radius) < radius)
     r = L.line_defects(img)
     assert r["lines"] == [] and r["score"].dtype == np.float64
-    assert any("edge between two gray levels" in q["reason"] for q in r["other_regions"])
+    reasons = [q["reason"] for q in r["other_regions"]]
+    assert reasons
+    assert any("edge between two gray levels" in q for q in reasons)
 
 
 @pytest.mark.parametrize("width", [1.0, 1.5, 2.0, 3.0, 6.0])
@@ -133,7 +135,9 @@ def test_letters_are_told_and_not_given_as_scratches():
     assert L0.line_defects(img)["lines"] == []
     r = L.line_defects(img)
     assert all(q["polarity"] == "light" for q in r["lines"]) and len(r["other_regions"]) >= 4
-    assert any("many edges, letters or patterns" in q and "reference=" in q for q in r["notes"])
+    notes = r["notes"]
+    assert notes
+    assert any("many edges, letters or patterns" in q and "reference=" in q for q in notes)
 
 
 def test_a_picture_of_one_colour_promises_nothing():
@@ -200,8 +204,10 @@ def test_what_the_normal_search_finds_is_in_the_thorough_answer(bars):
 def test_lines_set_apart_are_told_first_and_no_promise_is_made():
     r = L.line_defects(_picture(22, *[(b, -30.0) for b in _bundle(9, 12)]))
     assert r["other_regions"]
-    assert "look at other_regions" in r["notes"][0]
-    assert not any("9 of 10" in q or q.startswith("no line found") for q in r["notes"])
+    notes = r["notes"]
+    assert notes
+    assert "look at other_regions" in notes[0]
+    assert not any("9 of 10" in q or q.startswith("no line found") for q in notes)
 
 
 def test_with_a_map_or_good_images_the_normal_lines_stay():

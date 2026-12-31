@@ -27,7 +27,7 @@ from . import se as S
 from .morph import dilate, erode
 from .runset import (RunSet, _to_units, _units_per_pixel, difference, symmetric_difference,
                      translate, union)
-from .family import dispatch as _dispatch
+from .family import _dispatch
 
 
 def _unit_cross(ndim):

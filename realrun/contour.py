@@ -26,7 +26,7 @@ import numpy as np
 
 from . import family as FM
 from .runset import RunSet, difference, translate
-from .family import dispatch as _dispatch
+from .family import _dispatch
 
 __all__ = ["contours", "polygon_area", "contour_length", "pixel_contour"]
 
