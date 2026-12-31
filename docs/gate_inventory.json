@@ -3,7 +3,54 @@
   "ja": "op を 1 本足したとき、どの種類の門がそれを確かめるかの実測(mutation probe)。数字は手で書かず、この表から tools/gen_trust_block.py が描く。",
   "en": "Measured answer to: if one op is added to a tier, which kinds of gates check it (mutation probe). Rendered by tools/gen_trust_block.py; never hand-written."
  },
- "valid_for_version": "1.4.4",
+ "valid_for_version": "1.4.3",
+ "not_run": [
+  {
+   "release": "1.4.4",
+   "compared_with": "1.4.3",
+   "date": "2027-01-01",
+   "test_files_added": [
+    "tests/test_far_from_origin_144.py",
+    "tests/test_float_colour_files_144.py",
+    "tests/test_linedefects_default_2026_12_31.py",
+    "tests/test_linedefects_missed_2026_12_31.py",
+    "tests/test_long_waves_and_one_pixel_144.py",
+    "tests/test_no_direction_notices_144.py",
+    "tests/test_release_date.py",
+    "tests/test_short_vectors_144.py",
+    "tests/test_studio_many_regions_2026_12_31.py",
+    "tests/test_studio_search_text_2026_12_31.py",
+    "tests/test_studio_window_fit_2026_12_31.py",
+    "tests/test_studio_words_2026_12_31.py",
+    "tests/test_undetermined_notices_144.py",
+    "tests/test_view_window_fit_2026_12_31.py"
+   ],
+   "test_files_changed": [
+    "tests/conv/w0/test_conv_answers.py",
+    "tests/test_bridges_review_2026_12_27.py",
+    "tests/test_misfit_notices.py",
+    "tests/test_perf_batch22_2026_10_20.py",
+    "tests/test_public_reachability.py",
+    "tests/test_release143_measurement_notices.py",
+    "tests/test_studio_first_minute_2026_11_12.py",
+    "tests/test_studio_image_pane_2026_11_12.py",
+    "tests/test_studio_pr316_review_2026_11_15.py",
+    "tests/test_studio_untranslated_ledger_2026_11_13.py",
+    "tests/test_top_page_capi_2026_11_30.py",
+    "tests/test_view_insets_2026_12_28.py"
+   ],
+   "tests_renamed": [
+    "test_coincident_point_angles_stay_quiet -> test_coincident_point_angles_keep_the_value_and_say_so",
+    "test_plane_fits_stay_quiet_and_keep_the_compatibility_plane -> test_plane_fits_keep_the_compatibility_plane_and_say_that_it_is_one_of_many"
+   ],
+   "tests_removed": [],
+   "operators_added": [],
+   "operators_removed": [],
+   "operators_with_new_parameters": ["line_defects", "scratch_regions"],
+   "ja": "1.4.4 では変異探針を回していない。最後に測った版は 1.4.3 で、表の数字はそのまま。1.4.3 との差は次のとおり: op の数は同じ(2 つに引数 search が増えた。答えが変わった op は CHANGELOG の 1.4.4 に並べた)、試験ファイルは 14 増えて 12 変わり、消えた試験は無い(2 件は名前と期待が変わった)。増えた試験が新しい op を確かめるかどうかは測っていない。",
+   "en": "The mutation probe was not run for 1.4.4. The last release it was run for is 1.4.3, and the numbers of the table are unchanged. The difference from 1.4.3: the same number of operators (two have the new parameter search; those with other answers are listed under 1.4.4 in the changelog), 14 test files added and 12 changed, no test removed (two have a new name and a new expectation). Whether the added tests check a new operator was not measured."
+  }
+ ],
  "method": {
   "ja": "層ごと・壊し方ごとに、わざと壊した op を 1 本だけ注入して全テストを走らせ、落ちた試験を数えた。壊し方: (a) 正しく書いた op、(b) 例外を投げる、(c) NaN を返す、(d) 型の違う値を返す、(e) 呼ぶたびに出力が変わる、(f) 引数を無視する、(g) 説明が無い、(g2) 説明が英語だけ、(h) 拒否すべき空入力を受け付ける。手続きの門 = (a) で落ちた試験(正しい op でも、ノート・索引などを作り直すまで落ちる)。振る舞いの門 = (b)〜(h) で落ちた試験のうち (a) で落ちなかったものの種類数。✓ = その壊し方で手続き以外の試験が 1 本以上落ちた。基準実行で落ちた試験は全計数から除く。再実測には tools/mutation_probe.py を使い、外部計算環境で層ごとに実行する。",
   "en": "Per tier and per kind of breakage, exactly one deliberately broken op was injected and the whole suite was run; failing tests were counted. Breakages: (a) a well-formed op, (b) raises, (c) returns NaN, (d) returns the wrong type, (e) output changes between calls, (f) ignores its parameters, (g) no description, (g2) English-only description, (h) accepts empty input that should be refused. Bookkeeping gates = tests failing for (a) (they fire for any new op until its note, index etc. are regenerated). Behavioural gates = distinct tests failing for (b)–(h) beyond those failing for (a). ✓ = at least one non-bookkeeping test failed for that breakage. Tests failing in the baseline are excluded from every count. Re-measure with tools/mutation_probe.py, running one tier per external compute job."
