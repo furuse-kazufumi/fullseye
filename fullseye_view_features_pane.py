@@ -1068,7 +1068,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             pen.setClipRect(right.intersected(body))
             for key, x, width in self._columns:
                 limit = model.limits.get(key)
-                for k, number in enumerate(model.value(key)[rows].tolist()):
+                for k, number in enumerate(model.shown(key)[rows].tolist()):
                     tone = ink[passing[k], chosen[k]]
                     if limit and not limit[0] <= number <= limit[1] and not chosen[k]:
                         pen.fillRect(x + 1, ys[k] + 1, width - 2, high - 2, colour("err", 45 if passing[k] else 20))
@@ -1416,8 +1416,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.sorted_by.emit(self.current, bool(event.modifiers() & Mod.ShiftModifier))
             elif event.text() in ("[", "]") and model.anchor >= 0:       # at least, at most the value of this row
                 low, high = model.condition.span(self.current) or (None, None)
-                value = float(model.value(self.current)[model.anchor])
-                self.ranged.emit(self.current, *((value, high) if event.text() == "[" else (low, value)), False)
+                value = float(model.shown(self.current)[model.anchor])
+                if not math.isnan(value):                       # "–" is no border
+                    self.ranged.emit(self.current, *((value, high) if event.text() == "[" else (low, value)), False)
             elif key in (Key.Key_Delete, Key.Key_Backspace):
                 self.ranged.emit(self.current, None, None, False)
             elif key == Key.Key_F2:
@@ -1831,8 +1832,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 make("Sort: smallest first", lambda: self.sort_by(key, False))
                 make("Sort: largest first", lambda: self.sort_by(key, True))
                 row = self.table.meant_row
-                if row >= 0 and math.isfinite(float(model.value(key)[row])):
-                    text = model.text(key, float(model.value(key)[row]))
+                if row >= 0 and math.isfinite(float(model.shown(key)[row])):
+                    text = model.text(key, float(model.shown(key)[row]))
                     for how, words in ((">=", "Only at least this value"), ("<=", "Only at most this value"), ("near", "Only about this value")):
                         make("%s (%s)" % (word(words), text), lambda h=how: self._only_like(key, row, h))
                 make("Write into the condition", lambda: self.use_name(key))
@@ -2578,7 +2579,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         name = word("Region {number} ({place} of {all} here)").format(number=model.numbers[row], place=hits.index(row) + 1, all=len(hits))
                     key = model.columns[0]
                     parts.append(" ".join(filter(None, ("%s: %s" % (name, word(key)),
-                                                        model.text(key, float(model.value(key)[row])), self.table.unit(key).strip("[]")))))
+                                                        model.text(key, float(model.shown(key)[row])), self.table.unit(key).strip("[]")))))
             if self.canvas.dense and model.count:
                 parts.append(word("outlines appear when zoomed in"))
             self.canvas.numbers()

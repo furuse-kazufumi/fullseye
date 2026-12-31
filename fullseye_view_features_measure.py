@@ -40,7 +40,7 @@ COLUMNS = {c.key: c for c in (
     _c("rect_length", "shape", 1, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box", least=3),
     _c("rect_width", "shape", 1, "realrun.hull.smallest_rectangle2", "short side of the smallest rotated box", least=3),
     _c("orientation_deg", "shape", 0, "realrun.region.moments", "main axis of the sampled second moments, counter-clockwise from the x axis. "
-       "For nearly equal moments, pixel placement can determine the angle", "°", least=3),
+       "A round shape, whose axes differ by less than the pixels can tell, shows –; a condition still gets the measured angle", "°", least=3),
     _c("perimeter", "shape", 1, "blob2d.blob_features", "length of the outline by the formula of Crofton in 4 directions, holes included", least=3),
     _c("circularity", "shape", 0, "blob2d.blob_features", "4 pi area / perimeter^2, at most 1", least=9),
     _c("convexity", "shape", 0, "realrun.hull.convexity", "area / area of the convex hull of the pixel squares"),
@@ -315,6 +315,19 @@ def _boxes(count, sides):
             apart = (y[:, :, None] - y[:, None, :]) ** 2 + (z[:, :, None] - z[:, None, :]) ** 2
             out["feret_max"][group] = np.sqrt(apart.max((1, 2)))
     return out
+
+
+def has_direction(major, minor, area):
+    """Whether the main axis of a region says something about the region, and not only about where the pixels fell.
+
+    *major*, *minor*: the whole axes of the ellipse with the same second moments, *area*, all in pixels. A disc of the diameter d that is
+    drawn at any place has axes that differ by up to about 4 / sqrt(d) pixels, and by one pixel when it is small: below that the angle is
+    chance. One row more than columns makes 1.15 pixels, so an upright rectangle always has its direction. A shape of a few pixels (up to 12)
+    is taken as it is. Only for what a window shows: the measured column keeps its number (``measure``)."""
+    major, minor, area = (np.asarray(v, np.float64) for v in (major, minor, area))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        limit = np.minimum(1.0, 4 / np.sqrt(2 * np.sqrt(area / math.pi)))
+        return (area <= 12) | ~(major - minor < limit)
 
 
 def _half_turn(degrees):

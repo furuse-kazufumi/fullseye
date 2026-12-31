@@ -45,7 +45,7 @@ import fullseye_view_pattern
 import selectcond
 from fullseye_view_choice import choices
 from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, text_of, unknown_column
-from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
+from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, has_direction, layers_of, measure, regions_at, top_of
 
 from fullseye_view_levels import bar_borders
 from fullseye_view_select import RULES, Picking
@@ -487,6 +487,16 @@ class FeatureModel(Picking):
             self._units[key] = self._pixels[key] if factor == 1 else self._pixels[key] * factor
         return self._units[key]
 
+    def shown(self, key):
+        """:meth:`value` as the window and its files show it: a round shape has no direction, although its pixels give an angle.
+        Conditions and limits go on with :meth:`value`, as the functions of the package do."""
+        values = self.value(key)
+        if key != "orientation_deg" or not {"major", "minor", "area"} <= set(self._pixels):
+            return values
+        if ("shown", key) not in self._units:
+            self._units["shown", key] = np.where(has_direction(*(self._pixels[k] for k in ("major", "minor", "area"))), values, np.nan)
+        return self._units["shown", key]
+
     def pixels(self, key):
         return self._pixels[key]
 
@@ -506,14 +516,14 @@ class FeatureModel(Picking):
         if ("decimals", key) not in self._hist:
             values = np.abs(self.value(key))
             top = float(np.max(values, where=np.isfinite(values), initial=0.0))
-            self._hist["decimals", key] = 2 if top == 0 else -1 if top >= 1e8 or top < 1e-3 else min(6, max(0, 3 - math.floor(math.log10(top))))
+            self._hist["decimals", key] = 2 if top == 0 or top < 1e-3 and self.unit_of(key) == "°" else -1 if top >= 1e8 or top < 1e-3 else min(6, max(0, 3 - math.floor(math.log10(top))))
         return self._hist["decimals", key]
 
     def text(self, key, value):
         if value is None or not math.isfinite(value):
             return "–" if value is None or math.isnan(value) else "∞" if value > 0 else "-∞"
         decimals = self.decimals(key)
-        return "%.3e" % value if decimals < 0 else "%.*f" % (decimals, value + 0.0)
+        return "%.3e" % value if decimals < 0 else "%.*f" % (decimals, round(float(value), decimals) + 0.0)
 
     # -- rows ----------------------------------------------------------------------- #
     @property
@@ -535,11 +545,11 @@ class FeatureModel(Picking):
             if key == "number":
                 order = np.sort(order)[::-1 if down else 1]
                 continue
-            values = self.value(key).astype(np.float64)[order]
+            values = self.shown(key).astype(np.float64)[order]
             lost = np.isnan(values)                          # regions without a value are last, in both directions
             order = order[np.argsort(np.where(lost, np.inf, -values if down else values), kind="stable")]
             if lost.any():
-                gone = np.isnan(self.value(key).astype(np.float64)[order])
+                gone = np.isnan(self.shown(key).astype(np.float64)[order])
                 order = np.concatenate([order[~gone], order[gone]])
         if self.gather and self.selected.any():
             chosen = self.selected[order]
@@ -555,7 +565,7 @@ class FeatureModel(Picking):
         out = {"number": int(self.numbers[i])}
         if self.limits:
             out["verdict"] = "pass" if self.good[i] else "fail"
-        out.update((k, _plain(self.value(k)[i])) for k in (columns or self.columns))
+        out.update((k, _plain(self.shown(k)[i])) for k in (columns or self.columns))
         return out
 
     def at(self, x, y):
@@ -847,7 +857,7 @@ class FeatureModel(Picking):
         if stamp is not self.passing:
             self._foot = {"condition": self.passing, "rows": np.flatnonzero(self.passing)}
         if key not in self._foot:
-            values = np.take(self.value(key), self._foot["rows"]).astype(np.float64, copy=False)
+            values = np.take(self.shown(key), self._foot["rows"]).astype(np.float64, copy=False)
             if len(values) and not math.isfinite(values.sum()):
                 values = values[np.isfinite(values)]
             self._foot[key] = ({"n": 0, "mean": None, "deviation": None, "min": None, "max": None} if not len(values) else
@@ -859,7 +869,7 @@ class FeatureModel(Picking):
         """``{"all", "passing": counts, "low", "high", "log"}``. The scale is logarithmic when a few regions are more than 50 times larger than
         the median: else everything would stand in the first bar."""
         if key not in self._hist:
-            values = self.value(key)
+            values = self.shown(key)
             good = np.isfinite(values)
             used = values[good]
             low, high = (float(used.min()), float(used.max())) if len(used) else (0.0, 0.0)
@@ -1087,7 +1097,7 @@ class FeatureModel(Picking):
             return self.selection_facts() if self.frame is not None else None
         if len(rows) == 1:
             i = int(rows[0])
-            facts = ["%s %s%s" % (k, self.text(k, float(self.value(k)[i])), " " + self.unit_of(k) if self.unit_of(k) else "") for k in self.columns[:4]]
+            facts = ["%s %s%s" % (k, self.text(k, float(self.shown(k)[i])), " " + self.unit_of(k) if self.unit_of(k) else "") for k in self.columns[:4]]
             return {**self.selection_facts(), "point": [round(float(self._pixels["x"][i])), round(float(self._pixels["y"][i]))],
                     "value": "region %d: %s" % (self.numbers[i], ", ".join(facts))}
         x, y = self._pixels["box_x"][rows], self._pixels["box_y"][rows]
@@ -1162,7 +1172,7 @@ class FeatureModel(Picking):
         space = io.StringIO(newline="")
         writer = csv.writer(space, delimiter=separator, lineterminator="\r\n" if separator == "\t" else "\n")
         writer.writerow(["number"] + (["result"] if self.limits else []) + self.heads(columns))
-        values = {key: self.value(key) for key in columns}
+        values = {key: self.shown(key) for key in columns}
         for some in self._parts(chosen):
             parts = [list(map(str, self.numbers[some].tolist()))]
             if self.limits:

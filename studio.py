@@ -3344,6 +3344,20 @@ def _region_table_count(raw):
     return int(min(REGION_TABLE_MAX, np.count_nonzero(areas >= _region_table_min_area(lab.size))))
 
 
+def _region_has_direction(o):
+    """Whether the angle of a region record says something (a disc's depends on where its pixels fell): the rule of the feature window."""
+    from fullseye_view_features_measure import has_direction
+    y0, x0, y1, x1 = (int(v) for v in o["bbox"])
+    r, c = np.nonzero(o["mask"][y0:y1, x0:x1])
+    if not len(r):
+        return False
+    dr, dc = r - r.mean(), c - c.mean()
+    vrr, vcc, vrc = (dr * dr).mean() + 1 / 12, (dc * dc).mean() + 1 / 12, (dr * dc).mean()
+    root = math.sqrt((vrr - vcc) ** 2 + 4 * vrc ** 2)
+    major, minor = (4 * math.sqrt(max(0.0, (vrr + vcc + s * root) / 2)) for s in (1, -1))
+    return root > 1e-9 * major and bool(has_direction(major, minor, len(r)))
+
+
 def region_feature_table(objs, names, image=None):
     """Build the feature table for segmented regions -> ``(headers, rows)``.
 
@@ -3377,7 +3391,7 @@ def region_feature_table(objs, names, image=None):
             "eccentricity": o.get("eccentricity"), "extent": o.get("extent"),
             "solidity": o.get("solidity"),
             "orientation_deg": (float(np.degrees(o["orientation"]))
-                                if np.isfinite(o.get("orientation", np.nan)) else float("nan")),
+                                if np.isfinite(o.get("orientation", np.nan)) and _region_has_direction(o) else float("nan")),
             "equiv_diameter": o.get("equiv_diameter"),
             "mean_gray": g.get("mean"), "deviation_gray": g.get("deviation"),
             "min_gray": g.get("min"), "max_gray": g.get("max"),
@@ -3395,6 +3409,8 @@ def feature_table_csv(headers, rows):
     def cell(v):
         if isinstance(v, (float, np.floating)):
             v = float(v)
+            if v != v:                                          # 値の無い欄は空(表の窓「–」の書き出しと同じ)
+                return ""
             return "%d" % v if v.is_integer() and np.isfinite(v) else "%s" % v
         return str(v)
 
@@ -17030,6 +17046,14 @@ def build_window(model=None, start_mode="pipeline"):
                     iv.fit()
             iv.set_data(rgb)
 
+        class _FeatureCell(QtWidgets.QTableWidgetItem):
+            """A number, or "–" for a region without a value: that sorts after all numbers."""
+
+            def __lt__(self, other):
+                a, b = (x.data(QtCore.Qt.EditRole) for x in (self, other))
+                a, b = (math.inf if isinstance(x, str) else x for x in (a, b))
+                return a < b
+
         def _fill_table():
             names = _checked_names()
             base = feat["base"]
@@ -17042,8 +17066,8 @@ def build_window(model=None, start_mode="pipeline"):
             _set_headers(table, headers)
             for r, row in enumerate(rows):
                 for c, v in enumerate(row):
-                    it = QtWidgets.QTableWidgetItem()
-                    it.setData(QtCore.Qt.EditRole, int(v) if c == 0 else float(v))
+                    it = _FeatureCell()
+                    it.setData(QtCore.Qt.EditRole, int(v) if c == 0 else float(v) if v == v else "–")
                     if c == 0:
                         it.setData(QtCore.Qt.UserRole, r)      # objs index rides the label cell
                     table.setItem(r, c, it)
