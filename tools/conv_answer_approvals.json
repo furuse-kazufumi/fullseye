@@ -1,12 +1,2030 @@
 [
  {
-  "id": "public:op:edges_sub_pix",
-  "reason": "With on_error=\"raise\" a colour picture gives the same ValueError as 1.4.3 with a text that says what to do. The answers are the same.",
+  "id": "ledger:ops3d:reflect_points",
+  "reason": "The normal has length 1 without a small bias. Against exact fractions the largest error is 2e-15, it was 2e-11.",
+  "version": "1.4.4",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "a52b290c8a518e85c180eab9b624c1dd51f3f62af8a3a059663f234f9501ef65",
+  "new_fingerprint": "24bc538c97e8b86df49e39ec3475590c53e713d52c8c153a5ce38562e203fa1a"
+ },
+ {
+  "id": "ledger:opsdrive:diabolo_axis_from_image",
+  "reason": "Area and centre of the outline are measured from one of its points. Against exact fractions the error is 1e-12, it was 1e-10.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   3
+  ],
+  "old_fingerprint": "b6222d4413abbb18c54cb0555de1ea2541c62aa75bcd8c73f88201ea05f6f343",
+  "new_fingerprint": "b5d487875dde5bf852f9837c3962c54d495fb5ea4852a286d49866150ef2be6d"
+ },
+ {
+  "id": "ledger:opsdrive:diabolo_track",
+  "reason": "Area and centre of the outline are measured from one of its points. Against exact fractions the error is 1e-12, it was 1e-10.",
+  "version": "1.4.4",
+  "cases": [
+   1
+  ],
+  "old_fingerprint": "9ef8860c9e6811634aabbbc5fbac6d6ba5a6daea820899bd87af00b3adc63086",
+  "new_fingerprint": "b9cb95031084427965922a44bc27aeebb436e7e4607133a4f6e3be1a2bf22557"
+ },
+ {
+  "id": "ledger:opsdrive:japan_world",
+  "reason": "The area of the road outlines is 5648 as the count of the pixels says; it was 5648.0000000000255.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "f87e83806f166e93c22deca4df141f6e18117cf1604d4981fbfd5c43f6dba138",
+  "new_fingerprint": "a2183ed0003770569b865ece4ac305fc27ad911c2250cd57301beb4753d67b7a"
+ },
+ {
+  "id": "ledger:opsdrive:osm_road_loops",
+  "reason": "The area of the road outlines is 5648 as the count of the pixels says; it was 5648.0000000000255.",
+  "version": "1.4.4",
+  "cases": [
+   1
+  ],
+  "old_fingerprint": "ae2f592d12723762e19ac47830df15e072b982937db8f83bd7ab754c53be01a8",
+  "new_fingerprint": "515e5741a76a7b2ea222e70244ac761737d3838911e8da88d7e426141aefa103"
+ },
+ {
+  "id": "ledger:opsdrive:pad_tactile_frame",
+  "reason": "The light directions have length 1 without a small bias. All values equal the exact calculation; 4 to 6 of 196608 differed in the last digit.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "e48824a326aa5ec7a2939e5156414151f85a6340f41a6a5d72ff48df82b95619",
+  "new_fingerprint": "c752afd2eefd8e2b69e845dda8c7d6facf0fd8448bee44f9eab3fe496a1d6efc"
+ },
+ {
+  "id": "public:api:fit_cylinder_ransac",
+  "reason": "The cylinder is measured with all its points, not with the two that found it. It has as many inliers as in 1.4.3 and a smaller residual.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "d7c901c2782f0afa59b99a95af792b54db3b9357b4d8927761dc501d18065e56",
+  "new_fingerprint": "aacaadd98764ddf5aa08b655dfdf509d9bc5594631976832dc9bdaa60785eb39"
+ },
+ {
+  "id": "public:fullseye:fit_cylinder_ransac",
+  "reason": "The cylinder is measured with all its points, not with the two that found it. It has as many inliers as in 1.4.3 and a smaller residual.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "d7c901c2782f0afa59b99a95af792b54db3b9357b4d8927761dc501d18065e56",
+  "new_fingerprint": "aacaadd98764ddf5aa08b655dfdf509d9bc5594631976832dc9bdaa60785eb39"
+ },
+ {
+  "id": "public:ledger:diabolo_axis_from_image",
+  "reason": "Area and centre of the outline are measured from one of its points. Against exact fractions the error is 1e-12, it was 1e-10.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   3
+  ],
+  "old_fingerprint": "b6222d4413abbb18c54cb0555de1ea2541c62aa75bcd8c73f88201ea05f6f343",
+  "new_fingerprint": "b5d487875dde5bf852f9837c3962c54d495fb5ea4852a286d49866150ef2be6d"
+ },
+ {
+  "id": "public:ledger:diabolo_track",
+  "reason": "Area and centre of the outline are measured from one of its points. Against exact fractions the error is 1e-12, it was 1e-10.",
+  "version": "1.4.4",
+  "cases": [
+   1
+  ],
+  "old_fingerprint": "9ef8860c9e6811634aabbbc5fbac6d6ba5a6daea820899bd87af00b3adc63086",
+  "new_fingerprint": "b9cb95031084427965922a44bc27aeebb436e7e4607133a4f6e3be1a2bf22557"
+ },
+ {
+  "id": "public:ledger:japan_world",
+  "reason": "The area of the road outlines is 5648 as the count of the pixels says; it was 5648.0000000000255.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "fa26cc1a5805e25df2ab3344fcd7ed741655dce2159b8d4f11667662f1760047",
+  "new_fingerprint": "c5f6172140b1ba6eeec6073fb52b1ed09aff4672478569ff12881d6af3d90f8c"
+ },
+ {
+  "id": "public:ledger:osm_road_loops",
+  "reason": "The area of the road outlines is 5648 as the count of the pixels says; it was 5648.0000000000255.",
+  "version": "1.4.4",
+  "cases": [
+   1
+  ],
+  "old_fingerprint": "ae2f592d12723762e19ac47830df15e072b982937db8f83bd7ab754c53be01a8",
+  "new_fingerprint": "515e5741a76a7b2ea222e70244ac761737d3838911e8da88d7e426141aefa103"
+ },
+ {
+  "id": "public:ledger:pad_tactile_frame",
+  "reason": "The light directions have length 1 without a small bias. All values equal the exact calculation; 4 to 6 of 196608 differed in the last digit.",
+  "version": "1.4.4",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "714abd4f080d55a80c9bb07b21107a3d77df33aecef59ba3d5a41a7cc7bc748e",
+  "new_fingerprint": "5617d711719dfc55c8ebe3a0faf9df3274183cc8c64bb28d6eb6ac64c110cf48"
+ },
+ {
+  "id": "public:ledger:reflect_points",
+  "reason": "The normal has length 1 without a small bias. Against exact fractions the largest error is 2e-15, it was 2e-11.",
+  "version": "1.4.4",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "a52b290c8a518e85c180eab9b624c1dd51f3f62af8a3a059663f234f9501ef65",
+  "new_fingerprint": "24bc538c97e8b86df49e39ec3475590c53e713d52c8c153a5ce38562e203fa1a"
+ },
+ {
+  "id": "public:op:affine_trans_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9f8f60b5c97f4c59f7da71b6fd24e996781cacce9751740902b6b9fde2c57bb3",
+  "new_fingerprint": "169004e0178ad0ac0d528314c858ed10ab59baa0bc99bad7d8bf613376c29bb0"
+ },
+ {
+  "id": "public:op:affine_trans_image_size",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9f8f60b5c97f4c59f7da71b6fd24e996781cacce9751740902b6b9fde2c57bb3",
+  "new_fingerprint": "111a220204a75e4cce578e0d6958473804d01b34733de799f68214c9bcdb0cce"
+ },
+ {
+  "id": "public:op:affine_warp",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9f8f60b5c97f4c59f7da71b6fd24e996781cacce9751740902b6b9fde2c57bb3",
+  "new_fingerprint": "d12d281625f68dfd399d6d33feb0207935ceb0c1744dc293ed02a2030de94795"
+ },
+ {
+  "id": "public:op:anisotropic_diffusion",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "662f72efa7eb64c556c44711f12309209a42be5a9bae9a6fe7785be195445da1"
+ },
+ {
+  "id": "public:op:bandpass_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
   "version": "1.4.4",
   "cases": [
    6
   ],
   "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
-  "new_fingerprint": "44b88e35e0972b81bd6fa94e67d3a183500431b92255b6d104308f67b7177463"
+  "new_fingerprint": "f8b7276c35e25a19513231901af17d032037559a0ac150fe76b10edfe63e2876"
+ },
+ {
+  "id": "public:op:bilateral",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "7664d71ff82670ce254b65e5e7b5cf27fd1691e506c099f213cff8d4b3e9a1f7"
+ },
+ {
+  "id": "public:op:bootstrap_std_error",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ccded3077c4f34f57b8e19dde6514675d1b686c44e842160771ecec9bbb7429d",
+  "new_fingerprint": "9e907e3d52066b875ebcb437943eb577b3f05824c052d21dedadfe857e2ad14e"
+ },
+ {
+  "id": "public:op:cfa_to_rgb",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "4b2f482283896e9cceef486441b1692a5b91ad40de364a4593081d691a703cd4",
+  "new_fingerprint": "6eded1434a449390eaae69955e3d3b0b390a4fdc2843f736f26dc0a8bff88f4a"
+ },
+ {
+  "id": "public:op:clahe",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "80f92eed928a17182c2852b1b0ff8d42c8002d7ba54e119f7d96645ab399c27c"
+ },
+ {
+  "id": "public:op:coherence_enhancing_diff",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "a80a3321458cce9c03c23a73aebc692ce29cacdd39b6469aaf01850deb56acc0"
+ },
+ {
+  "id": "public:op:cooc_feature_matrix",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "1637f96adec1d34db30f781c179b4e2a8a30e093912c243b82eca7446d827aa2"
+ },
+ {
+  "id": "public:op:cv_adaptive_gauss",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "579d7b5757b65740d9a65024d71f39d0bd6ec788c2bb7e36e9e9c42b055b61a9",
+  "new_fingerprint": "695397822cd798836a3eeff1a7587eef4d00aff75c4ed42f4c4e334c4f722686"
+ },
+ {
+  "id": "public:op:cv_adaptive_mean",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "579d7b5757b65740d9a65024d71f39d0bd6ec788c2bb7e36e9e9c42b055b61a9",
+  "new_fingerprint": "b250cd869efbd45f02ea42c40942101debacca6164e28e7651493aff2dc42566"
+ },
+ {
+  "id": "public:op:cv_clahe",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "40d36116fcff0b52fd876ce7dc0d49b77c6a9dd76b08a3964d7add9b0c062f19",
+  "new_fingerprint": "1c84bde36accab8d423dff62c87588ddc0b322cde3833be052a27e86cd60302f"
+ },
+ {
+  "id": "public:op:cv_corner_harris",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "6baceb3d345c6da79e4c543bf4896340ea6b6bf193511b7f13e9cd7a833d700f",
+  "new_fingerprint": "41fed76f593ecd2f5507eef9ca640924e9a27507e714cc39982f83e687d175a7"
+ },
+ {
+  "id": "public:op:cv_good_features",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "6baceb3d345c6da79e4c543bf4896340ea6b6bf193511b7f13e9cd7a833d700f",
+  "new_fingerprint": "f830606b2e6523d029cddd82ffb2fd1436ee7f2271d8e0daff20e89e7184861e"
+ },
+ {
+  "id": "public:op:cv_hough_circles",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b9d0f0f55a8de676cc8dd91adfbd6ba9245fed09c01f74f802e60374abca4e26",
+  "new_fingerprint": "790014e64b37871c7c8b5233b525cee33ad68a2414d915ac5b438860183b7f2c"
+ },
+ {
+  "id": "public:op:cv_min_eigen",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "6baceb3d345c6da79e4c543bf4896340ea6b6bf193511b7f13e9cd7a833d700f",
+  "new_fingerprint": "fe5ce04ca8c40adf60c15d615762b881cb82d54b5fe5a1b30468493dc750d09a"
+ },
+ {
+  "id": "public:op:cv_otsu",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "5102d62a368865d7c198f80f3516b13ed7886e98875b4f14b452a1a0df68ec2f",
+  "new_fingerprint": "cbfb2df9400f6ee70f06bda1304ef7c705eba69c22673bd934a929b248021097"
+ },
+ {
+  "id": "public:op:cv_precorner",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "f20820cd7ae213d6af7bce505cd5688ff1c959d24ce26a8dadfe20d3eea3b6ed",
+  "new_fingerprint": "d274be6e88032c660c0d1c09e2e3891b0537296599bc8f3ac590207637facad3"
+ },
+ {
+  "id": "public:op:decode_barcode",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "112ee83da76f988517407baf358ec6852dfebae40fccad7762c20a09ebf8ca36",
+  "new_fingerprint": "dab8c7e3e6f8308b13f530b304bc83159570b74c967847c0c32c0b1cfc6a9091"
+ },
+ {
+  "id": "public:op:derivate_gauss",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "e3a8b95efee4d15d1af5d42fc9652bb4505446a7e72eefdab96f4f17ff402359"
+ },
+ {
+  "id": "public:op:dl_guided_filter",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "43b8c12ab2c5d2ef8d63ff99d4a995d2cebf60a6307ece18323252b206923475",
+  "new_fingerprint": "f4c47fdc5012da1ddb01862b1d52b50292c07b48776deef4b32a4020e9c3c6fb"
+ },
+ {
+  "id": "public:op:edges_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "0d3a2984f1069b3f2428815773173403208b838381aa9e9693f96aa69530c2c4"
+ },
+ {
+  "id": "public:op:edges_sub_pix",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "c24e78b86dbc1af8500510af85c797449bd521fdde266caae5afd1d8da30cc42"
+ },
+ {
+  "id": "public:op:entropy_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "2060ac9eeb1b591357794a2bf615af7c70244f5d79d4cd8b93b2c70cc930fc59"
+ },
+ {
+  "id": "public:op:equ_histo_image_rect",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "df54ee50f3c9a972764daf357eacf73abb6706e2995582231fad14f94ac75172"
+ },
+ {
+  "id": "public:op:frei_amp",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "be5361bea026f25b86479c06ee50a0c9738074c70456f85909f2aa71be36f0ca"
+ },
+ {
+  "id": "public:op:frei_dir",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "683b273c29578571be98a9f0e3f4fc0732e7ad34b5fdcea7450a37550daa82f6"
+ },
+ {
+  "id": "public:op:gabor",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "48e7664a2960d478f7698d7f776aa2b7c1a8aa49b8944fcc17ee2fe0120f316c"
+ },
+ {
+  "id": "public:op:gen_gabor",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "51c395d307b271d0c89adff31eee9b123cd5fc083a2d8b930b198da1499c8a54"
+ },
+ {
+  "id": "public:op:gerode",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9038bdf2c672aa62268b067b75cceef6ef432f229db513f106de72b68559f2c2",
+  "new_fingerprint": "75c22e6f669c613445a5ff400f49e30fca33c3d764f437b0562652a3a80b56b3"
+ },
+ {
+  "id": "public:op:gopen",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9038bdf2c672aa62268b067b75cceef6ef432f229db513f106de72b68559f2c2",
+  "new_fingerprint": "c8afadb1789c63ce8d1b1aab177b4661b6ddc5548a0043a82849eef81a9dbac4"
+ },
+ {
+  "id": "public:op:gray_bothat",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "0b413eb521c3d79b1937a568ad806287375769120e1fab2200cabb9dccc32e84"
+ },
+ {
+  "id": "public:op:gray_closing",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "7fe99f9a195aee836ef06e4cacd5dd7a490560042d16e342a619c3af675c485f"
+ },
+ {
+  "id": "public:op:gray_closing_rect",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "6fc861cd539e3d6b3d704b175fddd29c616b45714b050de925852e99359354c3"
+ },
+ {
+  "id": "public:op:gray_closing_shape",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "4a8119dd37bfe35cf7361935d9b6dae6b4744bfee7c5b48fd70ad706f12813f5"
+ },
+ {
+  "id": "public:op:gray_dilation",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "d336b76561db4e770a9e7a59b79c43d0bda2b80bc5b0de5100f47165296a539b"
+ },
+ {
+  "id": "public:op:gray_dilation_shape",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "9f4adfb461452ec1e960857fc6faa7bc72c9e595136aad867d64e35983bf2dd8"
+ },
+ {
+  "id": "public:op:gray_erosion",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "06dae5779910004a7d95b82b81dce4e5fcf461e5e8a42c61983b8028bfa8c359"
+ },
+ {
+  "id": "public:op:gray_erosion_shape",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9038bdf2c672aa62268b067b75cceef6ef432f229db513f106de72b68559f2c2",
+  "new_fingerprint": "d10d56b61564768ab81e6ce6a474e5bda706ee7d9df7d5e72c3eadefe40865c5"
+ },
+ {
+  "id": "public:op:gray_opening",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "2b548b059c3f642e5921b081247824bdd34ed0d5ddb4cffcdbb04b820e79770f"
+ },
+ {
+  "id": "public:op:gray_opening_rect",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "c9d337bc9d744a9d1195cd81f6b4f0b5b82ac8705b4881ece925ee0d35d7c013"
+ },
+ {
+  "id": "public:op:gray_opening_shape",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9038bdf2c672aa62268b067b75cceef6ef432f229db513f106de72b68559f2c2",
+  "new_fingerprint": "882cfbb643f98ff68d675661de37f8a0aa12fc47ec95e2601c3960103ce025e2"
+ },
+ {
+  "id": "public:op:gray_tophat",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "46019b39daf1a009122a36780b8f1693d28f0b0c4dced8e92c8944018b414441"
+ },
+ {
+  "id": "public:op:highpass",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "f09bbb49e82d728b47f893dfd59e4791ebc1b83e0453bfe10c3464076c063e1b"
+ },
+ {
+  "id": "public:op:highpass_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "4a4bef20f3dc368b9dff60f6746f1fad4d1e0b6aea15356c41adecc550bce097"
+ },
+ {
+  "id": "public:op:hough_circle_trans",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "1ed11e21ecceb1d6c72af3479194d281fccc0a07aeb2b07ee95718282a9c8dd5",
+  "new_fingerprint": "7296cf27571008a3cc58eedc73d48a8e0b1de710ec2b6210615cf26b2e23bc33"
+ },
+ {
+  "id": "public:op:hough_line_trans",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ba7255016d0c6dd37e91e2f0b2292e9bcb7ef191ea1d9c5375e586698b644f82",
+  "new_fingerprint": "69aec184a54a42cfaab082363a3831b8ebf6406ca789a6bce3975683b4a91d46"
+ },
+ {
+  "id": "public:op:hx_close_edges",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "e8d01e83c011d96aec2f53749c96445e93dc484ca2b91c41b384cb01ba533062"
+ },
+ {
+  "id": "public:op:hx_close_edges_length",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "3b689f4fb37b047f37997fe7e8ae5bb5b9414eed3d72f6f1d928c7b501ede04a"
+ },
+ {
+  "id": "public:op:hx_detect_edge_segments",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "942cdffaa6a3465c03d15ade9c9425868eb4301c3c4a8744116feb8798a6f62b",
+  "new_fingerprint": "b407681f443a1e76172d0a1976c02486a59792bd3264326b7ebfe0ecbcdabafd"
+ },
+ {
+  "id": "public:op:hx_fit_surface1",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "a8c4ed3ff1480a84c20ba9de045dc2a9128382d53d8c184b0851572560a6fb00"
+ },
+ {
+  "id": "public:op:hx_fit_surface2",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "63d3a7015798b0879dc2bada28d0dad88ff63a93e327c0f93292f0b3c8c26754"
+ },
+ {
+  "id": "public:op:hx_gabor",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "a46768ab80b159f562656ff01a685dab2dcae14aad53f5f020b5f0116b472150"
+ },
+ {
+  "id": "public:op:hx_gen_bandfilter",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "8518634c6fc20c3a87712fc2e7bcc7238a86a1118ec4216e009daeb34c047eb1"
+ },
+ {
+  "id": "public:op:hx_gen_bandpass",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "c6ca23c323e785607852eb390b8c711c5bfe19fe0d58bcc6c68f847a941328bd"
+ },
+ {
+  "id": "public:op:hx_gen_checker_region",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "ff3567785493b0d9eee14b585b1be2cb717499cf70ae9d7d8bd4965c352c224d"
+ },
+ {
+  "id": "public:op:hx_gen_circle",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "72b3334372bcc987345436a839fd04f0382f915dc534e8285518b55c0c78b94f"
+ },
+ {
+  "id": "public:op:hx_gen_circle_sector",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "c0f084538fc8bf926838e104bdc72dffe5d3393c4bb7c30fc15b804fa6030e2a"
+ },
+ {
+  "id": "public:op:hx_gen_disc_se",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "a120f5ea975b00ef59d413e72eb23d00ee07821777debcc9265e1229549f19dd"
+ },
+ {
+  "id": "public:op:hx_gen_ellipse",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "f23293fdfaa37dd0425b1b5077d54c717e3fddf3e3ddf65153222f7bfcbfd8dd"
+ },
+ {
+  "id": "public:op:hx_gen_ellipse_sector",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "c5747a595cc6301dbdc854d92f6baf6a9d7a4ed5a940977be0d6bd50ba9b15b7"
+ },
+ {
+  "id": "public:op:hx_gen_grid_region",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "3b2d4a303696f31ced4ab92bb4f3ebe235701b3122b74cf9c9f87e04bb2061b5"
+ },
+ {
+  "id": "public:op:hx_gen_highpass",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "6ddebed66dcad680233bb216e5975d13e2ada3b37abee2a0597976782aafbb3a"
+ },
+ {
+  "id": "public:op:hx_gen_lowpass",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "cf7e550ed4dc38f3a05a712ad204d1b36b8c06099a3e3827c5957df47a837c27"
+ },
+ {
+  "id": "public:op:hx_gen_rectangle2",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "1fae7b914393b9e75107653dfb764969c50b609b553a1c2f8647c77fc418f56c"
+ },
+ {
+  "id": "public:op:hx_mean_shape",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "970cf68fecd84b5189c0648a72ac6122a9ce59bf43387987a67e2378f3b0a86f"
+ },
+ {
+  "id": "public:op:hx_plane_deviation",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "bf475f3ffac433d5841421749333af2975dcb625f8177ebeff44b89e80e1cb7d"
+ },
+ {
+  "id": "public:op:hx_plateaus_center",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "942cdffaa6a3465c03d15ade9c9425868eb4301c3c4a8744116feb8798a6f62b",
+  "new_fingerprint": "3af9e0ba8f0b45755b538b9473e8a146a6a00c4fd4d8e457781254e0307cf632"
+ },
+ {
+  "id": "public:op:hx_rectangle1_domain",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "49d40933dc35ac0fd6b95eb5d61d581832a767724d9b17973fbb546212a4edc6"
+ },
+ {
+  "id": "public:op:hx_region_to_label",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "942cdffaa6a3465c03d15ade9c9425868eb4301c3c4a8744116feb8798a6f62b",
+  "new_fingerprint": "b217c5bbf4f4b23a4f9883d96065d1dfd1d70cb9d116fc2d76641231568ecf65"
+ },
+ {
+  "id": "public:op:hx_shade_height_field",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "7599dceb555572e95665f3c6b89921d288d5c52892193b121652d0a418f6eb2a"
+ },
+ {
+  "id": "public:op:kirsch_amp",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "42ad4c3a9265895c3ecfdc082a874e7431a9ec53af5825799ba06e054cec85c7"
+ },
+ {
+  "id": "public:op:kirsch_dir",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "ea0c39e5ffd00c1b9a217cb4d24cd48865ff69c936ee8d093b841476cb99f0b1"
+ },
+ {
+  "id": "public:op:kuwahara",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b6af137f3e16761da2cb7f35db5607b2202cb5d5ba528594727b97bbc1640035",
+  "new_fingerprint": "e3cfe644fb6bc9df9788b821fb8f7eb7c5d867155931f5c85c1c535d3afb5c90"
+ },
+ {
+  "id": "public:op:lines_facet",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "942cdffaa6a3465c03d15ade9c9425868eb4301c3c4a8744116feb8798a6f62b",
+  "new_fingerprint": "89611c403678dca39d0d4500c79ef9d54d603570ae40e1b37ccd178849e5d78b"
+ },
+ {
+  "id": "public:op:lines_gauss",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "942cdffaa6a3465c03d15ade9c9425868eb4301c3c4a8744116feb8798a6f62b",
+  "new_fingerprint": "ec219315d602debea864521f35b41208cdea2961d7e034cb85f109c54c5822ef"
+ },
+ {
+  "id": "public:op:local_bimodality",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "06e9a1f6e085faccb269c27cf5e0d0cc008a3728656abb4cc137ffab9a714471"
+ },
+ {
+  "id": "public:op:local_std",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "0f61b00d1b72cecfb1a5d0fb919df5a03b36edcbd23529b170adfb22a3e2b0cc"
+ },
+ {
+  "id": "public:op:lowpass",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "6f4d3567bd59962750c385524ae7916ad54fa6cba6825ad28601ac416a6c404e"
+ },
+ {
+  "id": "public:op:macro_denoise",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "352292f85da8915220e17f4a802ca153473145251508d9be61bacadc084ded96"
+ },
+ {
+  "id": "public:op:macro_edge",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "292c68da13d8577170d195cc9dd9d2c6a0155d0af491469dc0cab99a5a553d93"
+ },
+ {
+  "id": "public:op:mean_box_wh",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "7055b809d78a38ce7a73bae59affd691d4d8d3918563c0ff9c4b9feae3a75fa2"
+ },
+ {
+  "id": "public:op:median_rect",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "de5804806d936604d06db7464a5e750c21004809622eb3220358a22db4bef137",
+  "new_fingerprint": "12bec8a3f9814d64d37498f6ff323a69ae0bb356bfcaab039b400ba35f8f9708"
+ },
+ {
+  "id": "public:op:monotony",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "9f1b599bcc997c9102f5d5d63684b23c071c74cb4d83b6e4bb6dd2e190da37dd"
+ },
+ {
+  "id": "public:op:points_foerstner",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "a59b7175977b876670bd2fc99d235825e75b2e829b7279d31d16c2535c3a5b4b",
+  "new_fingerprint": "a252f2c6b4aa914c9b2f303322f7025b8d9fdd873c73c041b290b83af150105f"
+ },
+ {
+  "id": "public:op:points_harris_binomial",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "a59b7175977b876670bd2fc99d235825e75b2e829b7279d31d16c2535c3a5b4b",
+  "new_fingerprint": "232641da262a63489eadf9683918e305c08fba03bdab91dc911b4bdab2e62891"
+ },
+ {
+  "id": "public:op:polar_trans_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "2059ac818892dbcd6bfa79735a00f29ceb267db39edc97fc26d4b4599fbf8e9b"
+ },
+ {
+  "id": "public:op:polar_trans_image_ext",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "061099831700e0fe154d5e94542339ff5a5ba6da9cf5e047493e0994b22ec953"
+ },
+ {
+  "id": "public:op:polar_trans_image_inv",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "53b1941ec8f5a68b66b120238095f85b00f6f397979551175876823d899cd399"
+ },
+ {
+  "id": "public:op:projective_trans_image",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "447e43ab7018519a52f773cc8be5b3d42697e1f93500447bdd89a285e51b48ed"
+ },
+ {
+  "id": "public:op:projective_trans_image_size",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "1c3e958aa4cd37e8e742008d59a58d53bfed36facc7723168caa0b51ad23436f"
+ },
+ {
+  "id": "public:op:rescale_img",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9f8f60b5c97f4c59f7da71b6fd24e996781cacce9751740902b6b9fde2c57bb3",
+  "new_fingerprint": "9a8d34b481a181306adbc62ada66b2867a27f257bf3672a38ff3ad81f47c4e1b"
+ },
+ {
+  "id": "public:op:roberts",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "96d12fb49e87a46742c35801d4e2ac9189b9a285f9c7419c1b9913433ee025fc"
+ },
+ {
+  "id": "public:op:roberts_mag",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "f9123284926d84f44b6dee51638ce9b7b5e7a4ac54653c849a9d73724a63c5f0"
+ },
+ {
+  "id": "public:op:robinson_amp",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "819a6370d204ca320e32624ca7a8361f785959dd9c53bd513581eed92a8869cf"
+ },
+ {
+  "id": "public:op:robinson_dir",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "f6c24d456fd15c7c959f607ddb21e9c01139661d426e7c31fef6f64081f9b803"
+ },
+ {
+  "id": "public:op:runlength_smear",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b816d50a89d281cf45e2765759563eca708139edaf5fdad09430b2b05617ca4f",
+  "new_fingerprint": "8149fcb44f9ec0431e73a93872d3a31c497fafb5a759ae165056c81b8271fe79"
+ },
+ {
+  "id": "public:op:segment_image_mser",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "4cef14ebc9232373e080ff9f2f48ea5659d969ffc1cc4f660c5fbdae30b214c2"
+ },
+ {
+  "id": "public:op:simulate_motion",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d783036a67c89e8a7f7d7b17ad8c3c35ebe40059f6e42b5cdb03f32aea715624",
+  "new_fingerprint": "01a456e5c0a6eaf32b169c4294ae235c6f6f832a6ee28871f86f9b887bbaa1cc"
+ },
+ {
+  "id": "public:op:sk_autolevel",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "65091627a1276ad874303ac6cde129125ca76ab49101f23cc05f5bb2c1f9d55f"
+ },
+ {
+  "id": "public:op:sk_blur_effect",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "23a65de6dcf018505078b59fed848863d7ed972eb799359f39bf25c583e2041a",
+  "new_fingerprint": "7d722bd69bffd7e593bf7c5b6e85e57939fa751f0997435a035de62ca1e6a633"
+ },
+ {
+  "id": "public:op:sk_canny",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "f3096a4de164c7875673434c6971f4e038324da34a2d502604fd4a3a187f3233"
+ },
+ {
+  "id": "public:op:sk_chan_vese",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d76801046f1aade90b0c6ae82b8b9163dcde10c6be7ff4c30003aec36db3c70e",
+  "new_fingerprint": "3eeea9ee07961ba2ed7b6bbd503078228fed85e06be83735d00166e2a08eca87"
+ },
+ {
+  "id": "public:op:sk_corner_harris",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "a59b7175977b876670bd2fc99d235825e75b2e829b7279d31d16c2535c3a5b4b",
+  "new_fingerprint": "d44e55316af6166978ce48bd3ba3926cad29df9c12d3d380f8e41eec71a11ed3"
+ },
+ {
+  "id": "public:op:sk_enhance_contrast",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "d579bba260a54089bd4fc4e13541ac3945dc01720c700ff6391353d430698926"
+ },
+ {
+  "id": "public:op:sk_entropy",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "478a3cdbd64a479aeac1ef5ef0309a30fd8abe6e27104a2b86e390c1bdb09ea2"
+ },
+ {
+  "id": "public:op:sk_felzenszwalb",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ace449fba490a4e052d9646a9b7adb993834df14d6fd170114cc4a5108692d81",
+  "new_fingerprint": "f94b1e6bc3e2d23d07dff1ff30bbd4dafde583236a189111b42c986ee199193f"
+ },
+ {
+  "id": "public:op:sk_find_contours",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "7228a19cfe052a4653acf29b963d7b1f8806969f9cd4e1ec2bd73e18a37ee8b3",
+  "new_fingerprint": "8ab8d7fcad32cc58e6ed99ed855dc899b78628df20dd5306ee3a9c8114d8bf9b"
+ },
+ {
+  "id": "public:op:sk_gabor",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "9090826f5ce0d556c8edf96cd4d032da17801d69c18cad71d85bd96557ef67e7"
+ },
+ {
+  "id": "public:op:sk_lbp",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "c7f2ba5cf53a72080cf0c70ecfc9cc51f973bec5aecd411673444b028e629331"
+ },
+ {
+  "id": "public:op:sk_median_disk",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9038bdf2c672aa62268b067b75cceef6ef432f229db513f106de72b68559f2c2",
+  "new_fingerprint": "a38745a2f3fbd72612872be3903498f59d1025cc98fc4c92dfc64414fd3d397a"
+ },
+ {
+  "id": "public:op:sk_shape_index",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "1e18535cacc21a489016b410b3e502053a3139c64360583c8ab52b329760d2ef"
+ },
+ {
+  "id": "public:op:structure_tensor_coherence",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "10b053f160e95dc0b7382bc3aed04e07469c44cba2fc5204f4886c13da46e7f8"
+ },
+ {
+  "id": "public:op:structure_tensor_orientation",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "610b7ef2b027aa2ce6566dddc7bcc3fba7d013387fab2651f411ccc6cd5e880f"
+ },
+ {
+  "id": "public:op:tb_reflect_points",
+  "reason": "The normal has length 1 without a small bias. Against exact fractions the largest error is 2e-15, it was 2e-11.",
+  "version": "1.4.4",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "a2cb8687b1b51d812be150284d5fa96152bd5eb60e82c85b9a7acbbd74d75571",
+  "new_fingerprint": "c0730c0eddbd10ffab50eeb1fce43d270274c75b18ca593d6e9d613f8146e5bf"
+ },
+ {
+  "id": "public:op:threshold_sub_pix",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "7228a19cfe052a4653acf29b963d7b1f8806969f9cd4e1ec2bd73e18a37ee8b3",
+  "new_fingerprint": "70539fd95197008eaf66e6117888ce5bc868921622215da26d8deb1fabcac8cf"
+ },
+ {
+  "id": "public:op:xcv2_meanshift",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "783974c01dbe7756a7974e8cbb2a173ed56a197d7fcb6b5945fd1bce1fae1b4a"
+ },
+ {
+  "id": "public:op:xcv2_warp_logpolar",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "e10e564ac0a1e305cb336ef4879c0080d2dcbf45fbacf7c1290f130fe3384b8b"
+ },
+ {
+  "id": "public:op:xcv3_denoise_tvl1",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "a393412d87f17dd34d165ccabcdce7294f586101c676b9637c0f625d14b11bed",
+  "new_fingerprint": "60b41697a4fd396e614d6e4874eebb543ac530afc1b32304f0d785be37f90a06"
+ },
+ {
+  "id": "public:op:xcv3_gray_hu1",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "33295409bd4b7472bf9d356371ded305b6b4f8c08930453e0b1887fc0534d9fc",
+  "new_fingerprint": "a6fc4d6634a3f0d82808bec117409e06a9c526eba34bbe3efa3c7817ebd6d01f"
+ },
+ {
+  "id": "public:op:xcv3_inpaint_ns",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "54dfadd7139f40ac6041e32da1bc01bcba9baa3df708e2ec6f6d3bf7f9db9928"
+ },
+ {
+  "id": "public:op:xcv3_lsd_count",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d7e1734c90763b56e1c9c5bc3e86ffa997488f0ad1b30deb063a8134bfb14a5b",
+  "new_fingerprint": "d707a0cffa74f3372035f57358abb66a7e6ff2e7c624104859e872c9be1e9837"
+ },
+ {
+  "id": "public:op:xcv3_pyr_laplacian",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "08e578b6225d60d18701f9dcbcfdd760bb9fd38ed753e788331fa3bd62db34a8",
+  "new_fingerprint": "ec0bd630724bb977492482f39e3f4e55e007d39f4af933c1acb97b732e948e46"
+ },
+ {
+  "id": "public:op:xcv_detail_enhance",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "b7a2d3dc9ff4e8f5df16e6565186218ca15523b762ba8c62729f951f1c78c1b6"
+ },
+ {
+  "id": "public:op:xcv_edge_preserving",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "3dfe5f0e9e12a1c474beb0bbfe0ecfcb135d55761113c2f4dc73c89169924e09"
+ },
+ {
+  "id": "public:op:xcv_grabcut",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "77a91959bf83e51c8cf3a9ab0131f2c5b7a0199955312d2923b3e866e07fb11b"
+ },
+ {
+  "id": "public:op:xcv_inpaint",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "d9ffb5df6f30f7d44ef3ab9650a844ac522b9d38bf324d962c1101b1627d8e54"
+ },
+ {
+  "id": "public:op:xcv_pencil_sketch",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "dbb20c73857c767533315f297b16605392125275ba0682ba2a658ea76fdbd518"
+ },
+ {
+  "id": "public:op:xcv_stylization",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "e3be0323e77f8b433a086e3dd048272a5672e16e45d918c8889d43b391406092"
+ },
+ {
+  "id": "public:op:xcv_watershed_markers",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "b4c95b7a23aa566f8c468e36563943fd90fea1f2a321c07cf66553ecf22d3243",
+  "new_fingerprint": "ee154f22f40dfaba2ec80a7afbdd2647a13bd5da4d66792688ee5e6310094926"
+ },
+ {
+  "id": "public:op:xkor_bilateral",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e4cde045da37ea30e474afc909f850425370b9885ef4ae8943dd1d630e3b8a3d",
+  "new_fingerprint": "6c473f894f5831b1cefe6d525fcf4836ff07f61268bd2c1ab7f1c887c6cd8fab"
+ },
+ {
+  "id": "public:op:xkor_canny",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e4cde045da37ea30e474afc909f850425370b9885ef4ae8943dd1d630e3b8a3d",
+  "new_fingerprint": "603250ba9559368492bc333ffb0dbdffdd51477fec47fd7468b7dc321fadcb10"
+ },
+ {
+  "id": "public:op:xkor_clahe",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "dded087a303c8121f780592f19da010abd1590a8d3e503f7a4e620677a53e370"
+ },
+ {
+  "id": "public:op:xkor_dog",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "fe131fffa8415d2c6d4144ad448218e603983016081bac6fcd33d4e7830fddfe",
+  "new_fingerprint": "01f1800c6846cacfbe874d36da8aac44bea4dcfc8030bb4679cc9fadbcd43c6c"
+ },
+ {
+  "id": "public:op:xkor_gaussian",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e120b1b99fa760ccb92c71327bb55ec63a6a96870c91743ebbcfd8ff2b4e1885",
+  "new_fingerprint": "37fef3a3c278b86bb21a604143e0fa1f9c1ac80de269178e63b014de7d75b7e6"
+ },
+ {
+  "id": "public:op:xkor_gftt",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e4cde045da37ea30e474afc909f850425370b9885ef4ae8943dd1d630e3b8a3d",
+  "new_fingerprint": "9c25051879ab3aea350e196b0bcf6c7833d869e0f5d71f777e14e9abd15af086"
+ },
+ {
+  "id": "public:op:xkor_harris",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e4cde045da37ea30e474afc909f850425370b9885ef4ae8943dd1d630e3b8a3d",
+  "new_fingerprint": "d4959c548512af6f570a5b67eec2c7d3484d6c4dfc81711e6256c214f859ef99"
+ },
+ {
+  "id": "public:op:xkor_hessian",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e4cde045da37ea30e474afc909f850425370b9885ef4ae8943dd1d630e3b8a3d",
+  "new_fingerprint": "21ec385c9dc7633b7ef6d506e8841d84d1b97bbbb5467908ff50229e2761c11b"
+ },
+ {
+  "id": "public:op:xkor_laplacian",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "70f1cfd7be1d652fbd99ba278625c16f74d2d5b9dbde41d0882db96c40a98d8c",
+  "new_fingerprint": "7287d8731f4c86e84653980e415152305fa0797f4b3c52d4580066a79a06d6cf"
+ },
+ {
+  "id": "public:op:xkor_median",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "70f1cfd7be1d652fbd99ba278625c16f74d2d5b9dbde41d0882db96c40a98d8c",
+  "new_fingerprint": "cb8098c8c6f758a5b7d2fca83266152fa1052e51c5372757f8c0815e6d1198f2"
+ },
+ {
+  "id": "public:op:xkor_motion_blur",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "085e48ee5684d6bead83bf7a129eb91215d267c360380e3f3bb77f599aa106a9",
+  "new_fingerprint": "e48f5640d798a00834d4dee46c2113b65f6aaf53e1c8ca8d9157980164f1db75"
+ },
+ {
+  "id": "public:op:xkor_unsharp",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ccc99df3e136858ca0f706a7f53aecdd485bf7ba80cf58fbd5cc2b459e403a3d",
+  "new_fingerprint": "f46d34bd9abaec174889e99c956fc87b7d34a8bb86b45ca5f747f3a1edd679da"
+ },
+ {
+  "id": "public:op:xmh_bernsen",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bfbda607c4d4d681f7f6994c78ad45b42ca0397a53a5854248c0e3d2d19542c9",
+  "new_fingerprint": "d9b945869b9a235593565b794d46f96a579cadc46b4005fb04d455e3a4ad9de6"
+ },
+ {
+  "id": "public:op:xmh_daubechies",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "f1bed5bcb16bd6c37d70598e50aad8726ac20d9da9994758e355013cf12a8266",
+  "new_fingerprint": "7aa16c6f1b9aec7cd0d8bf282acc85f665e9475568880becb88737539d79be10"
+ },
+ {
+  "id": "public:op:xmh_haar",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "038edfa9373ad0896007c2333c50c09fdb6571e6a52fd611842517cba5d741fc",
+  "new_fingerprint": "73cd9e97245a6ec85fb5124acd42a664068cafc7b365fb34d516281a98957471"
+ },
+ {
+  "id": "public:op:xmh_zernike",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "f491eb37a95f41b23de3946d54fa9ee43117d9f8af76c19ee8a414b534ee8f34"
+ },
+ {
+  "id": "public:op:xpil_autocontrast",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "7021f3770fcaa5d308d994c6a869876bcd22123115384de0ca185a74d9ad85b0"
+ },
+ {
+  "id": "public:op:xpil_contour",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "49af2e1b15de07b1a28f2b4a2b4744e583d0d3ade3a584806cd9f8259c1aff8c"
+ },
+ {
+  "id": "public:op:xpil_contrast",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "6ee196177d05bd40e1d5cb7b22d7f2246b42f51bfa5216768495212631b08eb4"
+ },
+ {
+  "id": "public:op:xpil_detail",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "277d608b06feaac71774d3fe54b3c46bc6cdd0a85cbfcbd3e52d0c446449a987"
+ },
+ {
+  "id": "public:op:xpil_edge_enhance",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "6a9c7555477967a4bfde415f320a20416ab8e897e38c1e759f4877ec13367094"
+ },
+ {
+  "id": "public:op:xpil_emboss",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "f1c75af9a4730073634c4901ee180b07e5e0ce17bdaa39e0b7f2c921a2a13e07"
+ },
+ {
+  "id": "public:op:xpil_find_edges",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "2592686ace3b869d8bd1df0755d985a8d0a9ff7dab614ccb46e619d95fedda17"
+ },
+ {
+  "id": "public:op:xpil_mode_filter",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "8226cc1fe35f6485ffb2f003a364b29bfc76d6d71315844bdd5832726a3c2574"
+ },
+ {
+  "id": "public:op:xpil_offset",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "93526aa1a92ff1eae9128f96391f75d8549433a137239831a53331d5d0928b7a"
+ },
+ {
+  "id": "public:op:xpil_posterize",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "6611891fbdda489106e61f2d0a7f1a01ec54a57535e7eba607f3e6204768a2d6"
+ },
+ {
+  "id": "public:op:xpil_smooth_more",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "8ad51226276dc4c702bae0b3ed592ef57c2099ec1f67d4406f36fcb87cf73446"
+ },
+ {
+  "id": "public:op:xpil_solarize",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "a967f168411a91b3e3da8294b5ce5d439205801364a6be09b223d51ea8ef84dc"
+ },
+ {
+  "id": "public:op:xpil_unsharp_mask",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e5e64b98dd832b66d0283edbbc207f8b420f69b9f196ba155c28f791455f1ef3",
+  "new_fingerprint": "5140934b25f63138e862d5acc4d4ff3f5efd8f13a42436caf63228fdf7a61530"
+ },
+ {
+  "id": "public:op:xsitk_closing_by_recon",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "23c67d8f8f4dc5fc9bec0783172931e7481492ca93f3d2a49453110ae0643f7a",
+  "new_fingerprint": "47150725f11fa4b290abadd25de0e09bf83f957862b1c82cdbce40d27bf2f113"
+ },
+ {
+  "id": "public:op:xsitk_confidence_connected",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "30f562e8df12ea01fc15f141dae4fae23cdea93952c2de8070406e73260f3910",
+  "new_fingerprint": "e3f7b0b65ab19f5313cfafdbda8155396af65d8296646ebf392c3d45ba1e1c69"
+ },
+ {
+  "id": "public:op:xsitk_connected_threshold",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ef8609f71a58e4be8ea4c8c34b9cfb87891ec639a7caa6180e4d5933368391a0",
+  "new_fingerprint": "b358a116905556b4bcef776e99f49d9b8537c74ae6d66109ee09acfb7174a06f"
+ },
+ {
+  "id": "public:op:xsitk_opening_by_recon",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bfc21681741109668ad9b270b629f532fa8d2c5bee4e14889b0a093f3f065cf4",
+  "new_fingerprint": "47b2a4bee309c6d100b52d74f61e291a8d6857ec7560b8ec899e1551440c4107"
+ },
+ {
+  "id": "public:op:xsk2_corner_kr",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "ffba502fb2e056ae135f52e25bcd3bae7279b94ba5253f835ce510cd6918242b",
+  "new_fingerprint": "1de357b6d81a5ea75c138f49a8698faba88c895a8a276a9a9f03c97dfa0b7608"
+ },
+ {
+  "id": "public:op:xsk2_hog",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "92266da6401dfcd1871dc06294a70afadbb6c7634174bbae2d057130cbc76df5",
+  "new_fingerprint": "9a4d3db7941363458a60437a54c7795f11045c1ac1feeacc9866a85c66864f39"
+ },
+ {
+  "id": "public:op:xsk2_multiotsu",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e25fbfd45c3ebee51f7658425c9257803444de430e54ebfa9d86ce5693fbc6d0",
+  "new_fingerprint": "00338ee4c5ad353c5df942319e84058aff018bf42ba4c245f5f786044b75012d"
+ },
+ {
+  "id": "public:op:xsk2_radon",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "dca5f8a53050040c69942d37f21e2709df48afba07a9a1c176ee5e94459d83aa",
+  "new_fingerprint": "b0a269c31a69d9320e74e185910689e67376cc30fc8a7ba474aaa6aa4b5efe59"
+ },
+ {
+  "id": "public:op:xsk2_rank_geomean",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "38d9d5660d3161dfd18e632793c5a28a2c811f7fffcf5e1361c4233d7955df21"
+ },
+ {
+  "id": "public:op:xsk2_wiener",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "d709907125f8909622981a20a792d7c2fd42763f8d9def93b80ead38bffb3a2c",
+  "new_fingerprint": "a7947aea6066eda762cd552184e76f1af3dd857d043d88c218f341f9344654e8"
+ },
+ {
+  "id": "public:op:xsk3_corner_fast",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "585592c5e8958434e9594024f14bb0d43c9da1dbff10875dc4866c9cb6eab233"
+ },
+ {
+  "id": "public:op:xsk3_rank_equalize",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "ab06d7be243b59acf502f41201ad8cebc8d7c43ed2874e018dc6504a46d273af"
+ },
+ {
+  "id": "public:op:xsk3_rank_mean_bilateral",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "055c2b7707af56d621b4bd21270df4de7dd8196074dc3939ae6db531e461c258"
+ },
+ {
+  "id": "public:op:xsk3_rank_otsu",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "dc0cde9a6b27f91da47de791dbc6b2618996e388d029512e417b1e831bdf84c0"
+ },
+ {
+  "id": "public:op:xsk3_rank_subtract_mean",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "bc747078e559df1cab7db27cecb0b9f2a5ec1258d9be8f24c94fe15f942104fc",
+  "new_fingerprint": "f5a1ff9f170536e89b62728ff7cdfafcc82296087d33977f4252ce816d7ea9f8"
+ },
+ {
+  "id": "public:op:xsk_blob_doh",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "d16bde8114c2f8be8db9407d79e4bba2a26902ab9e526504695841ee035b961a"
+ },
+ {
+  "id": "public:op:xsk_flood",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "1ddf3eecc97aa7ef87bdcc9944df6e62595721e112ae6570892ae8ecf76c9233",
+  "new_fingerprint": "7099e25fc0116fd9604c09e4df44f77eeca63ed501598f87180281cad6cd987f"
+ },
+ {
+  "id": "public:op:xsk_orb_count",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "0bc642e1daa8ff80c148abc1d0f0b37cefab8e0be9a10546c143f9b3051f9774",
+  "new_fingerprint": "0304722d45715c875a2b5b6628d5736af674012bc20fe5707d217d09ca12fe02"
+ },
+ {
+  "id": "public:op:xsk_richardson_lucy",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "409662a5b896f90b123ac1910ab63fe6de8d3e9c5c65d197582fa3f50341d95a",
+  "new_fingerprint": "6bfcbbf592ce73ce5a90a785e57c4c9a023b4e616adf7ec446b8ee51863a8157"
+ },
+ {
+  "id": "public:op:xsk_struct_coherence",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "a59b7175977b876670bd2fc99d235825e75b2e829b7279d31d16c2535c3a5b4b",
+  "new_fingerprint": "20557bd131e6b320348ea1e0b145ac772e0921d4fe2c177a4d384aa1c968ebd2"
+ },
+ {
+  "id": "public:op:xsp_cspline_smooth",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "c6eb142429f04211e769b95c12f14064b6cd1694442b925c4997837cfd30f8fb",
+  "new_fingerprint": "f0e74d62d4ad81194dbbf040f1bdaed0658119e4e43e2de48ca17df7f9381810"
+ },
+ {
+  "id": "public:op:xwt_mra_component",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "82c901b6d1f22f958a9cd8255c3308d4cd59368b0dfd67712a31eb50b5c1d31b",
+  "new_fingerprint": "aee4f9fc252527f8c037317040977016bb0b0a1ea1ae78fe22baba0fc882fbce"
+ },
+ {
+  "id": "public:op:zero_crossing_sub_pix",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "7228a19cfe052a4653acf29b963d7b1f8806969f9cd4e1ec2bd73e18a37ee8b3",
+  "new_fingerprint": "25cd89258ccec327963d2fb63e0855dae641b3d7cfd7ffb83ff30c63756d3f3c"
+ },
+ {
+  "id": "public:op:zoom_image_factor",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9f8f60b5c97f4c59f7da71b6fd24e996781cacce9751740902b6b9fde2c57bb3",
+  "new_fingerprint": "e4cf5d93f29736da64d841b0847d9aebc97af59fc807bacab6867e709bd35a10"
+ },
+ {
+  "id": "public:op:zoom_image_size",
+  "reason": "The call is refused with the same type of exception as in 1.4.3. The text now starts with what to do; the text of 1.4.3 follows in brackets.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "9f8f60b5c97f4c59f7da71b6fd24e996781cacce9751740902b6b9fde2c57bb3",
+  "new_fingerprint": "57dcbcef8d998515aaeae307d947d9eca5e0ae9c5f1b4be1e265df4b912db560"
+ },
+ {
+  "id": "public:unified:pcseg:fit_cylinder_ransac",
+  "reason": "The cylinder is measured with all its points, not with the two that found it. It has as many inliers as in 1.4.3 and a smaller residual.",
+  "version": "1.4.4",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "d7c901c2782f0afa59b99a95af792b54db3b9357b4d8927761dc501d18065e56",
+  "new_fingerprint": "aacaadd98764ddf5aa08b655dfdf509d9bc5594631976832dc9bdaa60785eb39"
+ },
+ {
+  "id": "registry:tb_reflect_points",
+  "reason": "The normal has length 1 without a small bias. Against exact fractions the largest error is 2e-15, it was 2e-11.",
+  "version": "1.4.4",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "f8eb58da914a6ef69e4b161bd1ad0eec99df2b6fb73a6731db95b52a71732375",
+  "new_fingerprint": "ae2f570620ed502ae18becf1e8d7ac0809deb503385cf5756960b99cef33ac8c"
  }
 ]

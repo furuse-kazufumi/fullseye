@@ -97,6 +97,10 @@ jobs:
         timeout-minutes: 15
         env:
           ANSWER_BASE_TAG: ${{ steps.answer-base.outputs.tag }}
+          # 両方の木を同じ計算の部品で動かす。承認の指紋が runner の CPU の種類(AVX-512 の有無)で変わらないように。
+          # Both trees run with the same kernels, so that approved fingerprints do not depend on the processor of the runner.
+          OPENBLAS_CORETYPE: Haswell
+          NPY_DISABLE_CPU_FEATURES: X86_V4 AVX512_ICL AVX512_SPR
         run: |
           nice -n 10 python -m tools.conv_answers _cx/release-answer-base . \
             --base-tag "$ANSWER_BASE_TAG" --shard "$ANSWER_SHARD/4" --report "$ANSWER_REPORT"

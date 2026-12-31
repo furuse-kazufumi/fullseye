@@ -46,9 +46,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   values without OpenCV: they are divided by the scale, as OpenCV does (0.9 with the scale 2 is read as 0.45).
 - With a short axis, normal or light direction, `rotate_points`, `reflect_points`, `render_lambertian` and six more gave shrunken results (0.1 % at
   a length of 1e-9). One axis or light direction may now have any length above 0; in a list of
-  normals or lights, one shorter than 1e-150 counts as having no direction. `hom_mat2d_to_affine_par` returns `sy` = 1 for the identity, not 0.999999999999.
+  normals or lights, one shorter than 1e-150 counts as having no direction (its result is 0, without a warning).
+- `uncalibrated_photometric_stereo` gives a pixel that is 0 in every picture the normal (0, 0, 0), without a warning.
+- `hom_mat2d_to_affine_par` returns `sy` = 1 for the identity, not 0.999999999999.
 - `fit_cylinder_ransac` measures the cylinder with all its points, as the plane and the sphere already did, not with the two points that
-  found it. The radius of a noisy pipe is 3 to 8 times closer; radius, axis and inliers therefore change on noisy data.
+  found it. The radius of a noisy pipe is 3 to 8 times closer, and 1.3 times when the noise is as large as `thresh`; radius, axis and inliers
+  therefore change on noisy data.
 
 ### New
 

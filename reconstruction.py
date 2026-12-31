@@ -217,7 +217,12 @@ def uncalibrated_photometric_stereo(images, method="exact"):
     brightest = S.max(initial=0.0)
     dim = albedo <= 1e-10 * brightest
     if np.count_nonzero(dim):       # A pixel that is 0 in every picture comes out of the SVD as rounding residue, not as 0: it has no normal.
-        length = np.where(dim & ((albedo <= 1e-14 * brightest) | ~M.any(axis=0)), np.inf, albedo)
+        length = np.where(dim, np.inf, albedo)
+        unsure = albedo > 1e-14 * brightest
+        if np.count_nonzero(unsure) + np.count_nonzero(dim) > len(albedo):      # in between: look at the pictures, for these few pixels only
+            at = np.flatnonzero(dim & unsure)
+            at = at[M[:, at].any(axis=0)]
+            length[at] = albedo[at]
     normals = (B / length).T.reshape(H, W, 3)
     return {"normals": normals, "albedo": albedo.reshape(H, W)}
 
