@@ -19,6 +19,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The rows of the pipeline in Fullseye Studio fit the width of their panel: the time and the memory of a stage are always in sight. The tooltip has the whole row.
 - Fullseye Studio in a language other than English: the feature inspection window (text, feature names, buttons), the text for a result that is one number, a set of contours or nothing to draw, the field names of the inspector, the list of variables and the text next to the knobs are now translated (ja, zh, tw, ko, de, hi). The CSV of the feature table keeps the names of the program.
 - The operator search of Fullseye Studio shows whole sentences: a description is no longer cut in the middle, and names from inside the implementation (such as `_sh_region_feat`) are not shown. The summary of `connect_and_holes` is reworded in every language.
+- `ResultSender.status()` could, for a moment, count a confirmed result as `pending`, or leave out one that was still being tried again. No result was lost or sent twice.
 - Reports of small windows (HTML, Word, PowerPoint): a table without a judgement no longer has an empty third column.
 - Measurements that the points or pictures do not determine now say so once, with the reason; the values are the same as before. It concerns
   homographies from points on one line, planes through a line, triangulation without camera movement, `undistort_points` outside the lens model,

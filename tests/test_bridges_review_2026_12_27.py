@@ -16,6 +16,7 @@ What is expected:
 """
 import json
 import os
+import threading
 import time
 import warnings
 
@@ -211,6 +212,118 @@ def test_a_confirmed_file_that_cannot_be_removed_is_not_sent_again(tmp_path, mon
     assert line.flush(5)
     line.close()
     assert other.parts == [0, 1] and not _files(tmp_path, "r_")
+
+
+def test_a_confirmed_result_never_counts_as_waiting_again(tmp_path, monkeypatch):
+    """The sender removes a confirmed file while status() reads the folder: before, that result was counted as pending once more."""
+    other = Other()
+    with _sender(tmp_path, other) as line:
+        line.send(_result(0))
+        assert line.flush(10)
+        _until(lambda: not _files(tmp_path, "r_") and not line._done)
+        name, listdir = "r_%020d.json" % 1, os.listdir
+        (tmp_path / name).write_text("{}", encoding="utf-8")                                  # confirmed, and not removed yet
+        line._done.add(name)
+
+        def meanwhile(folder):
+            names = listdir(folder)
+            if name in names:
+                os.remove(tmp_path / name)
+                line._done.discard(name)
+            return names
+        monkeypatch.setattr(os, "listdir", meanwhile)
+        s = line.status()
+        assert name not in listdir(tmp_path) and s["pending"] == 0 and s["sent"] == 1 and s["set_aside"] == 0
+
+
+@pytest.mark.parametrize("trouble", ["none", "down", "no marks", "no removal", "nothing written", "one refused", "one refused, next damaged"])
+def test_no_result_is_called_settled_before_it_is(tmp_path, monkeypatch, trouble):
+    """At every step of the sender on the disk and on the line, also after a restart: what the receiver does not have and what is not
+    set aside is counted in pending, and sent is never more than the receiver has."""
+    stored, wrong, reads, line, inside = set(), [], [], None, threading.local()
+
+    def look(where):
+        if line is None or getattr(inside, "on", False) or not hasattr(line, "_error_at"):
+            return
+        inside.on = True
+        try:
+            want = set(stored)                                                                # before the reading: later ones may be missing in it
+            s = line.status()
+            aside = {int(n.rsplit("r_", 1)[1][:20]) for n in _files(tmp_path, "bad_")}
+            aside |= {int(n[2:22]) for n in line._not_sent if n != line._trial}
+            open_ = want - {r["delivery"]["sequence"] for r in other.got} - aside
+            reads.append(where)
+            if s["pending"] < len(open_) or s["sent"] > len(other.got) - before:
+                wrong.append((where, s["pending"], s["sent"], sorted(open_)))
+        finally:
+            inside.on = False
+
+    def refuse(r):
+        look("before the confirmation")
+        if trouble.startswith("one refused") and r["part"]["number"] == "A-1":
+            raise ValueError("too big for the other side")
+    other, before = Other(refuse), 0
+    deliver, store = other.deliver, fs.ResultSender._store
+
+    def told(text):
+        deliver(text)
+        look("after the confirmation")
+    other.deliver = told
+
+    def write(self, name, text):
+        if trouble in ("no marks", "nothing written") and name in ("sent.json", "copy_of_sent.json"):
+            look("a mark fails")
+            raise OSError("disk full")
+        store(self, name, text)
+        look("written")
+    monkeypatch.setattr(fs.ResultSender, "_store", write)
+
+    def step(name, fails):
+        real = getattr(os, name)
+
+        def wrapped(path, *more, **kw):
+            mine = os.path.basename(str(path)).startswith("r_") and os.path.dirname(str(path)) == str(tmp_path)
+            if mine:
+                look("before " + name)
+                if fails:
+                    raise PermissionError("in use")
+            out = real(path, *more, **kw)
+            if mine:
+                look("after " + name)
+            return out
+        monkeypatch.setattr(os, name, wrapped)
+    step("remove", trouble in ("no removal", "nothing written"))
+    step("replace", trouble == "nothing written")
+
+    other.up = trouble != "down"
+    line = _sender(tmp_path, other, waits=(0.01,))
+    for k in range(4):
+        r = line.send(_result(k))
+        stored.add(k + 1)
+        assert r["pending"] + r["sent"] + r["set_aside"] >= 0
+        if k == 2 and trouble.endswith("damaged"):
+            (tmp_path / _files(tmp_path, "r_%020d" % 3)[0]).write_text("{}", encoding="utf-8") if _files(tmp_path, "r_%020d" % 3) else None
+        look("sent %d" % k)
+    line.flush(1.0)
+    look("flushed")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        line.close(0.2)
+    look("closed")
+    last, line = line, None
+    before = len(other.got)
+    line = _sender(tmp_path, other)                                                           # a restart, the line as before
+    look("started again")
+    other.up = True
+    line.flush(1.0)
+    look("flushed again")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        line.close(0.2)
+    assert not wrong, wrong[:5]
+    assert len(reads) >= 12 and last is not line
+    if trouble in ("none", "down", "no removal", "no marks"):
+        assert other.parts == [0, 1, 2, 3]
 
 
 MARKS = {"fits": None, "gone": "gone", "empty": "", "cut": '{"sequence": 5, "conf', "no list": '{"sequence": 5}', "text": '{"sequence": "5", "not_sent": [], "confirmed": []}',
