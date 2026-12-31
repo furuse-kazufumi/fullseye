@@ -127,6 +127,34 @@ def test_only_exact_reasoned_approvals_apply_and_new_ids_are_notices(tmp_path, p
     assert report["differences"] == {_ID: observed["locations"]}
 
 
+def test_an_approval_of_cases_ignores_the_digits_of_the_others_and_nothing_more():
+    def row(change, **more):
+        return {"id": _ID, "version": "2.0.0", "reason": "Say what to do.", "cases": [2],
+                "old_fingerprint": change["old_cases_fingerprint"], "new_fingerprint": change["new_cases_fingerprint"]} | more
+
+    change = conv_answers._change(["Case 2 $"], [(0, .1), (1, "a")], [(0, .1), (1, "b")], [2])
+    other_cpu = conv_answers._change(["Case 2 $"], [(0, .1 + 2e-17), (1, "a")], [(0, .1 + 2e-17), (1, "b")], [2])
+    other_cpu["old_fingerprint"] = "0" * 64                            # case 1 has other last digits there
+    for seen in (change, other_cpu):
+        pending, approved, unmatched = conv_answers._approve({_ID: seen}, {_ID: row(change)}, "2.0.0")
+        assert pending == unmatched == {} and set(approved) == {_ID}
+    more = conv_answers._change(["Case 1 $", "Case 2 $"], [(0, .1), (1, "a")], [(0, .2), (1, "b")], [1, 2])
+    another = conv_answers._change(["Case 2 $"], [(0, .1), (1, "a")], [(0, .1), (1, "c")], [2])
+    missing = conv_answers._change(["present"], ("present",), ("absent",))
+    for seen in (more, another, missing):
+        pending, approved, unmatched = conv_answers._approve({_ID: seen}, {_ID: row(change)}, "2.0.0")
+        assert approved == {} and set(pending) == set(unmatched) == {_ID}
+
+
+@pytest.mark.parametrize("cases", [[], [0], [2, 1], [1, 1], [True], ["1"], 1, None])
+def test_an_approval_needs_plain_ascending_case_numbers(tmp_path, cases):
+    path = tmp_path / "approvals.json"
+    path.write_text(json.dumps([{"id": _ID, "version": "2.0.0", "reason": "x", "cases": cases,
+                                 "old_fingerprint": "0" * 64, "new_fingerprint": "1" * 64}]), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid or duplicate"):
+        conv_answers._read_approvals(path)
+
+
 def test_shards_apply_full_floors_when_merged(tmp_path, pair):
     base, head, _ = pair(np.array([1., 2.]), np.array([1., 2.]))
     paths = []

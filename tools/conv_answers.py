@@ -417,8 +417,13 @@ def _read_approvals(path):
     allowed = {"id", "reason", "version", "old_fingerprint", "new_fingerprint"}
     approvals = {}
     for row in rows:
-        if (not isinstance(row, dict) or row.keys() != allowed
-                or any(not isinstance(value, str) or not value.strip() for value in row.values())
+        # cases は任意。その番号の例だけを承認し、指紋もその例だけから取る。
+        # Optional cases limit the approval to those case numbers, and the fingerprints cover only them.
+        cases = row.get("cases", [1]) if isinstance(row, dict) else None
+        if (not isinstance(row, dict) or row.keys() - {"cases"} != allowed
+                or not isinstance(cases, list) or not cases or cases != sorted(set(cases))
+                or any(type(case) is not int or case < 1 for case in cases)
+                or any(not isinstance(value, str) or not value.strip() for key, value in row.items() if key != "cases")
                 or row["id"] in approvals or row["old_fingerprint"] == row["new_fingerprint"]
                 or not all(_FINGERPRINT.fullmatch(row[field]) for field in ("old_fingerprint", "new_fingerprint"))):
             raise ValueError(f"Invalid or duplicate answer approval row: {row!r}")
@@ -431,8 +436,15 @@ def _fingerprint(answers):
     return hashlib.sha256(pickle.dumps(answers, protocol=5)).hexdigest()
 
 
-def _change(locations, old, new):
-    return {"locations": locations, "old_fingerprint": _fingerprint(old), "new_fingerprint": _fingerprint(new)}
+def _change(locations, old, new, cases=()):
+    change = {"locations": locations, "old_fingerprint": _fingerprint(old), "new_fingerprint": _fingerprint(new)}
+    if cases:
+        # 答えの同じ例は、CPU や部品の版で末尾の桁が動いても指紋に入れない。
+        # Cases with the same answer stay out: their last digits depend on the processor and the package versions.
+        change["cases"] = list(cases)
+        for field, answers in (("old_cases_fingerprint", old), ("new_cases_fingerprint", new)):
+            change[field] = _fingerprint([(i, answer) for i, answer in answers if i + 1 in cases])
+    return change
 
 
 def _approve(changes, ledger, version):
@@ -443,7 +455,10 @@ def _approve(changes, ledger, version):
             unmatched[op_id] = f"Approval version {row['version']} differs from {version}"
         elif observed is None:
             unmatched[op_id] = "No answer change was detected"
-        elif any(row[field] != observed[field] for field in ("old_fingerprint", "new_fingerprint")):
+        elif "cases" in row and row["cases"] != observed.get("cases"):
+            unmatched[op_id] = f"The changed cases {observed.get('cases')} differ from the approved {row['cases']}"
+        elif any(row[field] != observed[field.replace("_fingerprint", "_cases_fingerprint") if "cases" in row else field]
+                 for field in ("old_fingerprint", "new_fingerprint")):
             unmatched[op_id] = "The observed fingerprints differ from the approval"
         else:
             approved[op_id] = row | {"locations": observed["locations"]}
@@ -589,7 +604,7 @@ def _compare(base, head, work, shard, only, progress):
                 continue
             packets = _packets(cases)
             replayed = iter(answers)
-            matches, changed, reasons = 0, [], []
+            matches, changed, changed_cases, reasons = 0, [], [], []
             measurements = []
             label = before[left][1] in {"label", "labels", "labels1d", "labelimage", "labelvolume"}
             returns_nothing = before[left][2] and after[right][2]
@@ -606,6 +621,7 @@ def _compare(base, head, work, shard, only, progress):
                     details = f" {result.get('error', result['status'])} -> {compared.get('error', compared['status'])}" if (
                         result["status"] != compared["status"] or "error" in result or "error" in compared) else ""
                     changed.append(f"Case {i+1} {diff}{details}")
+                    changed_cases.append(i + 1)
                 usable = False
                 if result["status"] == compared["status"] == "ok":
                     if _empty_pair(result, compared, nonempty, returns_nothing):
@@ -633,7 +649,8 @@ def _compare(base, head, work, shard, only, progress):
             if changed:
                 changes.update(dict.fromkeys(ids, _change(changed,
                                                           [(i, result) for i, _, result, _ in cases],
-                                                          list(zip((i for i, _ in packets), answers)))))
+                                                          list(zip((i for i, _ in packets), answers)),
+                                                          changed_cases)))
             for check, failures in assess(measurements, reasons).items():
                 audits[check]["checked"] += len(ids)
                 if failures:

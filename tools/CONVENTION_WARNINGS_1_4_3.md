@@ -23,7 +23,7 @@ The [release-dependent shape list](conv_answers.py) currently covers `api.versio
 
 The tool prints the [independent single-slip grading and its detection interval](CONV_ANSWER_MEASUREMENT.md) and includes the same record in the JSON. A silent run does not prove equal answers.
 
-An intentional answer change needs a row in [the answer approval ledger](conv_answer_approvals.json). Copy the ID and both observed fingerprints from the report, add the head package version and explain the change in `reason`. The gate requires every row to match an observed change and records each applied approval in the report.
+An intentional answer change needs a row in [the answer approval ledger](conv_answer_approvals.json). Copy the ID and both observed fingerprints from the report, add the head package version and explain the change in `reason`. When only some cases changed, copy `cases`, `old_cases_fingerprint` and `new_cases_fingerprint` from the report instead, and name the last two `old_fingerprint` and `new_fingerprint`: the approval then covers exactly those cases, and the last digits of the unchanged ones, which depend on the processor, do not matter. The gate requires every row to match an observed change and records each applied approval in the report.
 
 ## Static upgrade check
 
