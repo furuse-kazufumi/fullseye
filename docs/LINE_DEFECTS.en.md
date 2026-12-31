@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 009d677b5d56 -->
+<!-- i18n-source-sha: 2fbbe18a37ef -->
 # Finding scratches: line_defects and scratch_regions
 
 [日本語](LINE_DEFECTS.md) · **English**
@@ -19,8 +19,8 @@ print(r["unexamined"], r["detectable"], r["notes"])  # places not examined, how 
 
 - The default (`search="normal"`) gives the answers of 1.4.2. Without good images a scratch of the other brightness or the edge of a part lifts the threshold,
   and clear scratches are missed. `unexamined` is the number of places that stand well out of the noise but stay under the threshold; when it is not 0 a note says so.
-  The note is no sign of a scratch: without any scratch it came on all of 150 pictures with edges or letters, and on 2 of 180 others.
-- `search="thorough"` examines such places too, and every scratch that the default finds is in its answer. It misses far fewer scratches, but gives edges and letters as scratches more often.
+  The note is no sign of a scratch: without any scratch it came on all of 150 pictures with edges or letters, and on 2 of 180 others (drawn pictures). On photographs of real surfaces without a scratch it came on about half.
+- `search="thorough"` examines such places too, and every scratch that the default finds is in its answer. On drawn pictures it misses far fewer scratches, on photographs of real surfaces only a few less (found of 369: default 19, `thorough` 36). It gives edges and letters as scratches more often.
 - **For one kind of part with letters or marks on it, compare with good images** (`reference=` with 3 or more good parts in the same position).
   On 24 drawn pictures with letters (8 good images, up to 0.4 px out of place) the pictures with a false line went from 24 to 0, and 21 of 24 scratches were found.
 - **On plates with rows of holes, comparing with good images misses more.** Under the same conditions 5 of 24 scratches were found with good images, 8 with the default and
@@ -38,7 +38,25 @@ print(r["unexamined"], r["detectable"], r["notes"])  # places not examined, how 
 
 ## Limits
 
-Measured without good images on 600 drawn pictures (180 x 200 px, 626 scratches 0.5 to 6 px wide, 3 to 15 times as strong as the spread of the ground).
+**On photographs of real surfaces both ways to search miss most scratches.** Measured with `line_defects` on public photographs (`scratch_regions` with `thorough` was not tried on photographs).
+A scratch counts as found when the answer covers 50 % or more of the marked line. Try it on your own photographs before you use it on real parts.
+
+| real photographs, no good images | found, default | found, `thorough` | line on a picture without a scratch, default | same, `thorough` | source |
+|---|---|---|---|---|---|
+| Aluminium plates with a hairline finish | 0 / 60 | 5 / 60 | 15 / 40 | 24 / 40 | [Fordatis 412](https://fordatis.fraunhofer.de/handle/fordatis/412) (MIT) |
+| Cracks in concrete railway sleepers | 1 / 222 | 3 / 222 | 13 / 30 | 20 / 30 | [Zenodo 23353400](https://zenodo.org/records/23353400) (CC BY 4.0) |
+| Cracks in plaster walls | 9 / 54 | 18 / 54 | - | - | [Zenodo 23735697](https://zenodo.org/records/23735697) (CC BY 4.0) |
+| Cracks in sawn wood | 9 / 33 | 10 / 33 | 4 / 17 | 14 / 17 | [Zenodo 4694695](https://zenodo.org/records/4694695) (CC BY 4.0) |
+| **together** | **19 / 369** | **36 / 369** | **32 / 87** | **58 / 87** | |
+
+- In the sleeper pictures one crack is marked in many short pieces: 222 of the 369 lines. Without them the default found 18 of 147 and `thorough` 33.
+- `scratch_regions` with its defaults (dark lines only) found 11 of 315 lines (the walls were not tried) and gave a region on 5 of the 87 pictures without a scratch.
+- On woollen fabric ([Zenodo 22150068](https://zenodo.org/records/22150068), CC BY 4.0; counted apart because only boxes are marked) the default found 6 of 37 and `thorough` 7.
+- On 20 and 20 of the metal pictures, comparing with 4 good images (`reference=`) cut the pictures without a scratch that got a line from 7 to 1 of 20, but only 3 of 31 scratches were found (default 0, `thorough` 5).
+- `unexamined` is no sign of a missed scratch: of 127 photographs without one it was above 0 on 61 with the default and on 54 with `thorough`.
+- `thorough` took up to 161 seconds on a metal picture.
+
+The next tables are from **drawn pictures**: 600 without good images (180 x 200 px, 626 scratches 0.5 to 6 px wide, 3 to 15 times as strong as the spread of the ground).
 A scratch counts as found when the answer's region, 2 px wider, covers 30 % or more of its true centre line.
 
 | | default (as 1.4.2) | `thorough` |
@@ -80,4 +98,4 @@ Together 21 of 360 pictures with the default and 41 with `thorough`. The points 
 - Scratches up to about 10 px wide are found without changing `widths_px`. For wider ones let `widths_px` reach their width.
 - The waiting time is about 1.9 times that of the default on pictures with edges or letters (median of 210, 4.0 at most) and 1.1 times on others (2.6 at most).
 - In a picture without noise (a drawing) one scratch can be given more than once, and a picture that is only a gentle ramp of light can give many lines. The second holds for the default too.
-- These numbers are from drawn pictures. No photographs of real parts were tried.
+- The numbers of this section from the second table on are from drawn pictures.

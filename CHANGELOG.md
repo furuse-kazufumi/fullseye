@@ -7,22 +7,25 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.4 — 未リリース
 
+### Fixed
+
+- `line_defects` and `scratch_regions` answer for pictures of which more than half of the pixels are 0 or 255, and for drawings without noise. They ended in a
+  `MemoryError`, after about a minute on 640x480 pixels. It happened on 10 of 298 public photographs; all 10 have an answer now, and the other 288 keep theirs.
+
 ### New
 
-- `line_defects` and `scratch_regions` take `search="thorough"`, which misses far fewer scratches without good images. On 600 drawn pictures it missed 57 of
-  626, the default 316; on plates with holes 16 of 29, the default 22. Every scratch that the default finds is in its answer. **It gives more false lines**:
+- `line_defects` and `scratch_regions` take `search="thorough"`. **On photographs of real surfaces both searches miss most scratches**: of 369 marked lines the
+  default of `line_defects` covered half or more of 19 and `thorough` of 36. Of 87 photographs without a scratch, 32 and 58 got at least one line. Try it on your own
+  photographs before you use it on real parts.
+- On drawn pictures `thorough` misses far fewer: 57 of 626 on 600 pictures, the default 316 (there 30 % of a line was enough); on plates with holes 16 of 29, the default 22.
+  Every scratch that the default finds is in its answer. **It gives more false lines** there too:
   on 41 of 360 pictures without a scratch, the default on 21; 11 of the 41 are pictures of letters, so do not use it on letters. The waiting time is
   1.9 times in the median and up to 4 times on pictures with edges or letters, 1.1 times on others. On parts with letters `reference=` with good images is the better way.
-  Lines set apart as letters or a pattern are in `other_regions`, and the first note says how many. No real photographs were
-  tried (実物の写真では未確認). It also puts back what a pixel takes off the `contrast` of a thin line and tells in `detectable` how faint a scratch
+  Lines set apart as letters or a pattern are in `other_regions`, and the first note says how many. It also puts back what a pixel takes off the `contrast` of a thin line and tells in `detectable` how faint a scratch
   would have been seen. [Guide and limits](docs/LINE_DEFECTS.en.md) ([日本語](docs/LINE_DEFECTS.md)).
 - The default `search="normal"` gives the answers of 1.4.2. The result now has `unexamined`, the number of places that stand well out of the noise but lie
-  under the threshold, and a note when there are any. `polarity` tells which side was asked for.
-
-### Answers that changed
-
-- `line_defects` and `scratch_regions` answer for a picture without noise that holds a scratch or an edge (a drawing, some strong JPEGs). They ended in a
-  `MemoryError` after about a minute.
+  under the threshold, and a note when there are any. It is no sign of a missed scratch: it came on about half of the photographs without one.
+  `polarity` tells which side was asked for.
 
 ## 1.4.3 — 2026-12-31
 

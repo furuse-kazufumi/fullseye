@@ -16,7 +16,8 @@ with an error bar. Three ways to get the map:
   the two maps together, not twice that.
 * neither: the line score alone, with the opposite polarity of the image as the null (``scratches.scratch_regions``),
   A mark or an edge on that side lifts the threshold: a clear scratch beside an edge or a scratch of the other
-  brightness is then often missed, and ``unexamined`` counts the places left. ``search="thorough"`` leaves such marks out
+  brightness is then often missed, and ``unexamined`` counts the places left (about half of the photographs without a
+  scratch have some too). ``search="thorough"`` leaves such marks out
   of the count, and puts round edges and bands between edges into ``other_regions``; a thin strip between two edges can
   still be reported as a line, and a scratch on or within a few px of an edge can be missed.
 
@@ -1661,6 +1662,11 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     """Find line defects such as scratches and cracks and measure each one: ends, length, width, contrast and direction, with
     error bands.
 
+    Limits on photographs of real surfaces, without good images: of 369 marked lines on metal, concrete, plaster and wood the default covered half or
+    more of 19, and ``search="thorough"`` of 36. Of 87 photographs without a scratch 32 and 58 got at least one line. The better numbers
+    under *search* are from drawn pictures. An answer without a line does not mean a good part: try it on your own photographs first
+    (docs/LINE_DEFECTS.en.md).
+
     Parameters
     ----------
     image : 2-D gray image (finite).
@@ -1675,7 +1681,7 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     max_width_px : widest line measured across (the profile spans twice this).
     widths_px, lengths_px, background_px, n_directions, segments, kth : the line score (``scratches``).
     search : ``"normal"``, or ``"thorough"``: fewer missed scratches for more false ones and more time. Measured without
-        good images on drawn pictures, a scratch counting as found when the labels (2 px wider) cover 30 % of its true
+        good images on drawn pictures (for real ones see above), a scratch counting as found when the labels (2 px wider) cover 30 % of its true
         centre line: missed 57 of 626 (normal 316), 30 of 116 beside edges (109), 16 of 29 on plates with holes (22); a
         false line on 41 of 360 pictures without a scratch (normal 21), 11 of the 41 with letters: do not use it on
         pictures with letters. Waiting time 1.9 times in the median and up to 4 times on pictures with edges or letters,
@@ -1692,7 +1698,8 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     that are not line-shaped: ``center_rc_px``, ``area_px``, ``score``, ``polarity``, ``reason``), ``labels`` (int32: 1..n the
     lines, 0 elsewhere), ``score`` (the map cut), ``threshold``, ``notes``, ``checked``, ``polarity`` (as asked) and
     ``unexamined``: without good images, how many places stand out of the noise (z over 7) but lie under the threshold (a
-    note says so; None with ``reference`` or ``score_map``). With ``search="thorough"`` also ``detectable`` (else None): how
+    note says so; None with ``reference`` or ``score_map``). It is no sign of a missed scratch: about half of the photographs without
+    a scratch have such places too. With ``search="thorough"`` also ``detectable`` (else None): how
     faint a line this answer would still show (``contrast`` in gray levels from which a straight line ``length_px`` = 30
     long and ``width_px`` = 2 wide is found in about 9 of 10 cases, ``contrast_worst`` in the hardest direction; None with
     ``score_map``; without a line the first note says it too), and each line has ``contrast_peak``, ``contrast_resolved``
