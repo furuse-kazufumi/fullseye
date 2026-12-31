@@ -103,7 +103,7 @@ jobs:
           NPY_DISABLE_CPU_FEATURES: X86_V4 AVX512_ICL AVX512_SPR
         run: |
           nice -n 10 python -m tools.conv_answers _cx/release-answer-base . \
-            --base-tag "$ANSWER_BASE_TAG" --shard "$ANSWER_SHARD/4" --report "$ANSWER_REPORT"
+            --base-tag "$ANSWER_BASE_TAG" --shard "$ANSWER_SHARD/4" --require-kernels Haswell --report "$ANSWER_REPORT"
       - name: Upload the answer shard
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

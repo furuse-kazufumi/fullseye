@@ -1,6 +1,11 @@
 """リリース回答の比較条件を検証する。Check release answer coverage and approval rules."""
 
 import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -454,3 +459,27 @@ def test_only_the_release_of_a_template_is_left_out():
         assert changed[key] == "another" and seen[key] is model[key], key
     assert conv_answers._sample_value(make, {**model, "version": "no release"})["version"] == "no release"
     assert conv_answers._sample_value(make, {"version": "1.4.1", "area": 3}) == {"version": "1.4.1", "area": 3}
+
+
+@pytest.mark.parametrize("cores, features, words", [
+    ({"numpy": "Haswell", "scipy": "SkylakeX"}, {"X86_V3"}, "scipy runs SkylakeX"),
+    ({"numpy": "Haswell"}, {"X86_V3"}, "found 1"),
+    ({"numpy": "Haswell", "scipy": "Haswell"}, set(), "lacks AVX2"),
+    ({"numpy": "Haswell", "scipy": "Haswell"}, {"X86_V3", "X86_V4"}, "still uses X86_V4")])
+def test_the_gate_stops_when_the_kernels_are_not_the_fixed_ones(cores, features, words, capsys):
+    conv_answers._require_kernels("Haswell", {"numpy": "Haswell", "scipy": "haswell"}, {"X86_V3"})
+    assert "Kernels of the answer gate" in capsys.readouterr().err
+    with pytest.raises(ValueError, match=words):
+        conv_answers._require_kernels("Haswell", cores, features)
+
+
+def test_the_kernels_in_use_are_read_from_the_libraries():
+    script = ("from tools import conv_answers as c; cores = c._blas_cores(); assert len(cores) >= 2 and all(cores.values()), cores\n"
+              "assert 'X86_V3' not in c._cpu_features(); c._require_kernels('Nehalem', cores, {'AVX2'})")
+    if platform.machine().lower() not in {"amd64", "x86_64"} or not list((Path(np.__file__).resolve().parents[1] / "numpy.libs").glob(
+            "*openblas*")):
+        pytest.skip("needs an x86-64 NumPy with an OpenBLAS of its own")
+    run = subprocess.run([sys.executable, "-c", script], cwd=conv_answers._ROOT, capture_output=True, text=True,
+                         env=os.environ | {"OPENBLAS_CORETYPE": "Nehalem", "NPY_DISABLE_CPU_FEATURES": "X86_V3"})
+    assert run.returncode == 0, run.stderr
+    assert "Nehalem" in run.stderr

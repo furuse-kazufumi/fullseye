@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager, ExitStack, redirect_stderr, redirect_stdout
+import ctypes
 import hashlib
 import io
 import json
@@ -813,6 +814,50 @@ def _previous_coverage(path, report):
     return previous["covered"].keys()
 
 
+def _blas_cores():
+    """The kernels that the OpenBLAS copies of NumPy and SciPy chose in this process, by file name."""
+    import numpy
+    import scipy.linalg  # noqa: F401 - loads the second copy
+
+    cores = {}
+    for package in ("numpy", "scipy"):
+        folder = Path(numpy.__file__).resolve().parents[1] / f"{package}.libs"
+        for library in sorted(folder.glob("*openblas*")):
+            handle = ctypes.CDLL(str(library))
+            for name in ("scipy_openblas_get_corename64_", "scipy_openblas_get_corename", "openblas_get_corename64_",
+                         "openblas_get_corename"):
+                if (function := getattr(handle, name, None)) is not None:
+                    function.restype = ctypes.c_char_p
+                    cores[library.name] = function().decode()
+                    break
+    return cores
+
+
+def _cpu_features():
+    """The variants of its loops that NumPy may choose in this process.
+
+    A feature that is switched off by itself leaves its parts on (AVX2 without X86_V3), so only the variants count.
+    """
+    from numpy._core._multiarray_umath import __cpu_dispatch__, __cpu_features__
+
+    return {name for name in __cpu_dispatch__ if __cpu_features__.get(name)}
+
+
+def _require_kernels(core, cores, features):
+    """固定した計算部品で動いていることを確かめる。Refuse to compare unless the pinned kernels are really in use."""
+    print(f"Kernels of the answer gate: OpenBLAS {cores}; NumPy {' '.join(sorted(features)) or 'baseline'}", file=sys.stderr, flush=True)
+    problems = []
+    if len(cores) < 2:
+        problems.append(f"expected the OpenBLAS of NumPy and of SciPy, found {len(cores)}")
+    problems += [f"{name} runs {used}" for name, used in cores.items() if used.lower() != core.lower()]
+    if not features & {"AVX2", "X86_V3"}:
+        problems.append("this processor or NumPy lacks AVX2")
+    if wide := sorted(name for name in features if name.startswith("AVX512") or name == "X86_V4"):
+        problems.append(f"NumPy still uses {' '.join(wide)}")
+    if problems:
+        raise ValueError(f"The kernels could not be fixed to {core}: {'; '.join(problems)}")
+
+
 def _measurement():
     document = _MEASUREMENT.read_text(encoding="utf-8")
     return json.loads(document.split("```json\n", 1)[1].split("\n```", 1)[0])
@@ -862,6 +907,8 @@ def main(argv=None):
     parser.add_argument("--shard", type=_selection, default=(0, 1), metavar="INDEX/TOTAL",
                         help="run one deterministic portion of the target IDs")
     parser.add_argument("--id", action="append", default=[], help="compare only this ID for diagnosis, repeatable")
+    parser.add_argument("--require-kernels", metavar="CORE",
+                        help="stop unless OpenBLAS runs the kernels of this core and NumPy uses AVX2 without AVX-512")
     parser.add_argument("--progress", type=int, default=0, metavar="N", help="report progress every N targets")
     start = time.perf_counter()
     try:
@@ -881,6 +928,8 @@ def main(argv=None):
         else:
             if len(opt.paths) != 2:
                 raise ValueError("Specify a base tree and a head tree")
+            if opt.require_kernels:
+                _require_kernels(opt.require_kernels, _blas_cores(), _cpu_features())
             base, head = (path.resolve() for path in opt.paths)
             identity = _identify_trees(base, head, opt.base_tag, opt.self_check)
             opt.work.mkdir(parents=True, exist_ok=True)

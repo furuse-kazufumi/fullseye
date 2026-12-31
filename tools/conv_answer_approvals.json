@@ -85,6 +85,16 @@
   "new_fingerprint": "aacaadd98764ddf5aa08b655dfdf509d9bc5594631976832dc9bdaa60785eb39"
  },
  {
+  "id": "public:fullseye:search_ops",
+  "reason": "The help texts changed, so two search scores differ by 0.001. The operators found and their order are the same.",
+  "version": "1.4.4",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "3f718b1555d2bfd3e3894a4db4e51227955016510a2aee4b3a1fb50c9466d008",
+  "new_fingerprint": "ebd010c7a16b410435df29495c861e78b7fc9da9a23123b33543da23831cd64c"
+ },
+ {
   "id": "public:ledger:diabolo_axis_from_image",
   "reason": "Area and centre of the outline are measured from one of its points. Against exact fractions the error is 1e-12, it was 1e-10.",
   "version": "1.4.4",

@@ -51,7 +51,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `hom_mat2d_to_affine_par` returns `sy` = 1 for the identity, not 0.999999999999.
 - `fit_cylinder_ransac` measures the cylinder with all its points, as the plane and the sphere already did, not with the two points that
   found it. The radius of a noisy pipe is 3 to 8 times closer, and 1.3 times when the noise is as large as `thresh`; radius, axis and inliers
-  therefore change on noisy data.
+  therefore change on noisy data. The number of inliers can fall a little: in 26 of 360 trials, by at most 2 of 80 points or 3 of 294.
 
 ### New
 
