@@ -858,6 +858,26 @@ def _require_kernels(core, cores, features):
         raise ValueError(f"The kernels could not be fixed to {core}: {'; '.join(problems)}")
 
 
+def _c_library():
+    """(name and version of the C library, name of the processor). Its sin, exp and pow give the last digit of many answers."""
+    import platform
+
+    name, version = platform.libc_ver()
+    try:
+        processor = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
+                         if line.startswith("model name"))
+    except (OSError, StopIteration):
+        processor = platform.processor()
+    return f"{name}-{version}" if name else "unknown", processor or "unknown"
+
+
+def _require_libc(wanted, used, processor):
+    """承認の指紋を作った時と同じ libm で動いていることを確かめる。Refuse to compare with another version of the C library."""
+    print(f"C library of the answer gate: {used}; processor {processor}", file=sys.stderr, flush=True)
+    if used != wanted:
+        raise ValueError(f"The approvals were made with {wanted}, this is {used}: other mathematical functions change last digits")
+
+
 def _measurement():
     document = _MEASUREMENT.read_text(encoding="utf-8")
     return json.loads(document.split("```json\n", 1)[1].split("\n```", 1)[0])
@@ -909,6 +929,7 @@ def main(argv=None):
     parser.add_argument("--id", action="append", default=[], help="compare only this ID for diagnosis, repeatable")
     parser.add_argument("--require-kernels", metavar="CORE",
                         help="stop unless OpenBLAS runs the kernels of this core and NumPy uses AVX2 without AVX-512")
+    parser.add_argument("--require-libc", metavar="NAME-VERSION", help="stop unless this is the C library, for example glibc-2.39")
     parser.add_argument("--progress", type=int, default=0, metavar="N", help="report progress every N targets")
     start = time.perf_counter()
     try:
@@ -930,6 +951,8 @@ def main(argv=None):
                 raise ValueError("Specify a base tree and a head tree")
             if opt.require_kernels:
                 _require_kernels(opt.require_kernels, _blas_cores(), _cpu_features())
+            if opt.require_libc:
+                _require_libc(opt.require_libc, *_c_library())
             base, head = (path.resolve() for path in opt.paths)
             identity = _identify_trees(base, head, opt.base_tag, opt.self_check)
             opt.work.mkdir(parents=True, exist_ok=True)

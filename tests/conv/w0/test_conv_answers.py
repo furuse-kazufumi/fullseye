@@ -473,6 +473,22 @@ def test_the_gate_stops_when_the_kernels_are_not_the_fixed_ones(cores, features,
         conv_answers._require_kernels("Haswell", cores, features)
 
 
+def test_the_gate_stops_with_another_c_library(capsys):
+    conv_answers._require_libc("glibc-2.39", "glibc-2.39", "any")
+    assert "glibc-2.39; processor any" in capsys.readouterr().err
+    for used in ("glibc-2.43", "unknown"):
+        with pytest.raises(ValueError, match=used):
+            conv_answers._require_libc("glibc-2.39", used, "any")
+    used, processor = conv_answers._c_library()
+    assert processor and (used.startswith("glibc-2.") if sys.platform == "linux" else used)
+
+
+def test_the_workflow_fixes_the_kernels_and_the_c_library():
+    text = (Path(__file__).resolve().parents[3] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    job = text[text.index("  answer-shards:"):].split("upload-artifact")[0]
+    assert "runs-on: ubuntu-24.04" in job and "--require-kernels Haswell --require-libc glibc-2.39" in job
+
+
 def test_the_kernels_in_use_are_read_from_the_libraries():
     script = ("from tools import conv_answers as c; cores = c._blas_cores(); assert len(cores) >= 2 and all(cores.values()), cores\n"
               "assert 'X86_V3' not in c._cpu_features(); c._require_kernels('Nehalem', cores, {'AVX2'})")
