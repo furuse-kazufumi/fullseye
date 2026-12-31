@@ -10,6 +10,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
 
 import _demo_diagram as demo
+from _typeface import BOTH, typeface
 from _view_desk import empty_clipboard  # noqa: F401
 from fullseye_diagram_format import Drawing, Line, Shape, Text
 from fullseye_diagram_model import pack, tr
@@ -395,7 +396,14 @@ def test_released_pane_is_quiet(pane):
         p.command("fit")
 
 
-def test_clear_colours_upright_words_and_pictures_look_the_same_everywhere(pane):
+@pytest.fixture(params=BOTH)
+def letters(request, studio):
+    """The boxes of a platform without fonts, then Segoe UI."""
+    with typeface(QtWidgets.QApplication.instance(), request.param):
+        yield request.param
+
+
+def test_clear_colours_upright_words_and_pictures_look_the_same_everywhere(letters, pane):
     """Alpha, turned words and a picture in a shape: the window (Qt) and the file (Pillow) agree, and SVG names them."""
     import base64
     import io

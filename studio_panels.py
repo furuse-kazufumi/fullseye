@@ -3142,6 +3142,25 @@ def install(win, tr, settings=None):
                 return True
             return False
 
+    def _keep_image_tools_in_sight(win):
+        """The image area stays high enough for the row of image tools under the first steps.
+
+        With real fonts the smallest height Qt gives (72 px) cut the lower 2 px of the tools (2027-01-01)."""
+        mdi, steps = getattr(win, "_mdi", None), getattr(win, "_first_steps", None)
+        if mdi is None or steps is None:
+            return
+        need = 0
+        host = steps.parentWidget().findChild(QtWidgets.QWidget, "strip_host") if steps.parentWidget() else None
+        sub = host
+        while sub is not None and not isinstance(sub, QtWidgets.QMdiSubWindow):
+            sub = sub.parentWidget()
+        if sub is not None and not steps.isHidden():
+            strip = host.findChild(QtWidgets.QWidget, "flow_strip")
+            if strip is not None and not strip.isHidden() and strip.width() > strip.height():
+                need = min(160, strip.mapTo(sub, QtCore.QPoint(0, strip.height())).y() + 2)
+        if mdi.minimumHeight() != need:
+            mdi.setMinimumHeight(need)
+
     class HandFollowsEnabled(QtCore.QObject):
         """D03: a disabled button does not show the pointing hand (it cannot be pressed); enabled again,
         it gets the hand back. Only buttons that were given the hand are touched."""
@@ -3341,6 +3360,7 @@ def install(win, tr, settings=None):
         def run(self):
             self.pending = False
             try:
+                _keep_image_tools_in_sight(win)
                 relayout(win)
             except RuntimeError:                 # the window is being destroyed
                 pass
