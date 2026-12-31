@@ -24,6 +24,7 @@ Qt 非依存・標準ライブラリ + numpy のみ(``opassist`` / ``fullseye.op
 from __future__ import annotations
 
 import difflib
+import re
 from collections import Counter
 from typing import Any, Optional
 
@@ -501,6 +502,68 @@ def _label(hit: dict) -> str:
     """表示名: 表示言語の要約の 1 行目。無ければ op 名。"""
     s = (hit.get("summary") or "").strip().splitlines()
     return s[0].strip() if s else hit["name"]
+
+
+#: カードに 2 文目からを足してよい長さ(字。漢字・かな・ハングルは 2 と数える)。1 文目は長くても全部出す。
+CARD_TEXT_WIDTH = 128
+_SENTENCE_END = re.compile(r"[。！？।](?=[^」』）)]|$)|[.!?](?=\s+[^a-z\s]|\s+[ab]\b|\s*$)|(?<=[가-힣])\.(?=\s)")
+_NOT_AN_END = re.compile(r"(?:\b(?:e\.g|i\.e|vs|cf|ca|approx|etc|z\. ?B|d\. ?h|u\. ?a|bzw|Nr|No|Fig|Eq|Dr)|\b[A-Za-z])\.$")
+_PRIVATE_NAME = re.compile(r"(?<![\w./])_[a-z][a-z0-9_]*")
+
+
+def _wide_len(text: str) -> int:
+    return sum(2 if ord(c) >= 0x1100 else 1 for c in text)
+
+
+def _sentences(text: str) -> list:
+    """*text* を文に分ける。括弧の中の句点と、略語(``e.g.``・``z. B.``)の点では切らない。"""
+    out, start = [], 0
+    for m in _SENTENCE_END.finditer(text):
+        part = text[start:m.end()]
+        if (sum(part.count(c) for c in "(（[「『") > sum(part.count(c) for c in ")）]」』")
+                or (m.group(0) == "." and _NOT_AN_END.search(part))):
+            continue
+        out.append(part.strip())
+        start = m.end()
+    if text[start:].strip():
+        out.append(text[start:].strip())
+    return out
+
+
+def _without_private_remarks(text: str) -> str:
+    """実装の中の名前(``_sh_region_feat`` のような ``_`` で始まる物)を説明している括弧を外す。"""
+    prev = None
+    while prev != text:
+        prev = text
+        text = re.sub(r"\s*[(（]([^()（）]*)[)）]",
+                      lambda m: "" if _PRIVATE_NAME.search(m.group(1)) else m.group(0).replace("(", "\x01").replace(
+                          "（", "\x02").replace(")", "\x03").replace("）", "\x04"), text)
+    return text.translate({1: "(", 2: "（", 3: ")", 4: "）"})
+
+
+def _card_text(name: str, lang: Optional[str] = None, fallback: str = "", in_kind: Optional[str] = None) -> str:
+    """検索のカードに出す説明: 文の途中で切らず、1 文目を全部。短ければ続きの文も :data:`CARD_TEXT_WIDTH` まで。
+
+    ★2026-12-31: 検索の要約は 160 字で切ってあり、カードはそれをさらに 64 字で切っていたので、どの op の説明も文の
+    途中で「…」になっていた。ここは索引の全文から取り直す。実装の中の名前が残る文は、ほかに文があれば出さない。"""
+    row = _row_of(name) or {}
+    if in_kind and canonical_sort(row.get("i") or "") != in_kind:        # 同じ名前の op が 2-D と 3-D にある
+        row = next((r for r in _index()["rows"] if r["n"] == name and canonical_sort(r.get("i") or "") == in_kind), row)
+    summ = row.get("s") or {}
+    full = (summ.get(lang or "en") or summ.get("en") or summ.get("ja") or fallback or "").strip()
+    full = re.sub(r"``(.+?)``", r"\1", full.split("\n\n")[0].replace("\n", " "))
+    full = re.sub(r"`([^`]+)`", r"\1", full).replace("**", "")
+    parts = _sentences(_without_private_remarks(full))
+    if not summ and len(parts) > 1 and parts[-1].endswith("..."):          # 渡された文が既に切ってある
+        parts.pop()
+    parts = [p for p in parts if not _PRIVATE_NAME.search(p)] or parts
+    out = parts[0] if parts else ""
+    for p in parts[1:]:
+        more = out + ("" if out.endswith(("。", "！", "？")) else " ") + p
+        if _wide_len(more) > CARD_TEXT_WIDTH:
+            break
+        out = more
+    return out
 
 
 # --------------------------------------------------------------------------- #

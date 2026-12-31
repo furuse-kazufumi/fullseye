@@ -22,14 +22,19 @@ __all__ = ["segment_objects", "object_descriptor", "nearest_prototype", "draw_ob
 def feature_table(objects, top=12):
     """Compact per-object feature lines (area, circularity, eccentricity, centroid)
     -- the region feature display a vision IDE shows for a segmented result."""
+    return _feature_lines(objects[:top], len(objects))
+
+
+def _feature_lines(objects, total):
+    """The text of :func:`feature_table` for the first *objects* out of *total*."""
     lines = ["#    area  circ  ecc   centroid(y,x)"]
-    for i, o in enumerate(objects[:top], 1):
+    for i, o in enumerate(objects, 1):
         cy, cx = o["centroid"]
         lines.append("%-3d %6.0f %4.2f %4.2f  (%.0f,%.0f)" % (
             i, o["area"], o.get("circularity", float("nan")),
             o.get("eccentricity", float("nan")), cy, cx))
-    if len(objects) > top:
-        lines.append("... +%d more" % (len(objects) - top))
+    if total > len(objects):
+        lines.append("... +%d more" % (total - len(objects)))
     return "\n".join(lines)
 
 
@@ -106,6 +111,41 @@ def segment_objects(image, threshold="otsu", invert: bool = False,
     * an image with **no finite pixel** (all NaN / inf) raises ``ValueError``
       (it used to return an empty list).
     """
+    return _segment(image, threshold, invert, min_area, connectivity)[0]
+
+
+#: 形が同じ粒の計算を使い回す上限(外接矩形の画素数)。大きな粒は同じ形がまず出ない。
+_SHAPE_MEMO_MAX_PIXELS = 4096
+
+
+def _shape_values(p):
+    """Values of one ``regionprops`` region that depend only on its own bitmap (not on where it lies)."""
+    try:
+        equiv_d = float(p.equivalent_diameter_area)   # skimage >= 0.26
+    except Exception:
+        equiv_d = float(p.equivalent_diameter)
+    try:
+        perim = float(p.perimeter)
+    except Exception:
+        perim = float("nan")
+    circ = float(4 * np.pi * p.area / (perim * perim)) if perim > 0 else float("nan")
+    return dict(
+        eccentricity=float(p.eccentricity),
+        extent=float(p.extent), solidity=float(p.solidity),
+        orientation=float(p.orientation),
+        perimeter=perim, circularity=min(circ, 1.0) if circ == circ else circ,
+        equiv_diameter=equiv_d,
+        hu=np.asarray(p.moments_hu, np.float64),
+    )
+
+
+def _segment(image, threshold="otsu", invert=False, min_area=1, connectivity=2, limit=None):
+    """``(records, total)`` of :func:`segment_objects`. With *limit* only the *limit* largest components are
+    described (the same records, in the same order, as the head of the full list); *total* counts them all.
+
+    ★2026-12-31: 粒ごとに ``lab == label`` で全画面を見て、同じ形の粒も毎回測り直していた(960x720 で粒
+    3,834 個 = 34 秒)。面積の順は bincount で先に決まるので、表に出す分だけ測ればよい。
+    """
     g = np.asarray(image, np.float64)
     if threshold == "none":
         mask = g > 0.5
@@ -118,40 +158,53 @@ def segment_objects(image, threshold="otsu", invert: bool = False,
 
     struct = ndimage.generate_binary_structure(2, 2 if connectivity == 2 else 1)
     lab, n = ndimage.label(mask, structure=struct)
+    total = None
+    if limit is not None:
+        areas = np.bincount(lab.ravel(), minlength=n + 1)[1:]
+        total = int(np.count_nonzero(areas >= min_area))
+        if n > min(total, limit):
+            # 面積の降順、同じ面積はラベルの昇順(下の安定な並べ替えと同じ)
+            keep = np.argsort(-areas, kind="stable")[:min(total, limit)] + 1
+            lut = np.zeros(n + 1, lab.dtype)
+            lut[keep] = keep
+            lab = lut[lab]
     objs = []
     try:
         from skimage.measure import regionprops
         props = regionprops(lab)
+        memo = {}
         for p in props:
             if p.area < min_area:
                 continue
-            try:
-                equiv_d = float(p.equivalent_diameter_area)   # skimage >= 0.26
-            except Exception:
-                equiv_d = float(p.equivalent_diameter)
-            try:
-                perim = float(p.perimeter)
-            except Exception:
-                perim = float("nan")
-            circ = float(4 * np.pi * p.area / (perim * perim)) if perim > 0 else float("nan")
             y0, x0, y1, x1 = p.bbox
+            image_ = p.image
+            key = ((image_.shape, image_.tobytes())
+                   if image_.size <= _SHAPE_MEMO_MAX_PIXELS else None)
+            values = memo.get(key) if key is not None else None
+            if values is None:
+                values = _shape_values(p)
+                if key is not None:
+                    memo[key] = values
+            cy, cx = p.centroid
+            full = np.zeros(lab.shape, bool)          # 触るのは外接矩形の中だけ
+            full[y0:y1, x0:x1] = image_
             objs.append(dict(
                 label=int(p.label), area=float(p.area),
-                centroid=(float(p.centroid[0]), float(p.centroid[1])),
+                centroid=(float(cy), float(cx)),
                 bbox=(int(y0), int(x0), int(y1), int(x1)),
-                eccentricity=float(p.eccentricity),
-                extent=float(p.extent), solidity=float(p.solidity),
-                orientation=float(p.orientation),
-                perimeter=perim, circularity=min(circ, 1.0) if circ == circ else circ,
-                equiv_diameter=equiv_d,
-                hu=np.asarray(p.moments_hu, np.float64),
-                mask=(lab == p.label),
+                eccentricity=values["eccentricity"],
+                extent=values["extent"], solidity=values["solidity"],
+                orientation=values["orientation"],
+                perimeter=values["perimeter"], circularity=values["circularity"],
+                equiv_diameter=values["equiv_diameter"],
+                hu=values["hu"].copy(),
+                mask=full,
             ))
     except Exception:
         for i in range(1, n + 1):
             m = lab == i
             area = float(m.sum())
-            if area < min_area:
+            if area < min_area or area == 0:
                 continue
             ys, xs = np.nonzero(m)
             objs.append(dict(
@@ -166,7 +219,7 @@ def segment_objects(image, threshold="otsu", invert: bool = False,
                 mask=m,
             ))
     objs.sort(key=lambda o: o["area"], reverse=True)
-    return objs
+    return objs, len(objs) if total is None else total
 
 
 def _hu_moments(img):

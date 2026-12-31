@@ -1168,6 +1168,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _build_bar(self):
             """The buttons above the drawing: nothing lies on it."""
+            self.corner = 0                                      # what the window has over the right end of this row
             self.bar = QtWidgets.QWidget(self)
             self.bar.setObjectName("diagram_bar")
             self.bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -1212,6 +1213,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "#diagram_bar QLineEdit:focus { border-color: %s; }"
                 % (c("chrome"), c("chrome"), c("text"), c("hover"), c("bg2"), c("text"), c("line"), c("accent")))
 
+        def leave_corner(self, width):
+            """The window has something of this width at the top right: the last button of this row stood below it."""
+            if width != self.corner:
+                self.corner = width
+                self.bar.layout().setContentsMargins(12, 3, 6 + width, 3)
+                self._arrange()
+
         def _arrange(self):
             """What stands beside the canvas: levels for a timing chart, the small map for a large drawing where there is room."""
             drawing = self.model.drawing
@@ -1231,7 +1239,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.count.setFixedWidth(self.count.fontMetrics().horizontalAdvance("%d / %d" % ((len(drawing.steps),) * 2)) + 10)
 
             shown = [n for n in self.buttons if n not in ("back", "next") or steps or timing]
-            need = 46 + 26 * len(shown) + 48 + (self.count.width() if steps else 0) + (self.hits.sizeHint().width() if self.model.query else 0)
+            need = self.corner + 46 + 26 * len(shown) + 48 + (self.count.width() if steps else 0) + (self.hits.sizeHint().width() if self.model.query else 0)
             for name in ("actual_size", "map", "save", "copy", "zoom_out", "zoom_in", "fit"):       # a narrow window: these are in the menu and on keys, too
                 if need > self.width():
                     shown.remove(name)

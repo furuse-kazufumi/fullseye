@@ -11,6 +11,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `line_defects` and `scratch_regions` answer for pictures of which more than half of the pixels are 0 or 255, and for drawings without noise. They ended in a
   `MemoryError`, after about a minute on 640x480 pixels. It happened on 10 of 298 public photographs; all 10 have an answer now, and the other 288 keep theirs.
+- Fullseye Studio no longer stops for tens of seconds when a threshold slider leaves thousands of small regions: it measures the 12 regions it lists, not all of them. `segment_objects` gives the same bits about 1.5 times faster on such pictures.
+- The status bar of Fullseye Studio shows the notice of an outdated result and its two buttons in full in a window 1200 pixels wide, in every language and with or without a message on the left; the shape of the picture and the names of the window and the program step aside while there is no room for them.
+- A picture window with small windows in it keeps all buttons of its left column and the full width of the picture when it is made larger.
+- The number of regions beside the table of features, and the last button above a diagram, are no longer covered by the question mark at the top right.
+- "Pin" and "Top" below the two switches of a picture window are written in full in every language.
+- The rows of the pipeline in Fullseye Studio fit the width of their panel: the time and the memory of a stage are always in sight. The tooltip has the whole row.
+- Fullseye Studio in a language other than English: the feature inspection window (text, feature names, buttons), the text for a result that is one number, a set of contours or nothing to draw, the field names of the inspector, the list of variables and the text next to the knobs are now translated (ja, zh, tw, ko, de, hi). The CSV of the feature table keeps the names of the program.
+- The operator search of Fullseye Studio shows whole sentences: a description is no longer cut in the middle, and names from inside the implementation (such as `_sh_region_feat`) are not shown. The summary of `connect_and_holes` is reworded in every language.
+- Reports of small windows (HTML, Word, PowerPoint): a table without a judgement no longer has an empty third column.
 
 ### New
 

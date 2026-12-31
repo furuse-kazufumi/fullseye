@@ -667,7 +667,7 @@ def test_see_as_a_table_names_the_number_of_rows_the_table_shows(launch):
     dlg = win._feat_dlg
     assert dlg is not None and dlg.isVisible()
     tables = [t for t in dlg.findChildren(QtWidgets.QTableWidget)
-              if "area" in [t.horizontalHeaderItem(c).text() for c in range(t.columnCount())]]
+              if "面積" in [t.horizontalHeaderItem(c).text() for c in range(t.columnCount())]]
     assert len(tables) == 1, len(tables)                           # 2-D の領域の表
     assert tables[0].rowCount() == n, (tables[0].rowCount(), b.text())
     dlg.close(); _pump(0.1)
