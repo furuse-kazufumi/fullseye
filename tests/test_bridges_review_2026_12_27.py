@@ -239,7 +239,8 @@ def test_a_confirmed_result_never_counts_as_waiting_again(tmp_path, monkeypatch)
 @pytest.mark.parametrize("trouble", ["none", "down", "no marks", "no removal", "nothing written", "one refused", "one refused, next damaged"])
 def test_no_result_is_called_settled_before_it_is(tmp_path, monkeypatch, trouble):
     """At every step of the sender on the disk and on the line, also after a restart: what the receiver does not have and what is not
-    set aside is counted in pending, and sent is never more than the receiver has."""
+    set aside is counted in pending, and sent is never more than the receiver has. (What the sender lists as set aside is believed: a
+    result that is listed there for a moment by mistake is not found.)"""
     stored, wrong, reads, line, inside = set(), [], [], None, threading.local()
 
     def look(where):
@@ -324,6 +325,33 @@ def test_no_result_is_called_settled_before_it_is(tmp_path, monkeypatch, trouble
     assert len(reads) >= 12 and last is not line
     if trouble in ("none", "down", "no removal", "no marks"):
         assert other.parts == [0, 1, 2, 3]
+
+
+def test_an_error_while_setting_aside_does_not_leave_a_trial_open(tmp_path, monkeypatch):
+    def refuse(r):
+        if r["part"]["number"] == "A-0":
+            raise ValueError("too big for the other side")
+    other, failed = Other(refuse), []
+    other.up = False
+    line = _sender(tmp_path, other)
+    real = line._set_aside
+
+    def broken(name, why):
+        if not failed:
+            failed.append(name)
+            raise RuntimeError("no memory")
+        real(name, why)
+    monkeypatch.setattr(line, "_set_aside", broken)
+    for k in range(2):
+        line.send(_result(k))
+    other.up = True
+    line._wake.set()
+    _until(lambda: failed and line._trial is None)
+    line.send(_result(2))
+    assert line.flush(10)
+    s = line.status()
+    assert other.parts == [1, 2] and s["pending"] == 0 and s["set_aside"] == 1 and s["sent"] == 2
+    line.close()
 
 
 MARKS = {"fits": None, "gone": "gone", "empty": "", "cut": '{"sequence": 5, "conf', "no list": '{"sequence": 5}', "text": '{"sequence": "5", "not_sent": [], "confirmed": []}',

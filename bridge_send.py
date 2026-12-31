@@ -684,8 +684,10 @@ class ResultSender:
                 self._not_sent.discard(name)
                 self._trial = None
             return False
-        self._set_aside(name, "it failed %d times, and the next result was taken: %s: %s" % (_TRIES, type(exc).__name__, exc))
-        self._trial = None
+        try:
+            self._set_aside(name, "it failed %d times, and the next result was taken: %s: %s" % (_TRIES, type(exc).__name__, exc))
+        finally:
+            self._trial = None
         return True
 
     def _hang_up(self):
