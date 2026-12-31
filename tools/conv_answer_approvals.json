@@ -1,1 +1,12 @@
-[]
+[
+ {
+  "id": "public:op:edges_sub_pix",
+  "reason": "With on_error=\"raise\" a colour picture gives the same ValueError as 1.4.3 with a text that says what to do. The answers are the same.",
+  "version": "1.4.4",
+  "cases": [
+   6
+  ],
+  "old_fingerprint": "e07118dfc7ff7e6b2f103ad9e385636ca5e9756342523dbacd159da837f314cc",
+  "new_fingerprint": "952a03d90d792159629c760bbe464dd9c8077821d03f815bc3ab6b9970ab80bd"
+ }
+]
