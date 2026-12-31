@@ -41957,6 +41957,14 @@
      "required": false,
      "unit": null,
      "default": null
+    },
+    {
+     "name": "search",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "normal",
+     "doc": "``\"normal\"``, or ``\"thorough\"``: fewer missed scratches for more false ones and more time. Measured without"
     }
    ],
    "example": {
@@ -72198,6 +72206,14 @@
      "required": false,
      "unit": null,
      "default": null
+    },
+    {
+     "name": "search",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "normal",
+     "doc": "``\"normal\"``, or ``\"thorough\"``: without good images marks and edges of the other polarity do not lift the"
     }
    ],
    "example": {
