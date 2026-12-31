@@ -10,6 +10,7 @@ import math
 import native_kernels
 import numpy as np
 import predicates
+from geometry_validation import _notice_no_direction
 
 
 _FLOAT64_EPS = np.finfo(np.float64).eps
@@ -271,6 +272,8 @@ def line_orientation(r1, c1, r2, c2):
     if dc < 0:
         phi += np.pi if phi < 0 else -np.pi
     elif dc == 0:
+        if dr == 0:
+            _notice_no_direction("line_orientation", "0")
         phi = abs(phi) if dr != 0 else 0.0
     return min(phi, np.pi / 2)
 

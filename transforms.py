@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from geometry_validation import check_rigid_pose, integral_value
+from geometry_validation import check_rigid_pose, integral_value, _notice_flat_normalized
 
 
 def _m(a):
@@ -108,8 +108,8 @@ def hom_mat2d_to_affine_par(H) -> dict:
     sx = np.hypot(a, c)
     phi = np.arctan2(c, a)
     msy = a * d - b * c
-    sy = msy / (sx + 1e-12)
-    theta = np.arctan2(a * b + c * d, sx * sx) if sx > 1e-12 else 0.0
+    sy = msy / sx if sx > 0 else 0.0
+    theta = np.arctan2(a * b + c * d, sx * sx) if sx > 0 else 0.0
     return {"sx": float(sx), "sy": float(sy), "phi": float(phi),
             "theta": float(theta), "tx": float(tx), "ty": float(ty)}
 
@@ -364,7 +364,7 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
     sn = src @ Ts[:2, :2].T + Ts[:2, 2]
     dn = dst @ Td[:2, :2].T + Td[:2, 2]
     A = []
-    for (x, y), (u, v) in zip(sn, dn):
+    for (x, y), (u, v) in zip(sn.tolist(), dn.tolist()):
         A.append([-x, -y, -1, 0, 0, 0, u * x, u * y, u])
         A.append([0, 0, 0, -x, -y, -1, v * x, v * y, v])
     A = _m(A)
@@ -379,6 +379,7 @@ def vector_to_proj_hom_mat2d(src_points, dst_points):
             raise ValueError("vector_to_proj_hom_mat2d: estimated homography cannot be normalized")
     if not np.isfinite(scale):
         raise ValueError("vector_to_proj_hom_mat2d: estimated homography cannot be normalized")
+    _notice_flat_normalized("vector_to_proj_hom_mat2d", Vt[-1].tolist())
     return H / scale
 
 

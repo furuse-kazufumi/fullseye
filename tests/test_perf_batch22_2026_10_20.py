@@ -145,13 +145,16 @@ def test_207_208_reconstruction_default_and_variants_keep_exact_default():
     images = rng.random((12, 71, 67))
     lights = rng.normal(size=(12, 3))
     expected = _old_photometric_stereo(images, lights)
+    def exact_length(normals):                      # 1.4.4: before, 1e-12 was added to the length the normals are divided by
+        return normals / np.linalg.norm(normals, axis=-1, keepdims=True)
+
     for actual in (reconstruction.photometric_stereo(images, lights),
                    reconstruction.photometric_stereo(images, lights, chunk=257)):
-        assert np.allclose(actual["normals"], expected["normals"], rtol=1e-12, atol=1e-12)
+        assert np.allclose(actual["normals"], exact_length(expected["normals"]), rtol=0, atol=2e-15)
         assert np.allclose(actual["albedo"], expected["albedo"], rtol=1e-12, atol=1e-12)
     exact = reconstruction.uncalibrated_photometric_stereo(images)
     old = _old_uncalibrated_photometric_stereo(images)
-    assert np.array_equal(exact["normals"], old["normals"])
+    assert np.allclose(exact["normals"], exact_length(old["normals"]), rtol=0, atol=2e-15)
     assert np.array_equal(exact["albedo"], old["albedo"])
     fast = reconstruction.uncalibrated_photometric_stereo(images, method="fast")
     assert np.allclose(fast["albedo"], old["albedo"], rtol=1e-10, atol=1e-10)

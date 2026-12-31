@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 from geometry2d import _coordinate_delta
+from geometry_validation import _notice_no_direction
 from geompred import angle_wrap
 from backend_safe import require_int_param, require_positive_finite
 from reasons import _reason
@@ -55,6 +56,8 @@ def angle(p0, p1, ref=None) -> float:
     ``ref`` があれば同じ範囲変換を適用する。
     """
     dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    if dr == 0 and dc == 0:
+        _notice_no_direction("angle", "value")
     a = float(np.degrees(np.arctan2(dr, dc)))
     return a if ref is None else angle_wrap(a, ref)
 

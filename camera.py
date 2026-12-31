@@ -49,7 +49,7 @@ import warnings
 
 import numpy as np
 
-from geometry_validation import check_rotation, integral_value
+from geometry_validation import check_rotation, integral_value, _notice_one_centre
 from arrayform import distant_origin, no_masked as _no_masked, points_n3 as _pts3, refuse_masked
 
 __all__ = [
@@ -518,7 +518,10 @@ def _triangulate_dlt(a, b, P1, P2, return_mask):
     N = a.shape[0]
     out = np.full((N, 3), np.nan)
     if N and _shared_camera_centre(P1, P2):
-        return (out, np.ones(N, dtype=bool)) if return_mask else out
+        if return_mask:                                  # the mask tells it
+            return out, np.ones(N, dtype=bool)
+        _notice_one_centre("triangulate", "every point is NaN")
+        return out
     degenerate = np.zeros(N, dtype=bool)
     for i in range(N):
         A = np.stack([
@@ -1339,6 +1342,11 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
             moved |= take
             t *= 0.5
         left = left[moved & (Rs[left] >= 1e-15)]
+    missed = int(np.count_nonzero(Rs * abs(K[0, 0]) > 0.01) - np.count_nonzero(~np.isfinite(Rs) & ~np.isfinite(XD + YD)))
+    if missed > 0:
+        from backend_safe import _notice
+        _notice("undistort_points", f"{missed} of {Rs.size} points lie where this lens model puts nothing (outside its fold), so they "
+                "have no undistorted position; the nearest point found is returned for them. Leave them out, or check dist")
     return _normalized_to_pixels(X.reshape(best_x.shape), Y.reshape(best_y.shape), K)
 
 

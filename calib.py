@@ -10,7 +10,7 @@ import warnings
 
 import numpy as np
 
-from geometry_validation import check_rigid_pose
+from geometry_validation import check_rigid_pose, _notice_flat_normalized
 
 
 # 平面俯瞰の格子を作る 2 つの公開 op が同じ投影を使うための共通核。
@@ -259,7 +259,7 @@ def _validate_homography_correspondences(src, dst, op):
     sn = src @ Ts[:2, :2].T + Ts[:2, 2]
     dn = dst @ Td[:2, :2].T + Td[:2, 2]
     rows = []
-    for (x, y), (u, v) in zip(sn, dn):
+    for (x, y), (u, v) in zip(sn.tolist(), dn.tolist()):
         rows.append([-x, -y, -1, 0, 0, 0, u * x, u * y, u])
         rows.append([0, 0, 0, -x, -y, -1, v * x, v * y, v])
     if np.linalg.matrix_rank(np.asarray(rows)) < 8:
@@ -290,7 +290,7 @@ def _validate_affine_correspondences(src, dst, op):
     return src, dst
 
 
-def _homography_dlt(src, dst):
+def _homography_dlt(src, dst, op=None):
     """4+ 点対応から正規化 DLT でホモグラフィ H (dst = H src) を推定。
 
     ★2026-11-05(敵対的検証 geometry、未再現の疑いを確認): 以前は Hartley 正規化なしの DLT で、
@@ -303,7 +303,7 @@ def _homography_dlt(src, dst):
     sn = src @ Ts[:2, :2].T + Ts[:2, 2]
     dn = dst @ Td[:2, :2].T + Td[:2, 2]
     A = []
-    for (x, y), (u, v) in zip(sn, dn):
+    for (x, y), (u, v) in zip(sn.tolist(), dn.tolist()):
         A.append([-x, -y, -1, 0, 0, 0, u * x, u * y, u])
         A.append([0, 0, 0, -x, -y, -1, v * x, v * y, v])
     A = np.asarray(A)
@@ -318,6 +318,8 @@ def _homography_dlt(src, dst):
             raise ValueError("vector_to_hom_mat2d: estimated homography cannot be normalized")
     if not np.isfinite(scale):
         raise ValueError("vector_to_hom_mat2d: estimated homography cannot be normalized")
+    if op is not None:
+        _notice_flat_normalized(op, Vt[-1].tolist())
     return H / scale
 
 
@@ -329,7 +331,7 @@ def vector_to_hom_mat2d(src_points, dst_points):
     with large errors away from the strip. Use pairs spread over the region to be mapped.
     共線などで階数不足の対応は拒否する。対応が細い帯に集中すると、帯内の誤差が小さくても離れた所で大きくずれ得る。
     """
-    return _homography_dlt(src_points, dst_points)
+    return _homography_dlt(src_points, dst_points, "vector_to_hom_mat2d")
 
 
 def image_to_world_plane(image_points, homography):

@@ -4,7 +4,7 @@
  "counts": {
   "description": 0,
   "empty_input": 0,
-  "dead_knob": 614
+  "dead_knob": 615
  },
  "debt": {
   "description": {},
@@ -195,6 +195,7 @@
    "dem_roughness.cell_size": "size_or_count",
    "dem_tpi.cell_size": "size_or_count",
    "detector_calibrate.min_rings": "size_or_count",
+   "diabolo_axis_from_image.iters": "tolerance_or_iterations",
    "diabolo_render.omega": "other",
    "diabolo_render.exposure": "other",
    "diabolo_render.n_sub": "size_or_count",

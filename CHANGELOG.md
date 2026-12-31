@@ -20,6 +20,35 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Fullseye Studio in a language other than English: the feature inspection window (text, feature names, buttons), the text for a result that is one number, a set of contours or nothing to draw, the field names of the inspector, the list of variables and the text next to the knobs are now translated (ja, zh, tw, ko, de, hi). The CSV of the feature table keeps the names of the program.
 - The operator search of Fullseye Studio shows whole sentences: a description is no longer cut in the middle, and names from inside the implementation (such as `_sh_region_feat`) are not shown. The summary of `connect_and_holes` is reworded in every language.
 - Reports of small windows (HTML, Word, PowerPoint): a table without a judgement no longer has an empty third column.
+- Measurements that the points or pictures do not determine now say so once, with the reason; the values are the same as before. It concerns
+  homographies from points on one line, planes through a line, triangulation without camera movement, `undistort_points` outside the lens model,
+  `msa_gauge_rr` with one operator, and `ops.psnr` and `ws_psnr` of pictures of different shapes.
+- `fresnel_reflectance` refuses a refractive index of 0 with a reason; it was a ZeroDivisionError. The help of `proj_match_points_ransac` says
+  that the points are (row, col) and the matrix is for (x, y).
+- `wave_fringe_period` and `wave_dominant_frequency` warn when fewer than about 1.5 periods fit in the picture: every longer wave reads as about 0.7
+  of the picture size.
+- The help of `orientation_region` says that a single pixel gives 0.25, and the help of `detect_shapes` names the columns `fill` and `around`,
+  not a column `contrast` that never existed.
+- With `on_error="raise"`, 440 operators given a colour picture, or a picture where contours or points belong, ended in a text of NumPy or SciPy such as
+  "tuple index out of range". The message now starts with what to do, and the old text follows in brackets. The type of the exception is unchanged.
+- An angle that does not exist is announced, with the same value as before: `angle`, `angle_lx`, `angle_ll`, `line_orientation`, `angle_3points`,
+  `angle_between_lines`, `angle_between_planes` and `angle_line_plane` for a line of length 0, `get_contour_angle_xld` at repeated points,
+  `line_from_2points` and `plane_from_3points`. `triangulate` says why every point is NaN when both cameras stand at the same place.
+
+### Answers that changed
+
+- Areas, centres, volumes and moments of inertia of small shapes far from the origin kept few correct digits, or none: an outline of 0.1 m on
+  map coordinates had an area 12 % off, and `inertia_tensor` of a 1 mm part 2 m from the origin was 13 % off. `polygon_area`, `support_polygon`,
+  `mesh_volume`, `mesh_signed_volume`, `inertia_tensor` and 15 inner places now work from a point of the shape itself.
+- `read_image(path)` on a colour PFM file now returns a grey picture (H, W), as for every other format. It returned (H, W, 3) with red and blue
+  exchanged; pass `color=True` for the three channels. A grey PFM read as colour no longer fails.
+- Without OpenCV, colour PFM and colour float TIFF files can now be read. A grey PFM whose header has a scale other than 1 or -1 now gives other
+  values without OpenCV: they are divided by the scale, as OpenCV does (0.9 with the scale 2 is read as 0.45).
+- With a short axis, normal or light direction, `rotate_points`, `reflect_points`, `render_lambertian` and six more gave shrunken results (0.1 % at
+  a length of 1e-9). One axis or light direction may now have any length above 0; in a list of
+  normals or lights, one shorter than 1e-150 counts as having no direction. `hom_mat2d_to_affine_par` returns `sy` = 1 for the identity, not 0.999999999999.
+- `fit_cylinder_ransac` measures the cylinder with all its points, as the plane and the sphere already did, not with the two points that
+  found it. The radius of a noisy pipe is 3 to 8 times closer; radius, axis and inliers therefore change on noisy data.
 
 ### New
 

@@ -5,6 +5,7 @@ geometry and 3-D correspondence inputs.
 """
 from __future__ import annotations
 
+import math
 import numbers
 
 import numpy as np
@@ -140,3 +141,73 @@ def validate_intrinsics(K, *, name: str = "K", zero_tolerance: float = 1e-12):
             "are focal lengths in pixels. Check for a transposed K or swapped rows"
             % (name, fx, fy, name, name))
     return array
+
+
+# Notices for measurements that the input does not determine. The value is returned as it is; the caller learns why it means nothing.
+def _notice_line_not_plane(op, spreads) -> None:
+    """*spreads*: extents of the centred points along their principal axes, largest first (singular values)."""
+    if spreads[1] <= 1e-7 * spreads[0] or not spreads[0] > 0:
+        from backend_safe import _notice
+        what = "lie on one line" if spreads[0] > 0 else "are all the same point"
+        _notice(op, f"the points {what}, so they do not determine a plane; the returned normal is one of many. "
+                    "Add points beside the line")
+
+
+def _notice_flat_normalized(op, h) -> None:
+    """:func:`_notice_flat_homography` for the 9 numbers *h* of a homography between points brought to the origin and to unit size."""
+    a, b, c, d, e, f, g, i, j = h
+    size = math.sqrt(a * a + b * b + c * c + d * d + e * e + f * f + g * g + i * i + j * j)
+    det = a * (e * j - f * i) - b * (d * j - f * g) + c * (d * i - e * g)
+    if abs(det) < 1e-10 * size ** 3 or size == 0.0:
+        from backend_safe import _notice
+        _notice(op, "these points do not determine a projective map: the matrix sends the whole plane onto one line, and may miss the "
+                    "given points. Use at least four pairs with no three points on one line, on both sides")
+
+
+def _notice_flat_homography(op, H, src, dst) -> None:
+    """Say so when *H*, for (x, y), maps the plane onto a line: three of four points on one line on one side only, or all of them on a line.
+
+    *src* and *dst* are (row, col).
+    """
+    def frame(p):                                               # centre and inverse size of the points
+        cy, cx = (np.add.reduce(p) / len(p)).tolist()
+        q = (p - (cy, cx)).ravel()
+        size = float(q.dot(q))
+        return cx, cy, math.sqrt(2.0 * len(p) / size) if size > 0 else 1.0
+
+    (sx, sy, ks), (dx, dy, kd) = frame(src), frame(dst)
+    rows = []
+    for a, b, c in H.tolist():                                  # times "undo the source frame"
+        rows.append((a / ks, b / ks, a * sx + b * sy + c))
+    r0, r1, r2 = rows
+    _notice_flat_normalized(op, [kd * (u - dx * w) for u, w in zip(r0, r2)] + [kd * (u - dy * w) for u, w in zip(r1, r2)] + list(r2))
+
+
+def _notice_no_direction(op, returned, what="the two points of a line are the same point, or a direction has length 0") -> None:
+    """*returned*: what comes back although the direction does not exist, e.g. ``"0 degrees"``."""
+    from backend_safe import _notice
+    _notice(op, f"{what}, so there is no direction and the angle cannot be measured. The returned {returned} is only a stand-in. "
+                "Check the length before you use the angle")
+
+
+def _notice_one_centre(op, returned) -> None:
+    from backend_safe import _notice
+    _notice(op, f"the cameras stand at the same place (they only turn), so the distance to the points cannot be measured; {returned}. "
+                "Move the camera between the pictures")
+
+
+def _notice_same_centre(op, matrices) -> None:
+    """Say so when all the 3x4 projection *matrices* have one camera centre, so that no depth can be measured."""
+    M = np.asarray(matrices, np.float64)
+    try:
+        centres = -np.linalg.solve(M[:, :, :3], M[:, :, 3:])[..., 0]
+    except np.linalg.LinAlgError:                                 # a camera without a finite centre
+        return
+    if np.ptp(centres, axis=0).max() <= 1e-12 * np.abs(centres).max():
+        _notice_one_centre(op, "the returned positions mean nothing")
+
+
+def _notice_shapes_differ(op, a, b) -> None:
+    from backend_safe import _notice
+    _notice(op, f"the two pictures have different shapes, {a.shape} and {b.shape}; the smaller one was repeated to fit, so the number does "
+                "not compare the two pictures. Pass pictures of the same size and number of channels")

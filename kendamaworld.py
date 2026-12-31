@@ -27,6 +27,7 @@ import numpy as np
 
 import ballworld as BW
 import driveworld as DW
+from geompred import _signed_ring_area
 
 __all__ = [
     "KEN_LABELS", "ken_mesh", "add_ken", "ken_set_pose", "string_mesh", "add_string", "string_set",
@@ -127,9 +128,7 @@ def _revolve(profile, n: int = 24):
 
 def _profile_area(profile) -> float:
     """輪郭 (r, z) の符号つき面積(反時計回りで正)。"""
-    P = np.asarray(profile, np.float64)
-    x, y = P[:, 0], P[:, 1]
-    return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+    return _signed_ring_area(np.asarray(profile, np.float64))
 
 
 def _ken_profile(k: dict):

@@ -41,6 +41,7 @@ from _data_kind import _kind_fields
 from fslib import FsValueError
 from backend_safe import PLAIN_RANGE, _CONNECTIVITY_8, _check_component_count, _gradient_2d
 from backend_safe import shift_edge as _shift_edge, signed01 as _signed01
+from geometry_validation import _notice_shapes_differ
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -3801,5 +3802,12 @@ def decode_by_names(stage_specs) -> list[Stage]:
 
 
 def psnr(a, b) -> float:
-    mse = float(np.mean((np.asarray(a, np.float64) - np.asarray(b, np.float64)) ** 2))
+    """Peak signal-to-noise ratio in dB of two pictures on the scale 0..1 (the peak is always 1); identical pictures give 99.
+
+    For another peak, and for a check of the shapes, use ``fullseye.psnr`` (``data_range=``).
+    """
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    if a.shape != b.shape and a.ndim and b.ndim:
+        _notice_shapes_differ("psnr", a, b)
+    mse = float(np.mean((a - b) ** 2))
     return 99.0 if mse <= 1e-12 else float(10.0 * np.log10(1.0 / mse))

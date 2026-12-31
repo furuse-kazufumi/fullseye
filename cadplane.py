@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 from _sectiongeom import _cross
+from geompred import _signed_ring_area
 
 __all__: list[str] = []
 
@@ -16,7 +17,7 @@ _MAX_NODES = 200_000
 
 
 def _area(P):
-    return 0.5 * float(_cross(P, np.roll(P, -1, 0)).sum())
+    return _signed_ring_area(P)
 
 
 class _Loop:

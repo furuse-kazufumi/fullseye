@@ -11,6 +11,8 @@
 用途: 対称性による形状補完(欠損側を鏡映で埋める)、正準姿勢、左右差検査(Physical AI/検査)。
 """
 import numpy as np
+from argcheck import _unit_vectors
+from backend_safe import _notice
 
 import metrics3d
 
@@ -26,8 +28,7 @@ def reflect_points(points, plane_point, plane_normal):
     - ``plane_point``: 平面上の 1 点 (3,)。``plane_normal``: 法線 (3,)(長さは任意、内部で正規化。
       符号は結果に影響しない)。
 
-    注意: 法線はノルムに 1e-12 を足して割るため、ゼロベクトルを渡しても例外にならず点群がほぼ
-    そのまま返る(fail-closed ではない)。``reflection_symmetry_score`` /
+    注意: 法線がゼロベクトルでも例外にならず、点群がそのまま返る(警告する)。``reflection_symmetry_score`` /
     ``detect_reflection_symmetry`` の内部で使うほか、検出した対称面で欠損側を埋める(鏡像を元の
     点群に連結する)形状補完にも使える。
 
@@ -38,7 +39,9 @@ def reflect_points(points, plane_point, plane_normal):
     p = np.asarray(points, float)
     p0 = np.asarray(plane_point, float)
     n = np.asarray(plane_normal, float)
-    n = n / (np.linalg.norm(n) + 1e-12)
+    if n.dot(n) == 0.0 and not n.any():
+        _notice("reflect_points", "the plane normal has length 0, so there is no plane; the points come back unchanged")
+    n = _unit_vectors(n)
     d = (p - p0) @ n                                  # 符号付き距離 (N,)
     return p - 2.0 * d[:, None] * n[None, :]
 
@@ -48,7 +51,10 @@ def rotate_points(points, axis_point, axis_dir, angle):
     p = np.asarray(points, float)
     a = np.asarray(axis_point, float)
     d = np.asarray(axis_dir, float)
-    d = d / (np.linalg.norm(d) + 1e-12)
+    if d.dot(d) == 0.0 and not d.any():
+        _notice("rotate_points", "the axis direction has length 0, so there is no rotation; the points are only drawn towards "
+                "axis_point, by the cosine of the angle. Pass a direction such as (0, 0, 1)")
+    d = _unit_vectors(d)
     v = p - a
     c, s = np.cos(angle), np.sin(angle)
     rot = v * c + np.cross(d, v) * s + np.outer(v @ d, d) * (1 - c)

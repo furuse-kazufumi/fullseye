@@ -11,6 +11,8 @@ from functools import lru_cache
 
 import numpy as np
 from _sectiongeom import _cross as _cross2d
+from geometry_validation import _notice_no_direction
+from geompred import _signed_ring_area
 
 
 def _contour(shape, arrays):
@@ -144,10 +146,23 @@ def gen_contour_polygon_rounded_xld(points, radius=2.0, n=8, shape=(256, 256)):
 # ── 解析 ─────────────────────────────────────────────────────────────────────── #
 def get_contour_angle_xld(contour, k=2):
     """輪郭に沿った接線角(ラジアン)を各点で返す(get_contour_angle_xld)。"""
-    out = []
+    out, steps = [], []
     for a in contour["cs"]:
-        d = np.gradient(a, axis=0)
+        a = np.asanyarray(a)
+        if type(a) is np.ndarray and a.dtype == np.float64 and a.ndim == 2 and len(a) > 1:                    # np.gradient(a, axis=0) without its checks
+            d = np.empty_like(a)
+            np.subtract(a[2:], a[:-2], out=d[1:-1])
+            d[1:-1] /= 2.0
+            d[0], d[-1] = a[1] - a[0], a[-1] - a[-2]
+        else:
+            d = np.gradient(a, axis=0)
+        steps.append(d[:, :2] if d.ndim == 2 else np.column_stack([d[:, 0].ravel(), d[:, 1].ravel()]))
         out.append(np.arctan2(d[:, 0], d[:, 1]))
+    if steps:
+        pairs = np.ascontiguousarray(np.concatenate(steps), np.float64).view(np.complex128)      # a pair as one number: 0 only if both are
+        if np.count_nonzero(pairs) < len(pairs):
+            _notice_no_direction("get_contour_angle_xld", "0 at such a point",
+                                 "the neighbours of a contour point are at the same place (repeated points, or a tip that turns back)")
     return out
 
 
@@ -493,8 +508,7 @@ def _trace_mask_boundaries(mask):
                 loops.append(arr)
     # 外側境界(面積大)を先に
     def _area(a):
-        y, x = a[:, 0], a[:, 1]
-        return abs(float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y)))
+        return abs(_signed_ring_area(a))
     loops.sort(key=_area, reverse=True)
     return loops
 

@@ -5,7 +5,10 @@
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
+from geometry_validation import _notice_flat_normalized
 
 
 def _pts(a):
@@ -172,6 +175,7 @@ def hom_vector_to_proj_hom_mat2d(src, dst) -> np.ndarray:
     H = np.linalg.inv(Td) @ Hn @ Ts
     # ★2026-11-04(外部監査 v0.9.0 F3): H[2,2] の床は単位の無い量で比べる。H[2,2] = Hn[2] · Ts[:, 2] で、どちらも正規化後の
     #   (単位の無い)ベクトルなので、その大きさの積に対する相対値が「原点が無限遠へ写る」の判定になる。
-    if abs(H[2, 2]) > 1e-12 * float(np.linalg.norm(Hn[2]) * np.linalg.norm(Ts[:, 2])):
+    if abs(H[2, 2]) > 1e-12 * math.sqrt(Hn[2].dot(Hn[2]) * Ts[:, 2].dot(Ts[:, 2])):
         H = H / H[2, 2]
+    _notice_flat_normalized("hom_vector_to_proj_hom_mat2d", Vt[-1].tolist())
     return H

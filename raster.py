@@ -587,6 +587,11 @@ def read_pfm(path):
         raise ValueError("%s: %d bytes over the %d-byte cap (raster)" % (p, size, _MAX_FILE_BYTES))
     with open(p, "rb") as fh:
         raw = fh.read()
+    return _parse_pfm(raw, p)
+
+
+def _parse_pfm(raw, p):
+    """The bytes of a PFM file -> ``(arr, scale)``; *p* is the name used in the messages."""
     f = io.BytesIO(raw)
 
     ident = f.readline().strip()

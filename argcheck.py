@@ -444,3 +444,26 @@ def choice_of(value, name, op, allowed):
     if not isinstance(value, str) or value not in allowed:
         raise ValueError("%s: %s must be one of %s, got %r" % (op, name, list(allowed), value))
     return value
+
+
+def _divisors(lengths):
+    """*lengths* to divide a list of vectors by. Below 1e-150 the squares underflow and the length is wrong, so such a vector becomes 0."""
+    return np.where(lengths > 1e-150, lengths, np.inf)
+
+
+def _unit_vectors(v, axis=-1):
+    """*v* divided by its length along *axis*; a vector of length 0 stays 0.
+
+    Adding 1e-12 to the length instead makes a short vector shorter than 1: one of length 1e-9 loses 0.1 %.
+    One vector may have any length. In a list of vectors one shorter than 1e-150 counts as 0. ``axis=None`` takes all numbers of *v* as one vector.
+    """
+    if v.ndim == 1:
+        length = math.sqrt(v.dot(v))
+        if not 1e-150 < length < 1e150:
+            largest = float(np.abs(v).max(initial=0.0))
+            if largest == 0.0 or not math.isfinite(largest):
+                return v / (length or 1.0)
+            v = v / largest
+            length = math.sqrt(v.dot(v))
+        return v / length
+    return v / _divisors(np.sqrt(np.add.reduce(v * v, axis=axis, keepdims=True)))

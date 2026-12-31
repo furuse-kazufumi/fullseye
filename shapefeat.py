@@ -27,6 +27,7 @@ import math
 import numpy as np
 
 from backend_safe import require_int_param, require_positive_finite
+from geompred import _ring_centroid
 
 __all__ = ["detect_shapes", "shapes_relations"]
 
@@ -1945,7 +1946,7 @@ def detect_shapes(img, units_per_pixel=None, unit="mm", tol_px=0.5, min_size_px=
       clockwise``)・折れ線(``p0 p1 points``)。前の終点が次の始点で、閉じた形は最後の終点が最初の始点に戻る。
       ``size``(**unit の単位**: diameter、length、width、center_distance、corner_radius、radius、across_flats、
       extent_x …)と ``size_sd``(雑音だけから出した標準偏差。系統誤差は含まない。出せない時は None)
-      ``rms_px``・``max_dev_px``(この行だけで描き直した線から、実際の端の点までの最大のずれ)・``coverage``(輪郭のうち実際に見えて形に乗った割合 0–1)・``contrast``・
+      ``rms_px``・``max_dev_px``(この行だけで描き直した線から、実際の端の点までの最大のずれ)・``coverage``(輪郭のうち実際に見えて形に乗った割合 0–1)・``fill`` と ``around``(中と周りの明るさ。差が明暗の差)・
       ``inside``("dark" = 中が暗い / "bright" / 直線と円弧は None)・``within``(すぐ外側の形の id か None)
       ``certainty``("high" / "low")と ``reasons``(low の理由): ``gap_bridged``(切れ目をつないだ)、
       ``part_of_outline_off_the_shape``(輪郭の 3 % 超が形から外れる)、``could_be_<型>``(別の形とも区別が
@@ -2628,11 +2629,9 @@ def _stroke_record(a, b, d, ctx, upp, img):
             rec.update(type="profile", segments=segs)
             X = _boundary(rec, 0.5)
         x, y = X[:, 0], X[:, 1]
-        cr = x[:-1] * y[1:] - x[1:] * y[:-1]
-        A = 0.5 * float(cr.sum())
-        if A != 0.0:
-            rec["cx"] = float(np.sum((x[:-1] + x[1:]) * cr) / (6.0 * A))
-            rec["cy"] = float(np.sum((y[:-1] + y[1:]) * cr) / (6.0 * A))
+        A, at = _ring_centroid(X)
+        if at is not None:
+            rec["cx"], rec["cy"] = map(float, at)
         size["area"], sd["area"] = _fu(abs(A) * upp * upp, upp, 2), None
         put("extent_x", float(np.ptp(x)), sa.get("extent_x"), sb.get("extent_x"))
         put("extent_y", float(np.ptp(y)), sa.get("extent_y"), sb.get("extent_y"))
@@ -2641,11 +2640,9 @@ def _stroke_record(a, b, d, ctx, upp, img):
         Va_, Vb_, _ = _polygon_offset(a, b, _corner_short(ctx))
         V = 0.5 * (Va_ + Vb_)
         x, y = V[:, 0], V[:, 1]
-        cr = x * np.roll(y, -1) - np.roll(x, -1) * y
-        A = 0.5 * float(cr.sum())
-        if A != 0.0:
-            rec["cx"] = float(np.sum((x + np.roll(x, -1)) * cr) / (6.0 * A))
-            rec["cy"] = float(np.sum((y + np.roll(y, -1)) * cr) / (6.0 * A))
+        A, at = _ring_centroid(V)
+        if at is not None:
+            rec["cx"], rec["cy"] = map(float, at)
         rec["vertices"] = V.tolist()
         L = np.hypot(*(np.roll(V, -1, 0) - V).T)
         R = np.hypot(*(V - V.mean(0)).T)

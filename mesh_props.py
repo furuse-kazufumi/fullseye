@@ -317,6 +317,36 @@ def _boundary_edge_keys(faces, n_vertices):
     return key[times == 1]
 
 
+def _closed_volume(V, F) -> float:
+    """Sum of the signed tetrahedra from the origin to every triangle: the volume of a closed mesh, positive when the faces look outwards.
+
+    The products are made from one vertex of the mesh. Made from the origin they grow with the distance to it, and a small part far
+    away loses its digits. An open mesh has a volume only relative to the origin, so there the part the shift takes away is added back.
+    """
+    if not len(F):
+        return 0.0
+    i, j, k = F.T
+    a, b, c = V.take(i, 0), V.take(j, 0), V.take(k, 0)
+    at = a[0].copy()
+    b -= a
+    c -= a
+    if len(F) > 128:
+        normals = np.cross(b, c)
+    else:                                                       # np.cross written out: on a small mesh its checks cost most
+        (x1, y1, z1), (x2, y2, z2) = b.T, c.T
+        normals = np.empty_like(a)
+        normals[:, 0] = y1 * z2 - z1 * y2
+        normals[:, 1] = z1 * x2 - x1 * z2
+        normals[:, 2] = x1 * y2 - y1 * x2
+    a -= at
+    flat = normals.ravel()
+    six = float(a.ravel().dot(flat))                            # a . (b x c) = a . ((b - a) x (c - a))
+    left = np.add.reduce(normals)                               # zero for a closed mesh, up to rounding
+    if left.dot(left) > 1e-24 * float(flat.dot(flat)):
+        six += float(at @ left)
+    return six / 6.0
+
+
 def _warn_if_open(V, F, op, what) -> None:
     """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。
 
@@ -375,8 +405,7 @@ def mesh_volume(mesh) -> float:
     representation", ICIP 2001。"""
     V, F = _as_mesh(mesh)
     _warn_if_open(V, F, "mesh_volume", "it encloses no volume and the number depends on the origin")
-    v0, v1, v2 = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    return float(np.einsum("ij,ij->i", v0, np.cross(v1, v2)).sum() / 6.0)
+    return _closed_volume(V, F)
 
 
 def boundary_vertices(mesh) -> np.ndarray:

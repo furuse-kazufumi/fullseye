@@ -41,6 +41,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import _unit_vectors
 from argcheck import result_dict_error
 
 import measure as _fsmeasure
@@ -305,9 +306,9 @@ def membrane_render_rgb(normals, lights, albedo: float = 1.0, ambient: float = 0
         raise ValueError("membrane_render_rgb: lights must be (3, 3) (one row per colour channel)")
     if float(noise) < 0.0:
         raise ValueError("membrane_render_rgb: noise must be >= 0")
-    Ln = L / (np.linalg.norm(L, axis=1, keepdims=True) + 1e-12)
+    Ln = _unit_vectors(L)
     # 3 光源の内積を一括計算し、従来どおりチャネルごと float32 に丸めてから返す。
-    rgb = (float(albedo) * (np.clip(nrm @ Ln.T, 0.0, None) + float(ambient))).astype(np.float32).astype(np.float64)
+    rgb = (float(albedo) * (np.maximum(nrm @ Ln.T, 0.0) + float(ambient))).astype(np.float32).astype(np.float64)
     if float(noise) > 0.0:
         rgb = rgb + np.random.default_rng(int(seed)).normal(0.0, float(noise), rgb.shape)
     return rgb
