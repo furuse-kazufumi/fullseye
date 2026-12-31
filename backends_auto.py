@@ -1181,7 +1181,8 @@ def _sh_segment(p):
             _require_dep(_HAS_CV, "cv2", "cv2.MSER_create")
             _require_dep(_HAS_SK, "skimage", "region boundaries = skimage.segmentation.find_boundaries "
                                              "(without it the filled regions were returned instead)")
-            if x.flat[0] == x.flat[-1] and (x == x.flat[0]).all():
+            # Grey only: a picture with channels goes on to the refusal below. / 灰色だけ。カラーは下で断る。
+            if x.ndim == 2 and x.flat[0] == x.flat[-1] and (x == x.flat[0]).all():
                 return np.zeros_like(x, dtype=np.float64)
             mser = cv2.MSER_create(delta=int(3 + 8 * a))
             regs, bboxes = mser.detectRegions(_u8(x))

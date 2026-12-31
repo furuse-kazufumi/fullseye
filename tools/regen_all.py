@@ -1409,7 +1409,9 @@ def _dirty() -> list[str]:
     subprocess.run(["git", "update-index", "-q", "--refresh"], cwd=_ROOT,
                    capture_output=True)
     tracked = subprocess.check_output(["git", "diff", "--name-status", "--no-renames", "-z"], cwd=_ROOT)
-    untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--directory", "-z"], cwd=_ROOT)
+    # An empty folder is no generated file; git cannot commit one. / 空のフォルダは commit できないので数えない。
+    untracked = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--directory",
+                                         "--no-empty-directory", "-z"], cwd=_ROOT)
     fields = iter(os.fsdecode(tracked).split("\0")[:-1])
     changes = [f" {status} {path}" for status, path in zip(fields, fields, strict=True)]
     changes.extend(f"?? {path}" for path in os.fsdecode(untracked).split("\0") if path)

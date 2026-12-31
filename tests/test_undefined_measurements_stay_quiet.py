@@ -12,12 +12,18 @@ from pathlib import Path
 
 import numpy as np
 
+from conftest import _have_backend
+
 RECORD = Path(__file__).parent / "fixtures" / "undefined_measurements_1_4_2.json"
 
 #: answers that 1.4.3 changes on purpose: name/input -> (the new answer, why) / 1.4.3 でわざと変えた答えと理由
 CHANGED = {
     "xsk3_estimate_sigma | empty": (0.0, "the noise of a picture of one value is 0; 1.4.2 gave 1.0, the top of the scale"),
 }
+
+#: operators of the record that are not registered without an optional package (in 1.4.2 too): name -> what they need
+#: 任意の部品が無いと登録されない op(1.4.2 も同じ)
+NEEDS = {"xcv3_agast_count": "cv2.xfeatures2d", "xcv3_brisk_count": "cv2.xfeatures2d", "xmh_pftas": "mahotas", "xmh_zernike": "mahotas"}
 
 
 def _inputs():
@@ -114,7 +120,8 @@ def test_degenerate_shapes_answer_as_in_1_4_2():
     for key, (answer, why) in CHANGED.items():
         assert why and old[key][0] != answer, key
         old[key] = [answer, *old[key][1:3], answer, *old[key][4:]]
-    gone = sorted(old.keys() - now.keys())
+    absent = {op for op, needed in NEEDS.items() if not _have_backend(needed)}
+    gone = sorted(k for k in old.keys() - now.keys() if k.split(" | ")[0] not in absent)
     # An ellipse fitted to points on one line has no unique answer: its direction moves by 1e-4 with the processor (1.4.2 too).
     # 一直線の点に当てた楕円は一意に決まらず、向きが CPU によって 1e-4 ほど動く。
     line = "orientation_xld | line"

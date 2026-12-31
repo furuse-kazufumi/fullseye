@@ -3411,7 +3411,9 @@ def _run_told(op, fn, policy, v, held=None):
         if held is not None:
             _bs._notice(op.name, held)
         e._fullseye_misfit = misfit.sentence(op, v, refused=True)
-        if hasattr(e, "add_note"):
+        if op.name in misfit.SAYS_WHAT_TO_DO and type(e) in (IndexError, ValueError):
+            e.args = (e._fullseye_misfit["en"],)
+        elif hasattr(e, "add_note"):
             e.add_note("fullseye: " + e._fullseye_misfit["en"])
         raise
     failed = any(e["source"] == "op" and not _bs._is_dtype_conversion(e["error"]) for e in _bs.events_since(mark))

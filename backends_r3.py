@@ -31,7 +31,8 @@ def _estimate_sigma(restoration, v):
     """Wavelet noise scale, zero without detail. / ウェーブレット雑音推定。細部が無ければゼロ。"""
     x = np.clip(v, 0, 1)
     # The clipped samples have peak at most one. / クリップ後の最大値は 1 以下。
-    if not x.size or ((abs(x.flat[0] - x.flat[-1]) <= PLAIN_RANGE or _tilestat.in_tile()) and is_plain(x)):
+    # Grey only, so that a picture with channels keeps its notice. / 灰色だけ。カラーの知らせは変えない。
+    if not x.size or (x.ndim == 2 and (abs(x.flat[0] - x.flat[-1]) <= PLAIN_RANGE or _tilestat.in_tile()) and is_plain(x)):
         return np.float64(0.0)
     sigma = float(restoration.estimate_sigma(x))
     # The detail estimator returns NaN when it has no nonzero coefficients.

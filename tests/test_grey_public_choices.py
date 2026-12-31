@@ -426,3 +426,38 @@ def test_help_points_to_recorded_grey_and_border_choices():
         doc = op.doc or op.fn.__doc__
         assert "record" in doc and "warning" in doc
         assert "grey formula" in doc and "border rule" in doc
+
+
+@pytest.mark.parametrize("name", ["gray_features", "area_center_gray", "object_table"])
+@pytest.mark.parametrize("dtype, top, declared", [
+    (np.uint8, 255, None), (np.uint8, 255, 255), (np.uint16, 65535, None), (np.uint16, 65535, 65535), (np.uint16, 4095, 4095)])
+def test_two_percent_at_the_top_is_told_whether_or_not_the_scale_is_written(name, dtype, top, declared):
+    """24 of 1200 pixels are told, 23 are not; the declared scale may be the limit of the type. / 上限を書いても書かなくても同じ。"""
+    import warnings
+
+    import fullseye
+
+    region = np.zeros((40, 48), bool)
+    region[5:35, 4:44] = True
+    options = {} if declared is None else {"full_scale": declared}
+
+    def told(hits):
+        picture = np.full(region.shape, top // 2, dtype)
+        picture[6, 4:4 + hits] = top
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            if name == "object_table":
+                fullseye.object_table(region.astype(int), picture, features="gray", **options)
+            else:
+                getattr(fullseye, name)(picture, region, **options)
+        return [str(w.message) for w in seen if "2% or more" in str(w.message)]
+
+    fullseye.clear_fallbacks(reset_warnings=True)
+    try:
+        assert told(23) == []
+        first = told(24)
+        assert len(first) == 1 and "24 of 1200" in first[0] and "full scale %d" % top in first[0]
+        assert told(24) == []                                 # once for the same picture
+        assert len(told(25)) == 1
+    finally:
+        fullseye.clear_fallbacks(reset_warnings=True)

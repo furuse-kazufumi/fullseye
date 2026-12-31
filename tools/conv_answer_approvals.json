@@ -206,8 +206,8 @@
   "id": "public:op:cv_min_eigen",
   "reason": "The smaller eigenvalue of a sum of squares cannot be negative. 1.4.2 gave tiny negative numbers from rounding; 1.4.3 gives 0 there.",
   "version": "1.4.3",
-  "old_fingerprint": "4be00556f93076186ba08732690b9dbf3cd44dd0383f0242c4286a2abc7e73f9",
-  "new_fingerprint": "d6dc3261eb2bb4f627dbd6545ce5c2936cde59c8fa6deb3bc1fc1470c5133f61"
+  "old_fingerprint": "5a10422d938d40f86d43f9af6684aabcea070aeaec8fa7fc819b00c3b1982823",
+  "new_fingerprint": "633aa7e2c0ddd506331a3e43c771fff0c38772316f45ed9059990c09c62a01e3"
  },
  {
   "id": "public:op:rectangularity",
@@ -222,6 +222,34 @@
   "version": "1.4.3",
   "old_fingerprint": "cbd6574ed1cabdbe1fe07144a14971b124d99de01efa07d2fdf6047ce0afe80b",
   "new_fingerprint": "69e05c6f0947916dec6d23496cd3b705ecd589efb93cbaecca5b92da7b53d700"
+ },
+ {
+  "id": "public:op:segment_image_mser",
+  "reason": "A grey picture of one level has no region. 1.4.2 marked the border of pixels it took for one. Other pictures are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "7dc156947fd132fa5bd9813757778ad93bff228d8b83703bd8768aecdb8cbf21",
+  "new_fingerprint": "c4b0ec066b753fff942e8ea6907f0b8a11dc7a532dc32eb7dd5011adada5f912"
+ },
+ {
+  "id": "public:op:sk_chan_vese",
+  "reason": "A grey picture of one level has no region. 1.4.2 marked part of it. Other pictures are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "eabd2d82ed2b4bfc51796c0351e4c2c9c6c9f72ffc10b1fafa8db969be1fa715",
+  "new_fingerprint": "4b7d32e6ed754e9a9d7e8e1589ff801eaf55fcc57c88922d1a5bbf869d788e7b"
+ },
+ {
+  "id": "public:op:sk_niblack",
+  "reason": "A grey picture of one level has no region. 1.4.2 marked pixels by rounding errors of the local mean. Other pictures are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "f07b6e6ff3c7418ec759a48deaaa92a2d88533a1e010607c1d0731b610fddc85",
+  "new_fingerprint": "5dc01b3b7f8979eec6cb6f70abc3396c617caf292d7aabe10c6c7adcf5f581df"
+ },
+ {
+  "id": "public:op:xsk3_estimate_sigma",
+  "reason": "A grey picture of one level has a noise of exactly 0. 1.4.2 gave a rounding error of about 1e-33. Other pictures are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "4c607b23a53654ca81a4a0e3ed5a8761b70075545ba1efce73b3cf98e34dacdd",
+  "new_fingerprint": "8d306595620869171b78082865c2db2bb157a223a739754e9bc72a153faefbfd"
  },
  {
   "id": "public:unified:feature:rectangularity",
@@ -264,5 +292,12 @@
   "version": "1.4.3",
   "old_fingerprint": "2dafb6c6c50f93e6a281b8725d3f725669abedd5f4de6ceb144e0562e37ed103",
   "new_fingerprint": "5f8bc7878eb8616b1815a2e85f4a528b9f040dc12eb195e9e01602d2c297ffd2"
+ },
+ {
+  "id": "public:op:edges_sub_pix",
+  "reason": "With on_error=\"raise\" a colour picture gives the same ValueError as 1.4.2 with a text that says what to do. The answers are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "282fefcefdf1e5956fc1950279f647fad95c67e4f885851db7730c33d186338f",
+  "new_fingerprint": "652c30057bf0774361abc41dbe6a3113b9833938521ce15557a564bcd1398a8a"
  }
 ]

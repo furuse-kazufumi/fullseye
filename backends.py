@@ -949,8 +949,18 @@ def _hessian_response(v):
 _NIBLACK_WEAK_SPAN = 64 * float(np.sqrt(np.finfo(float).eps))
 
 
+def _sk_chan_vese(segmentation, v, a):
+    """A grey picture of one level has no region; channels stay refused / 灰色の一色は空。カラーは断ったまま。"""
+    def split(x):
+        return segmentation.chan_vese(x, mu=0.1 + 0.4 * a, max_num_iter=60).astype(np.float64)
+
+    return _zero_if_plain(split, v) if np.ndim(v) == 2 else split(v)
+
+
 def _sk_niblack(filters, v, a):
     """Avoid variance cancellation on weak images / 微小コントラストで分散の桁落ちを避ける。"""
+    if np.ndim(v) != 2:                                    # channels: as before / チャンネルのある絵は従来どおり
+        return (v > filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)
     pixels = v.flat
     first, last = float(pixels[0]), float(pixels[-1])
     # The full peak is bounded by the endpoint level plus the full span.
@@ -1302,8 +1312,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              lambda v, a, b: segmentation.find_boundaries(
                  segmentation.slic(_slic_range(v), n_segments=int(10 + 80 * a), channel_axis=None)).astype(np.float64)),
             ("sk_chan_vese", "segmentation", "", IMAGE, REGION,
-             lambda v, a, b: _zero_if_plain(
-                 lambda x: segmentation.chan_vese(x, mu=0.1 + 0.4 * a, max_num_iter=60).astype(np.float64), v)),
+             lambda v, a, b: _sk_chan_vese(segmentation, v, a)),
             ("sk_local_maxima", "segmentation", "local_max", IMAGE, REGION,
              lambda v, a, b: morphology.local_maxima(v).astype(np.float64)),
             ("sk_hysteresis", "segmentation", "hysteresis_threshold", IMAGE, REGION,

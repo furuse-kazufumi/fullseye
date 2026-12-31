@@ -9,7 +9,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### New
 
-- Read signals from a serial line, Modbus, NI-DAQmx, a sound input or a CONTEC board with `fullseye.signal_input`. It only reads; it never
+- Read signals from a serial line, Modbus, NI-DAQmx, a sound input or a CONTEC board: `from fullseye import signal_input`. It only reads; it never
   writes to the device. Each block carries the channel names, units, lost samples and values outside the range. A simulated source and a replay
   of recordings work without any device. None of the real devices has been tried yet: only stand-ins (実機では未確認).
   [Guide](docs/SIGNAL_INPUT.md).
@@ -41,7 +41,7 @@ Leave them out and nothing changes.
 - `signal_local_std(..., return_mask=True)` also says which values lie so near an end that part of their window is mirrored.
 - The MCP server started as its own process (`fullseye-mcp` or `python -m fullseye.mcp`) reads a cancellation while an operator runs. Inside
   another program (`main()`, `run_stdio_server()`) it reads and answers on one thread as before.
-- `check_connectivity=True` for `connection_opts` too, `run_stepwise(upto=...)` for the engine, `ModbusRtuChannel.read(stop=...)`, and
+- `check_connectivity=True` for `connection_opts` too, `FullseyeEngine.run_stepwise(upto=...)`, `ModbusRtuChannel.read(stop=...)`, and
   `windows("force-close", pid=..., confirm=...)`.
 - `gray_features`, `area_center_gray` and `blob_label` can be called as `fullseye.<name>`.
 - `--output-depth 8|16|float` for the command line, and `--method`, `--weights`, `--border`, `--full-scale`, `--connectivity`,
@@ -57,12 +57,13 @@ These answers were wrong before. Everything else that was compared with 1.4.2 is
   out, so the same shape gave another value at the edge than in the middle of a larger picture. Now both give the same value. Other regions
   keep their value.
 - `lines_color` finds no line in a picture of one colour. It returned a contour through every pixel.
+- `segment_image_mser`, `sk_chan_vese` and `sk_niblack` find no region in a grey picture of one level. They marked hundreds of its pixels.
 - `edges_sub_pix`, `edges_sub_pix_step` and `edges_color_sub_pix_dizenzo` find no edge in an even ramp of brightness. A curved change of
   brightness can still give contours.
 - `cv_min_eigen` no longer gives tiny negative values.
 - `hx_select_xld_point` skips contours without points and keeps the size of the picture.
 - `solve_pnp` refuses points on one line. It returned a pose, although the turn about that line is not determined. Add a point off the line.
-- `triangulate` gives a point where it gave NaN: a very short baseline seen from far away from the origin, for example 0.001 at a distance of 1e8.
+- `triangulate` gives a point where it gave NaN: a very short baseline seen from far away from the origin, for example 0.001 at a distance of 1e6.
   Such a point can be far off. Two cameras at one place and parallel rays still give NaN.
 
 ### Fixed
@@ -85,7 +86,8 @@ These answers were wrong before. Everything else that was compared with 1.4.2 is
 
 These are Python warnings only. None of them is in `fullseye.fallbacks()`, and strict calls still answer.
 
-- 2% or more of the measured pixels are at the top of the scale: the mean and the sum are then lower limits.
+- 2% or more of the measured pixels are at the top of the scale: the mean and the sum are then lower limits. An operator says this once for the
+  same picture, also when the second call gives another `full_scale`.
 - Pixels above `full_scale`, or two different counts with `check_connectivity=True`. For these and the line above, each operator warns for three
   different pictures and then stops. MCP and Studio show them for every call.
 - `solve_pnp` with points almost on a line, and `fullseye.farthest_point_sampling` on a point cloud asked for more points than there are.

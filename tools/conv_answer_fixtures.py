@@ -393,6 +393,15 @@ class Fixtures:
             args, kw = self._public(target, rng, i)
         return self._exercise(target, args, kw, i)
 
+    @staticmethod
+    def plain_cases(target):
+        """Extra cases of an operator on one picture: one level, grey and colour / 一色の絵(灰色とカラー)の追加の例。"""
+        return (4, 5) if target.mode == "op" and tuple(target.kinds) == ("image",) else ()
+
+    @staticmethod
+    def plain(target, i):
+        return (np.full((40, 48) if i == 4 else (40, 48, 3), 0.3), 0.31, 0.63), {"fast": False, "on_error": "raise"}
+
     def _operator(self, target, rng, i):
         name, mode = target.name, target.mode
         a, b = ((0.31, 0.63), (0.71, 0.42))[i]

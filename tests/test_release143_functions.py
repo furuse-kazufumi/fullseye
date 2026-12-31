@@ -46,6 +46,17 @@ def test_triangulate_with_coincident_camera_centres(triangulate):
     np.testing.assert_allclose(points[0], centre + [0, 0, 2])
 
 
+def test_triangulate_a_very_short_baseline_far_from_the_origin():
+    """1.4.2 gave NaN: 1 mm between cameras that stand 1e6 away from the origin. / 1.4.2 は NaN だった。"""
+    K = np.array([[800.0, 0.0, 320.0], [0.0, 800.0, 240.0], [0.0, 0.0, 1.0]])
+    first = np.array([1e6, 0.0, 0.0])
+    point = np.array([1e6 + 100.0, 200.0, 1000.0])
+    cameras = [K @ np.c_[np.eye(3), -centre] for centre in (first, first + [0.001, 0.0, 0.0])]
+    seen = [p @ np.r_[point, 1.0] for p in cameras]
+    got = fs.triangulate(*[(s[:2] / s[2])[None] for s in seen], *cameras)[0]
+    np.testing.assert_allclose(got, point, rtol=0, atol=1.0)
+
+
 @pytest.mark.parametrize("scale", [1.0, 1e-250, -1e-13, 1e250])
 @pytest.mark.parametrize("which", [1, 2])
 def test_epipolar_undefined_row_and_scale(scale, which):
