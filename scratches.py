@@ -28,9 +28,12 @@ The regions are the 8-connected components of ``z > 0.6 t`` that reach ``z > t``
 The threshold ``t``: the regions of good images are counted exactly so at every ``t`` (each good image whitened by
 the others, so that its own peaks are not flattened away); inside the counted range the count asked is read off,
 beyond it the falling tail of ``log N`` is extended by a line. Without good images the opposite polarity of the image
-itself (light lines when looking for dark ones) stands in for them: it has the same noise and grain and no scratches
-of this polarity, but a background whose light and dark sides differ (glints, dark stains) breaks that, and the
-result says so then. Lines of the background itself (abrasive marks, chip scratches) are lines: the threshold rises
+itself (light lines when looking for dark ones) stands in for them: it has the same noise and grain. A light scratch or
+the edge of a part on that side is no noise and lifts the threshold; places that stand out of the noise but stay under it are
+counted (``unexamined``). With ``search="thorough"`` up to 12 parts (in a larger image 12 per 36000 px) that stand far above the rest (z over 7) are taken out with
+their surroundings before the tail is read (``_own_tail``); more than that are taken for the texture of the surface and
+stay in. A background whose light and dark sides differ (glints, dark stains) still breaks the stand-in, and the result
+says so then. Lines of the background itself (abrasive marks, chip scratches) are lines: the threshold rises
 above them, and ``strength_vs_background`` says how far above a region is.
 
 When the measured width (depth over the deepest point) is under 3.5 pixels the blur sets the profile, so the width
@@ -65,6 +68,9 @@ _LOW = 0.6               # hysteresis: regions are z > _LOW * t that reach z > t
 _BAND = 48               # rows of one direction worked on at a time
 _MIN_PX = 3              # smallest region
 _COHERENCE_NOTE = 0.3    # structure-tensor coherence above which the streak note is given
+_T_FLOOR = 5.5           # lowest threshold read from one image's own opposite polarity
+_Z_NOISE = 7.0           # the score is in noise sigmas: noise, grain, streaks and weaves stay under 5.5 in 180 x 200 px
+_MANY = 12               # more parts than this (per 180 x 200 px, and at least) far above the tail are the surface's texture
 _WIDTH_MIN_PX = 3.5      # narrower than this (as measured) the width and contrast are not resolved
 
 
@@ -121,10 +127,14 @@ def _shear(a, k, off, nrows, fill):
     return out
 
 
-def _robust(s):
-    """(median, 1.4826 MAD) of the sample *s*."""
+def _robust(s, blocks=None):
+    """(median, 1.4826 MAD) of the sample *s*; with *blocks* (a list, told about it) the plain
+    spread where half the values are one value."""
     med = float(np.median(s))
     mad = float(np.median(np.abs(s - med))) * 1.4826
+    if blocks is not None and mad < 1e-3 * float(np.std(s)):        # blocks of a strong JPEG, a drawing
+        blocks.append(True)
+        mad = float(np.std(s))
     return med, max(mad, 1e-12)
 
 
@@ -150,7 +160,7 @@ def _workers(most=8):
     return max(1, min(os.cpu_count() or 1, most))
 
 
-def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
+def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols, blocks=None):
     """z of the line statistic for one direction; *g* has its lines along rows after a shear of slope *k*."""
     H, W = g.shape
     ck = (W - 1) * k
@@ -182,7 +192,7 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     s_mid = S[pick_r, pick_c]
     va, vb = S[pick_r - d, pick_c] - s_mid, S[pick_r + d, pick_c] - s_mid
     for pol in pols:
-        med0, sd0 = _robust(np.minimum(va, vb) if pol == "dark" else -np.maximum(va, vb))
+        med0, sd0 = _robust(np.minimum(va, vb) if pol == "dark" else -np.maximum(va, vb), blocks)
         csp = np.zeros((nrows, W + 1), S.dtype)            # csp[:, j + 1] = sum v[:, 0 .. j]
         for r0, r1, _c0, _c1 in bands:
             lo, hi = max(r0, d), min(r1, nrows - d)         # rows within d of the edge are not ok
@@ -215,8 +225,9 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
             tt = tt[np.isfinite(tt)]
             if tt.size < 10:
                 continue
-            med, mad = _robust(tt)
+            med, mad = _robust(tt, blocks)
             noise[(pol, L)] = mad / sd0
+            noise[(pol, L, "raw")] = (n, med, mad)
             plan.append((n, c0, m, med, mad))
         z = np.full((nrows, W), -50.0, np.float32)
         for r0, r1, k0, k1 in bands:
@@ -236,10 +247,12 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     return back, noise
 
 
-def _z_maps(img, scales, lengths, pols, segments, kth, n_dir):
+def _z_maps(img, scales, lengths, pols, segments, kth, n_dir, blocks=False):
     H, W = img.shape
     best = {p: np.full((H, W), -50.0, np.float32) for p in pols}
     noise = {p: np.zeros(n_dir) for p in pols}
+    blocks = [] if blocks else None
+    noise["raw"] = []                                 # what ``_visible`` needs of every scale, direction and length
     for s in scales:
         g = _sep(img, s, odd=False)
         step = 2 if s >= 1.4 else 1                   # smooth enough to take every 2nd pixel
@@ -253,8 +266,8 @@ def _z_maps(img, scales, lengths, pols, segments, kth, n_dir):
             th = math.pi * kk / n_dir                  # rows down: clockwise on the screen from +col
             sn, cs = math.sin(th), math.cos(th)
             if abs(cs) >= abs(sn):
-                return _one_direction(g, sn / cs, abs(cs), dpx, Ls, segments, kth, pols)
-            res, nz = _one_direction(gT, cs / sn, abs(sn), dpx, Ls, segments, kth, pols)
+                return _one_direction(g, sn / cs, abs(cs), dpx, Ls, segments, kth, pols, blocks)
+            res, nz = _one_direction(gT, cs / sn, abs(sn), dpx, Ls, segments, kth, pols, blocks)
             return {p: np.ascontiguousarray(z.T) for p, z in res.items()}, nz
 
         # the directions are independent and numpy lets go of the GIL in them: threads, then the maximum in order
@@ -265,9 +278,11 @@ def _z_maps(img, scales, lengths, pols, segments, kth, n_dir):
                     if step == 2:
                         z = np.repeat(np.repeat(z, 2, 0), 2, 1)[:H, :W]
                     np.maximum(best[p], z, out=best[p])
+                    noise["raw"] += [(p, s, step, kk, L) + nz[(p, L, "raw")] for L in Ls if (p, L, "raw") in nz]
                     key = (p, max(Ls))
                     if key in nz:
                         noise[p][kk] = max(noise[p][kk], nz[key])
+    noise["blocks"] = bool(blocks)                    # some spread was replaced: the scores are not those without *blocks*
     return best, noise
 
 
@@ -515,6 +530,172 @@ def _tail(znulls, target):
     return _tail_from(*_curve(znulls), target)
 
 
+_SEEN_LEN, _SEEN_WIDTH = 30.0, 2.0      # the line whose contrast ``_visible`` tells
+_SEEN_MORE = 1.6                        # measured: a line must also be followed and measured, and lies between two directions
+
+
+def _visible(raw, thresholds, background_px, segments, kth, n_dir, gain=None, step=0.0):
+    """The contrast from which a straight line 30 px long and 2 px wide passes the threshold in about 9 of 10 cases ->
+    dict, or None when nothing could be computed.
+
+    From the statistic itself: the profile of such a line after the background is removed (and whitened by *gain*) and
+    smoothed gives its valley, the sections it covers its sum, and the spread of the sums over this image (*raw*, of
+    ``_z_maps``) its z; asked is the threshold and 1.3 sigmas more, times a factor set on drawn lines. The best scale and length count
+    per direction; ``contrast`` is enough in three quarters of the directions, ``contrast_worst`` in all."""
+    f = (np.arange(128) + 0.5) / 256.0
+    w = _SEEN_WIDTH
+    base = (1.0 - np.exp(-2.0 * (math.pi * background_px * f) ** 2)) * w * np.sinc(w * f) * np.sinc(f) * 2.0 / 256.0
+    need = {p: np.full(n_dir, np.inf) for p in thresholds}
+    unit = {}
+    for p, s, step, kk, L, n, med, mad in raw:
+        if p not in need:
+            continue
+        th = math.pi * kk / n_dir
+        cs = max(abs(math.cos(th)), abs(math.sin(th)))
+        if (s, kk) not in unit:
+            H = base * np.exp(-2.0 * (math.pi * s * f) ** 2)
+            if gain is not None:                          # its frequencies lie on the ray across the line
+                i = np.round(f * abs(math.cos(th)) * gain.shape[0]).astype(int) % gain.shape[0]
+                if math.sin(th) * math.cos(th) > 0:       # the normal (cos, -sin) in (row, col)
+                    i = (-i) % gain.shape[0]
+                j = np.minimum(np.round(f * abs(math.sin(th)) * 2 * (gain.shape[1] - 1)).astype(int), gain.shape[1] - 1)
+                H = H * gain[i, j]
+            d = max(1, int(round(max(1.0, 2.0 * s / step) / cs))) * cs * step
+            unit[(s, kk)] = float(np.sum(H * (1.0 - np.cos(2.0 * math.pi * f * d))))
+        cover = min(1.0, _SEEN_LEN / (L * step * (segments - kth + 1) / segments))
+        r = segments * n * cover * unit[(s, kk)]
+        if r > 0:
+            need[p][kk] = min(need[p][kk], _SEEN_MORE * ((thresholds[p] + 1.3) * mad + med) / r)
+    out = {}
+    for p, v in need.items():
+        if np.isfinite(v).any():
+            v = np.where(np.isfinite(v), v, np.nan)
+            out[p] = (float(np.nanpercentile(v, 75)), float(np.nanmax(v)), math.degrees(-math.pi * int(np.nanargmax(v)) / n_dir) % 180.0)
+    if not out or not all(v[0] > 1e-9 for v in out.values()):    # no noise to judge by: a picture of one colour
+        return None
+    out = {p: (max(v[0], step), max(v[1], step), v[2]) for p, v in out.items()}     # under one gray level is not seen
+    p = max(out, key=lambda q: out[q][1])
+    return {"length_px": _SEEN_LEN, "width_px": _SEEN_WIDTH, "contrast": out[p][0], "contrast_worst": out[p][1],
+            "worst_angle_deg": out[p][2], "polarity": p}
+
+
+def _taken_out(n):
+    return "" if not n else (" (%d part%s of them far above the noise, a mark or an edge, not counted)"
+                             % (n, "" if n == 1 else "s"))
+
+
+def _gray_step(image):
+    """The smallest contrast the image can hold: 1 for whole numbers, else 0 (not known)."""
+    return 1.0 if np.asarray(image).dtype.kind in "iu" else 0.0
+
+
+def _none_note(what, seen):
+    """The note of an answer without a line: how strong one would have to be."""
+    if seen is None:
+        return "no %s found; the ground has no noise to judge by, so how faint a line would have been seen cannot be told" % what
+    return ("no %s found: a straight line %g px long and %g px wide is found in about 9 of 10 cases from a contrast of "
+            "about %.3g gray levels (%.3g at %.0f deg, the hardest direction); a fainter, shorter or narrower one may "
+            "be there unseen" % (what, seen["length_px"], seen["width_px"], seen["contrast"], seen["contrast_worst"],
+                                 seen["worst_angle_deg"]))
+
+
+SEARCHES = ("normal", "thorough")
+_NO_NOISE = 1e6          # a score no image with noise reaches
+
+
+def _check_search(op, search):
+    if not (isinstance(search, str) and search in SEARCHES):
+        raise ValueError("%s: search must be 'normal' or 'thorough' (got %r)" % (op, search))
+    return search == "thorough"
+
+
+def _own_maps(flat, st, pols, thorough):
+    """``_z_maps`` of an image without good ones. Where half of it is one value the noise reads 0 and the scores have
+    no bounds: no threshold can be counted on them, so they are taken again over the plain spread."""
+    args = (flat, st["scales"], st["lengths"], pols, st["segments"], st["kth"], st["n_directions"])
+    got = _z_maps(*args, blocks=thorough)
+    if not thorough and max(float(got[0][p].max()) for p in pols) > _NO_NOISE:
+        got = _z_maps(*args, blocks=True)
+    return got
+
+
+def _unexamined(cuts, answered, inside=None):
+    """How many places stand out of the noise (z over 7, 3 px or more) but stay under the threshold: *cuts* is a list of
+    (score map, threshold), *answered* the pixels above it. A threshold of 7 or less leaves none."""
+    count = 0
+    for z, t in cuts:
+        if t <= _Z_NOISE:
+            continue
+        lab, n = _label8(z > _Z_NOISE)
+        if n:
+            size = np.bincount((lab if inside is None else lab[inside]).ravel(), minlength=n + 1) >= _MIN_PX
+            size[np.unique(lab[answered])] = False
+            size[0] = False
+            count += int(np.count_nonzero(size))
+    return count
+
+
+def _unexamined_note(n):
+    return ("%d place%s that stand%s out of the noise %s not examined: the threshold of this image lies above %s. To miss "
+            "less use search=\"thorough\"; leave letters and edges out with region="
+            % (n, "" if n == 1 else "s", "s" if n == 1 else "", "was" if n == 1 else "were", "it" if n == 1 else "them"))
+
+
+def _own_tail(z, target):
+    """Threshold from one image's own opposite polarity *z* -> (t, (a, b) of log N = a + b t, fitted, structures).
+
+    Two things made the plain tail of ``_tail`` run away on a single image: a real mark or the edge of a part on the
+    opposite side is one region at every score, and a map of few regions leaves the slope open (it then sat at its
+    limit, -0.05, with a threshold of 60 on plain noise). So the peaks are counted here without hysteresis
+    (the 8-connected parts of ``z > t``, dozens per image at z = 3), those that stand far above the tail of the rest are taken
+    out with their surroundings (a line there is a *structure*, not noise) and the tail is fitted again to what is
+    left. More than ``_MANY`` such parts are the texture of the surface: then they stay in. Where nothing
+    stands above z = 10 the plain tail is read as well and the lower of the two is taken."""
+    ts = np.arange(2.5, 9.01, 0.25)
+    keep = np.ones(z.shape, bool)
+    whole = z > -40.0                                         # -50: no line of any length fits there
+    out, n_out, best = np.zeros(z.shape, bool), 0, None
+    for _ in range(4):
+        zz = np.where(keep, z, -50.0).astype(z.dtype)
+        n = _count_levels(zz, ts, ts).astype(float)
+        share = np.count_nonzero(keep & whole) / max(1, np.count_nonzero(whole))
+        k0 = int(np.argmax(n))
+        use = (np.arange(n.size) >= k0) & (n >= 3)
+        if share < 0.25:
+            break
+        if use.sum() < 3:                                     # a small or quiet image: down to the last part
+            use = (np.arange(n.size) >= k0) & (n >= 1)
+        if use.sum() >= 2:
+            b, a = np.polyfit(ts[use], np.log(n[use] / share), 1, w=np.sqrt(n[use]))
+            b = min(float(b), -0.5)
+        else:                                                 # the slope of ``_tail_from`` when it has none
+            a, b = math.log(max(n[k0], 1.0) / share) + 3.0 * ts[k0], -3.0
+        best = (float(a), b)
+        t = max((math.log(target) - a) / b, _T_FLOOR)
+        lab, m = _label8(zz > 3.0)
+        if not m:
+            break
+        peak = np.full(m + 1, -np.inf)
+        np.maximum.at(peak, lab.ravel(), zz.ravel())
+        far = peak > min(t, _Z_NOISE)
+        far[0] = False
+        if not far.any():
+            break
+        out |= _dilate(far[lab], 4)
+        n_out = _label8(out)[1]                               # the pieces of one edge are one part
+        if n_out > _MANY * max(1.0, z.size / 36000.0):
+            return _tail([z], target) + (0,)
+        keep = ~out
+    if best is None:
+        return _tail([z], target) + (0,)
+    t = max((math.log(target) - best[0]) / best[1], _T_FLOOR)
+    if float(z.max()) <= 10.0:                                # nothing here breaks the plain tail (and it is quick)
+        plain = _tail([z], target)
+        if plain[0] <= t:
+            return plain + (n_out,)
+    return t, best, True, n_out
+
+
 def _dilate(m, r):
     out = m.copy()
     for _ in range(r):
@@ -574,6 +755,47 @@ def _is_step(at, sgn, width, contrast=0.0, wary=False):
     return asked > 0
 
 
+def _mean_seen(v):
+    """Mean of each row over what lies inside the image; NaN where nothing does."""
+    ok = np.isfinite(v)
+    n = ok.sum(1)
+    return np.where(n > 0, np.where(ok, v, 0.0).sum(1) / np.maximum(n, 1), np.nan)
+
+
+def _one_sided(at, sgn, width, contrast, noise):
+    """Whether a reading follows the edge between two gray levels, straight or curved: at most of its steps the image
+    returns to the ground on one side only. Judged step by step along the path (means over 5 steps), so the round edge
+    of a part that a straight stretch cuts, or an edge whose levels change along it, is seen too; ``_is_step`` asks for
+    the same picture in every fifth of the line. Only for marks of 5 noise sigmas or more: a fainter one is kept."""
+    if not contrast >= 5.0 * noise:
+        return False
+    h = 0.5 * (width if width >= 2.0 else 2.0)
+    edge = False
+    for lo, hi in ((h + 1.0, h + 3.0), (h + 3.5, h + 7.0)):
+        o = np.arange(lo, hi + 0.01, 0.5)
+        d = np.stack([_mean_seen(at(-o)), at(np.arange(-1.0, 1.01, 0.5)).mean(1), _mean_seen(at(o))], 1)
+        d = d[np.isfinite(d).all(1)]
+        if len(d) < 10:
+            continue
+        c = np.cumsum(np.concatenate([np.zeros((1, 3)), d]), 0)
+        d = sgn * (c[5:] - c[:-5]) / 5.0
+        side = np.minimum(d[:, 0], d[:, 2]) - d[:, 1]
+        if (side >= 0.3 * contrast).mean() >= 0.5:         # two sides, near or farther out: a line, with a neighbour maybe
+            return False
+        edge |= bool((np.abs(d[:, 0] - d[:, 2]) >= 0.5 * contrast).mean() >= 0.4)
+    return edge
+
+
+def _sides_differ(at, width, contrast, noise):
+    """Whether the ground beside a mark of 5 noise sigmas or more is at two levels, half its contrast apart, or out of
+    the image on one side, at 4 of 10 steps or more."""
+    if not contrast >= 5.0 * noise:
+        return False
+    o = np.arange(0.5 * width + 1.0, 0.5 * width + 3.01, 0.5)
+    a, b = _mean_seen(at(-o)), _mean_seen(at(o))
+    return bool((~(np.abs(a - b) < 0.5 * contrast)).mean() >= 0.4)
+
+
 def _across(img, r, c, nrm):
     """f(offsets) -> *img* at the points (r, c) moved by each offset along *nrm* (bilinear), NaN outside."""
     H, W = img.shape
@@ -591,11 +813,12 @@ def _across(img, r, c, nrm):
     return at
 
 
-def _region_is_step(img, smooth, m, sgn):
-    """``_is_step`` for a region of the line score: its centre is the deepest point across its main axis."""
+def _region_path(smooth, m, sgn):
+    """(points along the region, their normal, pixels across) with the deepest point across the main axis as centre, or
+    None when it is too short."""
     rr, cc = np.nonzero(m)
     if rr.size < 10:
-        return False
+        return None
     pts = np.stack([rr, cc], 1).astype(np.float64)
     ctr = pts.mean(0)
     ax = np.linalg.eigh(np.cov((pts - ctr).T))[1][:, 1]
@@ -605,11 +828,55 @@ def _region_is_step(img, smooth, m, sgn):
     o = np.lexsort((sgn * smooth[rr, cc], k))              # the deepest pixel of every step along the axis
     first = o[np.unique(k[o], return_index=True)[1]]
     if first.size < 10:
-        return False
+        return None
     path = np.array([np.median(d[first][max(0, j - 4):j + 5]) for j in range(first.size)])
     p = ctr + t[first][:, None] * ax + path[:, None] * nrm
     across = float(np.count_nonzero(m)) / first.size
-    return _is_step(_across(img, p[:, 0], p[:, 1], nrm), sgn, min(across, 12.0))
+    return p, nrm, across
+
+
+def _region_is_step(img, smooth, m, sgn, thorough=False):
+    """``_is_step`` for a region of the line score; *thorough*: round edges too (``_one_sided``)."""
+    path = _region_path(smooth, m, sgn)
+    if path is None:
+        return False
+    p, nrm, across = path
+    at = _across(img, p[:, 0], p[:, 1], nrm)
+    if _is_step(at, sgn, min(across, 12.0)):
+        return True
+    if not thorough:
+        return False
+    q = at(np.arange(-12.0, 12.01, 1.0))
+    low = float(np.nanmedian(sgn * at(np.arange(-1.0, 1.01, 0.5))))
+    far = sgn * np.concatenate([q[:, :7], q[:, -7:]], 1)
+    return _one_sided(at, sgn, min(across, 6.0), float(np.nanpercentile(far, 75)) - low,
+                      1.4826 * float(np.nanmedian(np.abs(np.diff(q, axis=0)))) / math.sqrt(2.0))
+
+
+def _stands_out(at, sgn, half, contrast):
+    """Whether a line differs from the ground beside it: by a third of its *contrast* and 4 standard errors, against
+    the sides that *at* (``_across``, NaN where not to be looked at) shows. True when too little is
+    seen to tell: a scratch is not dropped on a guess."""
+    o = np.arange(half + 1.5, half + 4.6, 0.5)
+    a, b = _mean_seen(at(-o)), _mean_seen(at(o))
+    a, b = np.where(np.isfinite(a), a, b), np.where(np.isfinite(b), b, a)      # one side only where the other is hidden
+    d = sgn * (0.5 * (a + b) - _mean_seen(at(np.arange(-1.0, 1.01, 0.5))))     # their mean: a ramp of light is no ground
+    d = d[np.isfinite(d)]
+    return d.size < 8 or bool(d.mean() >= max(0.33 * contrast, 4.0 * d.std() / math.sqrt(d.size)))
+
+
+def _region_is_echo(img, smooth, m, sgn, other, near):
+    """Whether a region is only what the background removal left beside a stronger mark of the other polarity: most of it
+    is *near* one and the raw image, the pixels *other* of those marks left out, does not stand out there."""
+    if near is None or near[m].mean() < 0.5:
+        return False
+    path = _region_path(smooth, m, sgn)
+    if path is None:
+        return False
+    p, nrm, across = path
+    r, c = np.clip(np.round(p).astype(int), 0, np.array(img.shape) - 1).T
+    depth = max(0.0, float(np.median(-sgn * smooth[r, c])))
+    return not _stands_out(_across(np.where(other, np.nan, img), p[:, 0], p[:, 1], nrm), sgn, 0.5 * min(across, 6.0), depth)
 
 
 def _region_props(lab, idx, flat, smooth, sgn, z, ab, pol):
@@ -759,7 +1026,8 @@ def _as_image(a, op, name):
 
 
 def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=None, widths_px=(1.0, 3.0),
-                    lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None):
+                    lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None,
+                    search="normal"):
     """Find thin dark or light lines (scratches, cracks, fibres) as regions, with the threshold set by the number of false
     regions accepted per image.
 
@@ -780,6 +1048,9 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
     segments : each line is cut into this many sections; ``kth`` : the score is ``segments`` times the k-th
         smallest section sum (default ``segments // 2``), so a line must be strong in most sections: a spot or a
         glint fills one or two, a scratch all of them. ``kth=1`` asks for all sections (a broken line is missed).
+    search : ``"normal"``, or ``"thorough"``: without good images marks and edges of the other polarity do not lift the
+        threshold, so far fewer scratches are missed (what the normal search finds is all in the answer), but edges and letters give more false ones and it takes longer
+        (numbers in ``line_defects`` and docs/LINE_DEFECTS.en.md). Do not use it on pictures with letters.
 
     Returns a dict:
 
@@ -794,9 +1065,16 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
     * ``threshold_z``: the threshold chosen;
     * ``notes``: list of strings (streaks along one direction, a threshold that cannot be trusted, how many regions
       were left out because they are the edge between two gray levels and not a scratch);
-    * ``checked``: what was looked at.
+    * ``checked``: what was looked at;
+    * ``polarity``: the polarity asked (the default looks at dark lines only);
+    * ``unexamined``: without good images, how many places stand out of the noise (z over 7) but lie under the threshold; a
+      note says so (None with ``reference``);
+    * ``detectable`` (None unless ``search="thorough"``): how faint a scratch this answer would still show: ``contrast``, the gray levels from which a
+      straight line ``length_px`` = 30 long and ``width_px`` = 2 wide is found in about 9 of 10 cases (in three quarters of
+      the directions; ``contrast_worst`` at ``worst_angle_deg`` in the hardest one). Not for the ground beside an edge.
     """
     op = "scratch_regions"
+    thorough = _check_search(op, search)
     a = _as_image(image, op, "image")
     try:
         fpi = float(false_per_image)
@@ -838,24 +1116,31 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
                          % (n_ref, "" if n_ref == 1 else "s"))
     else:
         work = flat
-        zmaps, noise = _z_maps(work, scales, lengths, pols, seg, kk, nd)
+        zmaps, noise = _own_maps(work, st, pols, thorough)
+
+        def tail(z, target):
+            return _own_tail(z, target) if thorough else _tail([z], target) + (0,)
+
         cnt = {p: _peaks(zmaps[p], 4.0).size for p in pols}
         if polarity == "both":
             null = min(cnt, key=cnt.get)
-            t, ab, fitted = _tail([zmaps[null]], 0.5 * fpi)
+            t, ab, fitted, n_out = tail(zmaps[null], 0.5 * fpi)
             look = pols
         else:
             null = "light" if polarity == "dark" else "dark"
-            t, ab, fitted = _tail([zmaps[null]], fpi)
+            t, ab, fitted, n_out = tail(zmaps[null], fpi)
             look = (polarity,)
+        if thorough:                                     # what the normal search gives is in the answer too
+            zn = _own_maps(work, st, pols, False)[0] if noise["blocks"] else zmaps
+            plain = _tail([zn[null]], 0.5 * fpi if polarity == "both" else fpi)[0]
         other = "dark" if null == "light" else "light"
-        t_other = _tail([zmaps[other]], 0.5 * fpi if polarity == "both" else fpi)[0]
+        t_other = tail(zmaps[other], 0.5 * fpi if polarity == "both" else fpi)[0]
         if max(t, t_other) > 1.3 * min(t, t_other):
             notes.append("the light and dark sides of this background differ (thresholds %.1f from the light lines "
                          "and %.1f from the dark): the opposite polarity cannot stand in for good images here, so "
                          "the false count asked may not hold; pass reference= good images"
                          % ((t, t_other) if null == "light" else (t_other, t)))
-        source = "the %s lines of this image" % null
+        source = "the %s lines of this image" % null + _taken_out(n_out)
     labels = np.zeros((H, W), np.int32)
     regions = []
     steps = 0
@@ -864,8 +1149,19 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
         # counted on the larger of the two maps, as the good images were
         zmaps["both"] = np.maximum(zmaps["dark"], zmaps["light"])
         look = ("both",)
+    echoes, beside, above = 0, {}, np.zeros((H, W), bool)
+    if reference is None and thorough:
+        from scipy.ndimage import distance_transform_edt                  # noqa: PLC0415
+        for p in look:                                   # the marks of the other polarity, for the echoes beside them
+            z_o = zmaps["light" if p == "dark" else "dark"]
+            lab, keep, _ = _hysteresis(z_o, t)
+            if keep.any():
+                other = keep[lab]
+                beside[p] = (_dilate(other, 1), distance_transform_edt(~other) <= 3.0 * bg)
     for pol in look:
         lab, keep, _ = _hysteresis(zmaps[pol], t)
+        if reference is None and t > _Z_NOISE:
+            above |= keep[lab]
         for idx in np.flatnonzero(keep):
             if labels[lab == idx].any() and polarity == "both":
                 continue                                 # the same place as a region of the other polarity
@@ -874,14 +1170,34 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
                 at = np.argmax(np.where(lab == idx, zmaps["both"], -np.inf))
                 p = "dark" if zmaps["dark"].ravel()[at] >= zmaps["light"].ravel()[at] else "light"
             sgn = 1.0 if p == "dark" else -1.0
-            if _region_is_step(a, smooth, lab == idx, sgn):
+            if _region_is_step(a, smooth, lab == idx, sgn, thorough):
                 steps += 1
+                continue
+            if pol in beside and _region_is_echo(a, smooth, lab == idx, sgn, *beside[pol]):
+                echoes += 1
                 continue
             reg = _region_props(lab, idx, flat, smooth, sgn, zmaps[pol], ab, p)
             new = len(regions) + 1
             labels[(lab == idx) & (labels == 0)] = new
             reg["label"] = new
             regions.append(reg)
+    if reference is None and thorough:
+        for pol in look:
+            lab, keep, _ = _hysteresis(zn[pol], plain)
+            for idx in np.flatnonzero(keep):
+                m = lab == idx
+                size, bare = int(m.sum()), m & (labels == 0)
+                sgn = 1.0 if pol == "dark" else -1.0
+                if not bare.any() or _region_is_step(a, smooth, m, sgn):
+                    continue
+                on = np.bincount(labels[m], minlength=len(regions) + 1)[1:]
+                if size - int(bare.sum()) >= 0.6 * size:            # there already: its rest goes to that region
+                    labels[bare] = 1 + int(np.argmax(on))
+                    continue
+                reg = _region_props(lab, idx, flat, smooth, sgn, zmaps[pol], ab, pol)
+                reg["label"] = len(regions) + 1
+                labels[bare] = reg["label"]
+                regions.append(reg)
     st = _streak_note(flat, noise["dark" if look[0] == "both" else look[0]], nd)
     if st is not None:
         coh, ang, fac = st
@@ -889,17 +1205,40 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
                      "%.1f times the depth of one across them to reach the same score, and is found only when it "
                      "is stronger than the streaks; none found along them does not mean none is there"
                      % (ang, coh, fac))
+    if echoes:
+        notes.append("%d region%s left out: the shadow that the background removal leaves beside a stronger mark of the "
+                     "other polarity, not in the image itself" % (echoes, "" if echoes == 1 else "s"))
     if steps:
         notes.append("%d region%s left out: the edge between two gray levels (a part's step), where the image returns "
                      "to the ground on one side only; a scratch does on both" % (steps, "" if steps == 1 else "s"))
     if not fitted:
         notes.append("too few background lines to fit their tail; the threshold uses a slope of -3 per z and may "
                      "be off")
+    left = _unexamined([(zmaps[p], t) for p in look], above) if reference is None else None
+    if left and not thorough:
+        notes.append(_unexamined_note(left))
+    seen, checked_pol = None, []
+    if thorough:
+        seen = _visible(noise["raw"], {p: t for p in (("dark", "light") if polarity == "both" else (polarity,))}, bg, seg,
+                        kk, nd, reference["gain"] if reference is not None else None, _gray_step(image))
+        if not regions:
+            notes.append(_none_note("scratch" if polarity == "both" else "%s scratch" % polarity, seen))
+        if polarity != "both":
+            rest = "light" if polarity == "dark" else "dark"
+            n_rest = int(np.count_nonzero(_hysteresis(zmaps[rest], t)[1]))
+            checked_pol = ["only %s lines were looked for" % polarity]
+            if n_rest:
+                notes.append("%s; %d %s region%s as strong %s in the image too (a line, an edge, or what a strong %s line "
+                             "leaves beside it): polarity=\"both\" looks at them"
+                             % (checked_pol[0], n_rest, rest, "" if n_rest == 1 else "s", "is" if n_rest == 1 else "are",
+                                polarity))
+        else:
+            checked_pol = ["dark and light lines were looked for"]
     zshow = zmaps[look[0]] if len(look) == 1 else np.maximum(zmaps["dark"], zmaps["light"])
     checked = ["%d directions, scales %s px, lengths %s px in %d sections (k = %d), background %g px%s"
                % (nd, ", ".join("%g" % s for s in scales), ", ".join(str(L) for L in lengths), seg, kk, bg,
                   ", whitened by the good images" if reference is not None else ""),
                "threshold from %s: log N = %.2f %+.2f z per image, N = %g at z = %.2f" % (source, ab[0], ab[1], fpi,
-                                                                                          t)]
+                                                                                          t)] + checked_pol
     return {"labels": labels, "regions": regions, "score_z": zshow, "threshold_z": float(t), "notes": notes,
-            "checked": checked}
+            "checked": checked, "polarity": polarity, "detectable": seen, "unexamined": left}

@@ -5,6 +5,25 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.4 — 未リリース
+
+### New
+
+- `line_defects` and `scratch_regions` take `search="thorough"`, which misses far fewer scratches without good images. On 600 drawn pictures it missed 57 of
+  626, the default 316; on plates with holes 16 of 29, the default 22. Every scratch that the default finds is in its answer. **It gives more false lines**:
+  on 41 of 360 pictures without a scratch, the default on 21; 11 of the 41 are pictures of letters, so do not use it on letters. The waiting time is
+  1.9 times in the median and up to 4 times on pictures with edges or letters, 1.1 times on others. On parts with letters `reference=` with good images is the better way.
+  Lines set apart as letters or a pattern are in `other_regions`, and the first note says how many. No real photographs were
+  tried (実物の写真では未確認). It also puts back what a pixel takes off the `contrast` of a thin line and tells in `detectable` how faint a scratch
+  would have been seen. [Guide and limits](docs/LINE_DEFECTS.en.md) ([日本語](docs/LINE_DEFECTS.md)).
+- The default `search="normal"` gives the answers of 1.4.2. The result now has `unexamined`, the number of places that stand well out of the noise but lie
+  under the threshold, and a note when there are any. `polarity` tells which side was asked for.
+
+### Answers that changed
+
+- `line_defects` and `scratch_regions` answer for a picture without noise that holds a scratch or an edge (a drawing, some strong JPEGs). They ended in a
+  `MemoryError` after about a minute.
+
 ## 1.4.3 — 未リリース
 
 ### New
