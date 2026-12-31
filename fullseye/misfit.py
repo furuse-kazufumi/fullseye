@@ -58,9 +58,9 @@ def _came_back(out, v):
     return "other"
 
 
-#: Operators whose own error for an input of the wrong form was a bare Python or NumPy text ("too many values to unpack").
+#: Operators whose own error for an input of the wrong form was a bare Python or NumPy text ("only integers, slices ...").
 #: With ``on_error="raise"`` the same exception now says what to do. / 素の例外の文だった op。型は変えず、文だけを直す。
-SAYS_WHAT_TO_DO = frozenset({"diameter_xld", "rectangularity_xld", "edges_sub_pix"})
+SAYS_WHAT_TO_DO = frozenset({"diameter_xld", "rectangularity_xld"})
 
 
 def sentence(op, v, out=None, *, refused=False):

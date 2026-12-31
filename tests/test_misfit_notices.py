@@ -123,19 +123,24 @@ def test_the_answer_and_the_error_stay_the_same():
     assert "Not computed" not in str(e.value) and "colour picture" in e.value._fullseye_misfit["en"]
 
 
-@pytest.mark.parametrize("name, picture, kind", [
-    ("diameter_xld", np.eye(20), IndexError), ("rectangularity_xld", np.eye(20), IndexError),
-    ("edges_sub_pix", np.random.default_rng(0).random((20, 20, 3)), ValueError)])
-def test_a_strict_call_says_the_same_as_the_notice(name, picture, kind):
-    if name != "edges_sub_pix":
-        assert fs.apply({"shape": (9, 9), "cs": [np.array([[1., 1.], [1., 6.], [5., 6.], [5., 1.], [1., 1.]])]},
-                        name, on_error="raise") > 0
-    _, notices = said(lambda: fs.apply(picture, name))
-    with pytest.raises(kind) as e:
-        fs.apply(picture, name, on_error="raise")
+@pytest.mark.parametrize("name", ["diameter_xld", "rectangularity_xld"])
+def test_a_strict_call_says_the_same_as_the_notice(name):
+    assert fs.apply({"shape": (9, 9), "cs": [np.array([[1., 1.], [1., 6.], [5., 6.], [5., 1.], [1., 1.]])]},
+                    name, on_error="raise") > 0
+    _, notices = said(lambda: fs.apply(np.eye(20), name))
+    with pytest.raises(IndexError) as e:
+        fs.apply(np.eye(20), name, on_error="raise")
     text = str(e.value)
-    assert type(e.value) is kind and text.startswith("Not computed: ") and "e.g. fullseye." in text      # the type of 1.4.2
-    assert text.split(" Find ")[0].split(" Make ")[0].rstrip(".") in notices[0]
+    assert type(e.value) is IndexError and text.startswith("Not computed: ") and "e.g. fullseye." in text      # the type of 1.4.2
+    assert text.split(" Find ")[0].rstrip(".") in notices[0]
+
+
+def test_a_strict_colour_picture_keeps_its_error_and_carries_the_advice():
+    with pytest.raises(ValueError, match="too many values to unpack") as e:                 # the text of 1.4.2
+        fs.apply(COLOUR, "edges_sub_pix", on_error="raise")
+    assert "Make it grey first" in e.value._fullseye_misfit["en"]
+    if hasattr(e.value, "add_note"):
+        assert any("Make it grey first" in note for note in e.value.__notes__)
 
 
 def test_a_later_real_failure_is_still_reported(monkeypatch):
