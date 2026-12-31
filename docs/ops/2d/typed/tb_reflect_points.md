@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # tb_reflect_points — 2D `typed` op
@@ -45,8 +45,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 - ``plane_point``: 平面上の 1 点 (3,)。``plane_normal``: 法線 (3,)(長さは任意、内部で正規化。
   符号は結果に影響しない)。
 
-注意: 法線はノルムに 1e-12 を足して割るため、ゼロベクトルを渡しても例外にならず点群がほぼ
-そのまま返る(fail-closed ではない)。``reflection_symmetry_score`` /
+注意: 法線がゼロベクトルでも例外にならず、点群がそのまま返る(警告する)。``reflection_symmetry_score`` /
 ``detect_reflection_symmetry`` の内部で使うほか、検出した対称面で欠損側を埋める(鏡像を元の
 点群に連結する)形状補完にも使える。
 

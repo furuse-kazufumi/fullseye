@@ -12,7 +12,7 @@
 <p><b>段階</b>(前置きの op → この op。左から順):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/connect_and_holes.chain.jpg">connect_and_holes: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>領域の連結成分数を数える（8 連結、<code style="color:#22d3bf">count_obj</code> と同じ <code style="color:#22d3bf">_sh_region_feat</code> の <code style="color:#22d3bf">count</code> 分岐）。a, b は未使用。</p>
+<p>領域の連結成分の個数を数える（8 連結。<code style="color:#22d3bf">count_obj</code> と同じ値）。a, b は未使用。</p>
 <p>HALCON の <code style="color:#22d3bf">connect_and_holes</code>（連結成分数と穴の数の 2 つを同時に返す演算）のうち<b>連結成分数だけ</b>を返す近似 —— feature データ種は 1 スカラーしか運べないため、穴の数は含まれない（<code style="color:#22d3bf">area_holes</code> が穴の面積比を別途計算する）。</p>
 <p>既定では連結性の差を調べない。<code style="color:#22d3bf">fullseye.apply(..., check_connectivity=True)</code> を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity disagree.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

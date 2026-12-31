@@ -12,7 +12,7 @@
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/connect_and_holes.chain.jpg">connect_and_holes: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>計算區域的連通元件數（8 連通，與 <code style="color:#22d3bf">count_obj</code> 相同的 <code style="color:#22d3bf">_sh_region_feat</code> 的 <code style="color:#22d3bf">count</code> 分支）。a、b 未使用。</p>
+<p>計算區域的連通元件數（8 連通，與 <code style="color:#22d3bf">count_obj</code> 的值相同）。a、b 未使用。</p>
 <p>HALCON 的 <code style="color:#22d3bf">connect_and_holes</code>（同時傳回連通元件數與孔洞數這 2 個值的運算）中<b>只傳回連通元件數</b>的近似 —— 由於 feature 資料種類 只能承載 1 個純量，因此不包含孔洞數（<code style="color:#22d3bf">area_holes</code> 另行計算孔洞的面積比）。</p>
 <p>預設只計數 8 連通元件。向 <code style="color:#22d3bf">fullseye.apply</code> 傳入 <code style="color:#22d3bf">check_connectivity=True</code>，可在 4 連通與 8 連通計數不同時提示兩個值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

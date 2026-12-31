@@ -6,10 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Die Sampson-Distanz der Epipolarbedingung (der geometrische Fehler erster Ordnung, je Korrespondenz). → (N,).</p>
 <p>Raises ValueError: Punkte sind nicht (N,2) / nicht endlich / Anzahl der Korrespondenzen stimmt nicht überein.</p>
-<p>Berechnung: mit homogenen Koordinaten x1=(u1,v1,1), x2=(u2,v2,1) <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1² + 1e-12)</code>.</p>
+<p>Berechnung: mit homogenen Koordinaten x1=(u1,v1,1), x2=(u2,v2,1) <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1²)</code>.</p>
 <p style="margin:2px 0 2px 12px">• <b>Die Einheit ist die 2. Potenz von Pixeln</b> (die 2. Potenz der Distanz). Um in Pixeln zu schwellen, <code style="color:#22d3bf">sqrt</code> ziehen oder den Schwellwert in die 2. Potenz erheben.</p>
 <p style="margin:2px 0 2px 12px">• F folgt der Konvention von <code style="color:#22d3bf">fundamental_8point</code>, <code style="color:#22d3bf">x2ᵀ F x1 = 0</code> (pts1 → x1, pts2 → x2). Bei vertauschter Reihenfolge F transponieren.</p>
-<p style="margin:2px 0 2px 12px">• Da 1e-12 zum Nenner addiert wird, löst selbst F=0 keine Ausnahme aus und liefert 0 (F wird nicht geprüft).</p>
+<p style="margin:2px 0 2px 12px">• Da nur bei einem Nenner von 0 durch 1e-12 geteilt wird, löst selbst F=0 keine Ausnahme aus und liefert 0 (F wird nicht geprüft).</p>
 <p style="margin:2px 0 2px 12px">• Der Rückgabewert ist float64 (N,). Deterministisch. Nicht (N,2), nicht endlich oder abweichende Punktzahlen ergeben <code style="color:#22d3bf">ValueError</code>.</p>
 <p style="margin:2px 0 2px 12px">• Typisch: Prüfen der Anpassung von <code style="color:#22d3bf">fundamental_8point</code>, Aussortieren von Fehlzuordnungen (große Werte), Vorverarbeitung vor <code style="color:#22d3bf">recover_pose</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>

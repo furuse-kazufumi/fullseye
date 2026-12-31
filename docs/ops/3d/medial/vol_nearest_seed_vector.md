@@ -8,7 +8,7 @@ gpu: なし
 examples: [nearest_seed_partition]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # vol_nearest_seed_vector — 3D `medial` op

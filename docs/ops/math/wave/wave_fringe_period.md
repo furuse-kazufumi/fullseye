@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_beats_fringes_and_screens, wave_dominant_frequency_grating]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # wave_fringe_period — MATH `wave` op
@@ -27,7 +27,9 @@ The average can cancel an oblique grating and leave noise or shading as the
 strongest peak. For oblique or unknown directions, use the 2-D estimator
 :func:`wave_dominant_frequency` and read ``period_px`` and ``angle_deg``.
 The 1-D method removes the profile mean and interpolates the FFT peak with
-a parabola in the log spectrum.
+a parabola in the log spectrum. At least two periods have to fit in the
+picture: with fewer than about 1.5 every wave reads as 2/3 of the picture
+size, which a warning says.
 
 軸に平行な縞専用。縦縞は ``axis=1``、横縞は ``axis=0``。斜めの縞は平均で打ち消され、
 むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の

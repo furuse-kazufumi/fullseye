@@ -6,10 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对极约束的 Sampson 距离(一阶几何误差,逐对应)。→ (N,)。</p>
 <p>Raises ValueError：点不是 (N,2)/非有限/对应数不一致。</p>
-<p>计算：用齐次坐标 x1=(u1,v1,1)、x2=(u2,v2,1) 计算 <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1² + 1e-12)</code>。</p>
+<p>计算：用齐次坐标 x1=(u1,v1,1)、x2=(u2,v2,1) 计算 <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1²)</code>。</p>
 <p style="margin:2px 0 2px 12px">• <b>单位是像素的 2 次方</b>(距离的 2 次方)。若以像素设阈值，请取 <code style="color:#22d3bf">sqrt</code>，或把阈值一侧取 2 次方。</p>
 <p style="margin:2px 0 2px 12px">• F 遵循 <code style="color:#22d3bf">fundamental_8point</code> 的约定 <code style="color:#22d3bf">x2ᵀ F x1 = 0</code>(pts1 → x1、pts2 → x2)。若交换顺序，请转置 F。</p>
-<p style="margin:2px 0 2px 12px">• 分母加了 1e-12，因此即使 F=0 也不会抛异常，而是返回 0(不检查 F)。</p>
+<p style="margin:2px 0 2px 12px">• 仅当分母为 0 时改为除以 1e-12，因此即使 F=0 也不会抛异常，而是返回 0(不检查 F)。</p>
 <p style="margin:2px 0 2px 12px">• 返回值为 float64 (N,)。确定性。不是 (N,2)、非有限、点数不一致为 <code style="color:#22d3bf">ValueError</code>。</p>
 <p style="margin:2px 0 2px 12px">• 典型用途：确认 <code style="color:#22d3bf">fundamental_8point</code> 的拟合程度、筛除误对应(大值)、<code style="color:#22d3bf">recover_pose</code> 之前的预处理。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

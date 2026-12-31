@@ -9,7 +9,7 @@ gpu: なし
 examples: [duct_flow_wear, fit_circle_xld_bore, gallery2d_contour_measure, good_shape_from_pictures, mcp_task_score, poc_peg_insertion_tactile, poc_screw_thread_metrology, select_contours_and_lines]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # threshold_sub_pix — 2D `contour` op
