@@ -574,7 +574,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 **網羅の実測**: 進化 op 949/949、型つき台帳 3111/3111、1 行ファサード `fullseye.<名前>` 881/1793。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4083 本のうち、実行できる例が付いているのは **3988 本**(95 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3897 本**(186 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4083 本すべてにある。
+**ノートの中身の実測**: 4083 本のうち、実行できる例が付いているのは **3942 本**(141 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3873 本**(210 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4083 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -887,7 +887,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 374 本
+## ドキュメント地図 — 全 375 本
 
 **索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,083 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
@@ -1032,7 +1032,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(288)
+**そのほか**(289)
 
 | 文書 | 内容 |
 |---|---|
@@ -1107,6 +1107,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`MCP.md`](MCP.md) | Fullseye を MCP(Model Context Protocol)から使う |
 | [`NAN_INPUT_AUDIT.md`](NAN_INPUT_AUDIT.md) | 非有限入力監査 |
 | [`OBJECT_FEATURES.md`](OBJECT_FEATURES.md) | Features of regions: what is measured, how well, and how fast |
+| [`OPERATOR_NAME_UPGRADES.md`](OPERATOR_NAME_UPGRADES.md) | 演算子名の移行 / Operator-name upgrades |
 | [`OP_COMBINATION_MATRIX.en.md`](OP_COMBINATION_MATRIX.en.md) | fullseye 3D op × op Combination Matrix (prioritized by feasibility × differentiation) |
 | [`P0A_EVALUATION_CANDIDATES.md`](P0A_EVALUATION_CANDIDATES.md) | P0-A 重複候補の全件比較表 |
 | [`P0A_EVALUATION_REPORT.md`](P0A_EVALUATION_REPORT.md) | 評価の枠組み共通層 P0-A 実施報告 |

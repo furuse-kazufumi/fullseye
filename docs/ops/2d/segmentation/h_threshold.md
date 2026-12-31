@@ -12,10 +12,13 @@ license: Apache-2.0
 version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
-# h_threshold — 2D `segmentation` op
+# band_threshold — 2D `segmentation` op
+
+- `band_threshold` の互換別名は `fast_threshold`。
+- `band_threshold` の互換別名は `h_threshold`。
 
 - **データ種**: `image` → `region`
-- **呼び出し**: `fullseye.apply(img, "h_threshold", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **呼び出し**: `fullseye.apply(img, "band_threshold", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `threshold`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

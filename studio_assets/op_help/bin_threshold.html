@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">bin_threshold — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">region</code></p>
-<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;bin_threshold&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">bin_threshold</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
-<p><img src="fig/bin_threshold.png" alt="bin_threshold: input → output"></p>
-<p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
-<p>*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
-<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
-<p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/bin_threshold.inputs.jpg">bin_threshold: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">otsu — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">otsu</code> の互換別名は <code style="color:#22d3bf">bin_threshold</code>。</p>
+<p><a style="color:#22d3bf" href="op:otsu"><code style="color:#22d3bf">otsu</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>大津の判別分析法（Otsu&#x27;s method）による自動しきい値二値化。<code style="color:#22d3bf">binary_threshold</code>/<code style="color:#22d3bf">auto_threshold</code> と同じ <code style="color:#22d3bf">_sh_threshold</code> の <code style="color:#22d3bf">otsu</code> 分岐を共有し、a, b は未使用。しきい値より明るい画素を前景(1)とする。中核の <code style="color:#22d3bf">otsu</code> op と同じ関数(実データの範囲を 256 ビンに分け、argmax ビンの上端で切る)を通るので、答えは <code style="color:#22d3bf">otsu</code> と一致し、[0,1] の外の値も clip しない(2026-11-09 までは [0,1] へ clip してから skimage の大津をかけ、0..255 の float では前景 0 %、定数の像では <code style="color:#22d3bf">otsu</code> と逆の答えを返した)。</p>
-<p>HALCON の <code style="color:#22d3bf">bin_threshold</code>（複数の自動しきい値決定アルゴリズムから選んで二値化する演算、既定は最大分離度=大津法相当）に相当する近似で、大津法のみをサポートし他のアルゴリズム選択肢は無い。</p>
-<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は <code style="color:#22d3bf">0</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.01–1</code> → <code style="color:#22d3bf">1</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation ファミリ ガイド</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
-<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
-<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
-<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Studio で試す</h3>
-<p>下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">bin_threshold 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:bin_threshold%200.50%200.50">▸ このパイプラインを読み込む</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:bin_threshold%200.50%200.50">読み込んで実行</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_segmentation">gallery2d_segmentation</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_segmentation.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_metal_grain_size">poc_metal_grain_size</a> — <code style="color:#22d3bf">py -3.11 examples/poc_metal_grain_size.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">region</code> を入力に取れる)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:reg_erode">reg_erode</a> · <a style="color:#22d3bf" href="op:reg_dilate">reg_dilate</a> · <a style="color:#22d3bf" href="op:reg_open">reg_open</a> · <a style="color:#22d3bf" href="op:reg_close">reg_close</a> · <a style="color:#22d3bf" href="op:fill_holes">fill_holes</a> · <a style="color:#22d3bf" href="op:select_largest">select_largest</a> · <a style="color:#22d3bf" href="op:remove_small">remove_small</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">segmentation</code>)</h3>
-<p><a style="color:#22d3bf" href="op:threshold">threshold</a> · <a style="color:#22d3bf" href="op:ptile_threshold">ptile_threshold</a> · <a style="color:#22d3bf" href="op:sigma_threshold">sigma_threshold</a> · <a style="color:#22d3bf" href="op:otsu">otsu</a> · <a style="color:#22d3bf" href="op:canny">canny</a> · <a style="color:#22d3bf" href="op:adaptive_gauss_thresh">adaptive_gauss_thresh</a> · <a style="color:#22d3bf" href="op:sk_otsu">sk_otsu</a> · <a style="color:#22d3bf" href="op:sk_li">sk_li</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

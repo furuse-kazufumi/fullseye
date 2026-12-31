@@ -14,6 +14,8 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 # erosion_seq — 2D `region` op
 
+- ここに統合: `reg_erode`（1.4.4 以降）。
+
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "erosion_seq", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `erosion_seq`(意味・パラメータは HALCON リファレンスが参考になる)

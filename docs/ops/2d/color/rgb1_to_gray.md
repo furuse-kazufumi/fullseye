@@ -14,6 +14,8 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 # rgb1_to_gray — 2D `color` op
 
+- ここに統合: `rgb3_to_gray`（1.4.4 以降）。
+
 - **データ種**: `color` → `image`
 - **呼び出し**: `fullseye.apply(img, "rgb1_to_gray", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **名前付き選択肢**  `method` (bt601, bt709, mean, custom), `weights`. 実行記録には使用した濃淡変換式と境界規則を表示する。

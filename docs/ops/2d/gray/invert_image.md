@@ -14,6 +14,8 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 # invert_image — 2D `gray` op
 
+- ここに統合: `bit_not`（1.4.4 以降）。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "invert_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `invert_image`(意味・パラメータは HALCON リファレンスが参考になる)

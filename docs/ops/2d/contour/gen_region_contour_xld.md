@@ -14,6 +14,8 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 # gen_region_contour_xld — 2D `contour` op
 
+- ここに統合: `gen_region_polygon_xld`（1.4.4 以降）。
+
 - **データ種**: `contour` → `region`
 - **呼び出し**: `fullseye.apply(img, "gen_region_contour_xld", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `gen_region_contour_xld`(意味・パラメータは HALCON リファレンスが参考になる)

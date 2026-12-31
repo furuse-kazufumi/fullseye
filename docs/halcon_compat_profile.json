@@ -2,7 +2,7 @@
   "about": "A name mapping is not a compatibility claim. Unknown is never promoted to PASS.",
   "profiles": {
     "contract_verified": 2,
-    "functional_analogue": 615,
+    "functional_analogue": 616,
     "unknown": 14
   },
   "entries": [
@@ -310,6 +310,13 @@
     {
       "op": "blob_count",
       "halcon": "count_obj",
+      "profile": "functional_analogue",
+      "evidence": [],
+      "notes": "A worked example exercises this op; reference-contract equivalence is not verified."
+    },
+    {
+      "op": "blob_label",
+      "halcon": "connection",
       "profile": "functional_analogue",
       "evidence": [],
       "notes": "A worked example exercises this op; reference-contract equivalence is not verified."
