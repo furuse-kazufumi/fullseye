@@ -433,7 +433,13 @@ def _read_approvals(path):
 
 def _fingerprint(answers):
     # 同じ実行環境の正規化済み値を識別する。Identify normalized answers in the same runtime environment.
-    return hashlib.sha256(pickle.dumps(answers, protocol=5)).hexdigest()
+    # 同じ値なら、同じ物を指していてもいなくても同じ指紋にする(memo は共有の有無を記録する)。
+    # Equal values get equal fingerprints whether or not they share objects; the memo would record the sharing.
+    stream = io.BytesIO()
+    pickler = pickle.Pickler(stream, protocol=5)
+    pickler.fast = True
+    pickler.dump(answers)
+    return hashlib.sha256(stream.getvalue()).hexdigest()
 
 
 def _change(locations, old, new, cases=()):

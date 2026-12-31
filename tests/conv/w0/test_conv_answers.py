@@ -146,6 +146,15 @@ def test_an_approval_of_cases_ignores_the_digits_of_the_others_and_nothing_more(
         assert approved == {} and set(pending) == set(unmatched) == {_ID}
 
 
+def test_the_fingerprint_does_not_see_shared_objects():
+    text, copy = "".join(["val", "ue"]), "".join(["va", "lue"])
+    assert text is not copy
+    assert conv_answers._fingerprint([(0, text), (1, text)]) == conv_answers._fingerprint([(0, text), (1, copy)])
+    one, other = snapshot(np.arange(3.)), snapshot(np.arange(3.))
+    assert conv_answers._fingerprint([one, one]) == conv_answers._fingerprint([one, other])
+    assert conv_answers._fingerprint([one, one]) != conv_answers._fingerprint([one, snapshot(np.arange(3.) + 1)])
+
+
 @pytest.mark.parametrize("cases", [[], [0], [2, 1], [1, 1], [True], ["1"], 1, None])
 def test_an_approval_needs_plain_ascending_case_numbers(tmp_path, cases):
     path = tmp_path / "approvals.json"
