@@ -1554,7 +1554,7 @@ _共 4083 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `erosion_seq` (halcon: `erosion_seq`) `region → region` GPU: 有(erosion_seq) — 使用固定十字形结构元素（4 邻域），根据 a 重复 1〜4 次收缩（erosion）的顺序腐蚀。b 未使用。迭代次数越多，腐蚀量越大（每次约相当于半径 1 像素）。 · 示例: `gallery2d_region`
 - `fill_holes` (halcon: `fill_up`) `region → region` GPU: 有(fill_holes) — 填充区域内的孔洞。相当于 HALCON 的 ``fill_up``（Fill up holes in regions.）。 · 示例: `click_select_region`, `gallery2d_region`, `object_table_select`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
 - `fill_up` (halcon: `fill_up`) `region → region` GPU: 有(fill_up) — 填补区域内部的孔洞(完全被背景包围的区域)(``ndimage.binary_fill_holes``)。只有未与外周相连的背景孔洞会被填补,与外周相连的凹陷不会被填补。相当于 HALCON 的 ``fill_up``(Fill up holes in regions.)。 · 示例: `gallery2d_region`, `poc_bev_sensor_fusion`, `poc_cloth_towel_corners_synth`
-- `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 仅在链中(lbl_fill_up_shape) — 按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。 · 示例: `gallery2d_region`
+- `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 仅在链中(lbl_fill_up_shape) — 按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。面积规则与 scikit-image 的 ``remove_small_holes`` 相同。 · 示例: `gallery2d_region`
 - `get_region_contour` (halcon: `get_region_contour`) `region → region` GPU: 仅在链中(许可列表) — 提取区域的轮廓（边界线，1 像素宽）。通过从区域中减去其一次二值腐蚀版本来保留轮廓。**对于带孔的区域，除外周之外也会返回孔的轮廓**（实测 2026-09-16：在 8x8 的框上开 4x4 的孔，与孔相邻的 20 个前景像素中有 16 个成为轮廓）。「区域 − 腐蚀版」按定义会在外侧和孔侧各留下 1 个像素，因此若只需要外周，请先填孔。a、b 未使用。与 ``boundary`` seed op 实现相同。 · 示例: `gallery2d_region`, `poc_document_scan`
 - `get_region_convex` (halcon: `get_region_convex`) `region → region` GPU: 无 — 将区域的凸包（convex hull）作为填充区域返回（``skimage.morphology.convex_hull_image``）。a、b 未使用。与 ``shape_trans``（转换为凸包形状的 seed op）实现相同。 · 示例: `gallery2d_region`
 - `invert_region` (halcon: `complement`) `region → region` GPU: 有(invert_region) — 区域的补集（前景/背景反转）。相当于 HALCON 的 ``complement``（Return the complement of a region.）。 · 示例: `gallery2d_region`
@@ -5492,7 +5492,7 @@ _共 4083 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `area_center_gray` (halcon: `area_center_gray`) `image2d → table` GPU: 无 — 返回以灰度为权的质量与重心 `(row, col)`。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `atan2_image` (halcon: `atan2_image`) `image2d × image2d → image2d` GPU: 无 — 以弧度返回两幅图像逐像素的 `atan2(image1, image2)`。 · 示例: `machine_vision_tour`, `poc_real_bg_kalman_tracking`
 - `get_grayval_contour_xld` (halcon: `get_grayval_contour_xld`) `image2d × keypoints → signal` GPU: 无 — 沿轮廓点列插值读取灰度，得到一条信号。 · 示例: `machine_vision_tour`
-- `gray_features` `image2d → table` GPU: 无 — 测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。
+- `gray_features` (halcon: `gray_features`) `image2d → table` GPU: 无 — 测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。
 - `gray_histo` (halcon: `gray_histo`) `image2d → table` GPU: 无 — 以绝对频数与相对频率返回灰度直方图。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `gray_projections` (halcon: `gray_projections`) `image2d → table` GPU: 无 — 返回每行与每列的灰度平均值。 · 示例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 

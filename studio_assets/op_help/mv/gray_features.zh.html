@@ -3,6 +3,7 @@
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)</code>(要直接调用实现,<code style="color:#22d3bf">import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)</code>;从台账取用则 <code style="color:#22d3bf">opsmv.get(&quot;gray_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>命名选项</b>  <code style="color:#22d3bf">full_scale</code>. 指定存储像素值的上限。用 object_table 测量各部件的均值和总和。<code style="color:#22d3bf">fullseye.apply(image, &quot;gray_features&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gray_features&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
+<p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">gray_features</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。</p>

@@ -516,7 +516,7 @@
   "signature:algo:simpson": "7d9f93b6bff73b925219082486b1436b4437cc12eaa75d81dc73bf35adbac507",
   "signature:algo:strfind": "7d9f93b6bff73b925219082486b1436b4437cc12eaa75d81dc73bf35adbac507",
   "signature:algo:xor_reduce": "7d9f93b6bff73b925219082486b1436b4437cc12eaa75d81dc73bf35adbac507",
-  "signature:fslib:connection": "60664b52f2f03673c7fd2bc465e2e5cdf997c7341ef90f6a0dc6e861418e3f98",
+  "signature:fslib:connection": "1f3f1aefcd15500ff606acdaeebc32ac510035827d60a7318df4e8a1928f2c3b",
   "signature:fslib:connection:cv2": "f294ede27ac6e245a5c373323a61baf0688b6e23be7c3a28399ef6b4c03ad9ec",
   "signature:fslib:connection:numpy": "f294ede27ac6e245a5c373323a61baf0688b6e23be7c3a28399ef6b4c03ad9ec",
   "signature:fslib:gauss": "b31b153a7943ddea1a3c2fcaa9017bf9f7024a47911b6ec18e95d49696f72139",

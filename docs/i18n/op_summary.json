@@ -2491,13 +2491,13 @@
    "hi": "Region के अंदर के छेद (background से पूरी तरह घिरे हिस्से) भरता है (``ndimage.binary_fill_holes``)। केवल बाहरी सीमा से न जुड़े background के छेद भरते हैं, बाहरी सीमा से जुड़े गड्ढे नहीं भरते। HALCON के ``fill_up`` (Fill up holes in regions.) के समकक्ष है।"
   },
   "2d/fill_up_shape": {
-   "fp": "778c644ba54f",
-   "en": "Small 4-connected background components are filled even when they touch the frame. The area limit is ``int(16+200a)``. With scikit-image 0.25 or earlier, components exactly at the limit stay open. b is unused.",
-   "zh": "按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。",
-   "tw": "依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。",
-   "ko": "영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다. 면적 상한은 ``int(16+200a)``이다. scikit-image 0.25 이하에서는 상한과 같은 성분을 남긴다. b는 사용하지 않는다.",
-   "de": "Kleine 4-zusammenhängende Hintergrundkomponenten werden auch am Bildrand gefüllt. Die Flächengrenze beträgt ``int(16+200a)``. Bei scikit-image bis Version 0.25 bleiben Komponenten genau an der Grenze offen. b bleibt ungenutzt.",
-   "hi": "छोटे 4-संयोजित पृष्ठभूमि घटक भरते हैं, चाहे वे इमेज की सीमा को छूते हों। क्षेत्रफल की सीमा ``int(16+200a)`` है। scikit-image 0.25 या उससे पुराने संस्करणों में ठीक सीमा वाले घटक खुले रहते हैं। b इस्तेमाल नहीं होता।"
+   "fp": "725afb9be011",
+   "en": "Small 4-connected background components are filled even when they touch the frame. The area limit is ``int(16+200a)``. With scikit-image 0.25 or earlier, components exactly at the limit stay open. b is unused. The area rule is the one of ``remove_small_holes`` in scikit-image.",
+   "zh": "按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。面积规则与 scikit-image 的 ``remove_small_holes`` 相同。",
+   "tw": "依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。面積規則與 scikit-image 的 ``remove_small_holes`` 相同。",
+   "ko": "영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다. 면적 상한은 ``int(16+200a)``이다. scikit-image 0.25 이하에서는 상한과 같은 성분을 남긴다. b는 사용하지 않는다. 면적 기준은 scikit-image의 ``remove_small_holes``와 같다.",
+   "de": "Kleine 4-zusammenhängende Hintergrundkomponenten werden auch am Bildrand gefüllt. Die Flächengrenze beträgt ``int(16+200a)``. Bei scikit-image bis Version 0.25 bleiben Komponenten genau an der Grenze offen. b bleibt ungenutzt. Die Flächenregel ist die von ``remove_small_holes`` in scikit-image.",
+   "hi": "छोटे 4-संयोजित पृष्ठभूमि घटक भरते हैं, चाहे वे इमेज की सीमा को छूते हों। क्षेत्रफल की सीमा ``int(16+200a)`` है। scikit-image 0.25 या उससे पुराने संस्करणों में ठीक सीमा वाले घटक खुले रहते हैं। b इस्तेमाल नहीं होता। क्षेत्रफल का नियम scikit-image के ``remove_small_holes`` जैसा है।"
   },
   "2d/fit_line_contours": {
    "fp": "5779f9ce1b6e",

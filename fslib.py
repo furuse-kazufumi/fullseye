@@ -871,7 +871,7 @@ def _connection_core(reg: Region, neighborhood: int,
                 max_connection < 0):
             raise FsValueError("connection: max_connection must be a non-negative int or None")
     if check_connectivity is not False and not isinstance(check_connectivity, (bool, np.bool_)):
-        raise FsValueError("connection: check_connectivity must be a boolean")
+        raise FsValueError("connection_opts: check_connectivity must be a boolean")
     result = _dispatch("connection", reg, neighborhood)
     count = len(result.ids)
     if max_connection is not None and count > max_connection:
@@ -884,16 +884,13 @@ def _connection_core(reg: Region, neighborhood: int,
     return result
 
 
-def connection(reg: Region, *, check_connectivity: bool = False) -> ObjectSet:
+def connection(reg: Region) -> ObjectSet:
     """Split a region into components using 8-neighborhood connectivity.
-
-    既定では連結性による個数の差を調べない。 ``check_connectivity=True`` compares both
-    connectivities and reports their counts if they differ.
 
     Args:
         reg: Region to split.
     """
-    return _connection_core(reg, 8, None, check_connectivity)
+    return _connection_core(reg, 8, None, False)
 
 
 def connection_opts(reg: Region, *, neighborhood: int = 8,

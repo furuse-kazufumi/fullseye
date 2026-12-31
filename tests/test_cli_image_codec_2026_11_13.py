@@ -109,7 +109,8 @@ def test_without_any_decoder_the_cli_names_the_extra_in_one_line(tmp_path, monke
         imgevolve.main()
     msg = ei.value.code
     assert isinstance(msg, str), msg                                # 文字列の SystemExit = rc 1 + その 1 行
-    assert 'pip install "fullseye[opencv]"' in msg and 'pip install "fullseye[pil]"' in msg, msg
+    # The extra ``pil`` is empty since Pillow became a standard dependency, so 1.4.3 names Pillow itself.
+    assert 'pip install "fullseye[opencv]"' in msg and "pip install Pillow" in msg, msg
     assert msg.startswith("fullseye:") and "\n" not in msg, msg
     assert not out.exists()
 

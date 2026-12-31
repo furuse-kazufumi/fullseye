@@ -119,7 +119,7 @@ def test_warp_precomputed_coordinates_is_bit_identical(channels):
 
 
 def _old_demons(fixed, moving, iters=50, sigma=1.5, max_step=0.5, eps=1e-9):
-    f, m = D._image(fixed), D._image(moving)
+    f, m = D._image(fixed)[0], D._image(moving)[0]   # 1.4.3: the picture and the details of clipping
     if m.shape != f.shape:
         m = D._resample_to(m, f.shape)
     fx = np.zeros(f.shape); fy = np.zeros(f.shape)

@@ -3,6 +3,7 @@
 <p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsmv.get(&quot;gray_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>नामित विकल्प</b>  <code style="color:#22d3bf">full_scale</code>. संग्रहित नमूनों की सफ़ेद सीमा तय करें। हर भाग का माध्य और योग object_table से मापें। <code style="color:#22d3bf">fullseye.apply(image, &quot;gray_features&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gray_features&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
+<p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">gray_features</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>एक ग्रेस्केल क्षेत्र का माध्य, मानक विचलन, न्यूनतम, अधिकतम, माध्यिका और पिक्सेल संख्या मापता है।</p>

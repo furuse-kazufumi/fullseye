@@ -3,17 +3,21 @@
 Run `fullseye upgrade-check PATH` on your Python files and saved pipelines. It finds the uses below and gives the replacement. It reads the code and does
 not run it, so a name built at run time or a result that depends on your data is not found.
 
+The command ends with 1 when it finds something, 0 when it checked everything and found nothing, and 3 when it found nothing but could not
+check everything. In a script or in CI, 1 is therefore no failure of the command.
+
 2.0.0 で変わる事の一覧。`fullseye upgrade-check PATH` が、自分のプログラムと保存した手順の中から下の使い方を見つけ、直し方を示します。
+終わりの値は、見つけた時が 1、全部調べて無かった時が 0、見つからず調べきれない所が残った時が 3 です。
 
 | Id | What changes | What to do |
 |---|---|---|
 | `d4_locate_empty` | Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results. | Use fullseye.apply(image, name, template=template) for explicit templates now. The planned locate result uses found and an explicit min_score. |
 | `strict_empty_fallback` | Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results. | Request fullseye.apply(image, name, on_error='fallback') or fullseye.run_pipeline(image, stages, on_error='fallback') where explicit fallback remains supported. |
 | `sort_names` | Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas. | Use data_kind=, in_kind=, out_kind=, --data-kind, --in-kind or --out-kind on the corresponding boundary. Follow the planned schema migration for saved fields. |
-| `algo_aliases` | Remove the two deprecated algo aliases after checking generated C aliases. | Use algo.graph_component_count(...) and algo.convex_hull_2d(...). |
+| `algo_aliases` | Remove the two deprecated algo aliases after checking generated C aliases. | Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq). |
 | `region_moments_alias` | Remove the old moments alias while preserving its stored genome slot and rewriting saved references. | Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available. |
 | `whole_image_tiling` | Refuse diagnosed whole-image operations through simple tilers. | Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits. |
-| `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
+| `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | From 1.4.1 on, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
 | `read_image_grey_rounding` | Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly. | Pass method='bt601' to use the 2.0.0 formula in 1.4.3. Review thresholds calibrated on quantized grey levels or on JPEG's directly decoded luma. |
 | `unsafe_axes` | Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths. | Call fullseye.apply(rgb, name, channel_mode='split') where supported, convert explicitly to grey, or use the correct volume operator. |
 | `realrun_positions_out` | Return positions and geometry in frame units instead of run coordinates. | Use the returned frame coordinates directly in 2.0 and use X.frame.to_run(position) for a consumer that requires run coordinates. |

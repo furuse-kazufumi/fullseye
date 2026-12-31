@@ -111,12 +111,12 @@ def test_mcp_pipeline_keeps_the_connectivity_notice():
 
 
 def test_connection_check_preserves_selected_neighborhood():
-    from fslib import Region, connection, connection_opts
+    from fslib import Region, connection, connection_opts, connection_opts
 
     reg = Region(np.eye(4, dtype=bool))
     mark = backend_safe.advice_mark()
     with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1") as notices:
-        assert len(connection(reg, check_connectivity=True).ids) == 1
+        assert len(connection_opts(reg, check_connectivity=True).ids) == 1
         assert len(connection_opts(reg, neighborhood=4, check_connectivity=True).ids) == 4
     assert len(notices) == 1
     assert len(backend_safe.advice_since(mark)) == 2

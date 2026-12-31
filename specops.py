@@ -527,7 +527,7 @@ def write_envi(hdr_path: str, cube, meta=None, interleave: str = "bsq",
     """
     from argcheck import check_path, check_path_order
 
-    check_path_order("write_envi", hdr_path, cube, "cube")
+    check_path_order("write_envi", hdr_path, cube, "cube", error=ValueError)
     src = check_path(hdr_path, "write_envi")
     interleave = str(interleave).strip().lower()
     if interleave not in _INTERLEAVES:

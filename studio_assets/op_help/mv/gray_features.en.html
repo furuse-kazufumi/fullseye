@@ -3,6 +3,7 @@
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)</code> (to call the implementation directly, <code style="color:#22d3bf">import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)</code>; from the registry, <code style="color:#22d3bf">opsmv.get(&quot;gray_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">full_scale</code>. Set the white level in stored sample units. Use object_table for per-part means and sums. <code style="color:#22d3bf">fullseye.apply(image, &quot;gray_features&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gray_features&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
+<p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">gray_features</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Measure the mean, deviation, minimum, maximum, median and pixel count of one grayscale region.</p>

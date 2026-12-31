@@ -3,6 +3,7 @@
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)</code>; aus dem Register: <code style="color:#22d3bf">opsmv.get(&quot;gray_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">full_scale</code>. Gibt den Weißpegel in gespeicherten Einheiten an. object_table misst Mittelwert und Summe pro Teil. <code style="color:#22d3bf">fullseye.apply(image, &quot;gray_features&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gray_features&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
+<p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">gray_features</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Misst Mittelwert, Standardabweichung, Minimum, Maximum, Median und Pixelanzahl einer Grauwertregion.</p>

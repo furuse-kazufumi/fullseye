@@ -4,6 +4,7 @@ dim: mv
 category: gray
 in: image2d
 out: table
+halcon: gray_features
 gpu: なし
 examples: []
 author: Kazufumi Furuse
@@ -17,6 +18,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 - **呼び出し**: `import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)` (実装を直接呼ぶなら `import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)`、台帳から引くなら `opsmv.get("gray_features")`)
 - **名前付き選択肢**  `full_scale`. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。
   `fullseye.apply(image, "gray_features", params={...})` · `{"op": "gray_features", "params": {...}}` · `--params`
+- **HALCON 相当**: `gray_features`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

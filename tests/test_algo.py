@@ -102,6 +102,21 @@ def test_registry_names_are_distinct_and_expected():
     assert len(names) == len(set(names))
 
 
+@pytest.mark.parametrize("old, seq", [("graph_components", [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]),
+                                      ("convex_hull", [4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0])])
+def test_the_call_in_the_warning_of_a_renamed_algorithm_can_be_copied(old, seq):
+    import re
+    from pathlib import Path
+
+    algo._PY_FN_CACHE.pop(old, None)                          # the warning comes with the first use of a name
+    with pytest.warns(DeprecationWarning) as told:
+        before = algo.run_algo(old, seq)
+    algo._PY_FN_CACHE.pop(old, None)
+    call = re.search(r"algo\.run_algo\([^)]*\)", str(told[0].message))[0]
+    assert eval(call, {"algo": algo, "seq": seq}) == before
+    assert call in (Path(__file__).resolve().parents[1] / "docs/UPGRADE_2_0.md").read_text(encoding="utf-8")
+
+
 def test_renamed_algo_names_warn_and_keep_legacy_results():
     graph = [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]
     points = [4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0]

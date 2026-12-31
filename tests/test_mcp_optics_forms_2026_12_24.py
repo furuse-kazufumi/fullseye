@@ -116,8 +116,8 @@ def _with_result(monkeypatch, env, op, payload):
     """The answer the client gets when the worker returns *payload* for *op*."""
     real = server._run_isolated_stage
 
-    def fake(edge, args, params):
-        value, info = real(edge, args, params)
+    def fake(edge, args, params, **context):
+        value, info = real(edge, args, params, **context)
         return (payload if edge["op"] == op else value), info
     monkeypatch.setattr(server, "_run_isolated_stage", fake)
     r = _apply(env, op, {})

@@ -28,6 +28,9 @@ _OPTIONAL_FAMILY_REQUIREMENTS = {
 }
 
 
+_NEW_IN_1_4_3 = frozenset(("gray_features",))
+
+
 _NEW_IN_1_3_5 = frozenset((
     "angle_wrap", "annotate_shapes", "annotate_shapes_layout", "blob_select_at", "blob_select_in", "detect_shapes",
     "points_in_polygon", "polygon_select_at", "polygon_select_in", "region_select_at", "region_select_in",
@@ -146,6 +149,13 @@ def test_lazy_import_preserves_all_operator_requires():
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
         assert len(rows) == 4077
+        assert sum(bool(row.get("requires")) for row in rows) == 471
+        assert _requires_fingerprint(rows) == (
+            "2279c320413c00aff32c042ca780385143a5be3a67fff941194e7c6ef22d4a09"
+        )
+        # Without the 1 of 1.4.3 (it needs no extra): what was measured for 1.4.2. 1.4.2 までの分は前の値のまま。
+        rows = [row for row in rows if row["name"] not in _NEW_IN_1_4_3]
+        assert len(rows) == 4076
         assert sum(bool(row.get("requires")) for row in rows) == 471
         assert _requires_fingerprint(rows) == (
             "8e7654c185670cde4a78ea72108001294218b19914d02329c02766753095a460"

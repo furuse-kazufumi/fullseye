@@ -299,7 +299,8 @@ def test_stdio_cancel_between_stages_and_resume(tmp_path, monkeypatch, catalog):
     monkeypatch.setattr(fs, "apply", track)
     monkeypatch.setattr(server, "read_framed", read)
     out = io.BytesIO()
-    assert run_stdio_server(io.BytesIO(), out, catalog=catalog, store=store) == 0
+    # The server of its own process; run_stdio_server reads and answers on one thread and cannot be interrupted.
+    assert server._serve(server._Inbox(io.BytesIO(), cancellable=True), out, catalog, store) == 0
     cancelled, ping, resumed = [json.loads(row) for row in out.getvalue().splitlines()]
     assert cancelled["error"]["code"] == -32800
     assert ping["result"] == {}

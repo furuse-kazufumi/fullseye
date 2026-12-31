@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 7693852089ab -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -67,7 +67,7 @@ MCP 클라이언트에 붙여 넣을 서버 항목을 출력합니다(`<client>`
 `vscode` / `copilot-cli` / `codex`, `codex`는 TOML, 나머지는 JSON). 명령이 PATH에 없으면 `python -m fullseye guide`를
 사용합니다. 인수 없는 `fullseye`는 어디서 시작할지 알려 주는 짧은 한 페이지만 출력합니다.
 
-MCP 서버가 `PYTHONPATH`로 선택한 패키지를 거부하는 경우 guide는 표준 오류에 안내를 표시합니다. 같은 Python으로 `pip install -e .`을 실행하거나 wheel을 설치한 뒤 설정을 사용합니다.
+MCP 서버가 `PYTHONPATH`로 선택한 패키지를 거부하는 경우 guide는 표준 오류에 안내를 표시합니다. 같은 Python으로 아래 절차에 따라 소스에서 설치하거나 wheel을 설치한 뒤 설정을 사용합니다.
 
 Fullseye를 개발할 때는 저장소를clone하고editable install을 사용합니다.
 

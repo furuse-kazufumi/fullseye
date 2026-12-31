@@ -6771,100 +6771,203 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
 
 
 def _private_stdin():
-    """Return the request stream; on Windows, first put an empty input in its place at descriptor 0.
+    """Return a private copy of the request stream of this process, or ``None`` when one thread must do everything.
 
-    While one thread waits in a read of the pipe, a DLL that starts up in another thread asks the standard input for its
-    type and waits for that read: the first import of ``scipy.ndimage`` then never ends.
-    Windows では、受信待ちのパイプに DLL の初期化が触れると止まる。標準入力を空の入力に替え、要求は写しから読む。
+    The interpreter waits for its own ``sys.stdin`` when it ends, so a helper thread must not read that object. On Windows a
+    DLL that starts up in one thread also asks the standard input for its type and waits for a read in another: the first
+    import of ``scipy.ndimage`` then never ends. An empty input takes its place there, for this process and its children.
+    終了処理は ``sys.stdin`` を待つので、補助のスレッドには写しを読ませる。Windows では DLL の初期化も標準入力に触れて
+    止まるため、元の場所は空の入力に替える。標準入力と出力が 1 本の双方向パイプの時は読みが書きを止めるので写さない。
     """
+    if sys.stdin is not sys.__stdin__ or sys.stdout is not sys.__stdout__:      # replaced by a host
+        return None
     try:
-        if os.name != "nt" or sys.stdin.fileno() != 0:
-            return sys.stdin.buffer
-    except (AttributeError, OSError, ValueError):                # replaced by a test or a host
-        return sys.stdin.buffer
-    requests = os.fdopen(os.dup(0), "rb")
-    empty = os.open(os.devnull, os.O_RDONLY)
-    os.dup2(empty, 0)
-    os.close(empty)
-    return requests
+        if sys.stdin.fileno() != 0 or sys.stdout.fileno() != 1:
+            return None
+        if os.name != "nt":
+            return os.fdopen(os.dup(0), "rb")
+        import ctypes
+        import msvcrt
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        same = ctypes.WinDLL("kernelbase").CompareObjectHandles
+        same.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        kernel.SetStdHandle.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+        for other in (1, 2):
+            try:
+                handle = msvcrt.get_osfhandle(other)
+            except OSError:                                                   # not open: nothing to share
+                continue
+            if same(msvcrt.get_osfhandle(0), handle):
+                return None
+        requests = os.fdopen(os.dup(0), "rb")
+        empty = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(empty, 0)
+        os.close(empty)
+        # A program without a console (pythonw) keeps the old handle, which is closed now: a child could not start with it.
+        kernel.SetStdHandle(ctypes.c_uint32(-10 & 0xFFFFFFFF), msvcrt.get_osfhandle(0))
+        return requests
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+class _Inbox:
+    """The requests of one stream, in order.
+
+    The calling thread reads them itself. Only while a tool runs for longer than a moment, a helper thread reads on, so that
+    a cancellation reaches the tool; what else it reads waits here. A short call costs no change of threads.
+    普段は呼んだスレッドが読む。道具が一定の時間を超えて走る間だけ、補助のスレッドが読み進めて中止を届ける。
+    """
+
+    TICK = 0.05                              # seconds: the helper looks at the running call this often
+    REST = 40                                # ticks without a call until the helper sleeps for good
+
+    def __init__(self, stream, *, cancellable):
+        self.stream, self.cancellable = stream, cancellable
+        self.framing = FRAMING_HEADERS       # 相手が最後に使った枠で返す(最初の 1 通が来るまでは従来の形)
+        self.waiting, self.lock, self.turn = queue.SimpleQueue(), threading.Lock(), threading.Semaphore(0)
+        self.pending = {}
+        self.helper = None
+        self.busy = None                     # the cancellation event of the running call
+        self.reading = self.ended = False
+        self.asleep = True
+
+    def _read(self):
+        """``(framing, cancellation event, message or FramingError)``, or ``None`` at the end of the input."""
+        while True:
+            try:
+                got = read_framed(self.stream)
+            except FramingError as exc:
+                # ★2026-11-15(外部レビューの直しの検証): 最初の 1 通が読めない時、-32700 を Content-Length 枠で返していた
+                #   (枠が決まるのは読めた 1 通から)。壊れた 1 通の枠が分かれば、その枠で返す。
+                self.framing = exc.framing or self.framing
+                return self.framing, None, exc
+            if got is None:
+                self.ended = True
+                return None
+            msg, self.framing = got
+            event = None
+            if self.cancellable and isinstance(msg, dict) and msg.get("jsonrpc") == "2.0":
+                if msg.get("method") == "notifications/cancelled" and "id" not in msg:
+                    params = msg.get("params")
+                    if isinstance(params, dict) and "requestId" in params and _valid_id(params["requestId"]):
+                        with self.lock:
+                            for call in self.pending.get(params["requestId"], ()):
+                                call.set()
+                    continue
+                if msg.get("method") == "tools/call" and "id" in msg and _valid_id(msg["id"]):
+                    event = threading.Event()
+                    with self.lock:
+                        self.pending.setdefault(msg["id"], set()).add(event)
+            return self.framing, event, msg
+
+    def _help(self):
+        while True:
+            self.turn.acquire()
+            seen, quiet = None, 0
+            while True:
+                time.sleep(self.TICK)
+                with self.lock:
+                    long = self.busy is not None and self.busy is seen and not self.ended
+                    seen = self.busy
+                    quiet = 0 if seen is not None else quiet + 1
+                    if quiet > self.REST:
+                        self.asleep = True
+                        break
+                    self.reading = long
+                while long:
+                    try:
+                        item = self._read()
+                    except BaseException as exc:  # noqa: BLE001 - raised again by the thread that asks for the next request
+                        item, self.ended = exc, True
+                    with self.lock:
+                        long = self.busy is not None and not self.ended
+                        self.waiting.put(item)
+                        self.reading = long                      # last: next() looks at it without the lock
+
+    def next(self):
+        if not self.reading and self.waiting.empty():        # no call runs now, so the helper starts no read
+            return None if self.ended else self._read()
+        while True:
+            try:                             # Windows shows Ctrl+C to a waiting thread only when the wait ends
+                item = self.waiting.get(timeout=0.5 if os.name == "nt" else None)
+                break
+            except queue.Empty:
+                continue
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    @contextlib.contextmanager
+    def running(self, event, request_id):
+        """Listen for the cancellation of this call while it runs / 実行中は中止を受け付ける。"""
+        with self.lock:
+            self.busy = event
+            wake, self.asleep = self.asleep, False
+        if wake:
+            if self.helper is None:
+                self.helper = threading.Thread(target=self._help, name="fullseye-mcp-input", daemon=True)
+                self.helper.start()
+            self.turn.release()
+        token = _CANCELLATION.set(event)
+        try:
+            yield
+        finally:
+            _CANCELLATION.reset(token)
+            with self.lock:
+                self.busy = None
+                events = self.pending[request_id]
+                events.remove(event)
+                if not events:
+                    del self.pending[request_id]
 
 
 @fullseye_view_kinds._serving()
-def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
-                     store: HandleStore | None = None) -> int:
-    """EOF まで回す。壊れたフレームには -32700 を返して続ける。"""
-    stdin = stdin if stdin is not None else _private_stdin()
-    stdout = stdout if stdout is not None else sys.stdout.buffer
-    cat = catalog if catalog is not None else Catalog.load()
-    store = store if store is not None else HandleStore()
+def _serve(inbox, stdout, cat, store) -> int:
     # ★2026-09-20(GenSpark 第 38 報 N135): 「2390 names」が op 数と読まれた —— 数えているのは op 名 + HALCON 別名。
     _log("ready: %d catalog names (op names + HALCON aliases; ops = fullseye_catalog_coverage), %d data kinds, roots=%s"
          % (len(cat.entries), len(cat.data_kinds), store.roots))
-    incoming = queue.SimpleQueue()
-    pending = {}
-    lock = threading.Lock()
-
-    def receive():
-        # Keep reading cancellations while execution owns the store.
-        # 処理側がストアを使っている間も受信側で中止を受け付ける。
-        framing = FRAMING_HEADERS
-        try:
-            while True:
-                try:
-                    got = read_framed(stdin)
-                except FramingError as exc:
-                    framing = exc.framing or framing
-                    incoming.put((framing, None, exc))
-                    continue
-                if got is None:
-                    return
-                msg, framing = got
-                event = None
-                if isinstance(msg, dict) and msg.get("jsonrpc") == "2.0":
-                    req_id = msg.get("id")
-                    if msg.get("method") == "notifications/cancelled" and "id" not in msg:
-                        params = msg.get("params")
-                        if isinstance(params, dict) and "requestId" in params and _valid_id(params["requestId"]):
-                            with lock:
-                                for waiting in pending.get(params["requestId"], ()):
-                                    waiting.set()
-                        continue
-                    if msg.get("method") == "tools/call" and "id" in msg and _valid_id(req_id):
-                        event = threading.Event()
-                        with lock:
-                            pending.setdefault(req_id, set()).add(event)
-                incoming.put((framing, event, msg))
-        finally:
-            incoming.put(None)
-
-    reader = threading.Thread(target=receive, name="fullseye-mcp-input", daemon=True)
-    reader.start()
-    try:
-        while (item := incoming.get()) is not None:
-            framing, event, msg = item
-            if isinstance(msg, FramingError):
-                write_message(stdout, _err(None, -32700, str(msg)), framing=framing)
-                continue
-            if not isinstance(msg, dict):
-                write_message(stdout, _err(None, -32600, "要求は JSON のオブジェクトで送る(受け取った型: %s)"
-                                           % type(msg).__name__), framing=framing)
-                continue
-            token = _CANCELLATION.set(event)
-            try:
+    while (item := inbox.next()) is not None:
+        framing, event, msg = item
+        if isinstance(msg, FramingError):
+            write_message(stdout, _err(None, -32700, str(msg)), framing=framing)
+            continue
+        if not isinstance(msg, dict):
+            # ★2026-11-13: 本文が null の 1 通で黙って終了していた。要求の形でない本文は -32600 を返して続ける
+            # (配列 = JSON-RPC のバッチは受け付けない)。
+            write_message(stdout, _err(None, -32600, "要求は JSON のオブジェクトで送る(受け取った型: %s)"
+                                       % type(msg).__name__), framing=framing)
+            continue
+        if event is None:
+            resp = dispatch(msg, cat, store)
+        else:
+            with inbox.running(event, msg["id"]):
                 resp = dispatch(msg, cat, store)
-            finally:
-                _CANCELLATION.reset(token)
-                if event is not None:
-                    with lock:
-                        events = pending[msg["id"]]
-                        events.remove(event)
-                        if not events:
-                            del pending[msg["id"]]
-            if resp is not None:
-                write_message(stdout, resp, framing=framing)
-    finally:
-        _close_windows()
+        if resp is not None:
+            write_message(stdout, resp, framing=framing)
+    _close_windows()
     return 0
+
+
+def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
+                     store: HandleStore | None = None) -> int:
+    """EOF まで回す。壊れたフレームには -32700 を返して続ける。
+
+    One thread reads and answers, so a cancellation is read only after the call it names has ended. The server started
+    as its own process (``python -m fullseye.mcp`` or ``fullseye-mcp``) also listens while a tool runs.
+    呼び出したプロセスの中では 1 本で読み書きし、実行中の中止は効かない。中止は、独立したプロセスとして起動した時に効く。
+    """
+    return _serve(_Inbox(stdin if stdin is not None else sys.stdin.buffer, cancellable=False),
+                  stdout if stdout is not None else sys.stdout.buffer,
+                  catalog if catalog is not None else Catalog.load(), store if store is not None else HandleStore())
+
+
+def command() -> int:
+    """Run ``fullseye-mcp`` / ``python -m fullseye.mcp``: this process belongs to the server alone.
+
+    A program that wraps the server calls ``main()``: this function cannot use what the program has already read ahead
+    from the standard input. / 自分のプログラムで包む時は ``main()`` を呼ぶ(ここでは標準入力の先読みを使えない)。
+    """
+    return main(_own_process=True)
 
 
 def demo() -> int:
@@ -6999,7 +7102,7 @@ def _arg_parser():
     return ap
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, _own_process: bool = False) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv:
         # 人が読む文を出す道だけ(引数なし = stdio サーバの道では stdout はプロトコル専用なので触らない)
@@ -7020,4 +7123,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if ns.demo:
         return demo()
+    requests = _private_stdin() if _own_process else None
+    if requests is not None:
+        return _serve(_Inbox(requests, cancellable=True), sys.stdout.buffer, Catalog.load(), HandleStore())
     return run_stdio_server()

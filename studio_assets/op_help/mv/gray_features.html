@@ -3,6 +3,7 @@
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gray_features(image, region=None, *, full_scale=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import image_gray; image_gray.gray_features(image, region=None, *, full_scale=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsmv.get(&quot;gray_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">full_scale</code>. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。<code style="color:#22d3bf">fullseye.apply(image, &quot;gray_features&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;gray_features&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
+<p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">gray_features</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。</p>

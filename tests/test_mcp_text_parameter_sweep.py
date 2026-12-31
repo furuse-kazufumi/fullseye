@@ -10,6 +10,7 @@ from functools import lru_cache
 from itertools import takewhile
 from pathlib import Path
 
+import argcheck
 import opassist
 import pytest
 
@@ -55,6 +56,9 @@ def _parameter_name(node):
     return None
 
 
+_MESSAGE_ONLY = (argcheck.argument_repr, argcheck.describe_argument)
+
+
 @lru_cache(maxsize=None)
 def _source_evidence(fn, depth=2):
     evidence = {}
@@ -94,6 +98,8 @@ def _source_evidence(fn, depth=2):
                 module = fn.__globals__.get(node.func.value.id)
                 if inspect.ismodule(module):
                     callee = vars(module).get(node.func.attr)
+            if callee in _MESSAGE_ONLY:                       # writes the value into an error text and checks nothing
+                continue
             if not inspect.isfunction(callee) or Path(callee.__code__.co_filename).resolve().parent != _ROOT:
                 continue
             # 実引数を仮引数へ対応 / Match directly forwarded positional and keyword arguments.

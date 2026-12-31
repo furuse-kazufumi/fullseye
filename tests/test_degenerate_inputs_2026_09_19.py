@@ -58,11 +58,12 @@ def test_non_raster_sorts_are_not_touched_by_the_empty_check():
 def test_raw_error_from_inside_an_op_gets_an_op_and_shape_note():
     if not hasattr(BaseException, "add_note"):
         pytest.skip("add_note needs Python 3.11+")
-    # numpy.gradient needs at least 2 samples per axis: a 1x1 image makes the op raise numpy's own ValueError
+    # scipy's savgol_filter refuses a window longer than the picture with its own ValueError. Up to 1.4.2 this was
+    # structure_tensor_orientation; since 1.4.3 it answers 0.5 (no direction) for a 1x1 picture and raises no more.
     with pytest.raises(ValueError) as ei:
-        fs.apply(np.full((1, 1), 0.5), "structure_tensor_orientation", on_error="raise")
+        fs.apply(np.full((1, 1), 0.5), "xsp_savgol", on_error="raise")
     notes = getattr(ei.value, "__notes__", [])
-    assert any("structure_tensor_orientation" in n and "(1, 1)" in n for n in notes), (str(ei.value), notes)
+    assert any("xsp_savgol" in n and "(1, 1)" in n for n in notes), (str(ei.value), notes)
 
 
 def test_clean_errors_are_not_annotated_twice():

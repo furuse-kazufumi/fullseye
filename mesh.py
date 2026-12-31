@@ -1453,7 +1453,7 @@ def write_mesh(path: str, vertices, faces, binary: bool = False) -> None:
     """
     from argcheck import check_path, check_path_order
 
-    check_path_order("write_mesh", path, vertices, "vertices", more=", <faces>")
+    check_path_order("write_mesh", path, vertices, "vertices", more=", <faces>", error=ValueError)
     src = check_path(path, "write_mesh")
     ext = _ext(src)
     if ext not in WRITE_MESH_FORMATS:
@@ -1571,7 +1571,7 @@ def write_points(path: str, points, colors=None, binary: bool = True) -> None:
     """
     from argcheck import check_path, check_path_order
 
-    check_path_order("write_points", path, points, "points")
+    check_path_order("write_points", path, points, "points", error=ValueError)
     src = check_path(path, "write_points")
     ext = _ext(src)
     if ext not in WRITE_POINT_FORMATS:

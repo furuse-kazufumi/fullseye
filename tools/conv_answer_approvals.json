@@ -11,7 +11,7 @@
   "reason": "One operator is new: gray_features. Some rows have new optional arguments. Every row of 1.4.2 is there.",
   "version": "1.4.3",
   "old_fingerprint": "a9275fd334f77ee506fd066e4d31f3d8cac67e1abc9a12984050fe9000e4ab03",
-  "new_fingerprint": "40ec4d15df49ac2fc44ea0828c704eae8f0ac5e0e7f5f223502f17ce3c7de0bf"
+  "new_fingerprint": "906a7f5e036205f051ee4e44b2e3c076537d49e50190406b93254a20906e4003"
  },
  {
   "id": "public:api:list_ops",
@@ -105,20 +105,6 @@
   "new_fingerprint": "533b45074e0f62621729bb8a78f619ed7d554fab4816ae30e3bf6d2203dcce74"
  },
  {
-  "id": "public:fullseye:FullseyeEngine:to_python",
-  "reason": "The written program has more comment lines. The lines that run are the same.",
-  "version": "1.4.3",
-  "old_fingerprint": "481a7e312f56fe5b147cfe2b5ab1c95bacd5751df37dfff8739b5665c7ba189e",
-  "new_fingerprint": "6715d9cb31576917138688b8421b4269bb80ba93cbac5dbc2bd7712112c8b9c0"
- },
- {
-  "id": "public:fullseye:FullseyeEngine:to_python_staged",
-  "reason": "The written program has more comment lines. The lines that run are the same.",
-  "version": "1.4.3",
-  "old_fingerprint": "bd13f5b3d1577682fc38e07a2d862e2b641bc7534e6d0724b8414727d02e4430",
-  "new_fingerprint": "ff1f6181850f749fa755229bf06ea7cc350e23eaffdfacc1bbf6f792baed5cf8"
- },
- {
   "id": "public:fullseye:list_ops",
   "reason": "The descriptions of some parameters changed. The operators and their order are the same.",
   "version": "1.4.3",
@@ -200,7 +186,7 @@
   "reason": "One operator is new, so the number of indexed operators is 4077 instead of 4076. The new one is gray_features.",
   "version": "1.4.3",
   "old_fingerprint": "57e8d1148440f219838f9a0c6a4880702524bb1888b0d7df7f03f97e973e8d3e",
-  "new_fingerprint": "4043bab6b33b98fafc3b7c940f1936cec01eae37c9011f4ead2527e0d23b117a"
+  "new_fingerprint": "09cdc1ef53b1217bc76406037a805d2dfcba21379fd5a8ffc68b814b14c1ed19"
  },
  {
   "id": "public:fullseye:vol_granulometry",
@@ -220,8 +206,8 @@
   "id": "public:op:cv_min_eigen",
   "reason": "The smaller eigenvalue of a sum of squares cannot be negative. 1.4.2 gave tiny negative numbers from rounding; 1.4.3 gives 0 there.",
   "version": "1.4.3",
-  "old_fingerprint": "ad6124657b6ad8480190481d661552282668e1baf545facf233a71bf5717138d",
-  "new_fingerprint": "054cbc36566a9238bb03f2f7540b882dbfb2c44575d1e51841403a5330454474"
+  "old_fingerprint": "4be00556f93076186ba08732690b9dbf3cd44dd0383f0242c4286a2abc7e73f9",
+  "new_fingerprint": "d6dc3261eb2bb4f627dbd6545ce5c2936cde59c8fa6deb3bc1fc1470c5133f61"
  },
  {
   "id": "public:op:rectangularity",
@@ -262,8 +248,8 @@
   "id": "registry:cv_min_eigen",
   "reason": "The smaller eigenvalue of a sum of squares cannot be negative. 1.4.2 gave tiny negative numbers from rounding; 1.4.3 gives 0 there.",
   "version": "1.4.3",
-  "old_fingerprint": "a905378388c7dd1cfc034e71fc0af88f2074e9f880ddef786e9de16c63339649",
-  "new_fingerprint": "4db53e779fc3b69df0251297bbaf1735b7783336ff154e76d9a91d7192d4f598"
+  "old_fingerprint": "a58c6cf49a2c617550a5edef247d640cff85164df7f9cf005220fb58348d25d3",
+  "new_fingerprint": "0eb2ce526484f6ec09e0bccdfff8438fa3443b17983c41ca944ce4361d5c4b66"
  },
  {
   "id": "registry:rectangularity",

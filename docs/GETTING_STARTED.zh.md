@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 7693852089ab -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -54,7 +54,7 @@ extras 的清单和含义汇总在 [INSTALL.md](INSTALL.zh.md)。`gui` 与 `pil`
 
 安装后的步骤也可以在终端中阅读。`fullseye guide` 以英文或日文输出最初的步骤（Studio、查找算子、在自己的图像上运行流水线、MCP、文档搜索、`fullseye doctor`）（`--lang en` / `--lang ja`），`fullseye guide --for-llm` 则以面向 AI 代理的 Markdown 输出同样的步骤。`fullseye guide --mcp-config <client>` 输出要粘贴到 MCP 客户端的服务器条目（`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`；`codex` 为 TOML，其余为 JSON）。命令不在 PATH 中时，使用 `python -m fullseye guide`。不带参数的 `fullseye` 只输出一页简短的入门指引。
 
-如果 MCP 服务器会拒绝通过 `PYTHONPATH` 选中的包，指南会在标准错误中提示。用同一 Python 运行 `pip install -e .` 或安装 wheel 后再使用配置。
+如果 MCP 服务器会拒绝通过 `PYTHONPATH` 选中的包，指南会在标准错误中提示。用同一 Python 按下面的步骤从源码安装，或安装 wheel 后再使用配置。
 
 开发Fullseye时，请clone仓库并使用editable install：
 

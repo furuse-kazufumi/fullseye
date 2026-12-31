@@ -1552,7 +1552,7 @@ _計 4083 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `erosion_seq` (halcon: `erosion_seq`) `region → region` GPU: あり(erosion_seq) — 既定の十字形構造要素（4 近傍）で、a に応じて 1〜4 回反復して収縮（erosion）する逐次的収縮。b は未使用。反復回数を増やすほど収縮量が大きくなる（1 回あたり半径 1 画素相当）。 · 例: `gallery2d_region`
 - `fill_holes` (halcon: `fill_up`) `region → region` GPU: あり(fill_holes) — 領域内の穴埋め。HALCON の ``fill_up``（Fill up holes in regions.）に相当。 · 例: `click_select_region`, `gallery2d_region`, `object_table_select`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
 - `fill_up` (halcon: `fill_up`) `region → region` GPU: あり(fill_up) — 領域内部の穴(背景に完全に囲まれた領域)を埋める (``ndimage.binary_fill_holes``)。外周とつながっていない背景の孔だけが 埋まり、外周とつながった凹みは埋まらない。HALCON の ``fill_up``（Fill up holes in regions.）に相当。 · 例: `gallery2d_region`, `poc_bev_sensor_fusion`, `poc_cloth_towel_corners_synth`
-- `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 鎖の中だけ(lbl_fill_up_shape) — 小さな穴を埋める。画像枠に開いたものも含め、4 連結の背景成分を面積上限 ``int(16+200a)`` で選ぶ。scikit-image 0.25 以前の面積規約では上限ちょうどの穴は残る。b は未使用。 · 例: `gallery2d_region`
+- `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 鎖の中だけ(lbl_fill_up_shape) — 小さな穴を埋める。画像枠に開いたものも含め、4 連結の背景成分を面積上限 ``int(16+200a)`` で選ぶ。skimage の ``remove_small_holes`` と同じ選び方(0.25 以前の版では上限ちょうどの穴は残る)。b は未使用。 · 例: `gallery2d_region`
 - `get_region_contour` (halcon: `get_region_contour`) `region → region` GPU: 鎖の中だけ(許可リスト) — 領域の輪郭（境界線、1 画素幅）を抽出する。領域からその収縮版（1 回の二値収縮）を引いて輪郭を残す。**穴のある領域では外周だけでなく穴の輪郭も返る**（実測 2026-09-16: 8x8 の枠に 4x4 の穴を開けた入力で、穴に隣接する前景 20 画素のうち 16 画素が輪郭として立つ）。「領域 − 収縮版」は定義上、外側からも穴の側からも 1 画素を残すので、外周だけが欲しいなら穴を先に埋めること。a, b は未使用。``boundary`` seed op と同じ実装。 · 例: `gallery2d_region`, `poc_document_scan`
 - `get_region_convex` (halcon: `get_region_convex`) `region → region` GPU: なし — 領域の凸包（convex hull）を塗りつぶした領域として返す（``skimage.morphology.convex_hull_image``）。a, b は未使用。``shape_trans``（凸包への形状変換 seed op）と同じ実装。 · 例: `gallery2d_region`
 - `invert_region` (halcon: `complement`) `region → region` GPU: あり(invert_region) — 領域の補集合（前景/背景の反転）。HALCON の ``complement``（Return the complement of a region.）に相当。 · 例: `gallery2d_region`
@@ -5490,7 +5490,7 @@ _計 4083 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `area_center_gray` (halcon: `area_center_gray`) `image2d → table` GPU: なし — 灰色値を重みとした質量と重心 ``(row, col)`` を返す(area_center_gray)。 · 例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `atan2_image` (halcon: `atan2_image`) `image2d × image2d → image2d` GPU: なし — 2 枚の画像の画素ごとの ``atan2(image1, image2)`` をラジアンで返す(atan2_image)。 · 例: `machine_vision_tour`, `poc_real_bg_kalman_tracking`
 - `get_grayval_contour_xld` (halcon: `get_grayval_contour_xld`) `image2d × keypoints → signal` GPU: なし — 輪郭の点列に沿って灰色値を補間で読み、1 本の信号にする。 · 例: `machine_vision_tour`
-- `gray_features` `image2d → table` GPU: なし — 領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。
+- `gray_features` (halcon: `gray_features`) `image2d → table` GPU: なし — 領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。
 - `gray_histo` (halcon: `gray_histo`) `image2d → table` GPU: なし — 灰色値のヒストグラムを絶対度数と相対度数で返す(gray_histo)。 · 例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `gray_projections` (halcon: `gray_projections`) `image2d → table` GPU: なし — 灰色値の行ごとと列ごとの平均を返す(gray_projections)。 · 例: `machine_vision_tour`, `poc_real_typewritten_ocr`
 

@@ -111,7 +111,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**60,702 regression tests** — included in 1.4.3, commit `e8558fcefc`, counted with `pytest --collect-only` on 2026-12-31. The count depends on which optional backends are installed.
+**60,731 regression tests** — included in 1.4.3, commit `16247a7bb3`, counted with `pytest --collect-only` on 2026-12-31. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -169,7 +169,7 @@ Of 552 examples, 547 are actually run by a gate.
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
 | 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,902 |
 | 1.4.2 | 2026-12-31 | 4,076 | 3,110 | 1,017 | 320 | 59,543 |
-| 1.4.3 | 2026-12-31 | 4,077 | 3,111 | 1,017 | 320 | 60,702 |
+| 1.4.3 | 2026-12-31 | 4,077 | 3,111 | 1,017 | 320 | 60,731 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -441,6 +441,17 @@ Existing type keywords and flags still work and issue a deprecation warning. Sav
 Parameter bundles (a file of named values, handed to an operator as keyword arguments — guide: `docs/PARAM_BUNDLE.md`):
 
 ```python
+import fullseye, numpy as np
+from pathlib import Path
+
+img = np.random.default_rng(0).random((48, 64))                     # your picture / 自分の絵
+Path("rig.toml").write_text("""[camera]
+fx = 800.0
+fy = 800.0
+cx = 32.0
+cy = 24.0
+dist = [-0.1, 0.0, 0.0, 0.0, 0.0]
+""")                                                                # the values of your camera / 自分のカメラの値
 p   = fullseye.load_params("rig.toml")                              # JSON / TOML / YAML -> a bundle / ファイルから束を読む
 out = fullseye.undistort_image(img, **p.for_op("undistort_image"))   # only that op's arguments, units converted once / その op の引数だけ渡す
 cmp = fullseye.params_compare([p, p.with_(**{"camera.fx": 820})])   # bundles side by side / 束を並べて比べる
@@ -466,6 +477,7 @@ Coverage against HALCON's 2313 operators is measured, not asserted
 (`python -m fullseye coverage`).
 
 ```bash
+python -c "import fullseye, numpy as np; fullseye.write_image('in.png', np.random.default_rng(0).random((96, 128)))"   # or your own in.png
 python -m fullseye ops --search edge      # search implemented operators
 python -m fullseye apply gaussian in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
@@ -517,7 +529,14 @@ Hayabusa / Gaskell shape model):
 ![Asteroid 25143 Itokawa real point cloud — curvature analysis, ICP self-registration (rot err 0.027°), PCA canonical pose](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/itokawa_montage.png)
 
 ```python
-import fullseye as fs
+import fullseye as fs, numpy as np
+
+rng = np.random.default_rng(0)                             # small made-up data; put your own in its place
+left  = rng.random((48, 96)); right = np.roll(left, -6, axis=1)   # a rectified stereo pair, 6 px apart
+f, B  = 100.0, 0.1                                         # focal length [px], distance of the cameras [m]
+world_pts = np.c_[rng.random((4000, 2)) * 2.0, rng.random(4000) * 0.02]   # (N,3) points of a floor [m]
+frame = np.full((48, 96), 0.1); frame[10:30, 20:50] = 0.9  # a bright object on a dark ground
+
 disp  = fs.disparity_map(left, right, max_disp=16)         # dense stereo (block matching)
 Z     = fs.depth_from_disparity(disp, focal=f, baseline=B) # Z = f·B/d
 pts   = fs.reproject_to_points(Z, fx=f, fy=f)              # point cloud (N,3)
@@ -527,10 +546,15 @@ objs  = fs.segment_objects(frame, threshold="otsu")       # per-object records (
 rgb   = fs.colorize_depth(Z); fs.save_ply("cloud.ply", pts)   # visualise / export (no matplotlib)
 ```
 
-Motion, over time — feed it a real clip:
+Motion, over time — the example writes a short clip first; give `read_frames` the name of your own:
 
 ```python
-frames = fs.read_frames("clip.mp4", gray=True, step=2)     # (T,H,W) float64 [0,1] (mp4/gif)
+import fullseye as fs, numpy as np
+
+y, x = np.mgrid[:96, :128]                                 # a pattern that moves 1 px to the right per frame
+fs.write_video("clip.gif", [0.5 + 0.4 * np.sin((x - k) / 6) * np.cos(y / 8) for k in range(8)])
+
+frames = fs.read_frames("clip.gif", gray=True, step=2)     # (T,H,W) float64 [0,1] (mp4/gif)
 for a, b in fs.frame_pairs(frames):
     u, v = fs.optical_flow_lk(a, b)                         # dense flow; also track_points / motion_*
 ```
@@ -546,10 +570,13 @@ Fitness is measured on the **training** split only; a **held-out** split is trac
 **never selected on**, so the reported generalization is honest rather than a fit to the
 evaluation set.
 
+Run these inside a checkout of the repository (`git clone`, then `cd fullseye`), with Python 3.11 or later;
+the PyPI package does not contain the scripts.
+
 ```bash
-py -3.11 baseline.py --problem denoise --workdir out/mine     # honest floor first
-py -3.11 evolve.py   --problem denoise --workdir out/mine --gens 40 --pop 24
-py -3.11 robust.py   --problem denoise --workdir out/mine --seeds 5   # best-of-N, train-selected
+python baseline.py --problem denoise --workdir out/mine     # honest floor first
+python evolve.py   --problem denoise --workdir out/mine --gens 40 --pop 24
+python robust.py   --problem denoise --workdir out/mine --seeds 5   # best-of-N, train-selected
 ```
 
 ## Performance (optional GPU batch backend)

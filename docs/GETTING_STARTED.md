@@ -53,7 +53,7 @@ extras の一覧と意味は [INSTALL.md](INSTALL.md) にまとめてありま�
 
 インストールの後の手順は、端末でも読めます。`fullseye guide` が最初の手順(Studio・op の探し方・自分の画像でのパイプライン・MCP・文書検索・`fullseye doctor`)を英語か日本語で出し(`--lang en` / `--lang ja`)、`fullseye guide --for-llm` は同じ手順を AI エージェント向けの Markdown で出します。`fullseye guide --mcp-config <client>` は MCP クライアントに貼るサーバの項目を出します(`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`。`codex` は TOML、ほかは JSON)。コマンドが PATH に無いときは `python -m fullseye guide`。引数なしの `fullseye` は、どこから始めるかの短い 1 ページを出すだけです。
 
-`PYTHONPATH` だけで読み込んだソースから MCP を起動できない場合は、guide が標準エラーに案内を出します。その Python で `pip install -e .` を行うか wheel からインストールしてから、設定を使ってください。
+`PYTHONPATH` だけで読み込んだソースから MCP を起動できない場合は、guide が標準エラーに案内を出します。その Python で、下の手順でソースからインストールするか、wheel からインストールしてから、設定を使ってください。
 
 ### Windows PowerShell でコード例を実行する
 

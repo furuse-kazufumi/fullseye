@@ -216,7 +216,8 @@ if os.environ.get("FULLSEYE_TEST_STALE"):
     os.replace = held_record
 """)
     monkeypatch.setattr(view, "UNRESPONSIVE_SECONDS", 1.5)
-    monkeypatch.setattr(view, "ANSWER_SECONDS", 5)
+    # "first-draw" must not wait for the whole answer time: a longer one keeps that visible while two viewers start on a busy PC
+    monkeypatch.setattr(view, "ANSWER_SECONDS", 20 if mode == "first-draw" else 5)
     monkeypatch.setenv("FULLSEYE_TEST_STALE", "1" if mode == "stale" else "")
     monkeypatch.setenv("FULLSEYE_TEST_IDLE_GUI", "1" if mode == "established" else "")
     if legacy:

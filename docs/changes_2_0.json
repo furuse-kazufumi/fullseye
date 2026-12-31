@@ -379,7 +379,7 @@
       "item": "Retire `algo.graph_components` and `algo.convex_hull`",
       "change": "Remove the two deprecated algo aliases after checking generated C aliases.",
       "affected": "Python callers of the old algo names and consumers of any emitted aliases",
-      "replacement": "Use algo.graph_component_count(...) and algo.convex_hull_2d(...).",
+      "replacement": "Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq).",
       "warn_in": "1.4.0",
       "notice": "The existing Python notices identify the successor calls. Verify C emission separately.",
       "announced": "upgrade_check"
@@ -439,7 +439,7 @@
       "item": "Prevent spectral folding in angular resampling",
       "change": "In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.",
       "affected": "Order analysis and angular-domain records whose time-domain content folds into the angular passband",
-      "replacement": "In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components.",
+      "replacement": "From 1.4.1 on, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components.",
       "warn_in": "1.4.1",
       "notice": "1.4.1 is scheduled to warn about potential folding and offer the antialias option ahead of the default change. The existing refusal for requesting information above the recording Nyquist concerns a different limit.",
       "announced": "upgrade_check"

@@ -858,7 +858,7 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     """
     from argcheck import check_path, check_path_order
 
-    check_path_order("write_volume", path, vol, "vol")
+    check_path_order("write_volume", path, vol, "vol", error=ValueError)
     p = check_path(path, "write_volume")
     v = np.asarray(vol)
     if v.ndim != 3:

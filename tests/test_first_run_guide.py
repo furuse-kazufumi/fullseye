@@ -526,7 +526,7 @@ def test_guide_lists_the_verified_registration_commands():
             # Claude Code: user スコープの保存先と、共有される .mcp.json の注意
             assert "`~/.claude.json`" in page and "`.mcp.json`" in page, (lang, for_llm)
     # 登録コマンドが起動する入口は実在する / The registered launchers exist.
-    assert SCRIPTS["fullseye-mcp"] == "fullseye.mcp.server:main"
+    assert SCRIPTS["fullseye-mcp"] == "fullseye.mcp.server:command"
     assert (ROOT / "fullseye" / "mcp" / "__main__.py").is_file()
 
 

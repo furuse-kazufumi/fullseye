@@ -115,6 +115,12 @@ def test_degenerate_shapes_answer_as_in_1_4_2():
         assert why and old[key][0] != answer, key
         old[key] = [answer, *old[key][1:3], answer, *old[key][4:]]
     gone = sorted(old.keys() - now.keys())
+    # An ellipse fitted to points on one line has no unique answer: its direction moves by 1e-4 with the processor (1.4.2 too).
+    # 一直線の点に当てた楕円は一意に決まらず、向きが CPU によって 1e-4 ほど動く。
+    line = "orientation_xld | line"
+    for row in (old[line], now[line]):
+        assert abs(row[0] - 0.5 - np.arctan(2) / np.pi) < 2e-4 and abs(row[3] - row[0]) < 2e-4
+        row[0] = row[3] = None
     changed = {k: (old[k], now[k]) for k in old if k in now and not _same(old[k], now[k])}
     assert not gone and not changed, "%d changed, %d gone: %s" % (len(changed), len(gone), (list(changed.items())[:6], gone[:6]))
 

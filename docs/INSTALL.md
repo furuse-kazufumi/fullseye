@@ -119,7 +119,7 @@ py -3.11 -m pip install -e ".[gpu]"
 | `fullseye` | `imgevolve:main`（CLI） | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`（GUI） | `py -3.11 studio.py` |
 | `fullseye-rag` | `fullseye.rag_setup:main`（Claude Code の RAG skill を入れる） | `py -3.11 -m fullseye.rag_setup` |
-| `fullseye-mcp` | `fullseye.mcp.server:main`（MCP の stdio サーバ） | `py -3.11 -P -m fullseye.mcp` |
+| `fullseye-mcp` | `fullseye.mcp.server:command`（MCP の stdio サーバ） | `py -3.11 -P -m fullseye.mcp` |
 
 未インストールで試したい場合は、リポジトリ直下を `PYTHONPATH` に通せば `import fullseye` は動きます（コンソールスクリプトは使えません）。
 

@@ -753,7 +753,7 @@ def test_empty_input_is_refused(name):
 
 def test_ledger_has_no_missing_implementation():
     assert opsmv.missing() == []
-    assert len(opsmv.OPSMV) == 47
+    assert len(opsmv.OPSMV) == 48
 
 
 def test_module_doc_example_runs():
@@ -776,7 +776,7 @@ def test_every_op_is_on_the_public_surfaces_with_its_halcon_name():
     import halcon_names_data as HN
     names = set(HN.HALCON_NAMES)
     assert len(names) == 2313
-    assert len(opsmv.OPSMV) == 47
+    assert len(opsmv.OPSMV) == 48
     bad = [n for n in opsmv.OPSMV if not callable(getattr(fs.ledger, n))
            or rows[n]["tier"] != "ledger" or rows[n]["halcon"] not in names]
     assert bad == []

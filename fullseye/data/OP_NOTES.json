@@ -34010,6 +34010,7 @@
     "category": "gray",
     "in": "image2d",
     "out": "table",
+    "halcon": "gray_features",
     "path": "docs/ops/mv/gray/gray_features.md"
    }
   ],

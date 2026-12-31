@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: 7693852089ab -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -74,7 +74,7 @@ operator, a pipeline on your own image, MCP, the documentation search, `fullseye
 When the command is not on `PATH`, use `python -m fullseye guide`. `fullseye` with no arguments only prints a short
 page of where to start.
 
-If the MCP server would refuse the package selected through `PYTHONPATH`, the guide prints a notice on stderr. Run `pip install -e .` or install a wheel with the same Python before using the configuration.
+If the MCP server would refuse the package selected through `PYTHONPATH`, the guide prints a notice on stderr. With the same Python, install from the source checkout as shown below, or install a wheel, before using the configuration.
 
 ### Running code examples in Windows PowerShell
 

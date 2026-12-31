@@ -151,6 +151,12 @@ class _Scope:
     names: dict
 
 
+def _how_announced():
+    """Row id -> how its change is made known in advance / 行の id → 前もっての知らせ方。"""
+    path = _LEDGER_PATH if _LEDGER_PATH.is_file() else Path(__file__).resolve().parents[1] / "docs/changes_2_0.json"
+    return {row["id"]: row["announced"] for row in read_untrusted(path, label="2.0 change ledger")["changes"]}
+
+
 def _ledger_rows():
     path = _LEDGER_PATH if _LEDGER_PATH.is_file() else Path(__file__).resolve().parents[1] / "docs/changes_2_0.json"
     ledger = read_untrusted(path, label="2.0 change ledger")
@@ -532,7 +538,8 @@ class _PythonScan(ast.NodeVisitor):
 
         name = self._literal(node)
         if isinstance(name, str) and (replacement := _DEPRECATED_ALGO_NAMES.get(name)):
-            self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.", f"Use {replacement}.")
+            self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.",
+                      f"Use algo.run_algo({replacement!r}, seq).")
         elif not isinstance(name, str):
             self._look(use or node, "algorithm", "algo_aliases", "Check the runtime algorithm name for retired aliases.")
 
@@ -1132,7 +1139,9 @@ def _scan(target):
     try:
         rows = _ledger_rows()
         report["unchecked_rules"] = sorted(rows.keys() - _RULES)
-        report["unchecked_ledger_rows"] = [{"id": key, "item": rows[key]} for key in report["unchecked_rules"]]
+        how = _how_announced()
+        report["unchecked_ledger_rows"] = [{"id": key, "item": rows[key], "announced": how.get(key)}
+                                           for key in report["unchecked_rules"]]
         report["unchecked_rule_count"] = len(report["unchecked_rules"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
         problem("2.0 change ledger", exc, "ledger_unavailable")
@@ -1251,9 +1260,14 @@ def _main(args):
         for row in report["findings"]:
             print(f"{_printable(row['file'])}:{row['line']}:{row['column']} [{row['change']}] {_printable(row['use'])}")
             print(f"  {_printable(row['reason'])} {_printable(row['replacement'])}")
-        if report["notes"]:
-            print("Look here (manual review):")
-            for row in report["notes"]:
+        how = {row["id"]: row["announced"] for row in report["unchecked_ledger_rows"]}
+        later = {key for key, way in how.items() if way in ("needs_another_way", "additive")}
+        for title, rows in (("Look here (manual review):", [row for row in report["notes"] if row["change"] not in later]),
+                            ("Not part of 2.0.0. Nothing to change here now:",
+                             [row for row in report["notes"] if row["change"] in later])):
+            if rows:
+                print(title)
+            for row in rows:
                 print(f"{_printable(row['file'])}:{row['line']}:{row['column']} [{row['change']}] {_printable(row['use'])}")
                 print(f"  {_printable(row['reason'])}")
         for row in report["errors"]:
@@ -1267,8 +1281,14 @@ def _main(args):
             print("Unchecked ledger rows could not be determined.")
         else:
             print(f"Unchecked ledger rows ({report['unchecked_rule_count']}).")
-            for row in report["unchecked_ledger_rows"]:
-                print(f"  {row['id']} ({row['item']})")
+            for title, way in (("A warning at run time tells of these", "runtime_warning"),
+                               ("Not decided, so not part of 2.0.0", "needs_another_way"),
+                               ("Additions, which change no existing use", "additive")):
+                rows = [row for row in report["unchecked_ledger_rows"] if row["announced"] == way]
+                if rows:
+                    print(f"{title} ({len(rows)}).")
+                for row in rows:
+                    print(f"  {row['id']} ({row['item']})")
         print("Scan limits: " + ", ".join(f"{key}={value}" for key, value in report["scan_limits"].items()) + ".")
         print("Skipped entries: " + (", ".join(f"{key}={count}" for key, count in report["skipped_entries"].items())
                                      or "none") + ".")

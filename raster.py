@@ -642,7 +642,7 @@ def write_pfm(path, arr, scale: float = 1.0) -> None:
     """
     from argcheck import check_path_order
 
-    check_path_order("write_pfm", path, arr, "arr")
+    check_path_order("write_pfm", path, arr, "arr", error=ValueError)
     a = np.asarray(arr)
     if a.dtype != np.float32:
         a = a.astype(np.float32)
@@ -685,7 +685,7 @@ def save16(path, arr) -> None:
     """
     from argcheck import check_path, check_path_order
 
-    check_path_order("save16", path, arr, "arr")
+    check_path_order("save16", path, arr, "arr", error=ValueError)
     p = check_path(path, "save16")
     ext = _ext(p)
     a = np.asarray(arr)

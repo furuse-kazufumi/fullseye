@@ -15744,7 +15744,7 @@
   },
   {
    "name": "gray_features",
-   "halcon": "",
+   "halcon": "gray_features",
    "in_sort": "image2d",
    "out_sort": "table",
    "category": "gray",

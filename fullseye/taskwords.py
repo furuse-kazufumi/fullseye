@@ -457,7 +457,15 @@ _TASKS_142 = (
      r"\b(images?|photos?|pictures?|volumes?|ct|holes?|films?|optical)\b|画像|写真|体積|ボリューム|穴|膜", ("section_wall_thickness", "vol_wall_thickness")),
 )
 
-TASKS = _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
+#: 1.4.3: the grey values inside one region.
+_TASKS_143 = (
+    ((r"\b(gr[ea]y (values?|levels?|statistics)|brightness|intensit(y|ies))\b|明るさ|輝度|濃淡", r"\b(mean|average|deviation|statistics|min\w*|max\w*)\b|平均|標準偏差|統計|最大|最小",
+      r"\b(regions?|blobs?|inside|masked?)\b|領域|の中|マスク"),
+     r"\b(select\w*|threshold\w*|segment\w*|replac\w*|fill\w*|colou?rs?|lamps?|glare|video|frames?|volumes?|local|filter\w*)\b|選|しきい|置き換え|塗|色|ランプ|動画|体積|局所",
+     ("gray_features", "intensity")),
+)
+
+TASKS = _TASKS_143 + _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),

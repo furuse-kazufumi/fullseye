@@ -41,7 +41,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 小さい穴埋め。画像枠につながるものも含め、背景の 4 連結成分のうち面積がしきい値**以下**(ちょうども含む)のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。
 
-HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は ``int(8+a*60)`` を上限とする 4 連結成分の面積判定 —— a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの面積の孔は残る)。b は未使用。画像枠に開いた背景成分も同じ面積条件で埋める。 / Small background components that touch the image frame are filled too.
+HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は ``int(8+a*60)`` を上限とする 4 連結成分の面積判定(``skimage.morphology.remove_small_holes`` と同じ選び方) —— a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの面積の孔は残る)。b は未使用。画像枠に開いた背景成分も同じ面積条件で埋める。 / Small background components that touch the image frame are filled too.
 
 ## 詳しい使い方ガイド
 

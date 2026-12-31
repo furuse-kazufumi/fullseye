@@ -519,7 +519,7 @@ def test_profile_values_for_a_ledger_op_are_checked_against_its_parameter_spec(c
     good = _run(cat, store, stages({"profile": "product_default.tolerance_mm"}))      # 0.1(数)は仕様に合う
     assert not good["isError"], good["content"][0]["text"][:300]
     called = []
-    monkeypatch.setattr(S, "_run_isolated_stage", lambda edge, args, params: called.append(edge["op"]) or (
+    monkeypatch.setattr(S, "_run_isolated_stage", lambda edge, args, params, **_context: called.append(edge["op"]) or (
         {"ranking": []}, dict(S._isolated_limits(), elapsed_s=0.0)))
     for profile in ("product_default.material", "deflectometry_rig.orientation"):      # どちらも文字列
         checked = S.validate_pipeline(stages({"profile": profile}), None, cat, store=store)

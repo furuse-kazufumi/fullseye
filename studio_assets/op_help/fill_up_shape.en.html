@@ -12,7 +12,7 @@
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Small 4-connected background components are filled even when they touch the frame. The area limit is <code style="color:#22d3bf">int(16+200a)</code>. With scikit-image 0.25 or earlier, components exactly at the limit stay open. b is unused.</p>
+<p>Small 4-connected background components are filled even when they touch the frame. The area limit is <code style="color:#22d3bf">int(16+200a)</code>. With scikit-image 0.25 or earlier, components exactly at the limit stay open. b is unused. The area rule is the one of <code style="color:#22d3bf">remove_small_holes</code> in scikit-image.</p>
 <p>Unlike HALCON&#x27;s <code style="color:#22d3bf">fill_up_shape</code> (an operation that fills only the holes selected by shape features such as area or circularity), this implementation is a simplified approximation that selects holes only by an upper area limit — filtering by other shape features such as circularity or convexity is not possible.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>

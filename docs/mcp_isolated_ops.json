@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "generated_by": "tools/mcp_isolated_probe.py",
- "generated_date": "2026-12-30",
+ "generated_date": "2026-12-31",
  "numpy_version": "2.4.6",
  "limits": {
   "verify_time_s": 5.0,
@@ -2646,6 +2646,13 @@
    "params": [
     {
      "name": "region",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "full_scale",
      "kind": "number",
      "required": false,
      "unit": null,
@@ -5354,6 +5361,14 @@
      "unit": null,
      "default": 8,
      "doc": "{4, 8}"
+    },
+    {
+     "name": "check_connectivity",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false,
+     "doc": "bool"
     }
    ],
    "example": {
@@ -52373,6 +52388,14 @@
      "unit": null,
      "default": null,
      "doc": "ndarray, optional"
+    },
+    {
+     "name": "full_scale",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "float, optional"
     }
    ],
    "example": {

@@ -95,7 +95,7 @@ def test_a_person_reads_names_as_before(root):  # noqa: F811
 
 def test_the_server_runs_behind_the_guard():
     source = inspect.getsource(server)
-    assert "@fullseye_view_kinds._serving()\ndef run_stdio_server(" in source.replace("\r\n", "\n")
+    assert "@fullseye_view_kinds._serving()\ndef _serve(" in source.replace("\r\n", "\n")
     assert len(re.findall(r"\b_call_tool\(", source)) == 2               # its definition and the one call inside of the check
 
 

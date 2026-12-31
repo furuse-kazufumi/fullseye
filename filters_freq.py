@@ -41,7 +41,7 @@ def convol_fft(image, filter_mask):
 
 
 def convol_image(image, filter_mask):
-    """境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。カーネルを使う空間畳み込み。
+    """境界は鏡映 ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。カーネルを使う空間畳み込み。
 
     :func:`convol_fft` とは縁の扱いと偶数カーネルの原点が違う。
     Spatial convolution uses ``reflect``, mirroring with the edge sample repeated.

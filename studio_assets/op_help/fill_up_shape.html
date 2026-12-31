@@ -12,7 +12,7 @@
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>小さな穴を埋める。画像枠に開いたものも含め、4 連結の背景成分を面積上限 <code style="color:#22d3bf">int(16+200a)</code> で選ぶ。scikit-image 0.25 以前の面積規約では上限ちょうどの穴は残る。b は未使用。</p>
+<p>小さな穴を埋める。画像枠に開いたものも含め、4 連結の背景成分を面積上限 <code style="color:#22d3bf">int(16+200a)</code> で選ぶ。skimage の <code style="color:#22d3bf">remove_small_holes</code> と同じ選び方(0.25 以前の版では上限ちょうどの穴は残る)。b は未使用。</p>
 <p>HALCON の <code style="color:#22d3bf">fill_up_shape</code>（面積・円形度など形状特徴で選んだ穴だけを埋める演算）とは異なり、この実装は面積の上限だけで穴を選別する単純化された近似 —— 円形度や凸性など他の形状特徴によるフィルタリングはできない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region ファミリ ガイド</a></p>

@@ -110,7 +110,10 @@ def _collect(mode, path, fallback_path=None):
 
 # Float32 bilateral filtering can differ in its final digits.
 # float32 のバイラテラル処理では末尾の桁に差が出ることがある。
-ATOL = {"bilateral_filter": 1e-6, "guided_filter": 1e-6}
+# OpenCV rounds HSV to RGB differently in its vector code and at the end of a row, so its last 8-bit level depends on the
+# processor (0 to 41 % of the samples moved on the three computers tried, never by more than one level).
+# OpenCV の HSV→RGB はベクトル命令の部分と行の端で丸めが違い、CPU によって 8 bit の 1 段だけ動く。
+ATOL = {"bilateral_filter": 1e-6, "guided_filter": 1e-6, "trans_to_rgb": 1 / 255 + 1e-12}
 
 
 def test_opencv_fallback_parity(tmp_path):

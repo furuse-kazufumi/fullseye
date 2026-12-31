@@ -2179,7 +2179,7 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface=None, cam
     盛り上がりなど、違う断面は mask と height_mm の地図で渡してください。
     へこみとつやのある面では、どれが一番かを言い切れず settled が False になる
     ことが多くあります。その時は best_group の照明を実物で撮り比べてください。
-    1 回に 7〜10 秒、溝では 40 秒ほどかかることもあります。
+    時間の目安は 1 回に 7〜10 秒、溝では 40 秒ほど。計算機・絵の大きさ・候補の数で変わります。
     露光の "median" は、素地の画素値の中央値を exposure_level に合わせます。
     カメラの自動露光に多い画面全体の平均とは別で、明るさにむらがあると両者は
     ずれます。文中の「平均」は露光でなく、傷に沿って画素をならす計算です。
@@ -2189,8 +2189,9 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface=None, cam
     other cross-section, such as a round or flat bottom, a dent or a bump, as
     a map with ``mask`` and ``height_mm``. For dents and for shiny surfaces the
     first place often stays open (``settled`` is false). Photograph the part
-    under the lights in ``best_group`` to choose among them. A call takes 7 to
-    10 s, and a groove can take about 40 s.
+    under the lights in ``best_group`` to choose among them. A call takes
+    roughly 7 to 10 s and a groove about 40 s, depending on the computer, the
+    picture size and the number of candidates.
 
     Rank sampled lights given as a mapping from names to ``illumdesign``
     lights. Use square pixels and supply all lengths in mm. Heights share the

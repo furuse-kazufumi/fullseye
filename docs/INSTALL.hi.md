@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 923780adbd28 -->
+<!-- i18n-source-sha: 846c3e0a84eb -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -121,7 +121,7 @@ Install सफल होने पर आपको ये **चार console sc
 | `fullseye` | `imgevolve:main` (CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main` (GUI) | `py -3.11 studio.py` |
 | `fullseye-rag` | `fullseye.rag_setup:main` (Claude Code का RAG skill install करता है) | `py -3.11 -m fullseye.rag_setup` |
-| `fullseye-mcp` | `fullseye.mcp.server:main` (MCP stdio server) | `py -3.11 -P -m fullseye.mcp` |
+| `fullseye-mcp` | `fullseye.mcp.server:command` (MCP stdio server) | `py -3.11 -P -m fullseye.mcp` |
 
 Install किए बिना आज़माने के लिए repository root को `PYTHONPATH` में डालें, तो `import fullseye` काम करता है
 (console scripts उपलब्ध नहीं होंगी)।

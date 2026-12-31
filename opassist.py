@@ -1835,7 +1835,8 @@ def find(query: str, limit: int = 20) -> list[dict]:
                       "name" if sc >= 59 else "stem" if sc >= 40 else "doc")
     if not any(h["match"] in ("exact", "name", "stem") or h.get("near") for h in hits):
         hits = _with_meaning_rows(query, hits, max(int(limit), 1))
-    hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"]))
+    # at one score an operator stands before a warning or an error class
+    hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"].endswith(("Warning", "Error")), h["op"]))
     return _with_next_call(hits[: max(int(limit), 1)])
 
 

@@ -363,7 +363,7 @@ def video_write_gif(frames, path: str, fps: float = 10.0) -> str:
     """
     from argcheck import check_path_order
 
-    check_path_order("video_write_gif", path, frames, "frames", path_first=False)
+    check_path_order("video_write_gif", path, frames, "frames", path_first=False, error=ValueError)
     op = "video_write_gif"
     if not isinstance(path, str) or not path.lower().endswith(".gif"):
         raise ValueError(f"{op}: path must be a str ending in .gif, got {path!r}")

@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 923780adbd28 -->
+<!-- i18n-source-sha: 846c3e0a84eb -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -116,7 +116,7 @@ Nach erfolgreicher Installation stehen die folgenden **vier Konsolenskripte** zu
 | `fullseye` | `imgevolve:main` (CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main` (GUI) | `py -3.11 studio.py` |
 | `fullseye-rag` | `fullseye.rag_setup:main` (installiert den RAG-Skill für Claude Code) | `py -3.11 -m fullseye.rag_setup` |
-| `fullseye-mcp` | `fullseye.mcp.server:main` (MCP-stdio-Server) | `py -3.11 -P -m fullseye.mcp` |
+| `fullseye-mcp` | `fullseye.mcp.server:command` (MCP-stdio-Server) | `py -3.11 -P -m fullseye.mcp` |
 
 Wer es ohne Installation ausprobieren möchte: Wird das Wurzelverzeichnis des Repositorys zu `PYTHONPATH` hinzugefügt, funktioniert `import fullseye` (die Konsolenskripte stehen dann jedoch nicht zur Verfügung).
 

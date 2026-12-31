@@ -167,7 +167,7 @@ def _imread(path, sort, *, legacy_float=True, scale_op=None, exact_float=False):
         image = imgio.load(path, color=sort == "color", _legacy_float=legacy_float, _exact_float=exact_float, **options)
     except FileNotFoundError:
         raise SystemExit("cannot read %s: the path does not exist; check the path and current directory, "
-                         "then run %s doctor." % (path, _prog())) from None
+                         "then run `fullseye doctor`." % path) from None
     except OSError as exc:
         raise SystemExit("cannot read %s (%s)" % (path, exc)) from None
     except ValueError as exc:

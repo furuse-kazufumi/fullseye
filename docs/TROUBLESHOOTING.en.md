@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 10543e2c60bd -->
+<!-- i18n-source-sha: e333aef71533 -->
 # Windows troubleshooting
 
 <!-- i18n-switcher -->

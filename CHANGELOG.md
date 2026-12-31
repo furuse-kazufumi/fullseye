@@ -13,8 +13,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   writes to the device. Each block carries the channel names, units, lost samples and values outside the range. A simulated source and a replay
   of recordings work without any device. None of the real devices has been tried yet: only stand-ins (実機では未確認).
   [Guide](docs/SIGNAL_INPUT.md).
+- Without OpenCV, `write_image` also writes 16-bit and float pictures: PNG and TIFF with 1, 3 or 4 channels, PFM with 1 or 3.
+- The warning about the old algorithm names `graph_components` and `convex_hull` shows a call that can be copied. `fullseye upgrade-check` lists
+  what is not part of 2.0.0 apart from what needs a look.
 - 18 more operators work without OpenCV, among them `bilateral_filter`, `cv_gaussian`, `cv_median`, `cv_otsu`, `cv_cc_count`, `cfa_to_rgb`,
-  `diameter_xld` and `rectangularity_xld`. With OpenCV installed the answers are the same as before. Fullseye looks for OpenCV when it is imported;
+  `diameter_xld` and `rectangularity_xld`. With OpenCV installed the answers are the same as before. `trans_to_rgb` without OpenCV can differ by one 8-bit level, as
+  OpenCV itself does from one processor to another. Fullseye looks for OpenCV when it is imported;
   a program that blocks OpenCV after that gets no message.
 - `fullseye windows force-close PID` closes a viewer that no longer answers. The first call only shows which windows and conversations would be
   lost. The viewer ends when you repeat it with the token from that preview. MCP has it as `fullseye_windows(action="force-close")`.
@@ -35,7 +39,8 @@ Leave them out and nothing changes.
 - `check_connectivity=True` for `count_obj`, `blob_count`, `connect_and_holes`, `cv_cc_count` and `blob_label` says when parts that touch only at a
   corner change the count. MCP checks this by itself and gives both counts.
 - `signal_local_std(..., return_mask=True)` also says which values lie so near an end that part of their window is mirrored.
-- The MCP server reads a cancellation while an operator runs.
+- The MCP server started as its own process (`fullseye-mcp` or `python -m fullseye.mcp`) reads a cancellation while an operator runs. Inside
+  another program (`main()`, `run_stdio_server()`) it reads and answers on one thread as before.
 - `check_connectivity=True` for `connection_opts` too, `run_stepwise(upto=...)` for the engine, `ModbusRtuChannel.read(stop=...)`, and
   `windows("force-close", pid=..., confirm=...)`.
 - `gray_features`, `area_center_gray` and `blob_label` can be called as `fullseye.<name>`.
@@ -113,7 +118,7 @@ a plane through points on one line, answer as in 1.4.2 and say nothing. A notice
 - `light_plan` ranks lights by how well they show a defect on a height map and says whether first place is certain (`settled`). Give a V groove by its
   dimensions, and any other shape as a map: a mask with a height change (a dent or bump), an albedo (a stain), or both. The scores come from a
   reflection model, not from photographs. For dents and shiny surfaces first place often stays open; `best_group` then lists the lights to try.
-  A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
+  A call takes roughly 7 to 10 s and a groove about 40 s, depending on the computer, the picture size and the number of candidates. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
   around the camera axis. `fullseye.explain_result(result)` says in ja, en, de, hi, ko, zh or tw why first place is open.
 - When an operator cannot use its input because it is a colour picture, or a picture where contours belong, 1.x answers with a stand-in such
   as 0, which reads like "no defect". This is now said on every call, in plain words and with a line that works; calls from one loop are

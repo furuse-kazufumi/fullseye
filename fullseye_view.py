@@ -1669,7 +1669,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
             raise ValueError("the open windows belong to an older version of Fullseye, which does not check the names of files in a command. Ask the person to "
                              "close them, then show the picture again%s" % (". News: %s" % news if news else ""))
     asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area, view, yaw, pitch, pivot))
-    stalled = list(_unresponsive(header["owner"]["key"], everyone)) if asks else []
+    key = header["owner"].get("key")                             # without a key no window can be told as the one of this caller
+    stalled = list(_unresponsive(key, everyone)) if asks and key else []
     if stalled and not everyone:
         return Answer(windows=[], unknown=True, reason=NO_ANSWER, unresponsive=stalled)
     try:                                                         # the list tells the size of the screens, also before the first window
@@ -1678,7 +1679,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         if not asks:
             raise
         return Answer(windows=[], unknown=True, reason=str(exc),
-                      unresponsive=stalled or list(_unresponsive(header["owner"]["key"], everyone)))
+                      unresponsive=stalled or (list(_unresponsive(key, everyone)) if key else []))
     if answer is None:                                           # the viewer does not run: nothing is open
         named = window if isinstance(window, str) and plain(window) not in ("all", "*", "every", "everything") else None
         if named or action not in (None, "list", "close"):

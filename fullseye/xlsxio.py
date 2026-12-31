@@ -150,7 +150,7 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
     openpyxl が要る(``pip install openpyxl``)。未知 sort は ``ValueError``。"""
     from argcheck import check_path_order, describe_argument
 
-    check_path_order("save_xlsx_report", path, sections, "sections", path_first=False)
+    check_path_order("save_xlsx_report", path, sections, "sections", path_first=False, error=ValueError)
     openpyxl = _require_openpyxl()
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Font

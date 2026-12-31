@@ -12,7 +12,7 @@
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 <code style="color:#22d3bf">int(16+200a)</code>。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。</p>
+<p>依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 <code style="color:#22d3bf">int(16+200a)</code>。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。面積規則與 scikit-image 的 <code style="color:#22d3bf">remove_small_holes</code> 相同。</p>
 <p>與 HALCON 的 <code style="color:#22d3bf">fill_up_shape</code>（只填補依面積、圓形度等形狀特徵選出之孔洞的運算）不同，此實作是僅依面積上限篩選孔洞的簡化近似 —— 無法依圓形度、凸性等其他形狀特徵進行過濾。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 族使用指南</a></p>

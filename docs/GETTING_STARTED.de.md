@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und f체hren Sie in f체nf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: 7693852089ab -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -72,7 +72,7 @@ KI-Agenten aus. `fullseye guide --mcp-config <client>` gibt den Servereintrag f�
 Liegt der Befehl nicht im `PATH`, verwenden Sie `python -m fullseye guide`. `fullseye` ohne Argumente gibt nur eine
 kurze Seite aus, die zeigt, wo man anf채ngt.
 
-Falls der MCP-Server das 체ber `PYTHONPATH` ausgew채hlte Paket ablehnt, gibt der Guide einen Hinweis auf stderr aus. F체hren Sie mit demselben Python `pip install -e .` aus oder installieren Sie ein Wheel, bevor Sie die Konfiguration verwenden.
+Falls der MCP-Server das 체ber `PYTHONPATH` ausgew채hlte Paket ablehnt, gibt der Guide einen Hinweis auf stderr aus. Installieren Sie mit demselben Python wie unten beschrieben aus dem Quellcode oder installieren Sie ein Wheel, bevor Sie die Konfiguration verwenden.
 
 Wer Fullseye entwickelt, klont das Repository und verwendet eine bearbeitbare Installation:
 

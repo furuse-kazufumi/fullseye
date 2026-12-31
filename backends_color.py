@@ -237,9 +237,11 @@ def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB 
     Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
     出力は破綻した色になる。H は ``trans_from_rgb`` と同じ尺度（度 / 2 / 255）で渡す。
     ``colorsys`` や skimage の 0〜1 の色相は ``H * 180 / 255`` にしてから渡さないと
-    **別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では、同じ
-    8bit 出力になる NumPy 実装を使う。
-    Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.
+    **別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では
+    NumPy 実装を使う。OpenCV の答えは CPU と画像の幅によって 8bit の 1 段だけ変わることがあり、
+    NumPy 実装との差もその 1 段まで。
+    Without OpenCV, NumPy computes the HSV inverse. The answer of OpenCV itself can move by one 8-bit
+    level with the processor and the width of the picture; NumPy stays within that level of it.
     """
     c = _rgb_u8(v)
     out = cv2.cvtColor(c, cv2.COLOR_HSV2RGB) if _HAS_CV else _hsv_u8_to_rgb_numpy(c)

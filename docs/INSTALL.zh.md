@@ -3,7 +3,7 @@ title: "安装 / 环境搭建完全指南"
 description: "本页说明Fullseye的安装方式、可选依赖项和验证步骤。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 923780adbd28 -->
+<!-- i18n-source-sha: 846c3e0a84eb -->
 # 安装 / 环境搭建完全指南
 
 <!-- i18n-switcher -->
@@ -116,7 +116,7 @@ py -3.11 -m pip install -e ".[gpu]"
 | `fullseye` | `imgevolve:main`(CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`(GUI) | `py -3.11 studio.py` |
 | `fullseye-rag` | `fullseye.rag_setup:main`(安装 Claude Code 的 RAG skill) | `py -3.11 -m fullseye.rag_setup` |
-| `fullseye-mcp` | `fullseye.mcp.server:main`(MCP 的 stdio 服务器) | `py -3.11 -P -m fullseye.mcp` |
+| `fullseye-mcp` | `fullseye.mcp.server:command`(MCP 的 stdio 服务器) | `py -3.11 -P -m fullseye.mcp` |
 
 若不安装也想尝试，只需将仓库根目录加入 `PYTHONPATH`，`import fullseye` 即可运行(但无法使用控制台脚本)。
 

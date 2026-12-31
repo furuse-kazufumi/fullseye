@@ -3,7 +3,7 @@ title: "설치 / 환경 구축 완전 가이드"
 description: "Fullseye 설치 방법, 선택 의존성, 설치 확인 절차를 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 923780adbd28 -->
+<!-- i18n-source-sha: 846c3e0a84eb -->
 # 설치 / 환경 구축 완전 가이드
 
 <!-- i18n-switcher -->
@@ -116,7 +116,7 @@ py -3.11 -m pip install -e ".[gpu]"
 | `fullseye` | `imgevolve:main`(CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`(GUI) | `py -3.11 studio.py` |
 | `fullseye-rag` | `fullseye.rag_setup:main`(Claude Code의 RAG skill 설치) | `py -3.11 -m fullseye.rag_setup` |
-| `fullseye-mcp` | `fullseye.mcp.server:main`(MCP stdio 서버) | `py -3.11 -P -m fullseye.mcp` |
+| `fullseye-mcp` | `fullseye.mcp.server:command`(MCP stdio 서버) | `py -3.11 -P -m fullseye.mcp` |
 
 설치 없이 시도하고 싶다면, 저장소 최상위 디렉터리를 `PYTHONPATH`에 추가하면 `import fullseye`는 동작합니다(콘솔 스크립트는 사용할 수 없습니다).
 

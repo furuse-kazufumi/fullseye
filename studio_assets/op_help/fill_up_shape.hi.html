@@ -12,7 +12,7 @@
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>छोटे 4-संयोजित पृष्ठभूमि घटक भरते हैं, चाहे वे इमेज की सीमा को छूते हों। क्षेत्रफल की सीमा <code style="color:#22d3bf">int(16+200a)</code> है। scikit-image 0.25 या उससे पुराने संस्करणों में ठीक सीमा वाले घटक खुले रहते हैं। b इस्तेमाल नहीं होता।</p>
+<p>छोटे 4-संयोजित पृष्ठभूमि घटक भरते हैं, चाहे वे इमेज की सीमा को छूते हों। क्षेत्रफल की सीमा <code style="color:#22d3bf">int(16+200a)</code> है। scikit-image 0.25 या उससे पुराने संस्करणों में ठीक सीमा वाले घटक खुले रहते हैं। b इस्तेमाल नहीं होता। क्षेत्रफल का नियम scikit-image के <code style="color:#22d3bf">remove_small_holes</code> जैसा है।</p>
 <p>HALCON के <code style="color:#22d3bf">fill_up_shape</code> (area, circularity जैसे shape features से चुने गए holes को ही भरने वाला operation) से अलग, यह implementation केवल area की ऊपरी सीमा से holes चुनने वाला सरलीकृत सन्निकटन है — circularity या convexity जैसे अन्य shape features से filtering नहीं की जा सकती।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>

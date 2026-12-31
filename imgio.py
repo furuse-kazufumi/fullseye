@@ -717,7 +717,7 @@ def _check_write_target(path, ext: str, function="save") -> None:
 
 
 class ImageSaveWarning(UserWarning):
-    """An image was rendered with false colour or clipped / 保存時に疑似カラー化またはクリップされた。"""
+    """A saved picture was rendered with false colour or clipped / 保存時に疑似カラー化またはクリップされた。"""
 
 
 def _save_tolerance(dtype):
@@ -877,13 +877,33 @@ def _write_pixels(path, pixels, ext, *, raw_float=False):
         try:
             import tifffile
         except ImportError as exc:
-            raise ValueError("high-depth colour TIFF needs OpenCV or tifffile; use .npy") from exc
+            raise RuntimeError('save: this TIFF needs OpenCV or tifffile: pip install "fullseye[opencv]"') from exc
         with open(path, "wb") as stream:
             tifffile.imwrite(stream, pixels, photometric="rgb")
         return
     data = _encode_pixels(pixels, ext, raw_float=raw_float)
     with open(os.fspath(path), "wb") as stream:
         stream.write(data.getbuffer() if isinstance(data, BytesIO) else data)
+
+
+def _encode_deep_colour(pixels, ext):
+    """PNG of 16-bit RGB(A) or PFM of float32 RGB, which Pillow cannot write / Pillow に無い 16 bit カラー PNG と PFM。"""
+    import struct
+    import zlib
+
+    height, width, channels = pixels.shape
+    if ext == ".png" and pixels.dtype == np.uint16:
+        rows = np.zeros((height, 1 + 2 * width * channels), np.uint8)       # the first byte of a row: no filter
+        rows[:, 1:] = np.ascontiguousarray(pixels.astype(">u2")).view(np.uint8).reshape(height, -1)
+        chunks = ((b"IHDR", struct.pack(">IIBBBBB", width, height, 16, 2 if channels == 3 else 6, 0, 0, 0)),
+                  (b"IDAT", zlib.compress(rows.tobytes(), 6)), (b"IEND", b""))
+        return b"\x89PNG\r\n\x1a\n" + b"".join(
+            struct.pack(">I", len(body)) + name + body + struct.pack(">I", zlib.crc32(name + body)) for name, body in chunks)
+    if ext == ".pfm" and channels == 3:
+        return b"PF\n%d %d\n-1\n" % (width, height) + pixels[::-1].astype("<f4").tobytes()
+    if ext == ".pfm":
+        raise OSError("could not encode %s (%s): the format has no alpha channel; pass RGB" % (ext, pixels.dtype))
+    raise RuntimeError('save: 16-bit or float colour needs OpenCV for %s: pip install "fullseye[opencv]"' % ext)
 
 
 def _encode_pixels(pixels, ext, *, raw_float=False):
@@ -903,6 +923,8 @@ def _encode_pixels(pixels, ext, *, raw_float=False):
             raise OSError("could not encode %s (%s)" % (ext, pixels.dtype))
         return memoryview(buf)
 
+    if pixels.ndim == 3 and pixels.dtype != np.uint8:
+        return _encode_deep_colour(pixels, ext)
     from io import BytesIO
     try:
         from PIL import Image
@@ -1298,7 +1320,7 @@ def save_ply(path: str, points, colors=None) -> None:
     # "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
     from argcheck import check_path_order
 
-    check_path_order("save_ply", path, points, "points")
+    check_path_order("save_ply", path, points, "points", error=ValueError)
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")

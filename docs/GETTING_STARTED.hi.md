@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: 7693852089ab -->
+<!-- i18n-source-sha: 53a54cb511c8 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -65,7 +65,7 @@ Extras की list और हर एक का मतलब [INSTALL.md](INSTALL
 
 Install के बाद के steps terminal में भी पढ़े जा सकते हैं। `fullseye guide` पहले steps (Studio, operator ढूँढना, अपनी image पर pipeline, MCP, documentation search, `fullseye doctor`) English या Japanese में print करता है (`--lang en` / `--lang ja`), और `fullseye guide --for-llm` वही steps AI agent के लिए Markdown में print करता है। `fullseye guide --mcp-config <client>` MCP client में paste करने के लिए server entry print करता है (`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; `codex` के लिए TOML, बाकी के लिए JSON)। अगर command `PATH` पर नहीं है, तो `python -m fullseye guide` चलाएँ। बिना arguments के `fullseye` सिर्फ़ एक छोटा page print करता है कि कहाँ से शुरू करें।
 
-अगर MCP सर्वर `PYTHONPATH` से चुने गए पैकेज को अस्वीकार करेगा, तो guide stderr पर सूचना देता है। कॉन्फ़िगरेशन इस्तेमाल करने से पहले उसी Python से `pip install -e .` चलाएँ या wheel इंस्टॉल करें।
+अगर MCP सर्वर `PYTHONPATH` से चुने गए पैकेज को अस्वीकार करेगा, तो guide stderr पर सूचना देता है। कॉन्फ़िगरेशन इस्तेमाल करने से पहले उसी Python से नीचे दिए चरणों से स्रोत से इंस्टॉल करें या wheel इंस्टॉल करें।
 
 Fullseye पर development करने वाले लोग repository कोclone करकेeditable install का उपयोग करें:
 
