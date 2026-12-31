@@ -112,6 +112,8 @@ class FullseyeGraph:
 
         import api
         import engine
+        from fullseye._name_upgrades import has_upgrade
+
         order = self.topological_order()
         RT, nary = self._tables()
         probs = []
@@ -166,7 +168,7 @@ class FullseyeGraph:
                                              % (jj, op, spec["inputs"][jj], got, want)})
                 out = nop.out_kind
                 sorts[n] = in_sorts[0] if (out == "any" and in_sorts[0] is not None) else out
-            elif op in RT:
+            elif op in RT or (has_upgrade(op) and api.find_op(op) is not None):
                 if k != 1:
                     probs.append({"node": n, "severity": "error",
                                   "msg": "single-input op %r got %d inputs" % (op, k)})

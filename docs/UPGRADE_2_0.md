@@ -9,13 +9,22 @@ check everything. In a script or in CI, 1 is therefore no failure of the command
 2.0.0 で変わる事の一覧。`fullseye upgrade-check PATH` が、自分のプログラムと保存した手順の中から下の使い方を見つけ、直し方を示します。
 終わりの値は、見つけた時が 1、全部調べて無かった時が 0、見つからず調べきれない所が残った時が 3 です。
 
+Equivalent operator aliases remain available silently. Operators whose behavior
+will follow their names in 2.0.0 announce the change on first use in each process.
+The per-operator entries in [the release ledger](changes_2_0.json) give the
+verified name that keeps today's result where one is available.
+
+同じ結果の互換別名は引き続き警告なしで使えます。2.0.0 で名前どおりの処理に
+変わる演算子は、プロセス内で最初に呼んだときに予告します。現在の結果を保つ
+名前は、確認できたものをリリース台帳に記載しています。
+
 | Id | What changes | What to do |
 |---|---|---|
 | `d4_locate_empty` | Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results. | Use fullseye.apply(image, name, template=template) for explicit templates now. The planned locate result uses found and an explicit min_score. |
 | `strict_empty_fallback` | Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results. | Request fullseye.apply(image, name, on_error='fallback') or fullseye.run_pipeline(image, stages, on_error='fallback') where explicit fallback remains supported. |
 | `sort_names` | Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas. | Use data_kind=, in_kind=, out_kind=, --data-kind, --in-kind or --out-kind on the corresponding boundary. Follow the planned schema migration for saved fields. |
-| `algo_aliases` | Remove the two deprecated algo aliases after checking generated C aliases. | Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq). |
-| `region_moments_alias` | Remove the old moments alias while preserving its stored genome slot and rewriting saved references. | Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available. |
+| `algo_aliases` | Keep the old algo names as permanent aliases. | Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq). |
+| `region_moments_alias` | Keep the old moments name as a permanent alias with its existing genome slot. | Use fullseye.apply(region, 'moments_region_2nd') on the named path. Review saved uses with fullseye upgrade. |
 | `whole_image_tiling` | Refuse diagnosed whole-image operations through simple tilers. | Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits. |
 | `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | From 1.4.1 on, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
 | `read_image_grey_rounding` | Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly. | Pass method='bt601' to use the 2.0.0 formula in 1.4.3. Review thresholds calibrated on quantized grey levels or on JPEG's directly decoded luma. |
@@ -102,6 +111,50 @@ they are announced in another way.
 - `local_thickness_voxel_edges`: Measure local thickness to voxel edges
 - `coincident_point_angles`: Reject coincident endpoints in direction measurements
 - `degenerate_plane_fit`: Give degenerate primitive fits a consistent missing result
+- `operator_name_connect_and_holes`: connect_and_holes semantics
+- `operator_name_eliminate_min_max`: eliminate_min_max semantics
+- `operator_name_median_separate`: median_separate semantics
+- `operator_name_median_weighted`: median_weighted semantics
+- `operator_name_get_region_contour`: get_region_contour semantics
+- `operator_name_guided_filter`: guided_filter semantics
+- `operator_name_erosion_golay`: erosion_golay semantics
+- `operator_name_select_shape_std`: select_shape_std semantics
+- `operator_name_bit_not`: bit_not semantics
+- `operator_name_opening_golay`: opening_golay semantics
+- `operator_name_get_region_convex`: get_region_convex semantics
+- `operator_name_shape_trans`: shape_trans semantics
+- `operator_name_closing_golay`: closing_golay semantics
+- `operator_name_simulate_defocus`: simulate_defocus semantics
+- `operator_name_fft_generic`: fft_generic semantics
+- `operator_name_fft_image`: fft_image semantics
+- `operator_name_power_byte`: power_byte semantics
+- `operator_name_power_ln`: power_ln semantics
+- `operator_name_phase_deg`: phase_deg semantics
+- `operator_name_phase_rad`: phase_rad semantics
+- `operator_name_dilation_golay`: dilation_golay semantics
+- `operator_name_nonmax_suppression_amp`: nonmax_suppression_amp semantics
+- `operator_name_dual_rank`: dual_rank semantics
+- `operator_name_rank_rect`: rank_rect semantics
+- `operator_name_watersheds_threshold`: watersheds_threshold semantics
+- `operator_name_dots_image`: dots_image semantics
+- `operator_name_regiongrowing_mean`: regiongrowing_mean semantics
+- `operator_name_thinning_golay`: thinning_golay semantics
+- `operator_name_thinning_seq`: thinning_seq semantics
+- `operator_name_affine_trans_image_size`: affine_trans_image_size semantics
+- `operator_name_coherence_enhancing_diff`: coherence_enhancing_diff semantics
+- `operator_name_projective_trans_image_size`: projective_trans_image_size semantics
+- `operator_name_rgb3_to_gray`: rgb3_to_gray semantics
+- `operator_name_lines_facet`: lines_facet semantics
+- `operator_name_polar_trans_image_ext`: polar_trans_image_ext semantics
+- `operator_name_add_noise_distribution`: add_noise_distribution semantics
+- `operator_name_power_real`: power_real semantics
+- `operator_name_rft_generic`: rft_generic semantics
+- `operator_name_trimmed_mean`: trimmed_mean semantics
+- `name_review_count_obj`: Name for the connected-component count
+- `name_review_edges_image`: Name for the Canny edge mask
+- `name_review_derivate_gauss`: Name for Gaussian gradient magnitude
+- `name_review_lines_gauss`: Name for Gaussian ridge contours
+- `name_review_connection_search`: Default search for connection
 
 ### Local thickness at voxel edges
 

@@ -87,6 +87,7 @@ CHAIN = [
      "docs/IMPL_DIFFERENTIAL.md(同じ処理の別実装の突き合わせ表)"),
     (["tools/gen_halcon_gap.py"],
      "HALCON 全 2,313 演算子の 4 分類の台帳(docs/HALCON_GAP_2026-11-02.md + 機械可読版)"),
+    (["tools/gen_op_names_merge.py"], "operator-name merge diagram and its help-page block"),
     (["tools/opdocs.py", "all"],
      "op ノート + SAMPLES + TOC + RAG skill のコーパス地図 + Studio help HTML(6 言語)"),
     (["tools/gen_op_catalog.py"], "1 ページの op カタログ"),
@@ -207,6 +208,7 @@ OUTPUTS = {
                                         "docs/HALCON_PARITY.md"],
     "tools/impl_differential.py": ["docs/IMPL_DIFFERENTIAL.md"],
     "tools/gen_halcon_gap.py": ["docs/HALCON_GAP_2026-11-02.md", "docs/halcon_gap_2026-11-02.json"],
+    "tools/gen_op_names_merge.py": ["docs/op_names_merge.mmd", "docs/OPERATOR_NAME_UPGRADES.md"],
     "tools/opdocs.py": ["docs/ops/*", "studio_assets/op_help/*", "docs/i18n/help_coverage.json",
                         "fullseye/skill_template/SKILL.md", "skills/fullseye-ops/SKILL.md"],
     # 2026-11-06: 英語版・中国語版(OP_CATALOG.en.md / .zh.md)も同じ段が書く(1.0.0 の文書の門)
@@ -349,7 +351,7 @@ READS = {
         "docs/REFERENCES.md", "docs/EXAMPLES.md", "docs/CONVERSION_MATRIX.md",
         "docs/TYPE_CONNECTIVITY.md", "docs/C_API_OPS.md",
         "fullseye/data/C_API_OPS.json",               # 「C / C++ から使う」の節の op 数(2026-11-30)
-        "docs/HALCON_PARITY.md", "docs/IMPL_DIFFERENTIAL.md",
+        "docs/HALCON_PARITY.md", "docs/IMPL_DIFFERENTIAL.md", "docs/OPERATOR_NAME_UPGRADES.md",
         "docs/perf/GPU_TIERS.md", "docs/perf/HALCON_OPENCL_PARITY.md", "docs/perf/gpu_fill3_2026-11-02.md",   # docmap が題を読む(2026-11-02)
         "docs/DESIGN_NOTES.md", "docs/DESIGN_NOTES.*.md",
         "docs/licenses/DEPENDENCY_INVENTORY.md", "docs/licenses/THIRD_PARTY_INVENTORY.md",

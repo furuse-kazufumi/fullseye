@@ -874,7 +874,7 @@ class _OpNamespace:
 
     @staticmethod
     def _names():
-        return sorted(o.name for o in REGISTRY)
+        return op_names()
 
     def __dir__(self):
         return self._names()
@@ -891,6 +891,11 @@ class _OpNamespace:
 
         _call.__name__ = name
         _call.__qualname__ = "fullseye.op." + name
+        from fullseye._name_upgrades import canonical, notes
+
+        shown = canonical(name)
+        if shown != name:
+            op = find_op(shown) or op
         body = op.doc or getattr(op.fn, "__doc__", None) or ""
         if not body:
             runtime = RT.get(op.name)
@@ -908,7 +913,10 @@ class _OpNamespace:
         parts = [body.strip()] if body and body.strip() else []
         parts.extend(param_lines)
         parts.append("(%s: %s -> %s. Same operation as fullseye.apply(image, %r)." %
-                     (op.category, op.in_kind, op.out_kind, name))
+                     (op.category, op.in_kind, op.out_kind, shown))
+
+        parts.extend(notes(name, "ja", mark=""))
+        parts.extend(notes(name, "en", mark=""))
         _call.__doc__ = "\n".join(parts)
         return _call
 
@@ -922,7 +930,7 @@ class _OpNamespace:
         return iter(self._names())
 
     def __len__(self):
-        return len(REGISTRY)
+        return len(self._names())
 
     def __repr__(self):
         return "<fullseye.op: %d 個の 2-D op(fs.op.<名前>(image) で呼ぶ)>" % len(REGISTRY)
@@ -1889,6 +1897,14 @@ def __getattr__(name):
     if hint:
         raise AttributeError("module 'fullseye' has no attribute '%s'; %s" % (name, hint))
     raise AttributeError("module 'fullseye' has no attribute '%s'" % name)
+
+
+from fullseye._name_upgrades import install_facade as _install_name_upgrades  # noqa: E402
+from ops import _bind_permanent_aliases  # noqa: E402
+
+_bind_permanent_aliases()
+_install_name_upgrades(globals())
+del _bind_permanent_aliases, _install_name_upgrades
 
 
 # ★2026-09-20(GenSpark 第 50 報 N175 / N176): `import fullseye; fullseye.os` が通っていた —— import に使った

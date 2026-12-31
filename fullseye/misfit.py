@@ -65,25 +65,26 @@ SAYS_WHAT_TO_DO = frozenset({"diameter_xld", "rectangularity_xld"})
 
 def sentence(op, v, out=None, *, refused=False):
     """The notice for *op* given *v*, as ``{"en": ..., "ja": ...}``. *refused*: nothing came back, the call raised."""
+    name = op.diagnostic_name
     colour = op.in_kind in ("image", "region")
     if colour:
         rgba = v.shape[-1] == 4
-        fix = (_FIX_MASK % ("image[..., :3]" if rgba else "image", op.name) if op.in_kind == "region"
-               else (_FIX_ALPHA if rgba else _FIX_COLOUR) % op.name)
-        why = ("this is a colour picture and %r works on %s" % (op.name, "masks" if op.in_kind == "region" else "grey ones"),
-               "カラー画像なので %r は計算できません" % op.name)
+        fix = (_FIX_MASK % ("image[..., :3]" if rgba else "image", name) if op.in_kind == "region"
+               else (_FIX_ALPHA if rgba else _FIX_COLOUR) % name)
+        why = ("this is a colour picture and %r works on %s" % (name, "masks" if op.in_kind == "region" else "grey ones"),
+               "カラー画像なので %r は計算できません" % name)
         do = ("Make it grey first, e.g. %s." % fix, "先に白黒にしてください(例: %s)。" % fix)
         then = ("fullseye 2.0.0 will refuse a colour picture here.", "2.0.0 では、ここでカラー画像を断ります。")
     else:
         if op.in_kind == "contour":
-            need, fix = ("contours", "輪郭"), _FIX_CONTOUR % op.name
+            need, fix = ("contours", "輪郭"), _FIX_CONTOUR % name
             do = ("Find the contours first, e.g. %s." % fix, "先に輪郭を取り出してください(例: %s)。" % fix)
         else:
             need = _NEEDS.get(op.in_kind, ("another kind of data (%s)" % op.in_kind, "別の種類のデータ(%s)" % op.in_kind))
-            do = ("See fullseye.op_find(%r)." % op.name, "使い方は fullseye.op_find(%r) にあります。" % op.name)
+            do = ("See fullseye.op_find(%r)." % name, "使い方は fullseye.op_find(%r) にあります。" % name)
         shape = tuple(np.shape(v))
-        why = ("%r needs %s and got an array of shape %s" % (op.name, need[0], shape),
-               "%r に要るのは%sですが、形 %s の配列が渡されたので計算できません" % (op.name, need[1], shape))
+        why = ("%r needs %s and got an array of shape %s" % (name, need[0], shape),
+               "%r に要るのは%sですが、形 %s の配列が渡されたので計算できません" % (name, need[1], shape))
         then = ("fullseye 2.0.0 will raise an error here.", "2.0.0 では、ここでエラーになります。")
     if refused:
         return {"en": "Not computed: %s. %s" % (why[0], do[0]), "ja": "%s。%s" % (why[1], do[1])}

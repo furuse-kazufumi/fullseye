@@ -4243,8 +4243,9 @@ def _did_you_mean(name, names, limit=3):
     """未知の op 名に綴りの近い op 名を最大 *limit* 件(`` — did you mean a, b?``)。無ければ空文字。
 
     共通の綴り判定を使い、渡された名前の集合だけから候補を返す。"""
-    from fullseye.opsearch import near_names
-    out = near_names(str(name), names, limit)
+    from api import near_op_names
+
+    out = near_op_names(str(name), names, limit)
     return (" \u2014 " + tr("did you mean %s?") % ", ".join(out)) if out else ""
 
 
@@ -4319,7 +4320,11 @@ def _hdev_parse_op(line, lineno, errs, names):
     else:
         parts = line.split()
         name, args = parts[0], parts[1:]
-    if name not in names:
+    from fullseye._name_upgrades import has_upgrade, resolve
+
+    known = name in names or (has_upgrade(name) and resolve(
+        name, lambda key: key if key in names else None, equivalent=True)[0] is not None)
+    if not known:
         _hdev_error(errs, lineno, tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
         return None
     if len(args) > 2:
@@ -6606,6 +6611,25 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
     three hand-authored pages (gaussian / otsu / sobel_mag) are English. Those three are
     deliberately left without language siblings so that picking a language never swaps a
     rich page (they carry runnable `sample:` pipelines) for a thinner generated one."""
+    from fullseye._name_upgrades import canonical, notes, source_name
+
+    if dim == "2d":
+        name = canonical(name)
+    body = _op_help_html(source_name(name) if dim == "2d" else name, lang, meta, dim)
+    if dim != "2d":
+        return body
+    if not (migrations := notes(name, lang, mark="")):
+        return body
+    from html import escape
+    import re
+
+    plain = re.sub(r"<[^>]*>", "", body)
+    missing = [escape(line) for line in migrations if line not in plain]
+    return "".join(f"<p>{line}</p>" for line in missing) + body
+
+
+def _op_help_html(name, lang, meta, dim):
+    """既存の HTML またはメタデータからヘルプを作る。 / Read the existing HTML help or build a metadata card."""
     if dim != "2d":
         return op_help_html_3d(name, meta, lang=lang, subdir=dim)
     base = _help_root()
@@ -8758,6 +8782,8 @@ def build_window(model=None, start_mode="pipeline"):
             label_ = label_[:63] + "…"
         text_ = row["name"] + ("  —  " + label_ if label_ and label_ != row["name"] else "")
         text_ += "\n" + tr("in: %s → out: %s") % (row.get("in_sort") or "?", row.get("out_sort") or "?")
+        if row.get("alias_note"):
+            text_ += "\n" + row["alias_note"]
         if needs_pre and row.get("bridge"):
             text_ += "\n" + tr("first: %s") % " → ".join(list(row["bridge"]) + [row["name"]])
         it = QtWidgets.QListWidgetItem(text_); it.setData(QtCore.Qt.UserRole, row["name"])

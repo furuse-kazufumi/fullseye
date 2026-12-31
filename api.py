@@ -1830,6 +1830,50 @@ def _measurement_op(name):
 
 
 def find_op(name: str):
+    """名前または別名で 2-D 演算子を引く。 / Look up a 2-D operator by name or alias."""
+    registry, count, by_name = _registry_index
+    if type(name) is str and registry is _ops.REGISTRY and count == len(registry) and (op := by_name.get(name)) is not None:
+        return op                        # 登録名は辞書引き 1 回。 / A registered name takes one lookup.
+    if not isinstance(name, str):
+        return None
+    original = _find_original_op(name)
+    if original is not None:
+        return original
+    from fullseye._name_upgrades import resolve
+
+    return resolve(name, _find_original_op, exact_checked=True)[0]
+
+
+_name_table = None            # fullseye._name_upgrades。読み込みの輪を避けて初回に入れる。 / Bound on first use.
+
+
+def _upgrade_registry_call(name, a, b):
+    """既存実装は維持し、互換名だけなら変換する。 / Adapt synthesized aliases and preserve existing implementations."""
+    global _name_table
+    if _name_table is None:
+        from fullseye import _name_upgrades as _name_table
+    if type(name) is str and name in _name_table.environment().plain:
+        return name, a, b
+    from fullseye._name_upgrades import normalize, notice, resolve, routes
+
+    if not isinstance(name, str):
+        return name, a, b
+    key = normalize(name)
+    route = routes().get(key)
+    if route is None or (route.same_answer and not route.future and key in _ops._BY_NAME):
+        return name, a, b
+    op, swap = resolve(key, lambda n: _find_original_op(n) or _nary_by_name().get(n))
+    if op is not None:
+        notice(key)
+        return (op.name, b, a) if swap else (key, a, b)
+    return name, a, b                    # 断りは呼んだ綴りで言う。 / A refusal names the spelling of the caller.
+
+
+#: 登録の並び、その長さ、名前から演算子への表。 / The registry list, its length, and its operators by name.
+_registry_index: list = [None, 0, {}]
+
+
+def _find_original_op(name: str):
     """op 名か HALCON 別名から 2-D レジストリの :class:`ops.Op` を引く(無ければ ``None``)。
 
     Return the :class:`ops.Op` for *name*, or ``None``.
@@ -1847,9 +1891,12 @@ def find_op(name: str):
     #   無かった(``find_op.__doc__`` が None)。説明の門(台帳・facade 版)が拾った。
     if not isinstance(name, str) or not name.strip():
         return None
-    for o in _ops.REGISTRY:
-        if o.name == name:
-            return o
+    if _registry_index[0] is not _ops.REGISTRY or _registry_index[1] != len(_ops.REGISTRY):
+        # 先に登録された方が勝つ、頭からの走査と同じ答え。 / First registration wins, as in a scan from the start.
+        _registry_index[:] = _ops.REGISTRY, len(_ops.REGISTRY), {o.name: o for o in reversed(_ops.REGISTRY)}
+    exact = _registry_index[2].get(name)
+    if exact is not None:
+        return exact
     if name in _op_options.LEDGER:
         return _measurement_op(name)
     # Canonical alias (opnames.REGISTRY_ALIASES, phase 1 of the naming cleanup, 2026-10-07): a lookup
@@ -1858,7 +1905,7 @@ def find_op(name: str):
     # equals any op name or HALCON alias, so the order cannot change an existing resolution.
     target = _opnames.REGISTRY_ALIASES.get(name)
     if target is not None:
-        return find_op(target)
+        return _find_original_op(target)
     hits = [o for o in _ops.REGISTRY if o.halcon == name]
     if not hits:
         # ★大小文字とハイフンだけ違う名前は同じ op(2026-09-20、GenSpark N50): HALCON のリファレンスは
@@ -1866,7 +1913,7 @@ def find_op(name: str):
         # 正規化して 1 度だけ引き直す(元の綴りに一致が無いときだけなので、既存の解決は変わらない)。
         norm = name.strip().lower().replace("-", "_")
         if norm != name:
-            return find_op(norm)
+            return _find_original_op(norm)
         return None
     for o in hits:
         if o.name == o.halcon:
@@ -1877,6 +1924,9 @@ def find_op(name: str):
             if o.name == pick:
                 return o
     return hits[0]
+
+
+find_op.__doc__ = _find_original_op.__doc__
 
 
 def ambiguous_aliases() -> dict:
@@ -1932,7 +1982,11 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         return []
     if candidates is None and name.strip().lower().replace("-", "_").removeprefix("cv2.").removeprefix("plt.") in _SHOW_WORDS:
         return [_SHOW]
+    from fullseye._name_upgrades import canonical, environment
+    from fullseye.opsearch import near_names
+
     global _NEAR_OP_POOL
+    restricted = candidates is not None
     if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
         candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
@@ -1945,9 +1999,17 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
-    pool = _NEAR_OP_POOL if candidates is None else candidates
-    from fullseye.opsearch import near_names
-    return near_names(name, pool, int(n))
+    allowed = set(candidates if restricted else _NEAR_OP_POOL)
+    aliases = {old for key, olds in environment().aliases.items() if key in allowed for old in olds}
+    pool = allowed if aliases <= allowed else allowed | aliases
+    # 旧名が重なって足りない時だけ、広く引き直す。 / Search wider only when legacy names collapsed into one.
+    for limit in (int(n), int(n) + len(aliases)):
+        matches = near_names(name, pool, limit)
+        shown = list(dict.fromkeys(canonical(match) if not restricted or canonical(match) in allowed else match
+                                   for match in matches))
+        if len(shown) >= int(n) or len(shown) == len(matches):
+            break
+    return shown[:int(n)]
 
 
 def _did_you_mean(name: str) -> str:
@@ -2046,7 +2108,7 @@ def _resolve(name: str):
             % (name, name, name) + _did_you_mean(name)
         )
     _refuse_other_op(name, op)
-    return op
+    return _ops._with_diagnostic_name(op, name)
 
 
 def _refuse_other_op(name, op) -> None:
@@ -2210,11 +2272,12 @@ def knob_summary(name: str) -> dict | None:
 def _explain_unregistered(name: str) -> str | None:
     """*name* が索引に在るのに登録されていない理由を 1 文で。索引に無ければ None。"""
     from backends import opencv_unavailable_hint
+    from fullseye._name_upgrades import source_name
 
     hint = opencv_unavailable_hint(name)
     if hint is not None:
         return hint
-    row = _shipped_index().get(name)
+    row = _shipped_index().get(name) or _shipped_index().get(source_name(name))
     if row is None:
         return None
     import importlib.util
@@ -2814,9 +2877,9 @@ def _check_channel_axis(v, op):
         "operation cross colour channels. Process each channel separately %s, or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
         "%s"
-        % (op.name, op.in_kind, arr.shape[-1],
+        % (op.diagnostic_name, op.in_kind, arr.shape[-1],
            "(fullseye.apply(image[..., c], %r) for c in 0, 1, 2; channel_mode=\"split\" does it for a chain that ends in "
-           "an image or a number, not for a mask)" % op.name if op.out_kind == "region" else
+           "an image or a number, not for a mask)" % op.diagnostic_name if op.out_kind == "region" else
            "with channel_mode=\"split\" (in fullseye.apply and run_pipeline)",
            "The default policy preserves the historical numeric result but warns once per op; "
            "extra_checks='on' or on_error='raise' refuses this input."
@@ -2834,12 +2897,12 @@ def _check_input_sort(v, op):
     try:
         arr = v if isinstance(v, np.ndarray) else np.asarray(v)
     except Exception as e:               # noqa: BLE001
-        return TypeError("op %r expects a %s array, got %r (%s)" % (op.name, op.in_kind, type(v).__name__, e))
+        return TypeError("op %r expects a %s array, got %r (%s)" % (op.diagnostic_name, op.in_kind, type(v).__name__, e))
     if arr.dtype.kind not in "biufc":
-        return TypeError("op %r expects a numeric %s array, got dtype %s" % (op.name, op.in_kind, arr.dtype))
+        return TypeError("op %r expects a numeric %s array, got dtype %s" % (op.diagnostic_name, op.in_kind, arr.dtype))
     if arr.ndim not in ok:
         return ValueError("op %r expects a %s (%s-D array), got shape %s"
-                          % (op.name, op.in_kind, "/".join(map(str, ok)), arr.shape))
+                          % (op.diagnostic_name, op.in_kind, "/".join(map(str, ok)), arr.shape))
     return None
 
 
@@ -2889,7 +2952,7 @@ def _check_input_range(v, op, *, in_sort=None):
         "[%.6g, %.6g]. Absolute thresholds inside the op then cut in the wrong "
         "place with no error (measured: a height field in um gave 387 blobs "
         "against a true 256). Normalise first, or drop extra_checks='on' if the "
-        "range is deliberate" % (op.name, in_sort, lo, hi))
+        "range is deliberate" % (op.diagnostic_name, in_sort, lo, hi))
 
 
 #: 2-D 画像として読める 3-D 配列の最終軸の長さ(グレー 1 / RGB 3 / RGBA 4)。これ以外は体積。
@@ -2928,7 +2991,7 @@ def _check_image_volume_axis(v, op):
         "colour image). A volume needs a volume op (see fullseye.op_find); to run the 2-D op per slice, "
         "loop over the first axis. The default policy preserves the historical numeric result but warns "
         "once per op; extra_checks='on' or on_error='raise' refuses this input."
-        % (op.name, op.in_kind, arr.shape, arr.shape[-1]))
+        % (op.diagnostic_name, op.in_kind, arr.shape, arr.shape[-1]))
 
 
 def _check_color_channel_axis(v, op):
@@ -2978,7 +3041,7 @@ def _check_input_empty(v, op):
         return ValueError(
             "op %r: empty input (shape %s) — nothing to process. An empty frame usually means a failed "
             "read or an ROI that lies off the image; check the step upstream (read_image / crop)"
-            % (op.name, arr.shape))
+            % (op.diagnostic_name, arr.shape))
     return None
 
 
@@ -3038,7 +3101,7 @@ def _guard_input(v, op, policy, defer=False):
     err = err or range_error or volume_axis or color_axis
     if err is None:
         if op.in_kind in ("image", "color") and op.name != "abs_image" and op.name not in _SCALE_INVARIANT_EDGE_OPS:
-            _bs._warn_if_0_255(op.name, v)
+            _bs._warn_if_0_255(op.diagnostic_name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
     # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
@@ -3053,10 +3116,10 @@ def _guard_input(v, op, policy, defer=False):
         # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
         if defer:
             return str(err)
-        _bs._notice(op.name, str(err))
+        _bs._notice(op.diagnostic_name, str(err))
         return
     # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
-    _bs.record(op.name, err, op.out_kind, source="input",
+    _bs.record(op.diagnostic_name, err, op.out_kind, source="input",
                slot="channel_axis" if err is channel_axis else "")
 
 
@@ -3152,7 +3215,7 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     refusal as the dense rule, so an integer input is never silently accepted.
     """
     in_sort = op.in_kind if in_sort is None else in_sort      # NaryOp has in_sorts[i]
-    name = op.name if name is None else name
+    name = op.diagnostic_name if name is None else name
     if np.issubdtype(pu.dtype, np.floating):
         range_error = _check_input_range(pu, op, in_sort=in_sort)
         if range_error is not None:
@@ -3272,7 +3335,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     n-ary op (``NaryOp`` has ``in_sorts[i]``), exactly as in :func:`_pu_contract`.
     """
     in_sort = op.in_kind if in_sort is None else in_sort
-    name = op.name if name is None else name
+    name = op.diagnostic_name if name is None else name
     _refuse_masked(v, name)
     v = _plain_layout(v)
     if in_sort not in _DTYPE_CONTRACT_SORTS:
@@ -3402,14 +3465,16 @@ def _run_told(op, fn, policy, v, held=None):
     *held* is a notice of :func:`_guard_input` for a real result; the sentence about a stand-in replaces it.
     The value returned (and what ``on_error="raise"`` raises) is the same as without it.
     """
+    if held is None and not _misfit(v, op):
+        return _run_guarded(op.diagnostic_name, fn, policy, op.out_kind, v)
     from fullseye import misfit
     mark = _bs.mark()
     try:
         with _bs._misfit_scope():
-            out = _run_guarded(op.name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
+            out = _run_guarded(op.diagnostic_name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
     except Exception as e:                     # noqa: BLE001 - the same exception, with the sentence as a note
         if held is not None:
-            _bs._notice(op.name, held)
+            _bs._notice(op.diagnostic_name, held)
         e._fullseye_misfit = misfit.sentence(op, v, refused=True)
         if op.name in misfit.SAYS_WHAT_TO_DO and type(e) in (IndexError, ValueError):
             e.args = (e._fullseye_misfit["en"],)
@@ -3421,14 +3486,14 @@ def _run_told(op, fn, policy, v, held=None):
         empty = (not out.get("cs") if isinstance(out, dict) else not np.any(out))
         if not empty or not (op.name in misfit.SILENT_ZERO or op.name in _CHANNEL_UNSAFE_OPS or op.in_kind == "contour"):
             if held is not None:
-                _bs._notice(op.name, held)
+                _bs._notice(op.diagnostic_name, held)
             return out
         with _bs._misfit_scope():
-            _bs.record(op.name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
+            _bs.record(op.diagnostic_name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
     notice = misfit.sentence(op, v, out)
     _bs._set_notice(mark, notice)
-    misfit.tell(op.name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
-    _bs._drop_text(op.name)
+    misfit.tell(op.diagnostic_name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
+    _bs._drop_text(op.diagnostic_name)
     return out
 
 
@@ -3965,6 +4030,7 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         course.add(out, _stage_label(name, a, b), data_kind=getattr(op, "out_kind", None))
         course.done()
         return out
+    name, a, b = _upgrade_registry_call(name, a, b)
     if _validation_enabled(execution_context):
         op_name = _audit_op_name(name)
         profile = execution_context.validation_profile
@@ -4263,6 +4329,10 @@ class _NaryInput(NamedTuple):
     in_kind: str
     out_kind: str
 
+    @property
+    def diagnostic_name(self):
+        return self.name
+
 
 _BYTE_CPU = {
     "median": _ops._median,
@@ -4282,7 +4352,8 @@ def _cpu_core(op, v, a, b, source):
         if out is not None:
             _bs._note_nonfinite(out, v, op.out_kind, op.name)
             return _bs.sanitize(out, v, op.out_kind)
-    return _ops.RT[op.name](v, a, b)
+    fn = op.fn if op._call_name else _ops.RT[op.name]
+    return fn(v, a, b)
 
 
 def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False,
@@ -4290,14 +4361,14 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     a, b = _check_call_args(image, name, a, b, policy)
     if name in _op_options.LEDGER:
         return _run_measurement_op(_measurement_op(name), _unwrap_image(image), options)
-    op = find_op(name)
-    nop = _nary_by_name().get(name) if op is None else None
+    single = find_op(name)
+    nop = _nary_by_name().get(name) if single is None else None
     if nop is not None and isinstance(image, (list, tuple)):
         # ★2026-11-05(敵対的検証 C12): 単入力の apply / run_pipeline は fullseye.Image を剥がすのに、
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
-    if nop is not None or op is not None:
+    if nop is not None or single is not None:
         _refuse_masked(image, name)
         if not allow_nonfinite:
             _refuse_nonfinite(image, name)      # a known op only: an unknown name keeps its own error below
@@ -4393,10 +4464,11 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return lazy(pu, a, b) if lazy is not None else float(feat(pu, a, b))
         image = image.to_dense()
 
-    if op is None:
+    if single is None:
         op = _resolve(name)
     else:
-        _refuse_other_op(name, op)
+        _refuse_other_op(name, single)
+        op = _ops._with_diagnostic_name(single, name)
     image = _unwrap_image(image)
     _reject_untyped(image, op)
     v = _coerce_input(image, op) if coerce else image
@@ -4422,7 +4494,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         return _cpu_core(op, v, a, b, image)
 
     if held is None and not _misfit(v, op):
-        out = _run_guarded(op.name, _call, policy, op.out_kind, v)
+        out = _run_guarded(op.diagnostic_name, _call, policy, op.out_kind, v)
     else:
         out = _run_told(op, _call, policy, v, held)
     if op.out_kind == "feature":
@@ -4455,7 +4527,8 @@ def _normalise_stages(image, stages, a, b, stage_offset=0) -> list:
             % (type(image).__name__, type(stages).__name__))
     if isinstance(stages, str):
         stages = [s.strip() for s in stages.split(",") if s.strip()]
-    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1 + stage_offset)]
+    return [_upgrade_registry_call(*_normalise_stage(i, st, a, b))
+            for i, st in enumerate(stages, 1 + stage_offset)]
 
 
 def _stage_knob(i, name, label, x) -> float:
@@ -4663,7 +4736,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                     return res
             return _cpu_core(_op, _v, _a, _b, source)
 
-        v = _run_told(op, _stage, policy, v) if _misfit(v, op) else _run_guarded(op.name, _stage, policy, op.out_kind, v)
+        v = _run_told(op, _stage, policy, v) if _misfit(v, op) else _run_guarded(op.diagnostic_name, _stage, policy, op.out_kind, v)
         yield v
 
 
@@ -5007,6 +5080,8 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
 
     *data_kind* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
+    from fullseye._name_upgrades import alias_text, discovery_rows, names_for
+
     kw = _fold(search or "")
     requested_sort = data_kind
     if data_kind:
@@ -5027,16 +5102,16 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown data kind %s; choose from: %s" % (argument_repr(data_kind), ", ".join(known)))
     out = []
-    for r in rows:
+    for r in discovery_rows(rows, query=kw):
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
             canonical_match = normalize_data_kind(r["in_sort"]) == normalize_data_kind(requested_sort)
             if not (raw_match or canonical_match):
                 continue
-        hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])
-        if kw and kw not in hay:
+        if kw and kw not in _fold(names_for(r["name"]) + " " + (r["halcon"] or "") + " " + r["category"]):
             continue
-        out.append(r)
+        alias = alias_text(r["name"]) if kw and r["tier"] in ("registry", "nary") else ""
+        out.append(dict(r, alias_note=alias) if alias else r)
     #: ★台帳には**入力ゼロ**の op(カタログを返すだけ)が在り ``in_sort`` が None になる。
     #: 生の None を並べ替えの鍵に混ぜると TypeError で落ちる —— レジストリと n-ary だけ
     #: だった頃は None が現れなかったので、この鍵は 2026-09-25 まで壊れずに済んでいた。
@@ -5045,19 +5120,17 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
 
 
 def op_names(include_nary: bool = False) -> list[str]:
-    """Sorted list of every registry op name (the identifiers :func:`apply` takes with ONE input).
+    """公開する登録名の一覧。 / Sorted public registry names, with equivalent spellings folded.
 
-    ★n-ary ops — ``add_image`` / ``sub_image`` / ``mult_image`` / ``div_image`` … (17) — are **not**
-    in this list by default: they take a LIST of inputs (``fullseye.apply([x0, x1], "add_image")``)
-    and live in the ``"nary"`` tier of :func:`list_ops`; :func:`op_find` searches them too
-    (2026-09-19, GenSpark N2: "callable but unlisted"). ★The default stays the one-input list on
-    purpose (its length is the documented registry count and the pipeline / evolution vocabulary);
-    pass *include_nary=True* to get both tiers in one sorted list (2026-09-20, GenSpark N60).
+    旧名は apply から呼び出せる。n 項 op は include_nary=True で含める。
+    Legacy spellings still work in apply. Pass include_nary=True to include multi-input operators.
     """
-    names = [o.name for o in _ops.REGISTRY]
-    if include_nary:
-        names += list({o.name for o in _nary_by_name().values()})
-    return sorted(names)
+    from fullseye._name_upgrades import discovery_rows, environment
+
+    if not include_nary:
+        return list(environment().public)
+    names = [o.name for o in _ops.REGISTRY] + list({o.name for o in _nary_by_name().values()})
+    return sorted(row["name"] for row in discovery_rows({"name": name} for name in names))
 
 
 def categories() -> list[str]:

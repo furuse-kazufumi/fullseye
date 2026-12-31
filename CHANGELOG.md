@@ -5,6 +5,16 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.4 — 未リリース
+
+- `fullseye upgrade PATH` lists migration candidates and their confidence. The scan is read-only.
+- Equivalent operators now share an implementation and a public name. Existing spellings remain permanent aliases.
+- `otsu` is the preferred name for `auto_threshold`, `bin_threshold` and `binary_threshold`. Those spellings also work in batch calls.
+- See the [merge diagram and name history](docs/OPERATOR_NAME_UPGRADES.md) or run `fullseye has otsu --history`.
+- Operator pairs with different answers, refusal types or diagnostic wording retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.
+- When a required package is missing, a legacy name whose operator is absent is refused as in 1.4.1: same exception type, and the text names the operator you called. `shape_trans` and `get_region_convex` stay listed, so Studio still reads programs that use them.
+- The old algorithm names `graph_components` and `convex_hull` stay as permanent aliases. The warning that 2.0.0 removes them is gone.
+
 ## 1.4.3 — 未リリース
 
 ### New
@@ -155,8 +165,8 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - `d4_locate_empty`: Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results.
 - `strict_empty_fallback`: Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results.
 - `sort_names`: Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas.
-- `algo_aliases`: Remove the two deprecated algo aliases after checking generated C aliases.
-- `region_moments_alias`: Remove the old moments alias while preserving its stored genome slot and rewriting saved references.
+- `algo_aliases`: Keep the old algo names as permanent aliases.
+- `region_moments_alias`: Keep the old moments name as a permanent alias with its existing genome slot.
 - `whole_image_tiling`: Refuse diagnosed whole-image operations through simple tilers.
 - `order_antialiasing`: In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.
 - `unsafe_axes`: Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.
@@ -4608,7 +4618,7 @@ Studio の不具合の直しの版です。
 
 1.2.2 は、2 回目の不具合探しで見つかった M1・M2・X9 の不具合を直し、ViEW2026 の台帳を CL1〜CL3 として凍結した。汎用アルゴリズムの同名 op を改名し、手元だけの PoC 2 本と点群 op の説明・訳を整え、MCP・C API・Studio・入出力の fail-closed の回帰を追加した。
 
-- 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` を直接呼ぶ旧名は新名へ委譲して `DeprecationWarning` を出します。旧名は 1.4.0 で削除予定です。
+- 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` の旧名は新名へ委譲する恒久的な互換別名です。
 - トップページから PoC の事例を見られるようにしました。ViEW2026 のページは発表の時点で凍結し、その後の事例は別の一覧に載せます。
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
 - MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
@@ -4940,7 +4950,7 @@ PySide6 6.12.0 の SIGABRT で隠れていた Linux の赤を、WSL(Ubuntu 24.04
   明示できるようにした（chain は同じ円で 1.2799、正方形で 1.0000）。既存値は変えていない。
 - §52: `moments_region_2nd_invar` を `moments_region_2nd` の非推奨別名にした。公開名と
   台帳エントリは残るため op 数は変わらず、旧名は同じ実装を呼んで `DeprecationWarning` を
-  出す。2.0 で削除予定。
+  出していた。現行版では警告なしで使え、2.0 以降も使える。
 - §53: `filtered_backprojection` の既定の出力辺長は契約どおり据え置き、元の格子へ戻す
   `size=image.shape[0]` の例を docstring と op 説明に追加した。sinogram は元画像の辺長を
   持たず不一致を判定できないため、`size` 省略時の警告は出さない。follow-up では別 op

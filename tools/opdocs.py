@@ -1560,8 +1560,24 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     lines.extend(fm)
     lines.append("---")
     lines.append("")
-    lines.append(f"# {name} — {dim.upper()} `{cat}` op")
+    from fullseye._name_upgrades import canonical, notes as upgrade_notes, source_name
+
+    shown = canonical(name) if dim == "2d" else name
+    lines.append(f"# {shown} — {dim.upper()} `{cat}` op")
     lines.append("")
+
+    if dim == "2d" and (migrations := upgrade_notes(name, lang)):
+        lines.extend([*(f"- {line}" for line in migrations), ""])
+    # 旧リンクは互換案内にする。 / Keep old links as pointers to the shared help page.
+    if shown != name and source_name(shown) != name:
+        target = by_name.get((dim, source_name(shown)))
+        if target is not None:
+            link = os.path.relpath(_op_path(target), os.path.dirname(path)).replace(os.sep, "/")
+            lines.extend([f"[`{shown}`]({link})", ""])
+            summary = summary_and_rest(rec.get("doc"))[0] if verbatim_doc else op_summary(rec, lang)[0]
+            if summary:
+                lines.extend([T("## 使い方", lang), "", summary, ""])
+            return "\n".join(lines)
     # 入力のデータ種が空の op が 82 個ある —— **引数だけで動く** op(`thin_lens(focal_mm=…)`
     # のように画像やデータを取らない)。空のまま流すと `` → `table` という中身の無い
     # コードスパンになり、「型が抜けている」のか「入力が無い」のかが読み手に区別
@@ -1585,7 +1601,7 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '(`$` 始まりが外から渡す入力)',
                        lang).format(a0=name, a1=_n, a2=_ins, a3=_bind, a4=_args))
     elif dim == "2d":
-        lines.append(T('- **呼び出し**: `fullseye.apply(img, "{a0}", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)', lang).format(a0=name))
+        lines.append(T('- **呼び出し**: `fullseye.apply(img, "{a0}", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)', lang).format(a0=shown))
     else:
         reg_mod = ({"3d": "ops3d"}.get(dim)
                    or (LEDGER_DIMS[dim]["registry"] if dim in LEDGER_DIMS
@@ -2023,6 +2039,8 @@ def _walk_ops(dim: str):
 
 
 def cmd_toc():
+    from fullseye._name_upgrades import discovery_rows, source_name
+
     written = 0
     dims = [d for d in ("2d", "3d", *LEDGER_DIMS)
             if os.path.isdir(os.path.join(DOCS, d))]
@@ -2031,6 +2049,9 @@ def cmd_toc():
     dim_cats = {}
     for dim in dims:
         cats = _walk_ops(dim)
+        cats = {cat: [r["name"] for r in discovery_rows({"name": op, "dim": dim} for op in names)]
+                for cat, names in cats.items()}
+        cats = {cat: names for cat, names in cats.items() if names}
         total = sum(len(v) for v in cats.values())
         dim_counts[dim] = (len(cats), total)
         dim_cats[dim] = {c: len(v) for c, v in cats.items()}
@@ -2058,7 +2079,7 @@ def cmd_toc():
         for cat in sorted(cats):
             out.append(f"### {cat} ({len(cats[cat])})")
             out.append("")
-            out.append(" · ".join(f"[{op}]({cat}/{op}.md)" for op in cats[cat]))
+            out.append(" · ".join(f"[{op}]({cat}/{source_name(op)}.md)" for op in sorted(cats[cat])))
             out.append("")
         out.append("---")
         out.append(_COPYRIGHT)

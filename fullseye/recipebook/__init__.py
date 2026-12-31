@@ -126,7 +126,9 @@ def _edges() -> dict:
 
 def edge(op: str) -> dict | None:
     """OP_GRAPH の 1 辺(op の入出力の型・実行先)。無ければ None。"""
-    return _edges().get(op)
+    from fullseye._name_upgrades import resolve
+
+    return resolve(op, _edges().get, equivalent=True)[0]
 
 
 def normalize_data_kind(s):

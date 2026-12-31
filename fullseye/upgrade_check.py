@@ -116,7 +116,7 @@ _REALRUN_NOTES = {
 _ZERO_CROSSING = frozenset({"zero_crossing", "zero_crossing_funct_1d", "zero_crossing_sub_pix",
                            "zero_crossing_sub_pix_xld", "zero_crossings_funct_1d"})
 _OP_CHANGES = {
-    _MOMENTS: ("region_moments_alias", "The named region moments alias is removed.", "moments_region_2nd"),
+    _MOMENTS: ("region_moments_alias", "The region moments alias remains available.", "moments_region_2nd"),
     "derivate_gauss": (
         "signed_xld_chain", "The normalized gradient magnitude becomes signed derivative components.",
         "Read the signed components, or explicitly compute hypot and the legacy normalization to keep the magnitude.",
@@ -538,10 +538,10 @@ class _PythonScan(ast.NodeVisitor):
 
         name = self._literal(node)
         if isinstance(name, str) and (replacement := _DEPRECATED_ALGO_NAMES.get(name)):
-            self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.",
+            self._add(node, name, "algo_aliases", "The algorithm alias remains available.",
                       f"Use algo.run_algo({replacement!r}, seq).")
         elif not isinstance(name, str):
-            self._look(use or node, "algorithm", "algo_aliases", "Check the runtime algorithm name for retired aliases.")
+            self._look(use or node, "algorithm", "algo_aliases", "Check the runtime algorithm name for compatibility aliases.")
 
     def visit_Subscript(self, node):
         if isinstance(node.ctx, ast.Load):

@@ -833,7 +833,7 @@ def _sh_diffusion(p):
                 return cv2.bilateralFilter(x.astype(np.float32), 5, sr, ss).astype(np.float64)
             from ops import _bilateral_tiles
 
-            x = opencv_fallback_raster(x, channels=(1, 3), finite=True, op="bilateral_filter")
+            x = opencv_fallback_raster(x, channels=(1, 3), finite=True)
             return _bilateral_tiles(x, ss, sr, 2, mode="reflect", disk=True)
         raise ValueError(kind)
     fn.opencv_fallback = kind == "bilateral"

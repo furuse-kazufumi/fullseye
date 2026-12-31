@@ -1626,6 +1626,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
     if not q:
         raise ValueError("opassist.find: query must not be empty")
     from backends import opencv_unavailable_hint
+    from fullseye._name_upgrades import alias_text, canonical, discovery_rows, source_name
 
     exact_name = q.replace("-", "_")
     if (hint := opencv_unavailable_hint(exact_name)) is not None:
@@ -1635,6 +1636,9 @@ def find(query: str, limit: int = 20) -> list[dict]:
         return [{"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
                  "category": row.get("category"), "doc": hint, "call": hint,
                  "score": 100, "match": "exact", "next_call": hint}]
+    preferred = canonical(q)
+    if not _is_registry_op(q):
+        q = source_name(preferred)
     q_tokens = _WORD_RE.findall(q)
     hits = []
     for mod_name, table in _LEDGERS:
@@ -1687,7 +1691,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
     # 2-D レジストリ(882 op)。台帳と同じ採点で、同点なら台帳を先に出す(-1 点)。
     seen = {h["op"] for h in hits}
     for op in _registry_ops():
-        if op.name in seen:
+        if op.name in seen and (op.name != q or canonical(op.name) == op.name):
             continue
         doc = str(op.doc or "") or _note_first_line(op.name)
         hay_name = op.name.lower()
@@ -1815,9 +1819,9 @@ def find(query: str, limit: int = 20) -> list[dict]:
             near = []
         for near_index, candidate in enumerate(near, 1):
             near_score = 100 - near_index
-            row = next((op for op in _registry_ops() if op.name == candidate), None)
+            row = next((op for op in _registry_ops() if op.name == source_name(candidate)), None)
             if row is not None:
-                hits.append({"op": row.name, "ledger": _REGISTRY_LEDGER, "module": "ops",
+                hits.append({"op": candidate, "ledger": _REGISTRY_LEDGER, "module": "ops",
                              "category": row.category, "doc": str(row.doc or "") or _note_first_line(row.name),
                              "call": "apply", "score": near_score, "near": True})
                 continue
@@ -1837,7 +1841,26 @@ def find(query: str, limit: int = 20) -> list[dict]:
         hits = _with_meaning_rows(query, hits, max(int(limit), 1))
     # at one score an operator stands before a warning or an error class
     hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"].endswith(("Warning", "Error")), h["op"]))
-    return _with_next_call(hits[: max(int(limit), 1)])
+    shown = []
+    seen_registry = set()
+    for hit in hits:
+        if hit["ledger"] != _REGISTRY_LEDGER:
+            shown.append(hit)
+            continue
+        name = canonical(hit["op"])
+        projected = ((dict(hit, op=name),) if name != hit["op"] else discovery_rows((hit,), "op"))
+        for row in projected:
+            if row["op"] in seen_registry:
+                continue
+            seen_registry.add(row["op"])
+            if row["match"] == "exact" and row["op"] != preferred:
+                row = dict(row, match="name")
+            if label := alias_text(row["op"], query=q):
+                row = dict(row, alias_note=label)
+            shown.append(row)
+    if preferred != q:
+        shown.sort(key=lambda hit: hit["op"] != preferred)
+    return _with_next_call(shown[: max(int(limit), 1)])
 
 
 def _with_next_call(rows: list) -> list:

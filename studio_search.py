@@ -545,6 +545,8 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
             "score": hit["score"], "why": _why(query, row_idx) if row_idx else [], "tier": _tier(hit["name"]),
             "fit": "unknown", "bridge": [], "extra_inputs": rest, "_rank": rank,
         }
+        if hit.get("alias_note"):
+            entry["alias_note"] = hit["alias_note"]
         if cur is None:
             group = "other"
         elif first is None:
@@ -638,13 +640,15 @@ def staples_for(query: str) -> list:
     当たる語が無ければ空のリスト。文字は NFKC で寄せて小文字にしてから、表の語を**部分文字列**として探す
     (「画像を二値化したい」でも「二値化」に当たる)。
     """
+    from fullseye._name_upgrades import canonical
+
     forms = _staple_query_forms(query)
     if forms is None:
         return []
     out: list = []
     for terms, ops in STAPLES:
         if any(_staple_term_hit(t, forms) for t in terms):
-            for name in ops:
+            for name in map(canonical, ops):
                 if name not in out and _row_of(name) is not None:
                     out.append(name)
     return out[:STAPLES_MAX]
