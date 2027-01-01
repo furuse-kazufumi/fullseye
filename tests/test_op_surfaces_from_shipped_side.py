@@ -87,8 +87,12 @@ def _load(rel: str):
 
 def _surfaces() -> dict:
     import fullseye as fs
+    from fullseye._name_upgrades import canonical, routes
+    listed = {r["name"] for r in fs.list_ops(include_ledger=True)}
+    # 統合した旧名は、統合先の行が一覧に在れば載っている。 / A merged name is listed by the row it was merged into.
+    listed |= {old for old in routes() if canonical(old) in listed}
     return {
-        "list_ops(include_ledger=True)": {r["name"] for r in fs.list_ops(include_ledger=True)},
+        "list_ops(include_ledger=True)": listed,
         "fullseye/data/OP_INDEX.json": {o["name"] for o in _load("fullseye/data/OP_INDEX.json")["ops"]},
         "docs/OP_INDEX.json": {o["name"] for o in _load("docs/OP_INDEX.json")["ops"]},
         "fullseye/data/OP_SEARCH.json": {r["n"] for r in _load("fullseye/data/OP_SEARCH.json")["ops"]},

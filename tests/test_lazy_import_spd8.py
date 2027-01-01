@@ -15,11 +15,12 @@ ROOT = Path(__file__).resolve().parents[1]
 _COUNT_INVARIANT = """
 import imgops_nary
 import ops
+from fullseye._name_upgrades import canonical
 listed = fullseye.list_ops()
-expected = len(ops.REGISTRY) + len(imgops_nary.build_nary())
+expected = len({canonical(o.name) for o in ops.REGISTRY}) + len(imgops_nary.build_nary())   # one row per public name
 assert len(listed) == expected, (len(listed), expected)
 if len(ops.REGISTRY) == 949:
-    assert len(listed) == 966
+    assert len(listed) == 920
 """
 
 

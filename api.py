@@ -4524,8 +4524,9 @@ def _normalise_stages(image, stages, a, b, stage_offset=0) -> list:
             % (type(image).__name__, type(stages).__name__))
     if isinstance(stages, str):
         stages = [s.strip() for s in stages.split(",") if s.strip()]
-    return [_upgrade_registry_call(*_normalise_stage(i, st, a, b))
-            for i, st in enumerate(stages, 1 + stage_offset)]
+    norm = [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1 + stage_offset)]
+    # params を持つ段は 4 つ組。名前と a・b だけを読み替え、残りはそのまま渡す。 / A stage with params has a fourth item.
+    return [(*_upgrade_registry_call(*stage[:3]), *stage[3:]) for stage in norm]
 
 
 def _stage_knob(i, name, label, x) -> float:

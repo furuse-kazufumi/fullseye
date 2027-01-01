@@ -298,6 +298,10 @@ def call(op_id: str, inputs: list[dict], params_json: str | None) -> dict:
     try:
         by_id = {row["id"]: row for row in _entries()}
         row = by_id.get(op_id)
+        if row is None and op_id.startswith("registry:"):
+            # 統合した op の新しい名前は、登録されている実装で受ける。 / A new public name runs its registered operator.
+            from fullseye._name_upgrades import source_name
+            row = by_id.get("registry:" + source_name(op_id[len("registry:"):]))
         if row is None:
             if ":" not in op_id:
                 raise _Refuse(FS_E_UNKNOWN_OP, "operator IDs must include a contract: or registry: scope")

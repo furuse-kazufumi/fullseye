@@ -29,6 +29,7 @@ import pytest
 import fullseye as fs
 import opassist as A
 import ops
+from fullseye._name_upgrades import canonical
 
 _TOOLS = str(Path(__file__).resolve().parents[1] / "tools")
 
@@ -69,7 +70,8 @@ def test_new_families_are_actually_answerable_by_the_assist_layer():
 # --------------------------------------------------------------------------- #
 def test_op_namespace_covers_the_whole_registry():
     names = dir(fs.op)
-    assert len(names) == len(ops.REGISTRY) == len(fs.op)
+    assert set(names) == {canonical(o.name) for o in ops.REGISTRY} and len(names) == len(fs.op) >= 870   # 統合した op は 1 つの名前
+    assert all(o.name in fs.op for o in ops.REGISTRY)            # 旧名でも引ける
     assert names == sorted(names)
     assert "gray_erosion" in fs.op and "no_such_op_xyz" not in fs.op
 
@@ -327,3 +329,18 @@ def test_op_find_answers_japanese_queries():
 
     # 当たらない和文は 0 件のまま(何でも拾う段にしていない)
     assert fs.op_find("寿司 天丼") == []
+
+
+@pytest.mark.parametrize("words", ["remove noise region", "領域のノイズを消す", "remove_noise_region"])
+def test_the_op_that_was_remove_noise_region_is_found_in_the_first_three(words):
+    """統合で名前が opening_circle になった。旧名の言葉でも 3 位以内に出て、旧名の案内が付く。"""
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.opsearch import search_ops
+    rows = search_ops(words, k=10)["ops"][:3]
+    found = [r for r in rows if r["name"] == "opening_circle"]
+    assert found, [r["name"] for r in rows]
+    if words.isascii():
+        assert "remove_noise_region" in found[0]["alias_note"]
+    if " " not in words and words.isascii():
+        for hits, key in ((fs.op_find(words, limit=3), "op"), (Catalog.load().search(words, limit=3)["ops"], "name")):
+            assert "opening_circle" in [r[key] for r in hits]

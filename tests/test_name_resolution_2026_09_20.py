@@ -18,6 +18,8 @@ import api  # noqa: E402
 import fullseye as fs  # noqa: E402
 import opassist as A  # noqa: E402
 import ops  # noqa: E402
+from fullseye._name_upgrades import canonical  # noqa: E402
+from _merged_names import page_of  # noqa: E402
 
 
 def _claims() -> dict:
@@ -47,7 +49,10 @@ def test_list_ops_rows_name_their_alias_peers():
     claims = _claims()
     for alias, claimants in claims.items():
         for n in claimants:
-            assert by[n]["halcon_peers"] == sorted(c for c in claimants if c != n)
+            if page_of(n) != n:                       # 統合した旧名は一覧に行を持たない
+                assert canonical(n) in by and n not in by
+                continue
+            assert by[canonical(n)]["halcon_peers"] == sorted(c for c in claimants if c != n)
     assert by["gaussian"]["halcon_peers"] == [] or "gaussian" not in by["gaussian"]["halcon_peers"]
     assert by["unsharp"]["halcon_peers"] == ["cv_sharpen"] and by["cv_sharpen"]["halcon_peers"] == ["unsharp"]
 

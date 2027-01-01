@@ -53,7 +53,9 @@ def test_mermaid_file_help_and_name_table_agree():
 
 def test_history_covers_each_pair():
     latest = {}
-    for row in _json(HISTORY):
+    decisions, table = _json(HISTORY), _json(TABLE)
+    assert decisions and table
+    for row in decisions:
         assert set(row) == {"version", "date", "event", "old", "keep", "reason", "evidence"}
         assert re.fullmatch(VERSION, row["version"])
         assert date.fromisoformat(row["date"]).isoformat() == row["date"]
@@ -65,7 +67,7 @@ def test_history_covers_each_pair():
         assert 0 <= e["differences"] <= e["probes"] and e["probes"] > 0
         assert re.fullmatch(r"[a-f0-9]{40}", e["commit"])
         latest[row["old"], row["keep"]] = row
-    for row in _json(TABLE):
+    for row in table:
         if row["keep"] is None:
             continue
         decision = latest[row["old"], row["keep"]]
@@ -104,6 +106,7 @@ def test_otsu_legacy_names_use_exact_batch_entry(old):
     pictures = [x, narrow]
     actual = accel.run_batch(old, pictures)
     resident = accel.run_pipeline([(old, .5, .4)], pictures)
+    assert len(pictures) > 0
     for picture, batch, pipeline in zip(pictures, actual, resident, strict=True):
         single = fs.apply(picture, old, device="cpu", fast=False, on_error="raise")
         assert batch.dtype == pipeline.dtype == single.dtype == np.float64

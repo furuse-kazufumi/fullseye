@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from fullseye._name_upgrades import canonical
 from fullseye.mcp.catalog import Catalog
 from fullseye.mcp.server import validate_pipeline
 from fullseye.opsearch import op_cards, search_ops
@@ -43,8 +44,9 @@ def test_generated_variant_facets_and_catalog_keep_the_same_types():
     for name, in_sort, out_sort in sorted(card_keys):
         entry = catalog.entries[name]
         assert (in_sort, out_sort) in {(v.in_sort, v.out_sort) for v in entry.variants}
+        shown = {name, canonical(name)}      # 2-D の旧名は統合先の名前で出る
         row = next(row for row in catalog.search(name, in_sort=in_sort, out_sort=out_sort, limit=50)["ops"]
-                   if row["name"] == name)
+                   if row["name"] in shown)
         assert (row["in_sort"], row["out_sort"]) == (in_sort, out_sort)
 
 

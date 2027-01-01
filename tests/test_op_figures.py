@@ -35,6 +35,7 @@ import pytest
 # skip(理由に欠けている backend 名が出る)。2026-09-07 の CI で 22 件が
 # これで落ちた。環境に依らない検査(ファイルの実在・中身の量・図の実在)は
 # そのまま走る。
+from _merged_names import page_of
 from conftest import requires_full_registry
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -286,6 +287,9 @@ def test_every_ok_op_note_embeds_its_figure_and_program():
 
     bad = []
     for n in st["ok"]:
+        if page_of(n) != n:                           # 統合した旧名: 図は統合先の頁に載る
+            assert page_of(n) in st["ok"], n
+            continue
         verified = _verified_studio_program(m["ops"][n]["program"])
         md = Path(path_of[n]).read_text(encoding="utf-8")
         if "_fig/%s.png)" % n not in md:
@@ -319,7 +323,7 @@ def test_every_ok_op_help_page_shows_the_figure_and_the_buttons():
     hand = {"gaussian", "otsu", "sobel_mag"}       # 手書き。自前の sample: を持つ
     bad = []
     for n in st["ok"]:
-        if n in hand:
+        if n in hand or page_of(n) != n:               # 統合した旧名は案内だけ(統合先は上で確かめる)
             continue
         for lang in [""] + [x for x in _help_langs() if x != "ja"]:
             p = HELP / ("%s.html" % n if not lang else "%s.%s.html" % (n, lang))
@@ -345,7 +349,7 @@ def test_the_sample_program_in_the_help_round_trips_and_runs():
 
     m = _manifest()
     st = _by_status(m)
-    picks = [n for n in st["ok"] if n not in ("gaussian", "otsu", "sobel_mag")
+    picks = [n for n in st["ok"] if n not in ("gaussian", "otsu", "sobel_mag") and page_of(n) == n
              and all(line.split()[0] in ops._BY_NAME for line in m["ops"][n]["program"].splitlines())]
     img = canonical_image()
     ran = 0

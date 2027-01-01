@@ -20,6 +20,8 @@ import re
 
 import pytest
 
+from _merged_names import page_of
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 NORM_JSON = os.path.join(ROOT, "docs", "op_normalisation.json")
@@ -70,7 +72,7 @@ def test_per_image_normalised_ops_say_so():
     for r in _rows():
         if not r.get("per_image_normalised"):
             continue
-        t = _note(r["op"])
+        t = _note(page_of(r["op"]))
         if t is None:
             missing.append(f"{r['op']}: ノートが無い")
         elif not _SAYS.search(t):

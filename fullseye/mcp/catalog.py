@@ -593,7 +593,11 @@ class Catalog:
             v.dim != "2d" and (in_kind is None or v.in_kind == in_kind)
             and (out_kind is None or v.out_kind == out_kind) for v in original.variants
         )
-        if not other_variant:
+        # 旧名が別の op の名でもある時(fill_holes)は、型なしでは 1.4.4 と同じく版一覧を返す。
+        # An old name that is also another op lists its variants when no type is given.
+        shared = (original is not None and not in_kind and not out_kind and canonical(name) != name
+                  and {v.dim == "2d" for v in original.variants} == {True, False})
+        if not (other_variant or shared):
             name = canonical(name)
         entry_name = source_name(name)
         e = self.entries.get(entry_name)

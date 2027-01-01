@@ -24,6 +24,7 @@ import api  # noqa: E402
 import fullseye as fs  # noqa: E402
 import imgevolve  # noqa: E402
 import ops  # noqa: E402
+from fullseye._name_upgrades import canonical  # noqa: E402
 
 
 def _nary_names() -> set[str]:
@@ -32,7 +33,7 @@ def _nary_names() -> set[str]:
 
 def test_op_names_default_is_the_one_input_registry_unchanged():
     names = fs.op_names()
-    assert names == sorted(o.name for o in ops.REGISTRY)
+    assert names == sorted({canonical(o.name) for o in ops.REGISTRY})   # 統合した op は 1 つの名前
     assert not (set(names) & _nary_names())                       # 既定に nary は混ざらない(索引の門 931 の定義)
 
 
@@ -50,14 +51,14 @@ def test_every_list_ops_row_carries_a_knobs_summary():
     measured = [r for r in rows if r["knobs"] is not None]
     docs = json.load(open(os.path.join(ROOT, "docs", "op_knob.json"), encoding="utf-8"))
     determined = {r["op"] for r in docs if r.get("status") == "determined"}
-    assert {r["name"] for r in measured} == determined & {r["name"] for r in rows}
+    assert {r["name"] for r in measured} == {canonical(n) for n in determined} & {r["name"] for r in rows}
     assert len(measured) > 400                                   # 中身の量を別に数える(一致の門は空を通す)
     for r in measured:
         k = r["knobs"]
         assert set(k) == {"a", "b", "breakpoints"} and k["a"] in ("continuous", "discrete", "unused")
         assert isinstance(k["b"], bool) and all(isinstance(x, float) for x in k["breakpoints"])
     by = {r["name"]: r["knobs"] for r in rows}
-    assert by["add_noise_distribution"] == {"a": "continuous", "b": True, "breakpoints": []}
+    assert by["add_gaussian_noise"] == {"a": "continuous", "b": True, "breakpoints": []}
     assert by["abs_image"]["a"] == "unused" and by["abs_image"]["b"] is False
     unmeasured = [n for n, k in by.items() if k is None]
     assert unmeasured                                            # 未計測は None であって「効かない」ではない

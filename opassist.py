@@ -1636,7 +1636,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
         return [{"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
                  "category": row.get("category"), "doc": hint, "call": hint,
                  "score": 100, "match": "exact", "next_call": hint}]
-    preferred = canonical(q)
+    asked, preferred = q, canonical(q)
     if not _is_registry_op(q):
         q = source_name(preferred)
     q_tokens = _WORD_RE.findall(q)
@@ -1859,7 +1859,8 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 row = dict(row, alias_note=label)
             shown.append(row)
     if preferred != q:
-        shown.sort(key=lambda hit: hit["op"] != preferred)
+        # 同じ綴りの台帳 op(fill_holes)は 1.4.4 と同じく先頭。 / A ledger op of that exact name stays first.
+        shown.sort(key=lambda hit: (hit["op"] != asked or hit["ledger"] == _REGISTRY_LEDGER, hit["op"] != preferred))
     return _with_next_call(shown[: max(int(limit), 1)])
 
 

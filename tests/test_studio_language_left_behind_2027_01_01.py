@@ -45,7 +45,9 @@ def test_the_words_and_the_shared_language_agree(tmp_path, monkeypatch, earlier)
         assert studio._UI_LANG["code"] == win._lang == "en"
         assert win._suggest_button.text() == studio.tr("Suggestion box…") == "Suggestion box…"
         for kind in (QtWidgets.QAbstractButton, QtWidgets.QLabel, QtWidgets.QGroupBox):
-            for w in win.findChildren(kind):
+            widgets = win.findChildren(kind)
+            assert widgets
+            for w in widgets:
                 text = w.title() if kind is QtWidgets.QGroupBox else w.text()
                 assert not EAST.search(text), (w.objectName(), text)
         win._apply_language("ja")

@@ -13,6 +13,7 @@ import re
 
 import gpu_route
 from tools import opdocs
+from _merged_names import page_of
 from conftest import requires_backend
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -80,8 +81,8 @@ def test_notes_on_disk_say_the_same_as_gpu_route():
         status.setdefault(rec["name"], rec["gpu_status"])
     checked = collections.Counter()
     for path, op, gpu, text in _notes():
-        if op not in status:
-            continue
+        if op not in status or (path.parent.parent.name == "2d" and page_of(op) != op):
+            continue                                  # 統合した旧名は案内だけ(統合先の頁を見る)
         want = opdocs.gpu_status_text(opdocs.gpu_route_of(op))
         if gpu != status[op]:
             continue                                  # 同名の 2 本目(族違い)は「なし」を書く規則

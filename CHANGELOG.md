@@ -39,6 +39,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Operator pairs with different answers, refusal types or diagnostic wording retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.
 - When a required package is missing, a legacy name whose operator is absent is refused as in 1.4.1: same exception type, and the text names the operator you called. `shape_trans` and `get_region_convex` stay listed, so Studio still reads programs that use them.
 - The old algorithm names `graph_components` and `convex_hull` stay as permanent aliases. The warning that 2.0.0 removes them is gone.
+- The C interface accepts the new names too: `registry:add_gaussian_noise` runs the operator registered as `add_noise_distribution`.
 
 ## 1.4.4 — 2027-01-01
 
