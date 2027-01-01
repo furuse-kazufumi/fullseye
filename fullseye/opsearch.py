@@ -1968,24 +1968,29 @@ def _row_terms(r: dict) -> tuple:
     return tf, ja_tf
 
 
-def _words_of_merged_names(every, rows, docs, ja_docs, df) -> None:
-    """統合で一覧から外れた旧名の説明の語を、残した名前の行に足す。 / Keep the words of merged operators searchable.
+def _merged_rows(every, rows, tables) -> dict:
+    """統合で一覧から外れた旧名の行を、残した名前の行の別の説明として持つ。 / Keep the rows of merged spellings as further descriptions.
 
-    行が持っていない語だけを足し、長さと件数は変えない。ほかの行の点数は同じまま。
-    Only words the row lacks are added; lengths and counts stay, so no other row gets another score.
+    点数は行ごとに旧名の語と長さで付け、残した名前は大きい方を取る(``_bm25_scores``)。平均の長さと件数には入れないので、
+    ほかの行の点数は同じまま。
+    Each is scored with its own words and length, and the operator that stayed takes the best score. They do not enter
+    the averages and counts, so no other row gets another score.
     """
     from fullseye._name_upgrades import canonical
 
     place = {r["n"]: i for i, r in enumerate(rows) if r.get("d") == "2d"}
+    out: dict = {field: [] for field in tables}
     for old in every:
         i = place.get(canonical(old["n"]))
         if i is None or old["n"] in place or old.get("d") != "2d":
             continue
-        for table, words in zip((docs[i], ja_docs[i]), _row_terms(old)):
-            for tok, weight in words.items():
+        words = {"docs": _row_terms(old)[0], "ja_summary_docs": Counter(tokenize(old.get("ja_summary") or "")),
+                 "ja_detail_docs": Counter(tokenize(old.get("ja_detail") or ""))}
+        for field, df in tables.items():
+            out[field].append((i, words[field], sum(words[field].values())))
+            for tok in words[field]:
                 df.setdefault(tok, 1)
-                if tok not in table:
-                    table[tok] = weight
+    return out
 
 
 def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> dict:
@@ -2038,8 +2043,11 @@ def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> d
         df.update(ja_tf.keys())
     lens = [sum(tf.values()) for tf in docs]
     avg = sum(lens) / len(lens)
-    if not _legacy_spellings:
-        _words_of_merged_names(raw["ops"], rows, docs, ja_docs, df)
+    ja_summary_lens = [sum(x.values()) for x in ja_summary_docs]
+    ja_detail_lens = [sum(x.values()) for x in ja_detail_docs]
+    ja_summary_avg, ja_detail_avg = sum(ja_summary_lens) / len(rows), sum(ja_detail_lens) / len(rows)
+    merged = {} if _legacy_spellings else _merged_rows(
+        raw["ops"], rows, {"docs": df, "ja_summary_docs": ja_summary_df, "ja_detail_docs": ja_detail_df})
     # Keep the historical BM25 document length.  The detailed Japanese help is
     # an auxiliary retrieval field, not a reason to dilute the established
     # name/summary ranking for every Japanese query.
@@ -2051,13 +2059,13 @@ def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> d
     ja_detail_idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5))
                      for t, c in ja_detail_df.items()}
     names, aliases = _name_tables(rows + unranked)
-    built = {"rows": rows + unranked, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
+    built = {"rows": rows + unranked, "merged": merged, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
              "ja_docs": ja_docs, "ja_lens": ja_lens,
-             "ja_summary_docs": ja_summary_docs, "ja_summary_lens": [sum(x.values()) for x in ja_summary_docs],
-             "ja_summary_avg": sum(sum(x.values()) for x in ja_summary_docs) / n,
+             "ja_summary_docs": ja_summary_docs, "ja_summary_lens": ja_summary_lens,
+             "ja_summary_avg": ja_summary_avg,
              "ja_summary_idf": ja_summary_idf,
-             "ja_detail_docs": ja_detail_docs, "ja_detail_lens": [sum(x.values()) for x in ja_detail_docs],
-             "ja_detail_avg": sum(sum(x.values()) for x in ja_detail_docs) / n,
+             "ja_detail_docs": ja_detail_docs, "ja_detail_lens": ja_detail_lens,
+             "ja_detail_avg": ja_detail_avg,
              "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
              # 同名の別ファミリーも検索するが件数は名前で数える。 / Search every family row and count unique names.
@@ -2073,11 +2081,15 @@ def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> d
 
 
 def _bm25_scores(docs: list[Counter], lens: list[int], avg: float, idf: dict,
-                 q: list[str], extra: list[str] | tuple[str, ...] = ()) -> tuple[dict[int, float], Counter]:
+                 q: list[str], extra: list[str] | tuple[str, ...] = (),
+                 merged: list | tuple = ()) -> tuple[dict[int, float], Counter]:
     """Score one retrieval field with deterministic BM25.
 
-    1 つの索引欄を既存の決定的な BM25 規則で採点する。
+    1 つの索引欄を既存の決定的な BM25 規則で採点する。``merged`` = 統合した旧名の行(``_merged_rows``)。
     """
+    n_rows = len(docs)
+    if merged:
+        docs, lens = docs + [doc for _, doc, _ in merged], lens + [size for _, _, size in merged]
     scores: dict[int, float] = {}
     matched: Counter = Counter()
     avg = max(float(avg), 1e-12)
@@ -2100,6 +2112,10 @@ def _bm25_scores(docs: list[Counter], lens: list[int], avg: float, idf: dict,
             if f:
                 scores[i] = scores.get(i, 0.0) + _W_SYNONYM * w * f * (_K1 + 1) / (
                     f + _K1 * (1 - _B + _B * lens[i] / avg))
+    for at, (i, _, _) in enumerate(merged, n_rows):
+        score, hits = scores.pop(at, 0.0), matched.pop(at, 0)
+        if score * max(hits, 0.5) > scores.get(i, 0.0) * max(matched[i], 0.5):
+            scores[i], matched[i] = score, hits
     return scores, matched
 
 
@@ -2393,7 +2409,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     api_family, preferred = _api_family(query)
     purpose = set(_purpose_groups(query))
     def ranked(q, extra, base_q, base_extra):
-        base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra)
+        base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra,
+                                                 ix["merged"].get("docs", ()))
         _apply_search_boosts(base_scores, base_matched, rows, base_q, query, purpose, exact, (api_family, preferred))
         base_order = _filtered_order(base_scores, rows, in_kind, out_kind, dim)
         if use_ja_index:
@@ -2409,7 +2426,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
             for field, weight in (("ja_summary", _W_JA_SUMMARY), ("ja_detail", 1.0)):
                 part, field_matched = _bm25_scores(
                     ix[field + "_docs"], ix[field + "_lens"], ix[field + "_avg"],
-                    ix[field + "_idf"], q, extra)
+                    ix[field + "_idf"], q, extra, ix["merged"].get(field + "_docs", ()))
                 for i, value in part.items():
                     coverage = max(field_matched[i], 0.5) / max(len(q), 1)
                     ja_scores[i] = ja_scores.get(i, 0.0) + weight * value * coverage

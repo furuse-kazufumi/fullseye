@@ -17,6 +17,8 @@ import time
 import warnings
 
 BLOCKED = {"all": (), "noski": ("skimage",), "nocv": ("cv2",), "nosci": ("scipy", "cv2", "skimage")}
+#: 任意の計算の部品が無い環境(CI の 3.12・3.14)。 / Environments without the optional backends.
+BLOCKED.update({mode + "_notorch": (*BLOCKED[mode], "torch", "kornia", "mahotas") for mode in ("all", "noski", "nocv")})
 #: 断り方だけを見る環境では省く、時間のかかる検索。 / Slow searches, left out where only refusals matter.
 SLOW = {"op_find", "search_ops", "mcp_pipeline"}
 
@@ -107,7 +109,7 @@ def main(mode, names_path, out_path):
         row = table[old] = {}
 
         def record(entry, call):
-            if mode == "noski" and entry in SLOW:
+            if mode.startswith("noski") and entry in SLOW:
                 return
             started = time.perf_counter()
             random.seed(5)

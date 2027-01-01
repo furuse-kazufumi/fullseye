@@ -1,6 +1,7 @@
 """独立の点検で見つかった抜けの門(1.4.5)。 / Gates for what the independent review of 1.4.5 found."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -17,7 +18,12 @@ import ops
 from fullseye._name_upgrades import canonical, routes, source_name
 
 ROOT = Path(__file__).resolve().parents[1]
-GENOMES = Path(__file__).parent / "data" / "genomes_without_opencv_1_4_4.json"
+#: 1.4.4 で録った記録: 任意の部品が全部ある環境と、CI の 3.12・3.14 のように無い環境。
+#: Recorded with 1.4.4: every optional backend installed, and none of them as in CI on 3.12 and 3.14.
+GENOMES = {(): "genomes_without_opencv_1_4_4.json",
+           ("torch", "kornia", "mahotas"): "genomes_without_opencv_and_backends_1_4_4.json"}
+#: 名前の頭 -> 要る部品。 / Prefix of an operator name -> the package it needs.
+OPTIONAL = {"xmh_": "mahotas", "xkor_": "kornia"}
 NEW = ("add_gaussian_noise", "band_threshold", "convex_fill_mask", "fft_log_magnitude", "fft_phase_display", "fft_real_magnitude",
        "meijering", "percentile_midpoint")
 
@@ -55,6 +61,9 @@ def test_every_call_that_op_find_suggests_names_something_that_exists():
                 for part in re.match(r"fullseye((?:\.\w+)*)", call)[1].split(".")[1:]:
                     obj = getattr(obj, part, None)
                 ok = obj is not None and obj is not fs
+                # 部品の無い op は、索引には在るが呼べない(1.4.4 と同じ)。 / Listed in the index, but its package is missing.
+                package = next((p for head, p in OPTIONAL.items() if h["op"].startswith(head)), None)
+                ok = ok or (package is not None and importlib.util.find_spec(package) is None)
             if not ok:
                 wrong.append((q, h["op"], call))
     assert rows > 1500 and not wrong, wrong[:10]
@@ -116,8 +125,13 @@ print(json.dumps(out))
 """
 
 
-def test_without_opencv_300_saved_genomes_read_as_in_1_4_4():
-    now, then = json.loads(_without_opencv(_DECODE)), json.loads(GENOMES.read_text(encoding="utf-8"))
+@pytest.mark.parametrize("hidden", list(GENOMES), ids=["with backends", "without backends"])
+def test_without_opencv_300_saved_genomes_read_as_in_1_4_4(hidden):
+    absent = [p for p in ("torch", "kornia", "mahotas") if p not in hidden and importlib.util.find_spec(p) is None]
+    if absent:
+        pytest.skip("recorded with %s; the other record is compared here" % ", ".join(absent))
+    now = json.loads(_without_opencv("sys.modules.update(dict.fromkeys(%r))\n" % (hidden,) + _DECODE))
+    then = json.loads((Path(__file__).parent / "data" / GENOMES[hidden]).read_text(encoding="utf-8"))
     assert len(then) == len(now) == 300 and len(set(then)) > 290
     assert sum(a != b for a, b in zip(now, then, strict=True)) == 0
 
@@ -187,19 +201,23 @@ def test_studio_finds_the_help_page_of_the_new_names():
         langs = studio.help_langs_available(name, "2d", "op")
         assert "ja" in langs and langs == studio.help_langs_available(source_name(name), "2d", "op"), name
     assert studio.help_langs_available("no_such_operator", "2d", "op") == []
+    for name in ("auto_threshold", "bin_threshold", "binary_threshold"):      # 本文は otsu のページ
+        assert studio.help_langs_available(name, "2d", "op") == studio.help_langs_available("otsu", "2d", "op"), name
 
 
 def test_the_words_of_a_merged_name_still_find_the_operator_that_stayed():
     """旧名の説明にしか無い語でも、残した名前が出る。 / Words that only the old description had find the name that stayed."""
     from fullseye.opsearch import load_index
     now = load_index()
-    place = {r["n"]: i for i, r in enumerate(now["rows"]) if r.get("d") == "2d"}
-    every = load_index(_legacy_spellings=True)
-    merged = [(i, place[canonical(r["n"])]) for i, r in enumerate(every["rows"])
-              if r.get("d") == "2d" and r["n"] not in place and canonical(r["n"]) in place]
-    assert len(merged) >= 40
-    lost = [(every["rows"][i]["n"], set(every["docs"][i]) - set(now["docs"][j])) for i, j in merged]
-    assert not [x for x in lost if x[1]]
+    shown = {r["n"] for r in now["rows"] if r.get("d") == "2d"}
+    every = [r["n"] for r in load_index(_legacy_spellings=True)["rows"] if r.get("d") == "2d" and r["n"] not in shown]
+    assert len(every) >= 40
+    for field in ("docs", "ja_summary_docs", "ja_detail_docs"):
+        assert sorted(now["rows"][i]["n"] for i, _, _ in now["merged"][field]) == sorted(map(canonical, every)), field
+    # 1.4.4 の旧名の順位を引き継ぐ。 / The place of the old spelling in 1.4.4 is kept.
+    for words, name, place in (("power spectrum", "fft_log_magnitude", 1), ("fft", "fft_log_magnitude", 1), ("極大", "local_max", 1),
+                               ("パワースペクトル", "fft_log_magnitude", 4), ("otsu threshold", "otsu", 1)):
+        assert canonical(name) in [o["name"] for o in fs.search_ops(words, k=place)["ops"]], words
     names = [o["name"] for o in fs.search_ops("noise", k=60, lang="en")["ops"]]
     assert "opening_circle" in names and "remove_noise_region" not in names
     assert fs.search_ops("otsu threshold", k=3, lang="en")["ops"][0]["name"] == "otsu"   # 1.4.4: auto_threshold

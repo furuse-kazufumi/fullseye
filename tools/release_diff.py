@@ -6,11 +6,13 @@
 
 Use the release's interpreter for an installed release, or point --source at an
 unpacked source tree or wheel. Use the same optional dependencies on both sides.
-The allow file maps exact regression lines (without their status) to reasons.
+The allow file maps exact regression lines (without their status) to reasons. A reason
+may be {"reason": ..., "query": ..., "hit": ...}: it counts only while HIT is in the top of QUERY.
 Empty inventories and drops of more than a tenth of an inventory are fatal.
 
 公開面をオフラインで採取・比較する。展開したソースや wheel は --source で選ぶ。
 両側で同じ任意依存を用い、許可表には差分行をそのままキーにして理由を書く。
+問いと答えを添えた理由は、その答えが上位に在る間だけ効く。
 空の一覧と、一割を超える件数減少は許可表があっても失敗する。
 """
 from __future__ import annotations
@@ -332,6 +334,16 @@ def _write_record(path, record):
         temp.replace(path)
 
 
+def _allowance(value):
+    """許しの 1 行を (理由, 問い, 在るはずの答え) にする。 / One allowance as (reason, query, the hit it relies on)."""
+    if isinstance(value, str) and value.strip():
+        return value, None, None
+    if isinstance(value, dict) and value.keys() == {"reason", "query", "hit"} \
+            and all(isinstance(v, str) and v.strip() for v in value.values()):
+        return value["reason"], value["query"], value["hit"]
+    raise ValueError("The allow file must map exact regression lines to nonempty reasons")
+
+
 def main(argv=None):
     """Run the release gate and return its status. / リリース門を実行して終了値を返す。"""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -345,8 +357,9 @@ def main(argv=None):
         parser.error("--allow requires --against")
     try:
         allowed = _read_json(args.allow) if args.allow else {}
-        if not isinstance(allowed, dict) or any(not isinstance(v, str) or not v.strip() for v in allowed.values()):
+        if not isinstance(allowed, dict):
             raise ValueError("The allow file must map exact regression lines to nonempty reasons")
+        allowed = {line: _allowance(value) for line, value in allowed.items()}
         baseline = _read_json(args.against) if args.against else None
         if args.against and (problems := _sanity(baseline)):
             raise ValueError("Invalid release record: " + ", ".join(problems))
@@ -359,6 +372,8 @@ def main(argv=None):
             print(f"Recorded {record['version']} in {args.record}")
             return 0
         losses, additions = _compare(baseline, record)
+        allowed = {line: reason for line, (reason, query, hit) in allowed.items()
+                   if query is None or hit in record["search"].get(query, [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
         print(f"release_diff: {exc}", file=sys.stderr)
         return 1

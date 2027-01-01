@@ -42,6 +42,8 @@ def test_the_allowed_search_losses_cover_one_query_and_two_names(monkeypatch, ca
     assert set(merged) <= set(old[query])
     kept = [n for n in old[query] if n not in merged]
     assert unexplained({query: ["otsu", *kept]}) == (0, [])
+    lost = [f'FAIL Search "{query}" top 3 removed: {n}' for n in merged]
+    assert unexplained({query: kept}) == (1, lost)                                                                  # otsu も消えた
     assert unexplained({query: ["otsu"]}) == (1, [f'FAIL Search "{query}" top 3 removed: {n}' for n in kept])      # 別の op
     other = next(q for q in sorted(old) if q != query and old[q])
     code, lines = unexplained({other: old[other][1:]})                                                              # 別の問い
