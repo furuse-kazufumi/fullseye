@@ -372,13 +372,34 @@ def _wind_shells(F):
     return np.where(turn[:, None], F[:, [0, 2, 1]], F), label
 
 
-def _turn_by_place(V, G, label, turn, unclear):
+_SKEW = np.linalg.qr(np.array([[0.61, 0.29, 0.53], [0.17, 0.83, -0.41], [-0.47, 0.37, 0.71]]))[0]        # a direction of no face
+
+
+def _times_around(P, tri, lo, hi) -> np.ndarray:
+    """How often a closed surface goes around each point, +1 inside one that looks outwards: the signed crossings of a ray along z.
+
+    *tri* (n, 3, 3) are the corners of its triangles, *lo* and *hi* (n, 2) their bounds in x and y.
+    """
+    out = np.zeros(len(P), int)
+    for n, p in enumerate(P):
+        near = np.flatnonzero((lo[:, 0] <= p[0]) & (hi[:, 0] >= p[0]) & (lo[:, 1] <= p[1]) & (hi[:, 1] >= p[1]))
+        r = tri[near] - p
+        x, y, z = np.moveaxis(r, 2, 0)
+        part = np.roll(x, -1, 1) * np.roll(y, 1, 1) - np.roll(y, -1, 1) * np.roll(x, 1, 1)              # area opposite each corner
+        whole = part.sum(axis=1)
+        hit = ((part >= 0).all(axis=1) | (part <= 0).all(axis=1)) & (whole != 0) & ((part * z).sum(axis=1) * np.sign(whole) > 0)
+        out[n] = int(np.sign(whole[hit]).sum())
+    return out
+
+
+def _turn_by_place(V, G, label, turn, unclear) -> bool:
     """Settle in *turn* the shells *unclear* (bool per shell) by their place: a wall around a cavity inside material, else a body.
 
-    Inside or outside is asked only for these shells, and only against the shells whose box holds theirs, the larger ones first.
-    The largest of the clear shells tells whether the mesh as a whole is given inside out.
+    Inside or outside is asked at points just inside the shell in question, against the shells whose box holds it, the larger
+    ones first. Whether the mesh as a whole is given inside out is told by a clear shell: the largest that lies in no other,
+    or else the largest of all, which looks the other way when it lies in an odd number of shells. Returns False when the
+    answer stays open: the shells cross, or only a nested shell says that the whole is inside out (as would a body in a body).
     """
-    from softmesh import _winding_number
     order = np.argsort(label, kind="stable")
     ends = np.cumsum(np.bincount(label))
     starts = ends - np.diff(ends, prepend=0)
@@ -386,27 +407,49 @@ def _turn_by_place(V, G, label, turn, unclear):
     lo, hi = np.minimum.reduceat(tri.min(axis=1), starts), np.maximum.reduceat(tri.max(axis=1), starts)
     r = tri - tri[starts, 0][label[order]][:, None]
     volume = np.add.reduceat(np.einsum("ij,ij->i", r[:, 0], np.cross(r[:, 1], r[:, 2])), starts)
-    outward = np.where(volume < 0.0, -1, 1)                                     # as in G
-    clear = np.flatnonzero(~unclear)
-    frame = 1
+    outward, size = np.where(volume < 0.0, -1, 1), np.abs(volume)               # as in G
+    sure = True
+    skew = tri @ _SKEW
+    low, high = skew[..., :2].min(axis=1), skew[..., :2].max(axis=1)
+
+    def holders(i):
+        """The other shells, not smaller, whose box holds that of shell i."""
+        held = (lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1) & (size >= size[i] * (1 - 1e-9))
+        held[i] = False
+        return held
+
+    def around(i, shells):
+        """For each of *shells*, how often it goes around shell i, with the sign it has in G."""
+        nonlocal sure
+        t = tri[starts[i]:ends[i]]
+        t = t[np.unique(np.linspace(0, len(t) - 1, 64).astype(int))]
+        normal = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        area = np.sqrt((normal ** 2).sum(axis=1))
+        best = np.argsort(-area, kind="stable")[:3]
+        step = 1e-3 * outward[i] * normal[best] / np.sqrt(np.maximum(area[best], 1e-300))[:, None]
+        points, times = (t[best].mean(axis=1) - step) @ _SKEW, []
+        for j in shells:
+            s = slice(starts[j], ends[j])
+            at = _times_around(points, skew[s], low[s], high[s])
+            sure &= bool((at == at[0]).all())
+            times.append(int(np.median(at)))
+        return np.array(times, int)
+
+    frame, clear = 1, np.flatnonzero(~unclear)
+    clear = clear[np.argsort(-size[clear], kind="stable")]
     if len(clear):
-        k = clear[np.argmax(np.abs(volume[clear]))]
-        frame = -outward[k] if turn[k] else outward[k]
+        k = next((i for i in clear if not holders(i).any()), clear[0])
+        depth = int((around(k, np.flatnonzero(holders(k))) != 0).sum())
+        frame = int(outward[k]) * (-1 if turn[k] else 1) * (-1 if depth % 2 else 1)
+        sure &= frame > 0 or depth == 0
     known = ~unclear
     todo = np.flatnonzero(unclear)
-    for i in todo[np.argsort(-np.abs(volume[todo]), kind="stable")]:
-        f = G[order[starts[i]:ends[i]]]
-        around = known & (lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1)
-        depth = 0.0
-        for j in np.flatnonzero(around):
-            shell = G[order[starts[j]:ends[j]]]
-            at = _winding_number(V[f[[0, len(f) // 3, 2 * len(f) // 3]]].mean(axis=1), V, shell)
-            if np.abs(at - np.rint(at[0])).max() > 0.05:                         # a point on the other shell: ask many
-                pick = f[np.unique(np.linspace(0, len(f) - 1, 64).astype(int))]
-                at = _winding_number(np.concatenate([V[pick].mean(axis=1), V[pick[:, 0]]]), V, shell)
-            depth += -at.mean() if turn[j] else at.mean()
-        turn[i] = outward[i] != (-frame if depth * frame > 0.5 else frame)
+    for i in todo[np.argsort(-size[todo], kind="stable")]:
+        shells = np.flatnonzero(known & holders(i))
+        depth = int((around(i, shells) * np.where(turn[shells], -1, 1)).sum())
+        turn[i] = outward[i] != (-frame if depth * frame > 0 else frame)
         known[i] = True
+    return sure
 
 
 def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
@@ -415,6 +458,7 @@ def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
     向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` と同じにそろえて知らせる。
     Each shell gets the direction of most of its triangles, so a shell with one winding keeps it, wherever it lies. Only
     when between 40 % and 60 % of a shell face each way does its place decide: inwards around a cavity, else outwards.
+    The warning says so then, and also when the place leaves the answer open.
     A mesh that has no uniform winding, or edges with more than two triangles, is returned as it is, with a warning.
     """
     codes = _sorted_edge_codes(F)
@@ -435,12 +479,17 @@ def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
     turned = np.bincount(label, (G != F).any(axis=1), len(size))
     turn = 2 * turned > size
     unclear = np.abs(2 * turned - size) <= 0.2 * size
+    place = ""
     if unclear.any():
-        _turn_by_place(V, G, label, turn, unclear)
+        sure = _turn_by_place(V, G, label, turn, unclear)
+        place = (". %d of %d shells had about as many triangles facing either way, so their place decided: inwards around a cavity, "
+                 "else outwards" % (unclear.sum(), len(size)))
+        if not sure:
+            place += ". The places do not settle it here: the sign and the cavities are a guess, check them"
     G = np.where(turn[label][:, None], G[:, [0, 2, 1]], G)
     count = int((G != F).any(axis=1).sum())
     warnings.warn("%s: %d of %d triangles faced the other way than the rest; the result is that of the mesh with these "
-                  "turned. meshrepair.orient_consistent repairs the mesh itself" % (op, count, len(F)),
+                  "turned%s. meshrepair.orient_consistent repairs the mesh itself" % (op, count, len(F), place),
                   UserWarning, stacklevel=stacklevel)
     return np.ascontiguousarray(G, np.int64)
 
@@ -930,15 +979,18 @@ def inertia_tensor(V, F, density=1.0) -> dict:
     and positive.
 
     **Winding:** an all-inward mesh gives the same result as an outward one. When
-    triangles face different ways, the stray ones are turned as in
-    :func:`orient_consistent` before the calculation and a ``UserWarning`` tells
-    how many (until 1.4.5 the result was wrong without a word). A cavity stays a
-    cavity: its wall is turned towards the hollow. A closed surface with only one
+    triangles face different ways, the stray ones are turned before the calculation
+    and a ``UserWarning`` tells how many (until 1.4.5 the result was wrong without
+    a word). Each connected shell gets the direction of most of its triangles, so a
+    cavity stays a cavity while less than 40 % of its wall is turned; with more than
+    60 % turned it counts as a body. In between its place decides (inwards around a
+    cavity, else outwards), and the warning says so. A closed surface with only one
     side cannot be wound uniformly; the warning then says that the volume has no
     meaning.
 
-    向きの混ざった網は、そろえてから計算し、直した面の数を ``UserWarning`` で知らせる
-    (空洞の壁は内向きのまま)。全部裏返しの網は今までどおり。
+    向きの混ざった網は、そろえてから計算し、直した面の数を ``UserWarning`` で知らせる。
+    向きは殻ごとに多いほうに合わせ、40〜60 % が裏返った殻だけ置き場所で決める(空洞の壁は内向き)。
+    空洞の壁の 60 % を超えて裏返っていれば、空洞ではなく物体として数える。全部裏返しの網は今までどおり。
     """
     V, F = _validate(V, F, need_faces=True)
     density = float(density)

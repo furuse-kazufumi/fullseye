@@ -340,8 +340,7 @@ def test_a_half_turned_shell_is_settled_by_its_place(reverse):
 
 def test_no_solid_angle_for_shells_with_a_clear_majority(monkeypatch):
     """With 125 pores one turned triangle took 40 s / 空洞の多い網。"""
-    import softmesh
-    monkeypatch.setattr(softmesh, "_winding_number", lambda *a: pytest.fail("not needed here"))
+    monkeypatch.setattr(meshrepair, "_turn_by_place", lambda *a: pytest.fail("not needed here"))
     spots = np.stack(np.meshgrid(*[np.linspace(-0.8, 0.8, 5)] * 3), -1).reshape(-1, 3)
     W = np.r_[V, (V[None] * 0.05 + spots[:, None]).reshape(-1, 3)]
     G = np.r_[F, (F[None, :, ::-1] + len(V) * np.arange(1, 126)[:, None, None]).reshape(-1, 3)]
@@ -491,3 +490,90 @@ def test_each_turned_triangle_of_nested_bodies_and_of_many_pores(op, sign):
         for k in range(len(G)):
             got, told = _ask(op, W, _turn(G, [k]))
             assert told and got == pytest.approx(want, rel=REL), k
+
+
+# ---- shells turned by about half: the place decides -------------------------------------------------------------------- #
+_BALL = _ball(60, np.zeros(3), 1.0)
+
+
+def _nest(*shells):
+    """(centre, radius, +1 body / -1 cavity) of each ball -> a mesh, turned and moved, and the triangles of each shell."""
+    v, f = _BALL
+    W = np.concatenate([v * r + c for c, r, _ in shells]) @ _rotation(0.4, 1.1, -0.7).T + [3.3, -2.1, 1.4]
+    G = np.concatenate([f[:, ::s] + n * len(v) for n, (_, _, s) in enumerate(shells)])
+    return W, G, np.arange(len(G)).reshape(len(shells), -1)
+
+
+_O, _C, _B, _D = ((0., 0, 0), 4.0, 1), ((.3, .2, -.1), 3.0, -1), ((.4, .1, .2), 2.0, 1), ((.4, .2, .2), 1.0, -1)
+_X, _Y = ((9., 1, 0), 2.5, 1), ((9.1, 1, .1), 1.2, -1)
+_NESTS = {"cavity": (_O, _C), "three levels": (_O, _C, _B), "four levels": (_O, _C, _B, _D), "second body": (_O, _C, _X),
+          "second body with cavity": (_O, _C, _B, _X, _Y), "two cavities": (_O, ((1.9, 0, 0), 1.2, -1), ((-1.6, 0, 0), 1.3, -1)),
+          "cavity touching the wall": (_O, ((0., 0, 0), 3.999999, -1))}
+
+
+@pytest.mark.parametrize("op", _VOLUMES)
+@pytest.mark.parametrize("name", _NESTS)
+@pytest.mark.parametrize("part", [0.41, 0.50, 0.59])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_any_one_shell_turned_by_half_leaves_the_solid(op, name, part, reverse):
+    """Until the second review a clean cavity in a half turned outer shell was taken for the body: -9 instead of 7."""
+    W, G, shells = _nest(*_NESTS[name])
+    G = G[:, ::-1] if reverse else G
+    want = _quiet(_VOLUMES[op], W, G)
+    rng = np.random.default_rng(3)
+    for shell in shells:
+        turned = rng.permutation(shell)[:round(part * len(shell))]
+        with pytest.warns(UserWarning, match=op + ": %d of .* 1 of %d shells .* their place decided" % (len(turned), len(shells))) as seen:
+            assert _VOLUMES[op](W, _turn(G, turned)) == pytest.approx(want, rel=1e-9)
+        assert reverse or "do not settle" not in str(seen[0].message)
+
+
+@pytest.mark.parametrize("name", _NESTS)
+def test_all_shells_turned_by_half_leave_the_solid(name):
+    W, G, shells = _nest(*_NESTS[name])
+    want = mesh_props.mesh_volume((W, G))
+    rng = np.random.default_rng(4)
+    for _ in range(5):
+        turned = np.concatenate([rng.permutation(s)[:len(s) // 2] for s in shells])
+        with pytest.warns(UserWarning, match="%d of %d shells" % (len(shells), len(shells))):
+            assert mesh_props.mesh_volume((W, _turn(G, turned))) == pytest.approx(want, rel=1e-9)
+
+
+def test_125_pores_all_shells_turned_by_half():
+    spots = np.stack(np.meshgrid(*[np.linspace(-1.8, 1.8, 5)] * 3), -1).reshape(-1, 3)
+    W, G, shells = _nest(_O, *((c, 0.2, -1) for c in spots))
+    turned = np.concatenate([np.random.default_rng(5).permutation(s)[:len(s) // 2] for s in shells])
+    with pytest.warns(UserWarning, match="126 of 126 shells"):
+        assert mesh_props.mesh_volume((W, _turn(G, turned))) == pytest.approx(mesh_props.mesh_volume((W, G)), rel=1e-9)
+
+
+def test_a_place_that_settles_nothing_is_called_a_guess():
+    """A clean body in a half turned one: a body in a body, or the cavity of a mesh that is inside out?"""
+    W, G, shells = _nest(_O, _B)
+    with pytest.warns(UserWarning, match="are a guess, check them"):
+        mesh_props.mesh_volume((W, _turn(G, shells[0][::2])))
+
+
+def test_signed_volume_refuses_flat_vertices_by_name():
+    for count in (1, 200):
+        with pytest.raises(ValueError):
+            driveterrain.mesh_signed_volume(np.zeros((4, 2)), np.tile([[0, 1, 2], [0, 2, 3]], (count, 1)))
+    with pytest.raises(IndexError):
+        driveterrain.mesh_signed_volume(V, [[0, 1, 99]])
+
+
+def test_a_half_turned_shell_that_lies_on_another():
+    """A cavity that touches the wall, and a body that fills a cavity exactly: the faces coincide, so the place is asked just inside."""
+    R, far = _rotation(0.4, 1.1, -0.7).T, [3.3, -2.1, 1.4]
+    cases = [([V, V * 0.5 + [0.5 * i, 0.5 * j, 0.5 * k]], [1, -1]) for i, j, k in ((1, 0, 0), (-1, 1, 0), (1, 1, 1))]
+    cases.append(([V * 2, V, V], [1, -1, 1]))
+    for parts, signs in cases:
+        W = np.concatenate(parts) @ R + far
+        G = np.concatenate([F[:, ::s] + 8 * n for n, s in enumerate(signs)])
+        want = mesh_props.mesh_volume((W, G))
+        last = 12 * (len(parts) - 1)
+        for seed in range(10):
+            turned = last + np.random.default_rng(seed).permutation(12)[:6]
+            with pytest.warns(UserWarning, match="their place decided") as seen:
+                assert mesh_props.mesh_volume((W, _turn(G, turned))) == pytest.approx(want, rel=1e-9)
+            assert "guess" not in str(seen[0].message)

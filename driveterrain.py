@@ -565,7 +565,8 @@ def mesh_signed_volume(V, F) -> float:
 
     面の向きが混ざっていれば、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で知らせる。
     速さのため、次の場合の混ざりは**見つけない**(知らせなしで、そのままの和を返す): STL のばらの三角形のように頂点を共有しない網、
-    奇数枚の面が使う辺のある網(開いた網・仕切り壁)、同じ頂点を正と負の番号で混ぜて指す網。これらは :func:`mesh_props.mesh_volume` が知らせる。
+    奇数枚の面が使う辺のある網(開いた網・仕切り壁)、同じ頂点を正と負の番号で混ぜて指す網。前の 2 つは :func:`mesh_props.mesh_volume` が
+    知らせる(負の番号は ValueError で断る)。向きの決め方も :func:`mesh_props.mesh_volume` と同じ。
     空の入力(``V`` が 0 要素)は ValueError。"""
     V = np.asarray(V)
     if V.size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
@@ -573,7 +574,12 @@ def mesh_signed_volume(V, F) -> float:
     if V.dtype != np.float64:
         V = V.astype(np.float64)
     F = _integer_faces(F, "F", "mesh_signed_volume")      # 1.9 を黙って 1 にしない
-    volume, gap = _volume_and_gap(V, F)                    # refuses an index out of range
+    try:
+        volume, gap = _volume_and_gap(V, F)                # refuses an index out of range
+    except IndexError:
+        if V.ndim != 2 or V.shape[1] != 3:
+            raise ValueError("mesh_signed_volume: V must be (N, 3), got %s" % (V.shape,)) from None
+        raise
     n = len(F)
     # cheap signs of an open mesh first: an odd number of triangles, or a corner that only one of them uses
     if n % 2 or not n or (n > 128 and np.count_nonzero(F == F[0, 0]) < 2) or (not gap and _edges_cancel(F, len(V))):
