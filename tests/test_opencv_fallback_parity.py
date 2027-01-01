@@ -95,7 +95,7 @@ def _collect(mode, path, fallback_path=None):
              if op.name.startswith(("cv_", "xcv")) or getattr(unwrap(op.fn), "opencv_fallback", False)}
     if fallback_path is not None:
         with open(fallback_path, "rb") as stream:
-            names = set(fs.op_names()) & pickle.load(stream)[0]
+            names = {op.name for op in ops.REGISTRY} & pickle.load(stream)[0]
     rows = {}
     for (channels, label), image in _images():
         for name in sorted(names):
@@ -113,7 +113,10 @@ def _collect(mode, path, fallback_path=None):
 # OpenCV rounds HSV to RGB differently in its vector code and at the end of a row, so its last 8-bit level depends on the
 # processor (0 to 41 % of the samples moved on the three computers tried, never by more than one level).
 # OpenCV の HSV→RGB はベクトル命令の部分と行の端で丸めが違い、CPU によって 8 bit の 1 段だけ動く。
-ATOL = {"bilateral_filter": 1e-6, "cv_corner_harris": 3e-6, "cv_dist": 1e-5, "guided_filter": 1e-6, "trans_to_rgb": 1 / 255 + 1e-12}
+ATOL = {"bilateral_filter": 1e-6, "cv_corner_harris": 3e-6, "cv_dist": 1e-5, "guided_filter": 1e-6, "trans_to_rgb": 1 / 255 + 1e-12,
+        # The differences written in the notes of the operators. / op の説明に書いた差。
+        "polar_trans_image": 3e-5, "polar_trans_image_ext": 3e-5, "polar_trans_image_inv": 0.014,
+        "projective_trans_image": 2e-4, "projective_trans_image_size": 2e-4}
 
 
 def test_opencv_fallback_parity(tmp_path):

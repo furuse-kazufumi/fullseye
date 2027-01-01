@@ -2671,9 +2671,14 @@ def _sh_xld(p, name=None):
             #   **1 本の線として並んだ**サブピクセルのエッジ輪郭を返す。非極大抑制(Canny)で
             #   1 画素幅に細らせ、曲線に沿って繋いで(分岐で分ける)から、各点を法線方向に精密化する。
             x = np.asarray(v, np.float64)
-            if not x.size or _affine_image(x):
-                return {"shape": x.shape, "cs": []}
-            g, ny, nx = gradient_normals(x)
+            try:
+                if not x.size or _affine_image(x):
+                    return {"shape": x.shape, "cs": []}
+                g, ny, nx = gradient_normals(x)
+            except ValueError as e:
+                from fullseye.misfit import explain_colour
+                explain_colour(e, x, "edges_sub_pix")
+                raise
             m = _norm(g)
             thin = _nms_mask(m, ny, nx) & (m > (0.15 + 0.5 * a))
             cs = [subpixel_refine_edges(c, m, ny, nx) for c in _link_chains(thin)]

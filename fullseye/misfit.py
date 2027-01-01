@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import warnings
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -65,6 +66,8 @@ def _explain(e, notice, name) -> None:
     The exception object, its type and its own text (now in brackets) stay. / 例外の型と元の文は残し、何をすればよいかを先に言う。
     """
     was, args = str(e), e.args
+    if was.startswith(notice["en"]):            # the operator said it itself (see explain_colour)
+        return
     if name in was:
         done = False
     else:
@@ -78,6 +81,16 @@ def _explain(e, notice, name) -> None:
             e.args = args
     if not done and hasattr(e, "add_note"):
         e.add_note("fullseye: " + notice["en"])
+
+
+def explain_colour(e, v, name) -> None:
+    """For an operator on grey pictures called without ``apply``: put the sentence about a colour picture in front of *e*.
+
+    Nothing happens when *v* is not a colour picture. / apply を通さない呼び方でも、カラー画像には同じ案内の文を出す。
+    """
+    if np.ndim(v) == 3 and np.shape(v)[-1] in (3, 4):
+        op = SimpleNamespace(name=name, diagnostic_name=name, in_kind="image")
+        _explain(e, sentence(op, v, refused=True), name)
 
 
 def sentence(op, v, out=None, *, refused=False):

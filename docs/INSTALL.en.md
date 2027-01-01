@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 846c3e0a84eb -->
+<!-- i18n-source-sha: c3591fed03ed -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->
@@ -19,9 +19,9 @@ installs Studio (PySide6-Essentials) and Pillow; the heavy image-processing back
 optional. Without an extra backend, only the operators specific to that backend are disabled
 (graceful degradation).
 
-### 1.2.1 wheel and standard dependencies (measured)
+### 1.4.3 wheel and standard dependencies (measured)
 
-The locally built `fullseye-1.2.1-py3-none-any.whl` was **50,287,281 bytes (47.96 MiB)**.
+On PyPI, `fullseye-1.4.3-py3-none-any.whl` is **56,924,231 bytes (54.29 MiB)**.
 The standard install's direct dependencies are: `numpy`, `scipy`, `threadpoolctl`,
 `PySide6-Essentials`, `Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`,
 `soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`,
@@ -29,7 +29,7 @@ The standard install's direct dependencies are: `numpy`, `scipy`, `threadpoolctl
 `paho-mqtt`, `asyncua`, and `pybind11` (the required versions are in `pyproject.toml`).
 
 `[all-cpu]` is the explicit CPU-only collection. The existing `[all]` keeps its compatibility
-meaning and includes the CUDA-oriented `torch` / `kornia` / CuPy group. The measured `[all]`
+meaning and includes the CUDA-oriented `torch` / `kornia` / CuPy group. With 1.2.1 the `[all]`
 environment occupied **2,401,711,170 bytes (2.237 GiB, about 2.2 GiB)**. Choose
 `py -3.11 -m pip install "fullseye[all-cpu]"` on a machine without CUDA.
 

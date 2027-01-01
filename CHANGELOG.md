@@ -7,6 +7,20 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.5 — 未リリース
 
+### Without OpenCV
+
+- 18 more operators run without OpenCV: `cv_open`, `cv_close`, `cv_tophat`, `cv_blackhat`, `cv_gradient`, `cv_erode`, `cv_dilate`, `cv_canny`, `cv_dist`,
+  `cv_corner_harris`, `hough_line_trans`, `polar_trans_image`, `polar_trans_image_ext`, `polar_trans_image_inv`, `polar_trans_region_inv`,
+  `projective_trans_image`, `projective_trans_image_size` and `projective_trans_region`. With OpenCV installed every answer stays the same.
+- The help of each one says how far the two paths differ. The largest difference is 0.014 of the full scale, in `polar_trans_image_inv`.
+
+### Fixed
+
+- `edges_sub_pix` called directly, not through `fullseye.apply`, says in strict mode that a colour picture has to be made grey first. It was
+  "too many values to unpack".
+- `fullseye.signal_input` works after a plain `import fullseye`. It is loaded on first use; the import does not take longer.
+- README, the install guide and `docs/MCP.md` give the numbers of the current version: size of the wheel, the Chinese mirrors, operators that MCP runs.
+
 ### Operator names
 
 - `fullseye upgrade PATH` lists migration candidates and their confidence. The scan is read-only.

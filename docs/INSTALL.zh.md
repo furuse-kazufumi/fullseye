@@ -3,7 +3,7 @@ title: "安装 / 环境搭建完全指南"
 description: "本页说明Fullseye的安装方式、可选依赖项和验证步骤。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 846c3e0a84eb -->
+<!-- i18n-source-sha: c3591fed03ed -->
 # 安装 / 环境搭建完全指南
 
 <!-- i18n-switcher -->
@@ -16,14 +16,14 @@ Fullseye 的 Python API 核心使用 **numpy + scipy**。标准的 `pip install 
 
 ---
 
-### 1.2.1 wheel 与标准依赖（实测）
+### 1.4.3 wheel 与标准依赖（实测）
 
-本次构建的 `fullseye-1.2.1-py3-none-any.whl` 为 **50,287,281 bytes（47.96 MiB）**。
+PyPI 上的 `fullseye-1.4.3-py3-none-any.whl` 为 **56,924,231 bytes（54.29 MiB）**。
 标准安装直接包含 `numpy`、`scipy`、`threadpoolctl`、`PySide6-Essentials`、`Pillow`、
 `scikit-image`、`imageio`、`imageio-ffmpeg`、`tifffile`、`soundfile`、`pygltflib`、`laspy`、
 `lazrs`、`pypcd4`、`openpyxl`、`pandas`、`trimesh`、`numpy-stl`、`mrcfile`、`pynrrd`、
 `nibabel`、`matplotlib`、`pyserial`、`pymodbus`、`zxing-cpp`、`paho-mqtt`、`asyncua`、`pybind11`。
-`all-cpu` 是明确的 CPU 集合；现有 `all` 继续包含 Torch/Kornia/CuPy。实测 `all` 环境为
+`all-cpu` 是明确的 CPU 集合；现有 `all` 继续包含 Torch/Kornia/CuPy。1.2.1 时实测 `all` 环境为
 **2,401,711,170 bytes（2.237 GiB，约 2.2 GiB）**。没有 CUDA 的电脑请选择
 `py -3.11 -m pip install "fullseye[all-cpu]"`。
 

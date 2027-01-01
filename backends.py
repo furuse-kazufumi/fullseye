@@ -793,9 +793,9 @@ DOCS: dict[str, str] = {
         "スケールを振る仕組みが無い、素の Harris 応答。"
         "2026-11-05(敵対的検証 第 2 巡 P11)までは blockSize=2 で、偶数の窓の中心が"
         "半画素ずれ、応答が右下へ 0.5 px 片寄っていた。\n\n"
-        "H×W と H×W×1 を受け取り、RGB・RGBA は 0.299 R + 0.587 G + 0.114 B の輝度に変換する。"
-        "アルファは使わず、出力は H×W。float32 の応答範囲を超える入力は拒否する。\n\n"
+        "H×W と H×W×1 のグレースケール画像を受け取り、H×W を返す。カラーは先に白黒に変換する。\n\n"
         "OpenCV が無い場合は、Sobel 勾配の積を 3×3 窓で足して構造テンソルを作る。"
+        "float32 の応答範囲を超える入力は断る。"
         "行列式からトレースの二乗の 0.04 倍を引く。微分と窓の両方で端の画素を繰り返さずに鏡映する。"
         "同じ応答は同じ値に写す。最大絶対応答が 1e-8 以下なら一律に 0.5 を返すため、"
         "この境界の近くでは丸めにより応答の有無が変わり、出力に最大 0.5 の段差が生じ得る。"
@@ -1154,10 +1154,13 @@ def _sobel_tensor(ndi, v):
 
 
 def _harris_input(v):
-    """Prepare grayscale or RGB for either Harris backend / 両経路の Harris 入力を揃える。"""
-    v = _bs.opencv_fallback_raster(v, channels=(1, 3, 4))
-    if v.ndim == 3:
-        v = .299 * v[..., 0] + .587 * v[..., 1] + .114 * v[..., 2]
+    """Check the input of the Harris path without OpenCV / OpenCV が無い経路の Harris 入力を確かめる。
+
+    A colour picture is refused, as ``cv2.cornerHarris`` refuses it. / カラー画像は cv2.cornerHarris と同じく断る。
+    """
+    if v.ndim == 3 and v.shape[-1] in (3, 4):
+        raise ValueError("Harris corners need a grey picture, got shape %s" % (v.shape,))
+    v = _bs.opencv_fallback_raster(v, channels=(1,))
     # A Sobel component is bounded by 4 times the span, before dividing by 12.
     # The box sum then bounds each tensor component by span² and its trace by 2 span².
     # Sobel 成分は幅の 4 倍以下で 12 で割る。窓和の各成分は幅の二乗以下、トレースはその二倍以下。
@@ -1550,7 +1553,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("cv_corner_harris", "edges", "points_harris", IMAGE, IMAGE,
              # ★blockSize は奇数の 3(中心のある窓)。2026-11-05(敵対的検証 第 2 巡 P11)までは 2 で、偶数の
              #   箱は中心が半画素ずれ、正方形の 4 隅の応答の極大が中心対称でなかった(中心 20.0、真値 19.5)。
-             lambda v, a, b: signed01(cv2.cornerHarris(_harris_input(v), 3, 3, 0.04))),
+             lambda v, a, b: signed01(cv2.cornerHarris(v.astype(np.float32), 3, 3, 0.04))),
             # A PSD tensor has no negative eigenvalues. Cancel negative roundoff without changing
             # the positive scale. / 半正定値テンソルの丸めによる負値を除き、正値の尺度は保つ。
             ("cv_min_eigen", "edges", "points_harris", IMAGE, IMAGE,

@@ -1875,7 +1875,7 @@ def _op_attr_hint(name):
 
 
 def __dir__():
-    return sorted(set(globals()) | {"JSON_SORTS"})
+    return sorted(set(globals()) | {"JSON_SORTS", "signal_input"})
 
 
 def __getattr__(name):
@@ -1884,6 +1884,9 @@ def __getattr__(name):
         from _data_kind import _warn_legacy        # here, not at the top: nothing may be imported before the MCP check of the package
         _warn_legacy(name, "JSON_DATA_KINDS")
         return JSON_DATA_KINDS
+    if name == "signal_input":                     # loaded on first use, so that `import fullseye` stays as fast / 初めて使う時に読む
+        from importlib import import_module
+        return import_module("fullseye.signal_input")
     hint = _NAME_HINTS.get(name)
     if hint is not None:
         real, what = hint

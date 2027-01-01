@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 import fullseye as fs
-from backend_safe import MissingDependencyError
+from backend_safe import FullseyeFallbackWarning, MissingDependencyError
 from fullseye.opsearch import search_ops
 from lazy_optional import module_available
 
@@ -123,21 +123,23 @@ def test_canny_uses_strongest_channel_before_thinning():
     np.testing.assert_array_equal(_apply(rgb, "cv_canny", 0., 0.), expected)
 
 
-def test_harris_uses_rgb_luminance_and_returns_a_scalar_raster():
+def test_harris_asks_for_a_grey_picture_with_and_without_opencv():
     square = np.zeros((13, 15))
     square[3:8, 5:10] = 1
-    rgb = np.stack([square, np.roll(square, 1, axis=0), np.zeros_like(square)], axis=-1)
-    luminance = .299 * rgb[..., 0] + .587 * rgb[..., 1]
-    expected = _apply(luminance, "cv_corner_harris")
+    expected = _apply(square, "cv_corner_harris")
     assert expected.min() < .5 < expected.max()
-    np.testing.assert_array_equal(_apply(luminance[..., None], "cv_corner_harris"), expected)
-    np.testing.assert_array_equal(_apply(rgb, "cv_corner_harris"), expected)
-    rgba = np.dstack((rgb, 1 - square))
-    np.testing.assert_array_equal(_apply(rgba, "cv_corner_harris"), expected)
+    np.testing.assert_array_equal(_apply(square[..., None], "cv_corner_harris"), expected)
+    for colour in (np.dstack([square] * 3), np.dstack([square] * 4)):
+        with pytest.raises(Exception, match="this is a colour picture and 'cv_corner_harris' works on grey ones"):
+            _apply(colour, "cv_corner_harris")
+        with pytest.warns(FullseyeFallbackWarning, match="the answer is the input itself"):
+            np.testing.assert_array_equal(fs.apply(colour, "cv_corner_harris"), colour)
 
 
 @pytest.mark.parametrize("scale", [1e12, 1e40])
 def test_harris_refuses_float32_overflow(scale):
+    if module_available("cv2"):
+        pytest.skip("the check belongs to the path without OpenCV")
     image = np.zeros((5, 5))
     image[2:, 2:] = scale
     with pytest.raises(ValueError, match="float32 response range"):
@@ -145,15 +147,15 @@ def test_harris_refuses_float32_overflow(scale):
 
 
 @pytest.mark.parametrize("name", ["xcv_inpaint", "xcv_watershed_markers"])
-def test_grayscale_only_cv_ops_accept_a_singleton_axis(name):
+def test_grayscale_only_cv_ops_name_the_colour_and_not_a_missing_opencv(name):
     if not module_available("cv2"):
         pytest.skip("requires OpenCV")
     image = np.full((9, 11), .25)
     image[3:6, 4:7] = .75
-    np.testing.assert_array_equal(_apply(image[..., None], name), _apply(image, name))
     rgb = np.repeat(image[..., None], 3, axis=-1)
-    with pytest.raises(ValueError, match="channel count"):
+    with pytest.raises(Exception, match="this is a colour picture") as caught:
         _apply(rgb, name)
+    assert not isinstance(caught.value, MissingDependencyError)
 
 
 @pytest.mark.parametrize("steps,normalised", [(-1, False), (0, True), (1, True)])
