@@ -467,6 +467,9 @@ _TASKS_143 = (
 
 #: 1.4.5: the operators that got one shared name. / 1.4.5: 1 つの名前にまとまった op。
 _TASKS_145 = (
+    ((r"\b(binar\w*|threshold\w*)\b|二値化|2値化|しきい値|閾値", r"\bautomatic\w*\b|自動"),
+     r"\b(local\w*|adaptive\w*|uneven\w*|multi\w*|hysteresis|edges?|colou?r\w*|volumes?|3-?d|shading|video|depth)\b|局所|適応|ムラ|むら|複数|エッジ|カラー|体積|動画|奥行",
+     ("otsu",)),
     ((r"\b(add|make|simulat\w*|synthetic)\b|足|加え|付け|のせ|合成", r"\b(nois[ey]\w*|grain\w*)\b|ノイズ|雑音|ざらざら", _IMG),
      r"\b(remov\w*|denois\w*|reduc\w*|clean up|without|less|depth|salt|sound|audio)\b|除|消|減|奥行|深度|ごま塩|音声|録音", ("add_gaussian_noise",)),
     ((r"\bpixels?\b|画素|ピクセル", r"\b(between|within)\b|間|範囲", r"\b(two (?:limits|thresholds|values|levels)|limits|range|bright\w*|gr[ea]y)\b|上限|下限|明るさ|輝度|濃度"),

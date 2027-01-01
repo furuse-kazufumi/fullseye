@@ -227,7 +227,12 @@ def _snapshot(source):
             recipes.append(recipe["name"])
     queries = {row["q"] for row in _read_json(QUERY_FIXTURE)["queries"]} | set(EVERYDAY_QUERIES)
     search = {query: [row["name"] for row in fs.search_ops(query, k=TOP_K)["ops"]] for query in sorted(queries)}
-    return {"version": version, "api": sorted({name for name in fs.__all__ if hasattr(fs, name)}),
+    from fullseye._name_upgrades import canonical
+
+    # Merged names that still work but are listed under the shared name. / 今も使え、共通の名前で一覧に出る旧名。
+    renamed = {op.name: canonical(op.name) for op in sys.modules["ops"].REGISTRY
+               if op.name not in operators and canonical(op.name) in operators and fs.find_op(op.name) is not None}
+    return {"renamed": renamed, "version": version, "api": sorted({name for name in fs.__all__ if hasattr(fs, name)}),
             "operators": operators, "mcp": mcp, "recipes": sorted(recipes), "commands": _commands(scripts),
             "search": search, "extras": sorted(re.sub(r"[-_.]+", "-", e).lower() for e in extras),
             "python": {"requires": requires, "versions": sorted({
@@ -270,16 +275,20 @@ def _sanity(record, previous=None):
 def _compare(old, new):
     """Return losses and additions by public surface. / 公開面の喪失と追加を返す。"""
     losses, additions = {}, set()
+    renamed = new.get("renamed", {})
 
-    def compare_names(label, before, after):
+    def compare_names(label, before, after, by_operator=False):
         for name in set(before) - set(after):
+            if by_operator and renamed.get(name) in after:
+                additions.add(f"{label} {name} is now listed as {renamed[name]}; the old name still works")
+                continue
             losses[f"{label} removed: {name}"] = ""
         additions.update(f"{label} added: {name}" for name in set(after) - set(before))
 
     new_groups = _inventories(new)
     for label, before in _inventories(old).items():
         if label not in ("MCP operator", "search result"):
-            compare_names(label, before, new_groups[label])
+            compare_names(label, before, new_groups[label], label in ("operator", "MCP entry"))
     for name, previous_reason in old["mcp"].items():
         if name in new["mcp"] and previous_reason is None and new["mcp"][name] is not None:
             losses[f"MCP operator became unusable: {name}"] = new["mcp"][name]
@@ -301,7 +310,7 @@ def _compare(old, new):
                 losses[f"Operator {name} parameter default changed: {param} {old_default} -> {new_default}"] = ""
 
     for query in old["search"].keys() & new["search"].keys():
-        compare_names(f"Search {_json(query)} top {TOP_K}", old["search"][query], new["search"][query])
+        compare_names(f"Search {_json(query)} top {TOP_K}", old["search"][query], new["search"][query], True)
     if old["python"]["requires"] != new["python"]["requires"]:
         losses[f"Requires-Python changed: {old['python']['requires']} -> {new['python']['requires']}"] = ""
     return losses, sorted(additions)

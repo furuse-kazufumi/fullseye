@@ -72,11 +72,11 @@ FAIL_CLOSED = (
     "convexity", "get_region_convex", "shape_trans", "f2_gray_inside",
     # 断層(radon / iradon / iradon_sart。numpy の近似は backends_tomo._radon_np 等の名前でだけ呼べる)
     "tm_radon_forward", "tm_fbp_reconstruct", "tm_sart_reconstruct", "tm_backproject_unfiltered",
-    "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv", "polar_trans_region_inv",
-    "projective_trans_image", "projective_trans_image_size", "projective_trans_region",
-    "hough_line_trans",
 )
-OWN_FILTERS = ("bilateral_filter", "guided_filter")
+#: 自前の経路を持つ op。差の大きさは test_opencv_fallback_parity と test_own_geometry が見る。 / Own path; its error is checked there.
+OWN_FILTERS = ("bilateral_filter", "guided_filter", "hough_line_trans", "polar_trans_image", "polar_trans_image_ext",
+               "polar_trans_image_inv", "polar_trans_region_inv", "projective_trans_image", "projective_trans_image_size",
+               "projective_trans_region")
 ALL_OPS = TWIN_EXACT + FAIL_CLOSED + OWN_FILTERS
 KNOBS = ((0.5, 0.5), (0.2, 0.8))
 GOOD = {"bit_identical", "within_ulp"}
@@ -84,7 +84,7 @@ GOOD = {"bit_identical", "within_ulp"}
 
 def test_the_scope_is_the_89_named_ops_and_nothing_is_counted_twice():
     assert len(set(ALL_OPS)) == len(ALL_OPS) == 89, len(ALL_OPS)
-    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 32 and len(OWN_FILTERS) == 2
+    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 24 and len(OWN_FILTERS) == 10
 
 
 def _full_side_ready():

@@ -1,1 +1,3 @@
-{}
+{
+ "Search \"エッジ検出\" top 3 removed: sk_canny": "cv_canny, which now also runs without OpenCV and whose help is longer, comes first. sk_canny is fourth."
+}

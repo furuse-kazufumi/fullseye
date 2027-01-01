@@ -113,6 +113,10 @@ _OP_FIND_129_TOP3.update({
     # 1.4.1: section_holes and depth_noise are new; their names have the words holes and noise. The exact name is still first.
     # 1.4.1: 新しい section_holes と depth_noise が holes・noise の語を名に持つ。先頭は同じ。
     "connect_and_holes": ["connect_and_holes", "find_marks_and_pose", "bit_and"],
+    # 1.4.5: the helps of the cv operators say more about the path without OpenCV. The exact name is still first.
+    # 1.4.5: cv の op の説明に OpenCV なしの道の事が増えた。先頭は同じ。
+    "cv_erode": ["cv_erode", "morph_erode3d", "erosion_seq"],
+    "hough_circle_trans": ["hough_circle_trans", "hough_line_trans", "cv_hough_circles"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

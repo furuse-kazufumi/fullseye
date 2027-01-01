@@ -2033,7 +2033,8 @@ def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> d
              "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
              # 同名の別ファミリーも検索するが件数は名前で数える。 / Search every family row and count unique names.
-             "n_ops": len({r["n"] for r in rows + unranked}), "languages": raw.get("languages") or list(LANGS)}
+             # 統合した旧名も索引には残る。 / Merged spellings stay in the index and in its count.
+             "n_ops": len({r["n"] for r in raw["ops"]}), "languages": raw.get("languages") or list(LANGS)}
     for _row in unranked:
         for field in ("docs", "ja_docs", "ja_summary_docs", "ja_detail_docs"):
             built[field].append(Counter())

@@ -530,7 +530,8 @@ class Catalog:
                 variant_sources = v.sources or e.sources
                 if source and source not in variant_sources:
                     continue
-                if e.name in special:
+                # fullseye.fill_holes (a mesh function) is not the old operator name fill_holes / 公開関数は旧名の op とは別物
+                if e.name in special and variant_sources != {"facade"}:
                     shown = [row["name"] for row in discovery_rows(
                         ({"name": e.name, "dim": v.dim or "2d", "tier": v.tier},), query=q)]
                 else:
