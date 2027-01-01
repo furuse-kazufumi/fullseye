@@ -564,20 +564,25 @@ def mesh_signed_volume(V, F) -> float:
     """閉じたメッシュの符号つき体積(発散定理: Σ v₀·(v₁×v₂)/6、外向きで正)。
 
     面の向きが混ざっていれば、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で知らせる。
+    速さのため、次の場合の混ざりは**見つけない**(知らせなしで、そのままの和を返す): STL のばらの三角形のように頂点を共有しない網、
+    奇数枚の面が使う辺のある網(開いた網・仕切り壁)、同じ頂点を正と負の番号で混ぜて指す網。これらは :func:`mesh_props.mesh_volume` が知らせる。
     空の入力(``V`` が 0 要素)は ValueError。"""
-    if np.asarray(V).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
+    V = np.asarray(V)
+    if V.size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_signed_volume: V (the vertices) is empty — pass at least one element")
-    V = np.asarray(V, np.float64)
+    if V.dtype != np.float64:
+        V = V.astype(np.float64)
     F = _integer_faces(F, "F", "mesh_signed_volume")      # 1.9 を黙って 1 にしない
     volume, gap = _volume_and_gap(V, F)                    # refuses an index out of range
+    n = len(F)
     # cheap signs of an open mesh first: an odd number of triangles, or a corner that only one of them uses
-    if not len(F) or len(F) % 2 or np.count_nonzero(F == F[0, 0]) < 2 or (not gap and _edges_cancel(F, len(V))):
+    if n % 2 or not n or (n > 128 and np.count_nonzero(F == F[0, 0]) < 2) or (not gap and _edges_cancel(F, len(V))):
         return volume
-    if _edges_even(F, len(V)) and F.min() >= 0 and np.isfinite(V).all():
-        from meshrepair import _settle_winding, is_watertight
-        if is_watertight(V, F):
-            settled = _settle_winding(V, F, "mesh_signed_volume")
-            return volume if settled is F else _volume_and_gap(V, settled)[0]
+    if _edges_even(F, len(V)) and np.isfinite(V).all():
+        from meshrepair import _settle_winding
+        F = F % len(V)                                     # -1 is the last vertex
+        settled = _settle_winding(V, F, "mesh_signed_volume")
+        return volume if settled is F else _volume_and_gap(V, settled)[0]
     return volume
 
 

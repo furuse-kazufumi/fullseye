@@ -80,7 +80,8 @@ def test_a_cavity_stays_a_cavity_and_a_second_body_stays_a_body(shift, want, rev
     ref = _quiet(meshrepair.inertia_tensor, W, G)
     assert ref["volume"] == pytest.approx(want, rel=REL)
     rng = np.random.default_rng(1)
-    cases = [[k] for k in range(24)] + [[2, 17], [0, 1, 2, 12, 13]] + [np.flatnonzero(rng.random(24) < 0.5) for _ in range(40)]
+    cases = [[k] for k in range(24)] + [[2, 17], [0, 1, 2, 12, 13]] + [np.flatnonzero(rng.random(24) < 0.25) for _ in range(40)]
+    cases = [c for c in cases if len(c) and np.bincount(np.asarray(c) // 12, minlength=2).max() < 5]        # most of each shell stays
     for turned in cases:
         with pytest.warns(UserWarning, match="mesh_mass_properties"):
             _close(meshrepair.inertia_tensor(W, _turn(G, turned)), ref, 5.0)
@@ -300,3 +301,193 @@ def test_the_shells_are_wound_as_by_the_walk():
         assert label.max() == 1 and _balanced(got)
         if not np.array_equal(got, want):                                 # the walk may turn the whole mesh outwards
             assert np.array_equal(got[:, [0, 2, 1]], want)
+
+
+# ---- after the independent review ------------------------------------------------------------------------------------ #
+def _ball(n, centre, radius, seed=0):
+    v = np.random.default_rng(seed).normal(size=(n, 3))
+    v, f = meshrepair.convex_hull(v / np.linalg.norm(v, axis=1)[:, None] * radius + centre)
+    a, b, c = np.moveaxis(v[f], 1, 0)
+    return v, np.where((np.einsum("ij,ij->i", np.cross(b - a, c - a), a - centre) < 0)[:, None], f[:, ::-1], f)
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_most_of_a_shell_decides_not_its_place(sign, reverse):
+    """A body inside a body, both outwards, was added until 1.4.5, and one turned triangle does not change that / 殻の中の多数で決める。"""
+    v, f = _ball(200, [0.1, 0.2, -0.1], 0.4)
+    W, G = np.r_[V, v], np.r_[F, f[:, ::sign] + len(V)]                   # 12 and some 400 triangles
+    G = G[:, ::-1] if reverse else G
+    want = mesh_props.mesh_volume((W, G))
+    for turned in ([3], [30], [3, 30, 31], [0, 1, 2, 3]):
+        with pytest.warns(UserWarning, match="%d of %d triangles" % (len(turned), len(G))):
+            assert mesh_props.mesh_volume((W, _turn(G, turned))) == pytest.approx(want, rel=1e-12)
+        with pytest.warns(UserWarning, match="mesh_signed_volume: %d of" % len(turned)):
+            assert driveterrain.mesh_signed_volume(W, _turn(G, turned)) == pytest.approx(want, rel=1e-12)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_half_turned_shell_is_settled_by_its_place(reverse):
+    v, f = _ball(40, [0.1, 0.2, -0.1], 0.4)
+    half = np.arange(len(f) // 2)
+    for shift, sign in ((0.0, -1), (9.0, 1)):
+        W, G = np.r_[V, v + [shift, 0, 0]], np.r_[F, f[:, ::sign] + len(V)]
+        G = G[:, ::-1] if reverse else G
+        want = mesh_props.mesh_volume((W, G))
+        with pytest.warns(UserWarning, match="%d of" % len(half)):
+            assert mesh_props.mesh_volume((W, _turn(G, half + len(F)))) == pytest.approx(want, rel=1e-12)
+
+
+def test_no_solid_angle_for_shells_with_a_clear_majority(monkeypatch):
+    """With 125 pores one turned triangle took 40 s / 空洞の多い網。"""
+    import softmesh
+    monkeypatch.setattr(softmesh, "_winding_number", lambda *a: pytest.fail("not needed here"))
+    spots = np.stack(np.meshgrid(*[np.linspace(-0.8, 0.8, 5)] * 3), -1).reshape(-1, 3)
+    W = np.r_[V, (V[None] * 0.05 + spots[:, None]).reshape(-1, 3)]
+    G = np.r_[F, (F[None, :, ::-1] + len(V) * np.arange(1, 126)[:, None, None]).reshape(-1, 3)]
+    want = mesh_props.mesh_volume((W, G))
+    with pytest.warns(UserWarning, match="1 of"):
+        assert mesh_props.mesh_volume((W, _turn(G, [70]))) == pytest.approx(want, rel=1e-12)
+
+
+def test_signed_volume_reads_numbers_from_the_end_and_names_shared_edges():
+    with pytest.warns(UserWarning, match="mesh_signed_volume: 1 of"):
+        assert driveterrain.mesh_signed_volume(V, _turn(F, [3]) - len(V)) == pytest.approx(8.0, rel=REL)
+    a = np.array([[0., 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, -1, 0], [0, 0, -1]])           # two solids on the edge 0-1
+    t = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    f = np.r_[t, np.array([0, 1, 4, 5])[t]]
+    _quiet(driveterrain.mesh_signed_volume, a, f)
+    for volume in (driveterrain.mesh_signed_volume, lambda v, g: mesh_props.mesh_volume((v, g))):
+        with pytest.warns(UserWarning, match="were not turned, because some edges belong to more than two"):
+            volume(a, _turn(f, [1]))
+
+
+def test_a_zero_of_the_first_sum_alone_is_not_believed(monkeypatch):
+    """The second sum is a check of its own / 2 本目の和は独立。"""
+    w = mesh_props._corner_weights(len(V)).copy()
+    i, j, k = F[5]
+    w[i] = (w[j] & np.uint64(2**40 - 1)) | (w[i] & ~np.uint64(2**40 - 1))           # all three alike in the low 40 bits
+    w[k] = (w[j] & np.uint64(2**40 - 1)) | (w[k] & ~np.uint64(2**40 - 1))
+    monkeypatch.setattr(mesh_props, "_WEIGHTS", w)
+    bad = _turn(F, [5])
+    assert mesh_props._edges_cancel(bad, len(V)) and not mesh_props._edges_cancel(bad, len(V), 2)
+    assert mesh_props._edges_cancel(F, len(V), 2)
+    for volume in (driveterrain.mesh_signed_volume, lambda v, g: mesh_props.mesh_volume((v, g))):
+        with pytest.warns(UserWarning, match="1 of 12"):
+            assert volume(V, bad) == pytest.approx(8.0, rel=REL)
+
+
+def _count_flat(img, pts, half, sparse):
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        flow._warn_flat_points(img, pts, half, sparse)
+    return int(str(seen[0].message).split()[1]) if seen else 0
+
+
+def test_flat_surroundings_are_counted_as_by_looking_at_each_window():
+    rng = np.random.default_rng(3)
+    for trial in range(200):
+        H, W = rng.integers(2, 40, 2)
+        img = np.full((H, W), 0.5)
+        k = int(rng.integers(0, 4))
+        img[rng.integers(0, H, k), rng.integers(0, W, k)] = 1.0
+        pts = rng.uniform(-2, 42, (int(rng.choice([1, 5, 400])), 2))
+        half = int(rng.integers(1, 9))
+        want = 0
+        for x, y in pts:
+            if 0 <= x <= W - 1 and 0 <= y <= H - 1:
+                r, c = int(y), int(x)
+                part = img[max(r - half, 0):r + half + 2, max(c - half, 0):c + half + 2]
+                want += bool((part == part[0, 0]).all())
+        assert _count_flat(img, pts, half, False) == _count_flat(img, pts, half, True) == want
+
+
+def test_sparse_looks_only_around_the_points(monkeypatch):
+    """No sum over the whole picture, which cost up to 190 times the tracking itself / 絵全体は見ない。"""
+    monkeypatch.setattr(np, "cumsum", lambda *a, **k: pytest.fail("the whole picture is summed"))
+    with pytest.warns(RuntimeWarning, match="1 of 1 points.*mean nothing"):
+        flow.track_points(np.zeros((300, 400)), np.zeros((300, 400)), [[200.0, 150.0]], method="sparse", levels=1, window=5)
+
+
+def test_dense_looks_as_far_as_its_pyramid_and_takes_any_number_of_levels():
+    img = np.full((160, 160), 0.5)
+    img[:, 105:] = np.random.default_rng(0).random((160, 55))
+    _quiet(flow.track_points, img, img, [[80.0, 80.0]])                               # 25 pixels away: seen at the coarsest level
+    with pytest.warns(RuntimeWarning, match="1 of 1 points.*not reliable"):
+        flow.track_points(img, img, [[60.0, 80.0]])
+    _quiet(flow.track_points, img, img, [[80.0, 80.0]], levels=70)
+
+
+def test_step_shells_with_a_turned_triangle_are_still_refused():
+    """The new notice of mesh_volume opens no way past the check of STEP shells / STEP の向き検査は緩まない。"""
+    import stepmesh
+    owners = np.arange(len(F))
+    stepmesh._check_shell_edges(V, F, owners, False)
+    for partial in (False, True):
+        with pytest.raises(stepmesh.StepError, match="inconsistently wound"):
+            stepmesh._check_shell_edges(V, _turn(F, [3]), owners, partial)
+
+
+# ---- a box of volume 8, turned and moved: no wrong number without a word ------------------------------------------------ #
+def _rotation(a, b, c):
+    def about(t, i, j):
+        m = np.eye(3)
+        m[i, i] = m[j, j] = np.cos(t)
+        m[i, j], m[j, i] = -np.sin(t), np.sin(t)
+        return m
+    return about(a, 0, 1) @ about(b, 1, 2) @ about(c, 2, 0)
+
+
+_PLACED = [V, V + [3.3, -2.1, 1.4], V @ _rotation(0.4, 1.1, -0.7).T + [3.3, -2.1, 1.4], V @ _rotation(2.0, 0.3, 0.9).T - [40.0, 7.0, 0.6]]
+_VOLUMES = {"mesh_mass_properties": lambda v, f: meshrepair.inertia_tensor(v, f)["volume"],
+            "mesh_volume": lambda v, f: mesh_props.mesh_volume((v, f)), "mesh_signed_volume": driveterrain.mesh_signed_volume}
+
+
+def _ask(op, v, f):
+    """(number or None when refused, was there a word) / 値と、知らせの有無。"""
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        try:
+            got = _VOLUMES[op](v, f)
+        except ValueError:
+            return None, True
+    assert all(op in str(w.message) for w in seen)
+    return got, bool(seen)
+
+
+@pytest.mark.parametrize("op", _VOLUMES)
+@pytest.mark.parametrize("place", range(4))
+def test_each_of_the_twelve_turned_triangles_of_a_box(op, place):
+    """Until 1.4.5 mesh_mass_properties gave 5.33 without a word for six of them (2, 3, 6, 7, 10, 11) in the centred box,
+    the other two 6.67 for all twelve."""
+    for k in range(12):
+        got, told = _ask(op, _PLACED[place], _turn(F, [k]))
+        assert told and got == pytest.approx(8.0, rel=REL), k
+
+
+@pytest.mark.parametrize("op", _VOLUMES)
+def test_no_wrong_volume_without_a_word_in_500_random_windings(op):
+    """Each triangle turned with a chance of 35 %. The sign is that of most triangles, outwards when 5 to 7 of 12 are turned."""
+    rng = np.random.default_rng(146)
+    for trial in range(500):
+        turned = np.flatnonzero(rng.random(12) < 0.35)
+        got, told = _ask(op, _PLACED[trial % 4], _turn(F, turned))
+        want = -8.0 if len(turned) > 7 and op != "mesh_mass_properties" else 8.0
+        assert got == pytest.approx(want, rel=REL), (trial, turned)
+        assert told == (len(turned) % 12 != 0), (trial, turned)
+
+
+@pytest.mark.parametrize("op", _VOLUMES)
+@pytest.mark.parametrize("sign", [1, -1])
+def test_each_turned_triangle_of_nested_bodies_and_of_many_pores(op, sign):
+    """Box in box, as a body (+1) and as a cavity (-1), and a box with 27 inner boxes: one triangle after the other."""
+    spots = np.stack(np.meshgrid(*[[-0.6, 0.05, 0.6]] * 3), -1).reshape(-1, 3)
+    for scale, where in ((0.4, [[0.1, 0.2, -0.1]]), (0.2, spots)):
+        n = len(where)
+        W = np.r_[V, (V[None] * scale + np.array(where)[:, None]).reshape(-1, 3)] @ _rotation(0.4, 1.1, -0.7).T + [3.3, -2.1, 1.4]
+        G = np.r_[F, (F[None, :, ::sign] + 8 * np.arange(1, n + 1)[:, None, None]).reshape(-1, 3)]
+        want = 8.0 + sign * n * 8.0 * scale**3
+        assert _ask(op, W, G) == (pytest.approx(want, rel=REL), False)
+        for k in range(len(G)):
+            got, told = _ask(op, W, _turn(G, [k]))
+            assert told and got == pytest.approx(want, rel=REL), k

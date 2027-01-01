@@ -333,20 +333,27 @@ def _corner_weights(n) -> np.ndarray:
     return w
 
 
-def _edges_cancel(F, n_vertices) -> bool:
+def _edges_cancel(F, n_vertices, sums=1) -> bool:
     """True iff every edge is walked equally often in both directions: closed, and wound one way / 閉じて向きがそろっているか。
 
     Each walk from corner a to b counts ``r_a r_b (r_b - r_a)`` with a random number r per corner, modulo 2**64. The way back counts
     the same with the other sign, so a zero sum means that all walks cancel. By triangle the sum is the product of three differences.
     No sorting is needed. Always True when the edges do cancel; otherwise a zero by chance has a probability of about 1e-12.
+    The numbers are fixed, so corners that give a zero can be searched for. With *sums* = 2 a second sum, in which the numbers
+    have their bits mixed anew, has to be zero as well.
     """
     weights, total = _corner_weights(n_vertices), 0
+    if sums == 2:
+        if not _edges_cancel(F, n_vertices):
+            return False
+        weights = weights[:n_vertices]
+        weights = (weights ^ (weights >> np.uint64(29))) * np.uint64(0xBF58476D1CE4E5B9)
+        weights ^= weights >> np.uint64(32)
     for s in range(0, len(F), 2 * _BLOCK):
-        x, y, z = weights.take(F[s:s + 2 * _BLOCK]).T
-        product, side = x - y, y - z
-        product *= side
-        product *= np.subtract(z, x, side)
-        total += int(np.add.reduce(product))
+        x, y, z = weights.take(F[s:s + 2 * _BLOCK] if len(F) > 2 * _BLOCK else F).T
+        product = x - y
+        product *= y - z
+        total += int(product.dot(z - x))
     return total % 2 ** 64 == 0
 
 
@@ -379,11 +386,21 @@ def _volume_and_gap(V, F):
     """:func:`_closed_volume`, and whether the triangles leave a gap: their area vectors do not add up to zero, as they do when closed."""
     if not len(F):
         return 0.0, False
+    if len(F) <= 128:                                           # few calls: on a small mesh they cost more than the sums
+        corners = V.take(F.T, 0)
+        a = corners[0]
+        b, c = corners[1:] - a
+        products = b.take(_LEFT, 1)
+        products *= c.take(_RIGHT, 1)
+        normals = products[:, :3] - products[:, 3:]
+        at = a[0]
+        return _sum_of_tetrahedra(a - at, normals, at, np.add.reduce(normals))
     # Large meshes in blocks that stay in the cache. The sums below run over the whole arrays, in one order.
     m, subtract, multiply = len(F), np.subtract, np.multiply
     size = m if m <= 3 * _BLOCK else 2 * _BLOCK
     at = V[F[0, 0]].copy()
-    a, normals = np.empty((m, 3), V.dtype), np.empty((m, 3), V.dtype)
+    normals = np.empty((m, 3), V.dtype)
+    a = None if size == m else np.empty((m, 3), V.dtype)
     for s in range(0, m, size):
         i, j, k = F[s:s + size].T
         p, b, c, out = V.take(i, 0), V.take(j, 0), V.take(k, 0), normals[s:s + size]
@@ -394,12 +411,20 @@ def _volume_and_gap(V, F):
         subtract(t, u, out[:, 0])
         subtract(multiply(z1, x2, t), multiply(x1, z2, u), out[:, 1])
         subtract(multiply(x1, y2, t), multiply(y1, x2, u), out[:, 2])
+        to = p if size == m else a[s:s + size]
         for axis in range(3):                                   # by column: much faster than three at a time
-            subtract(p[:, axis], at[axis], a[s:s + size, axis])
+            subtract(p[:, axis], at[axis], to[:, axis])
+    # the sum over the columns is zero for a closed mesh, up to rounding; einsum adds in the order of np.add.reduce
+    return _sum_of_tetrahedra(p if size == m else a, normals, at, np.einsum("ij->j", normals))
+
+
+_LEFT, _RIGHT = np.array([1, 2, 0, 2, 0, 1]), np.array([2, 0, 1, 1, 2, 0])      # columns of b and c for b x c
+
+
+def _sum_of_tetrahedra(a, normals, at, left):
     flat = normals.ravel()
     six = float(a.ravel().dot(flat))                            # a . (b x c) = a . ((b - a) x (c - a))
-    left = np.einsum("ij->j", normals)                          # zero for a closed mesh, up to rounding; the order of np.add.reduce
-    gap, whole = left.dot(left), float(flat.dot(flat))
+    gap, whole = float(left.dot(left)), float(flat.dot(flat))
     if gap > 1e-24 * whole:
         six += float(at @ left)
     return six / 6.0, gap > 1e-12 * whole
@@ -411,7 +436,7 @@ def _warn_if_open(V, F, op, what):
     返り値: 閉じていて面の向きが混ざっていれば、継ぎ目の頂点をつないだ面。それ以外(そろっている・開いている)は None。
 
     縁の頂点どうしは、大きさの 1e-7 以内なら同じ点とみなす(STL のばらの三角形、丸めで重ならない継ぎ目)。"""
-    if _edges_cancel(F, len(V)):
+    if _edges_cancel(F, len(V), 2):
         return None
     edges = _boundary_edge_keys(F, len(V))
     if len(edges) == 0:
@@ -426,7 +451,7 @@ def _warn_if_open(V, F, op, what):
     same = np.arange(len(V))
     same[at] = at[np.unique(group, return_index=True)[1]][group]
     joined = same[F]
-    if _edges_cancel(joined, len(V)):
+    if _edges_cancel(joined, len(V), 2):
         return None
     n = len(_boundary_edge_keys(joined, len(V)))
     if n:

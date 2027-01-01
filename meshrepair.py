@@ -372,59 +372,73 @@ def _wind_shells(F):
     return np.where(turn[:, None], F[:, [0, 2, 1]], F), label
 
 
-def _shell_signs(V, shells) -> np.ndarray:
-    """+1 for a shell that bounds material from outside, -1 for the wall of a cavity (inside an odd number of others)."""
+def _turn_by_place(V, G, label, turn, unclear):
+    """Settle in *turn* the shells *unclear* (bool per shell) by their place: a wall around a cavity inside material, else a body.
+
+    Inside or outside is asked only for these shells, and only against the shells whose box holds theirs, the larger ones first.
+    The largest of the clear shells tells whether the mesh as a whole is given inside out.
+    """
     from softmesh import _winding_number
-    lo = np.array([V[f.ravel()].min(axis=0) for f in shells])
-    hi = np.array([V[f.ravel()].max(axis=0) for f in shells])
-    signs = np.ones(len(shells), int)
-    for i, f in enumerate(shells):
-        around = np.flatnonzero((lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1))
-        pick = f[np.unique(np.linspace(0, len(f) - 1, 64).astype(int))]
-        points = np.concatenate([V[pick].mean(axis=1), V[pick[:, 0]]])
-        # the mean over many points: single ones may lie on the other shell, where the number is a fraction
-        depth = sum(abs(_winding_number(points, V, shells[j]).mean()) > 0.5 for j in around if j != i)
-        signs[i] = -1 if depth % 2 else 1
-    return signs
+    order = np.argsort(label, kind="stable")
+    ends = np.cumsum(np.bincount(label))
+    starts = ends - np.diff(ends, prepend=0)
+    tri = V[G[order]]
+    lo, hi = np.minimum.reduceat(tri.min(axis=1), starts), np.maximum.reduceat(tri.max(axis=1), starts)
+    r = tri - tri[starts, 0][label[order]][:, None]
+    volume = np.add.reduceat(np.einsum("ij,ij->i", r[:, 0], np.cross(r[:, 1], r[:, 2])), starts)
+    outward = np.where(volume < 0.0, -1, 1)                                     # as in G
+    clear = np.flatnonzero(~unclear)
+    frame = 1
+    if len(clear):
+        k = clear[np.argmax(np.abs(volume[clear]))]
+        frame = -outward[k] if turn[k] else outward[k]
+    known = ~unclear
+    todo = np.flatnonzero(unclear)
+    for i in todo[np.argsort(-np.abs(volume[todo]), kind="stable")]:
+        f = G[order[starts[i]:ends[i]]]
+        around = known & (lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1)
+        depth = 0.0
+        for j in np.flatnonzero(around):
+            shell = G[order[starts[j]:ends[j]]]
+            at = _winding_number(V[f[[0, len(f) // 3, 2 * len(f) // 3]]].mean(axis=1), V, shell)
+            if np.abs(at - np.rint(at[0])).max() > 0.05:                         # a point on the other shell: ask many
+                pick = f[np.unique(np.linspace(0, len(f) - 1, 64).astype(int))]
+                at = _winding_number(np.concatenate([V[pick].mean(axis=1), V[pick[:, 0]]]), V, shell)
+            depth += -at.mean() if turn[j] else at.mean()
+        turn[i] = outward[i] != (-frame if depth * frame > 0.5 else frame)
+        known[i] = True
 
 
 def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
     """Return *F* itself when its winding is uniform; otherwise turn the stray triangles and say so (``UserWarning``).
 
     向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` と同じにそろえて知らせる。
-    Shells that had one winding keep it. A shell with a mixed winding gets the one its place asks for: outwards, or
-    inwards around a cavity, judged against the other shells. Of the two overall directions the one that turns fewer
-    triangles is taken. A mesh that has no uniform winding is returned as it is, with a warning.
+    Each shell gets the direction of most of its triangles, so a shell with one winding keeps it, wherever it lies. Only
+    when between 40 % and 60 % of a shell face each way does its place decide: inwards around a cavity, else outwards.
+    A mesh that has no uniform winding, or edges with more than two triangles, is returned as it is, with a warning.
     """
     codes = _sorted_edge_codes(F)
     twice = _each_edge_twice(codes)
     if twice and _one_winding(codes):
         return F
-    if not twice and _edges_cancel(F, len(V)):
+    if not twice and _edges_cancel(F, len(V), 2):
         return F
     settled = _wind_shells(F) if twice else None
     if settled is None:
-        warnings.warn("%s: the triangles do not all face the same way and cannot be given one winding (%s), so the "
-                      "volume has no meaning" % (op, "the surface has only one side" if twice else
-                                                 "edges with more than two triangles"), UserWarning, stacklevel=stacklevel)
+        warnings.warn("%s: the triangles do not all face the same way, %s" % (op, (
+            "and cannot be given one winding (the surface has only one side), so the volume has no meaning" if twice else
+            "and were not turned, because some edges belong to more than two triangles; the volume may be wrong")),
+            UserWarning, stacklevel=stacklevel)
         return F
     G, label = settled
-    n = int(label.max()) + 1
-    if n == 1:
-        if _signed_volume(V, G) < 0.0:
-            G = G[:, [0, 2, 1]]
-    else:
-        turned = np.bincount(label, (G != F).any(axis=1), n) / np.bincount(label, minlength=n)
-        given = np.where(turned == 0.0, 1, np.where(turned == 1.0, -1, 0))       # as in F, the reverse of it, mixed
-        shells = np.split(G[np.argsort(label, kind="stable")], np.cumsum(np.bincount(label))[:-1])
-        volume = np.array([_signed_volume(V, f) for f in shells])
-        wish = _shell_signs(V, shells) * np.where(volume < 0.0, -1, 1)           # relative to G
-        frame = -1 if float(np.sum(given * wish * np.abs(volume))) < 0.0 else 1  # a body given inside out as a whole
-        flip = (np.where(given != 0, given, frame * wish) < 0)[label]
-        G = np.where(flip[:, None], G[:, [0, 2, 1]], G)
+    size = np.bincount(label)
+    turned = np.bincount(label, (G != F).any(axis=1), len(size))
+    turn = 2 * turned > size
+    unclear = np.abs(2 * turned - size) <= 0.2 * size
+    if unclear.any():
+        _turn_by_place(V, G, label, turn, unclear)
+    G = np.where(turn[label][:, None], G[:, [0, 2, 1]], G)
     count = int((G != F).any(axis=1).sum())
-    if 2 * count > len(F):
-        G, count = G[:, [0, 2, 1]], int((G[:, [0, 2, 1]] != F).any(axis=1).sum())
     warnings.warn("%s: %d of %d triangles faced the other way than the rest; the result is that of the mesh with these "
                   "turned. meshrepair.orient_consistent repairs the mesh itself" % (op, count, len(F)),
                   UserWarning, stacklevel=stacklevel)
