@@ -731,7 +731,7 @@
       "affected": "Calls using eliminate_min_max",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -741,7 +741,7 @@
       "affected": "Calls using median_separate",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -751,7 +751,7 @@
       "affected": "Calls using median_weighted",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -761,7 +761,7 @@
       "affected": "Calls using select_shape_std",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -771,7 +771,7 @@
       "affected": "Calls using simulate_defocus",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -781,7 +781,7 @@
       "affected": "Calls using dilation_golay",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -791,7 +791,7 @@
       "affected": "Calls using coherence_enhancing_diff",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "notice": "Undated. Deferred pending a verified migration with the same answers, refusals and notices.",
       "announced": "needs_another_way"
     },
     {
@@ -841,7 +841,7 @@
       "affected": "Programs that look for an old spelling in these lists or count them",
       "replacement": null,
       "warn_in": null,
-      "notice": "The old spellings stay callable. In 1.x every spelling is listed; search and help already show one.",
+      "notice": "Undated. The old spellings stay callable. In 1.x every spelling is listed; search and help already show one.",
       "announced": "needs_another_way"
     },
     {
@@ -851,7 +851,7 @@
       "affected": "Users counting connected components in 2-D masks",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred for review in 2.0.0.",
+      "notice": "Undated. Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
     },
     {
@@ -861,7 +861,7 @@
       "affected": "Users applying Canny edge detection",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred for review in 2.0.0.",
+      "notice": "Undated. Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
     },
     {
@@ -871,7 +871,7 @@
       "affected": "Users computing Gaussian gradient magnitude",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred for review in 2.0.0.",
+      "notice": "Undated. Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
     },
     {
@@ -881,7 +881,7 @@
       "affected": "Users extracting Gaussian ridge contours",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred for review in 2.0.0.",
+      "notice": "Undated. Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
     },
     {
@@ -891,7 +891,7 @@
       "affected": "Default API search users looking for a label image",
       "replacement": null,
       "warn_in": null,
-      "notice": "Deferred for review in 2.0.0.",
+      "notice": "Undated. Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
     }
   ]

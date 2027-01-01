@@ -1939,6 +1939,55 @@ def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
     return best
 
 
+def _row_terms(r: dict) -> tuple:
+    """索引の 1 行の語と重み(全言語の表、日本語の説明を足した表)。 / Weighted words of one index row."""
+    tf: Counter = Counter()
+    for tok in _legacy_tokenize(r["n"]):
+        tf[tok] += _W_NAME
+    for tok in _legacy_tokenize(r.get("h") or ""):
+        tf[tok] += _W_HALCON
+    for tok in _legacy_tokenize(" ".join(x for x in (r.get("d"), r.get("c")) if x)):
+        tf[tok] += _W_META
+    for tok in _legacy_tokenize(" ".join(x for x in (r.get("i"), r.get("o")) if x)):
+        tf[tok] += _W_IO
+    for txt in (r.get("s") or {}).values():
+        for tok in _legacy_tokenize(txt):
+            tf[tok] += _W_SUMMARY
+    for txt in list(r.get("t") or ()) + list(r.get("te") or ()):
+        for tok in _legacy_tokenize(txt):
+            tf[tok] += _W_CONTEXT
+    for speed in r.get("speed_conditions") or ():
+        summary = speed.get("summary") or ""
+        texts = summary.values() if isinstance(summary, dict) else (summary,)
+        for txt in texts:
+            for tok in tokenize(str(txt)):
+                tf[tok] += _W_CONTEXT
+    ja_tf = tf.copy()
+    for tok in _legacy_tokenize(r.get("ja_index") or ""):
+        ja_tf[tok] += _W_SUMMARY
+    return tf, ja_tf
+
+
+def _words_of_merged_names(every, rows, docs, ja_docs, df) -> None:
+    """統合で一覧から外れた旧名の説明の語を、残した名前の行に足す。 / Keep the words of merged operators searchable.
+
+    行が持っていない語だけを足し、長さと件数は変えない。ほかの行の点数は同じまま。
+    Only words the row lacks are added; lengths and counts stay, so no other row gets another score.
+    """
+    from fullseye._name_upgrades import canonical
+
+    place = {r["n"]: i for i, r in enumerate(rows) if r.get("d") == "2d"}
+    for old in every:
+        i = place.get(canonical(old["n"]))
+        if i is None or old["n"] in place or old.get("d") != "2d":
+            continue
+        for table, words in zip((docs[i], ja_docs[i]), _row_terms(old)):
+            for tok, weight in words.items():
+                df.setdefault(tok, 1)
+                if tok not in table:
+                    table[tok] = weight
+
+
 def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> dict:
     """同梱の索引を読んで BM25 の表を組む(1 プロセスで 1 回)。
 
@@ -1977,31 +2026,8 @@ def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> d
     ja_detail_df: Counter = Counter()
     df: Counter = Counter()
     for r in rows:
-        tf: Counter = Counter()
-        for tok in _legacy_tokenize(r["n"]):
-            tf[tok] += _W_NAME
-        for tok in _legacy_tokenize(r.get("h") or ""):
-            tf[tok] += _W_HALCON
-        for tok in _legacy_tokenize(" ".join(x for x in (r.get("d"), r.get("c")) if x)):
-            tf[tok] += _W_META
-        for tok in _legacy_tokenize(" ".join(x for x in (r.get("i"), r.get("o")) if x)):
-            tf[tok] += _W_IO
-        for txt in (r.get("s") or {}).values():
-            for tok in _legacy_tokenize(txt):
-                tf[tok] += _W_SUMMARY
-        for txt in list(r.get("t") or ()) + list(r.get("te") or ()):
-            for tok in _legacy_tokenize(txt):
-                tf[tok] += _W_CONTEXT
-        for speed in r.get("speed_conditions") or ():
-            summary = speed.get("summary") or ""
-            texts = summary.values() if isinstance(summary, dict) else (summary,)
-            for txt in texts:
-                for tok in tokenize(str(txt)):
-                    tf[tok] += _W_CONTEXT
+        tf, ja_tf = _row_terms(r)
         docs.append(tf)
-        ja_tf = tf.copy()
-        for tok in _legacy_tokenize(r.get("ja_index") or ""):
-            ja_tf[tok] += _W_SUMMARY
         ja_docs.append(ja_tf)
         ja_summary_tf = Counter(tokenize(r.get("ja_summary") or ""))
         ja_detail_tf = Counter(tokenize(r.get("ja_detail") or ""))
@@ -2012,6 +2038,8 @@ def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> d
         df.update(ja_tf.keys())
     lens = [sum(tf.values()) for tf in docs]
     avg = sum(lens) / len(lens)
+    if not _legacy_spellings:
+        _words_of_merged_names(raw["ops"], rows, docs, ja_docs, df)
     # Keep the historical BM25 document length.  The detailed Japanese help is
     # an auxiliary retrieval field, not a reason to dilute the established
     # name/summary ranking for every Japanese query.

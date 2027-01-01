@@ -46,6 +46,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Equivalent operators now share an implementation and a public name. Existing spellings remain permanent aliases.
 - 8 operators have a new public name: `add_gaussian_noise`, `band_threshold`, `convex_fill_mask`, `fft_log_magnitude`, `fft_phase_display`, `fft_real_magnitude`, `meijering`
   and `percentile_midpoint`. Every entrance takes them. `op_names()`, `dir(fullseye.op)`, `list_ops()` and `ops.RT` list them next to every old spelling; search and help show one.
+  Fullseye Studio shows their help page with the links to the other languages.
+  A search also uses the words that describe the old spellings: "noise" still finds `opening_circle`, which replaces `remove_noise_region`.
 - `gen_gabor`, `mean_curvature_flow`, `select_shape_xld` and `texture_laws` now give a `FutureWarning` on the first call in a process: 2.0.0 changes what they compute. Their
   answers are the same as in 1.4.4. No other name keeps today's result yet, and the message says so.
 - `otsu` is the preferred name for `auto_threshold`, `bin_threshold` and `binary_threshold`. Those spellings also work in batch calls.

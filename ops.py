@@ -2973,6 +2973,7 @@ _BY_NAME_WITHOUT_OPENCV = frozenset({
     "cv_blackhat", "cv_canny", "cv_close", "cv_corner_harris", "cv_dilate", "cv_dist", "cv_erode", "cv_gradient", "cv_open",
     "cv_tophat", "hough_line_trans", "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv",
     "polar_trans_region_inv", "projective_trans_image", "projective_trans_image_size", "projective_trans_region"})
+_NAMED_ONLY_WITHOUT_OPENCV = _NAMED_ONLY_OPS | _BY_NAME_WITHOUT_OPENCV
 
 #: 外部依存の import 名 → (pip 配布名, ``pyproject.toml`` の extra 名または None)。
 #: ``None`` は標準依存であり、壊れた導入には ``fullseye[extra]`` でなく本体の再導入を案内する。
@@ -3635,16 +3636,21 @@ def op_available(op) -> bool:
 def _opencv_missing() -> bool:
     """この環境に OpenCV が無いか(import はしない)。 / Whether OpenCV is absent here, without importing it."""
     import sys
-    from importlib.util import find_spec
-    return sys.modules["cv2"] is None if "cv2" in sys.modules else find_spec("cv2") is None
+    if "cv2" in sys.modules:
+        return sys.modules["cv2"] is None
+    # decode は段ごとに聞くので、探した結果を op の選択可能性と一緒に覚える。 / decode asks for every stage; remember the search.
+    found = _OP_AVAILABILITY_CACHE.get("import cv2")
+    if found is None:
+        from importlib.util import find_spec
+        found = _OP_AVAILABILITY_CACHE["import cv2"] = find_spec("cv2") is not None
+    return not found
 
 
 def _candidates(sort: str) -> list[Op]:
-    by_name = _BY_NAME_WITHOUT_OPENCV if _opencv_missing() else ()
+    by_name = _NAMED_ONLY_WITHOUT_OPENCV if _opencv_missing() else _NAMED_ONLY_OPS
     return [op for op in REGISTRY
             if (op.in_kind == sort or op.in_kind == ANY)
             and op.category not in _NOT_A_CANDIDATE
-            and op.name not in _NAMED_ONLY_OPS
             and op.name not in by_name
             and op_available(op)]
 

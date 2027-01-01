@@ -6622,6 +6622,9 @@ def help_langs_available(name, dim="2d", kind="op"):
     base = _help_root()
     if kind == "op" and dim != "2d":
         base = os.path.join(base, dim)
+    if kind == "op" and dim == "2d":
+        from fullseye._name_upgrades import source_name
+        name = source_name(name)                # 新しい公開名のページは登録名で置いてある(op_help_html と同じ引き方)
     stem = ("guide_" + name) if kind == "guide" else name
     out = []
     for code in HELP_LANG_ORDER:
