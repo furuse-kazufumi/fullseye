@@ -215,6 +215,9 @@ def _project_points_impl(points, K, R=None, t=None):
 def project_points(points, K, R=None, t=None):
     """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
 
+    ``uv`` is **(x, y)** = (col, row), as in OpenCV. ``camera_calibration`` and ``camera_calibration_lm`` take
+    **(row, col)**: give them ``uv[:, ::-1]``. / 画素は (x, y)。較正の関数は (row, col) なので並べ替えて渡す。
+
     ``depth`` is the camera-frame Z of each point (negative = behind the camera —
     the pixel is still returned but is not physically visible; callers that need
     only visible points should filter on ``depth > 0``)."""
@@ -1251,7 +1254,10 @@ def distort_points(uv, K, dist) -> np.ndarray:
 
     Forward model: ideal pinhole pixels ``uv`` -> where they actually land on a
     distorted image. ``dist = [k1, k2, p1, p2(, k3)]`` (OpenCV order). Inverse of
-    :func:`undistort_points`."""
+    :func:`undistort_points`.
+
+    ``uv`` and the result are **(x, y)** = (col, row), as in OpenCV. ``camera_calibration`` and
+    ``camera_calibration_lm`` take **(row, col)**: give them ``uv[:, ::-1]``. / 画素は (x, y)。較正の関数は (row, col)。"""
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
@@ -1274,7 +1280,10 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
     that do not yet distort back onto the input within 1e-12. With strong distortion ten
     fixed-point steps alone left errors of several pixels (until 1.3.3). Returns ideal
     pinhole pixels. A point no ideal pixel distorts to (outside the fold of a strong barrel
-    distortion) has no inverse; the closest point found is returned for it."""
+    distortion) has no inverse; the closest point found is returned for it.
+
+    ``uv`` and the result are **(x, y)** = (col, row). Points made for ``camera_calibration``, which are
+    **(row, col)**, go in as ``rc[:, ::-1]``. / 画素は (x, y)。較正の関数の点は (row, col) なので並べ替えて渡す。"""
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)

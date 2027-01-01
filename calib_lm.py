@@ -839,7 +839,7 @@ def _board_export(prob, origin, r, J, op):
 
 
 def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2k3", image_shape=None):
-    """Zhang 法の初期値から内部パラメータ・歪み・全姿勢を LM で同時に最適化し、共分散とともに返す(``table``)。
+    """Zhang 法の初期値から内部パラメータ・歪み・全姿勢を LM で同時に最適化し、共分散とともに返す(``table``)。画像点は (row, col) の順。
 
     Monocular calibration: Zhang's closed form (``calib.camera_calibration``) gives the start, then a
     Levenberg-Marquardt refinement minimises the reprojection error over fx, fy, cx, cy, the distortion
@@ -848,7 +848,10 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     rotation vector. Skew is fixed at 0.
 
     ``object_points``: 板の点 (N, 2) の (x, y)(:func:`checkerboard_points` など)。
-    ``image_points_list``: 視点ごとの (N, 2) の **(row, col)**。``dist_model``: ``"none"``・``"k1"``・``"k1k2"``・
+    ``image_points_list``: 視点ごとの (N, 2) の **(row, col)**。``camera_project_points``・``distort_points``・
+    ``undistort_points``・OpenCV の画素は逆の **(x, y)** なので ``uv[:, ::-1]`` を渡す(忘れると fx と fy、cx と cy が
+    入れ替わり、再投影誤差は小さいまま)。 / Pixels are **(row, col)**; those functions and OpenCV use **(x, y)**, so pass
+    ``uv[:, ::-1]`` of theirs. ``dist_model``: ``"none"``・``"k1"``・``"k1k2"``・
     ``"k1k2p1p2"``・``"k1k2p1p2k3"``(既定 = OpenCV の既定と同じ 5 係数)。
     ``image_shape``: Zhang の閉形式が退化したとき(全部が正面平行など)の初期値に使う。
     遠い板原点では局所座標で解く。 / A distant board datum is shifted for fitting.

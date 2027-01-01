@@ -164,10 +164,14 @@ def kalman_ca(z, dt: float, *, q: float = 1.0, r: float = 1.0, x0=None, P0: floa
 
     返り値 ``{"x" (N, 3D) 更新後, "x_pred" (N, 3D) 予測, "P" (N, 3D, 3D), "innovation" (N, D)}``。
     ``q`` = 加速度の変化の分散(白色ジャーク)、``r`` = 観測の分散。放物線の真値を入れると(モデルが厳密なので)収束後の
-    新息 → 0、r → 0 で更新後の位置 = 観測(門)。NaN の観測は予測だけ(欠測)。"""
+    新息 → 0、r → 0 で更新後の位置 = 観測(門)。NaN の観測は予測だけ(欠測)。
+    一部の軸だけ NaN の行も、行ごと欠測として扱う(残りの軸の観測も使わない)。その時は ``RuntimeWarning`` で行数を知らせる。
+    2.0.0 では、ある軸だけで更新する。"""
     Z = np.asarray(z, np.float64)
     if Z.ndim != 2 or Z.shape[0] < 1 or dt <= 0 or q < 0 or r < 0:
         raise ValueError("z must be (N, D), dt > 0, q ≥ 0, r ≥ 0")
+    from mathestimation import _warn_half_rows
+    _warn_half_rows(Z, "kalman_ca")
     N, D = Z.shape
     F1 = np.array([[1.0, dt, 0.5 * dt * dt], [0.0, 1.0, dt], [0.0, 0.0, 1.0]])
     G1 = np.array([dt ** 3 / 6.0, dt * dt / 2.0, dt])

@@ -509,7 +509,7 @@ def _systematic_residual(obj, views, out):
 
 
 def camera_calibration(object_points, image_points_list):
-    """[部分対応] Zhang 法で平面ターゲット多視点から内部行列 K だけを推定(camera_calibration)。
+    """[部分対応] Zhang 法で平面ターゲット多視点から内部行列 K だけを推定(camera_calibration)。画像点は (row, col) の順。
 
     する: Zhang の閉形式で K(fx, fy, cx, cy, skew)を求める。視点不足・退化・非有限は ``ValueError``。
     しない: レンズ歪みの推定と、K・歪み・外部パラメータの同時の非線形最適化(HALCON の
@@ -524,6 +524,16 @@ def camera_calibration(object_points, image_points_list):
     同じ規約。内部で (x=col, y=row) に並べ替えてから解くので、``fx``/``cx`` は
     col 軸、``fy``/``cy`` は row 軸の値になる(2026-09-02 以前は (x,y) として
     扱っており fx↔fy, cx↔cy が入れ替わっていた)。
+    ★``camera_project_points``・``distort_points``・``undistort_points``・OpenCV の画素は逆の **(x, y)** = (col, row)。
+    その点を渡す時は ``uv[:, ::-1]`` と並べ替える。並べ替えを忘れると ``fx`` と ``fy``、``cx`` と ``cy`` が入れ替わり、
+    再投影 RMS は小さいままなので数字からは気づけない。
+
+    ``image_points_list`` holds **(row, col)** pixels. :func:`camera.project_points` (``camera_project_points``),
+    ``distort_points``, ``undistort_points`` and OpenCV use **(x, y)** = (col, row): pass ``uv[:, ::-1]`` of theirs.
+    In the wrong order fx and fy, cx and cy trade places while the reprojection RMS stays small.
+
+    戻り値の ``K`` は 3x3 の ``[[fx, skew, cx], [0, fy, cy], [0, 0, 1]]``。上の (x, y) の関数にそのまま渡せる。 /
+    ``K`` is the 3x3 matrix made of the returned numbers, ready for the (x, y) functions above.
 
     fail-closed: 視点が 3 未満、すべての視点が正面平行(回転不足)で解が定まらない、
     または K が非有限/非正になる場合は ``ValueError``(NaN を返さない)。戻り値の
@@ -588,6 +598,7 @@ def camera_calibration(object_points, image_points_list):
             f"limit {_K_REL_STD_MAX:.0%}; rank ratio {out['orientation_rank_ratio']:.2e}) — "
             "tilt the target more between views (>= 5-10 degrees) or add views")
     out["intrinsics_rel_std"] = rel
+    out["K"] = np.array([[out["fx"], out["skew"], out["cx"]], [0.0, out["fy"], out["cy"]], [0.0, 0.0, 1.0]])
     sys_px, noise_px = _systematic_residual(obj, views, out)
     out["systematic_residual_px"] = sys_px
     if sys_px > _SYSTEMATIC_PX and sys_px > _SYSTEMATIC_OF_NOISE * noise_px:
@@ -674,7 +685,7 @@ def _zhang_closed_form(obj, views):
 
 
 def calibrate_cameras(object_points, image_points_list):
-    """Zhang 法カメラ校正(calibrate_cameras)。camera_calibration の別名。"""
+    """Zhang 法カメラ校正(calibrate_cameras)。camera_calibration の別名。画像点は (row, col) の順。"""
     return camera_calibration(object_points, image_points_list)
 
 

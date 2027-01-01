@@ -561,6 +561,7 @@ def _revolve(profile_rz: np.ndarray, n: int):
 def mesh_signed_volume(V, F) -> float:
     """閉じたメッシュの符号つき体積(発散定理: Σ v₀·(v₁×v₂)/6、外向きで正)。
 
+    面の向きが混ざっていれば、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で知らせる。
     空の入力(``V`` が 0 要素)は ValueError。"""
     if np.asarray(V).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_signed_volume: V (the vertices) is empty — pass at least one element")
@@ -568,6 +569,10 @@ def mesh_signed_volume(V, F) -> float:
     from mesh_props import _closed_volume
     V = np.asarray(V, np.float64)
     F = _integer_faces(F, "F", "mesh_signed_volume")      # 1.9 を黙って 1 にしない
+    if F.size and F.min() >= 0 and np.isfinite(V).all():
+        from meshrepair import _settle_winding, is_watertight
+        if is_watertight(V, F):
+            F = _settle_winding(V, F, "mesh_signed_volume")
     return _closed_volume(V, F)
 
 

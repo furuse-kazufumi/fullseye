@@ -26,6 +26,7 @@ derived from any product).
 """
 from __future__ import annotations
 
+import warnings
 from functools import partial
 
 import numpy as np
@@ -357,6 +358,20 @@ def flow_angle(u, v, ref=None) -> np.ndarray:
     return a if ref is None else angle_wrap(a, ref, unit="rad")
 
 
+def _warn_flat_points(img, pts, half) -> None:
+    """Announce the points inside the frame with one brightness all around / まわりが一様な点の数を知らせる。"""
+    H, W = img.shape
+    flat = 0
+    for x, y in pts:
+        if 0 <= x <= W - 1 and 0 <= y <= H - 1:
+            r, c = int(y), int(x)
+            patch = img[max(0, r - half):r + half + 2, max(0, c - half):c + half + 2]
+            flat += bool((patch == patch.flat[0]).all())
+    if flat:
+        warnings.warn("track_points: %d of %d points have a surrounding of one brightness in the first picture, so their motion "
+                      "cannot be seen and the positions given for them mean nothing; ok says only that they are inside the frame" % (flat, len(pts)), RuntimeWarning, stacklevel=3)
+
+
 def track_points(prev, nxt, points, method="dense", **flow_kwargs):
     """Track sparse points from *prev* to *nxt* (a Lucas-Kanade point tracker).
 
@@ -368,7 +383,16 @@ def track_points(prev, nxt, points, method="dense", **flow_kwargs):
     around each point.  It is intended for few points in large frames and can
     differ from dense-field sampling by up to 1 pixel for integer translations
     within its search radius.  The no-argument ``"dense"`` path is unchanged.
-    Use it to follow a marker on a limb or an object across a video."""
+    Use it to follow a marker on a limb or an object across a video.
+
+    ``ok`` says only whether the result lies inside the frame, not whether the point was found. It is also True for a
+    motion beyond the reach of the method: ``"sparse"`` looks up to ``2**levels`` pixels to each side and gives whole
+    pixels only, and ``"dense"`` was measured good to about 8 pixels with its defaults and wrong at 20. Compare the
+    patches around both positions when the motion may be larger. A point whose surroundings in *prev* are of one
+    brightness cannot be followed; a ``RuntimeWarning`` counts these.
+
+    ``ok`` は結果が画面の内側にあるかだけで、見つけた保証ではない(大きすぎる動きでも True)。``"sparse"`` の答えは
+    整数画素で、探す範囲は上下左右 ``2**levels`` 画素。まわりが一様で追えない点の数は ``RuntimeWarning`` で知らせる。"""
     if method not in ("dense", "sparse"):
         raise ValueError("track_points: method must be 'dense' or 'sparse'")
     if method == "sparse":
@@ -385,6 +409,7 @@ def track_points(prev, nxt, points, method="dense", **flow_kwargs):
             raise TypeError("track_points: unknown sparse options: %s" % sorted(flow_kwargs))
         half = window // 2
         radius = 2 ** levels
+        _warn_flat_points(P, pts, half)
         oy, ox = np.mgrid[-half:half + 1, -half:half + 1]
         tracked = pts.copy()
         for q, (x, y) in enumerate(pts):
@@ -405,6 +430,8 @@ def track_points(prev, nxt, points, method="dense", **flow_kwargs):
         return tracked, ok
     u, v = optical_flow_lk(prev, nxt, **flow_kwargs)
     pts = np.asarray(points, np.float64).reshape(-1, 2)
+    _warn_flat_points(np.asarray(prev, np.float64), pts,          # as far as the coarsest level of the pyramid sees
+                      (max(3, int(flow_kwargs.get("window", 15))) // 2 + 1) * 2 ** (max(1, int(flow_kwargs.get("levels", 3))) - 1))
     xs, ys = pts[:, 0], pts[:, 1]
     du = ndimage.map_coordinates(u, [ys, xs], order=1, mode="nearest")
     dv = ndimage.map_coordinates(v, [ys, xs], order=1, mode="nearest")

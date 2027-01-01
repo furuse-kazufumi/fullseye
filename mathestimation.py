@@ -9,7 +9,7 @@
 * **Cramér–Rao 下界** —— 雑音のある計測で、**どんな不偏推定でもこれより精度は上がらない**という分散の下限。
   サブピクセル位置決めや校正の「これ以上は無理」の根拠。
 * **Kalman フィルタと RTS 平滑化** —— 線形ガウスの状態空間モデルで、時系列から状態を逐次に推定する。
-  平滑化の結果は、全データを一度に使う最小二乗と**厳密に同じ**になる(門)。
+  平滑化の結果は、全データを一度に使う最小二乗と**厳密に同じ**になる(門。P0 が極端に大きくない時)。
 * **行列の指数と対数、SE(3)** —— 回転と剛体運動を「速度ベクトル」と行き来する(姿勢の補間・平均・誤差の表し方)。
 
 門は ``tests/test_mathestimation.py``(閉じた式・定理・第 2 実装)。
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import warnings
 
 import numpy as np
 from lazy_scipy import linalg
@@ -263,13 +264,36 @@ def crlb_gaussian(x, theta, sigma: float = 1.0, *, model: str = "gaussian_peak")
 # ---------------------------------------------------------------------------- #
 # Kalman フィルタと RTS 平滑化
 # ---------------------------------------------------------------------------- #
+def _unsolvable(what, k, P0, R):
+    """解けない共分散の理由と直し方。 / Why a covariance of kalman_smooth cannot be solved, and what to change."""
+    large = float(np.abs(np.asarray(P0, dtype=np.float64)).max()) > 1e12 * float(np.abs(R).max())
+    return np.linalg.LinAlgError(
+        "kalman_smooth: the %s of row %d cannot be solved: it is not positive definite. %s" % (
+            what, k, "P0 is so large against R that the digits are used up; about 1e8 times R already means 'start unknown'"
+            if large else "A state without any uncertainty does this: give P0 and the diagonal of Q (and R) small positive values"))
+
+
+def _warn_half_rows(z, op, stacklevel=3) -> None:
+    """一部の成分だけ NaN の行があれば知らせる(1.4.x は行ごと飛ばす)。 / Announce rows of which only a part is NaN."""
+    gone = np.isnan(z)
+    half = int((gone.any(axis=1) & ~gone.all(axis=1)).sum())
+    if half:
+        warnings.warn("%s: %d of %d rows are NaN in some components only. The whole row is skipped, so the values measured in it "
+                      "are not used. 2.0.0 will use them; set the whole row to NaN to keep skipping it" % (op, half, len(z)),
+                      RuntimeWarning, stacklevel=stacklevel)
+
+
 def kalman_smooth(z, F, H, Q, R, x0, P0, *, store_predictions: bool = True,
                   method: str = "exact") -> dict:
     """線形ガウス状態空間モデル x_{k+1} = F x_k + w(w ~ N(0,Q))、z_k = H x_k + v(v ~ N(0,R))の
     Kalman フィルタ(前向き)と Rauch–Tung–Striebel 平滑化(後ろ向き)。
 
     ``z`` は (T, m) の観測(NaN の行は欠測として更新を飛ばす)。返り値 ``{"x_filt", "P_filt", "x_smooth", "P_smooth", "nll"}``。
-    門: 平滑化の結果は、全観測と事前分布を一度に使う最小二乗(一括の MAP)と厳密に一致する。
+    一部の成分だけ NaN の行も、行ごと飛ばす(残りの成分の観測も使わない)。その時は ``RuntimeWarning`` で行数を知らせる。
+    2.0.0 では、ある成分だけで更新する。
+    門: 平滑化の結果は、全観測と事前分布を一度に使う最小二乗(一括の MAP)と厳密に一致する。ただし P0 が R よりずっと
+    大きいと桁が落ちる: 測った例では P0 = 1e8 R で相対 1e-9、1e12 R で 1e-5 ほどずれ、1e16 R では解けずに断る。
+    解けない共分散(P0 が大きすぎる、Q と P0 がともに 0 など)は、理由を書いた ``numpy.linalg.LinAlgError``(``ValueError`` の一種)。
     ``store_predictions=False`` recomputes each one-step prediction during the
     backward pass, reducing peak memory while preserving the return contract.
     The default retains prediction histories and is unchanged.
@@ -293,6 +317,7 @@ def kalman_smooth(z, F, H, Q, R, x0, P0, *, store_predictions: bool = True,
     if np.isinf(z).any():
         # ★2026-10-07: ±inf は欠測(NaN)と区別する。以前は黙って欠測扱いで更新を飛ばしていた。
         raise ValueError("kalman_smooth: 観測に ±inf がある(欠測は NaN で表す)")
+    _warn_half_rows(z, "kalman_smooth")
     xf, Pf = np.empty((T, n)), np.empty((T, n, n))
     xp = np.empty((T, n)) if store_predictions else None
     Pp = np.empty((T, n, n)) if store_predictions else None
@@ -305,11 +330,14 @@ def kalman_smooth(z, F, H, Q, R, x0, P0, *, store_predictions: bool = True,
             xp[k], Pp[k] = x, P
         if np.all(np.isfinite(z[k])):
             S = H @ P @ H.T + R
-            if method == "cholesky":
-                factor = linalg.cho_factor(S, lower=True, check_finite=False)
-                K = linalg.cho_solve(factor, H @ P, check_finite=False).T
-            else:
-                K = linalg.solve(S, H @ P, assume_a="pos").T
+            try:
+                if method == "cholesky":
+                    factor = linalg.cho_factor(S, lower=True, check_finite=False)
+                    K = linalg.cho_solve(factor, H @ P, check_finite=False).T
+                else:
+                    K = linalg.solve(S, H @ P, assume_a="pos").T
+            except np.linalg.LinAlgError as exc:
+                raise _unsolvable("innovation covariance H P H' + R", k, P0, R) from exc
             r = z[k] - H @ x
             x = x + K @ r
             P = (np.eye(n) - K @ H) @ P
@@ -325,7 +353,10 @@ def kalman_smooth(z, F, H, Q, R, x0, P0, *, store_predictions: bool = True,
     for k in range(T - 2, -1, -1):
         xp_next = xp[k + 1] if store_predictions else F @ xf[k]
         Pp_next = Pp[k + 1] if store_predictions else F @ Pf[k] @ F.T + Q
-        C = linalg.solve(Pp_next, F @ Pf[k], assume_a="pos").T
+        try:
+            C = linalg.solve(Pp_next, F @ Pf[k], assume_a="pos").T
+        except np.linalg.LinAlgError as exc:
+            raise _unsolvable("predicted covariance F P F' + Q", k + 1, P0, R) from exc
         xs[k] = xf[k] + C @ (xs[k + 1] - xp_next)
         Ps[k] = Pf[k] + C @ (Ps[k + 1] - Pp_next) @ C.T
     return {"x_filt": xf, "P_filt": Pf, "x_smooth": xs, "P_smooth": Ps, "nll": nll}

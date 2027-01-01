@@ -19,9 +19,11 @@ __all__ = ["line_profile", "distance", "angle", "profile_stats",
 def line_profile(image, p0, p1, num=None):
     """Intensity along the segment p0 -> p1 (bilinear sampled). Returns a 1-D array
     (gray) or an (N, channels) array (color). ``num`` defaults to the pixel length.
-    An empty image raises ``ValueError``.
+    An empty image raises ``ValueError``. Samples outside the picture take the value of the
+    nearest edge pixel, without a notice. ``num=0`` counts as not given.
 
-    線分上の輝度を双一次補間で返す。空画像は ``ValueError``。
+    線分上の輝度を双一次補間で返す。空画像は ``ValueError``。絵の外の点には、いちばん近い縁の画素の値が入る(知らせは無い)。
+    ``num=0`` は既定の数になる。
     """
     from scipy.ndimage import map_coordinates
     img = np.asarray(image, np.float64)
@@ -601,6 +603,8 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
     等間隔に近い全周観測で、上限と当てはめ範囲を分解できる場合だけ確定する。
     最強の二成分の差がノイズと中心推定の影響の範囲内なら ``lobe_count`` は None、
     ``lobe_count_candidates`` はその二次数を振幅順に返す。
+    ``lobe_count`` が 0 なのは、次数 2 以上のどの成分も山谷差が 1 px 未満という意味で、山が無いという意味ではない
+    (山谷差 0.3 px の 3 山も 0 になる。小さな山は ``harmonic_amplitude_px`` で見る)。
     ローブ数を確定でき、観測点上のうねりの山谷差が 1 px 以上ならうねりを分解済みとする。
 
     ``status="ok"`` means only that the points go all the way round and none is a stray.

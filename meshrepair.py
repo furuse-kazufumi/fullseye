@@ -51,10 +51,9 @@ Honest scope — nothing here claims more than its unit test proves:
     lowest-cost edge collapses with a normal-flip / non-manifold guard, but it is
     not production-grade (no boundary-preservation weighting, no attribute
     quadrics), so a handful of non-ideal collapses can remain on hard meshes.
-  * :func:`inertia_tensor` assumes a **closed, watertight mesh of uniform density
-    with consistent outward winding**. It raises on a non-watertight mesh (the
-    result would be undefined); run :func:`is_watertight` and, if a winding is
-    suspect, :func:`orient_consistent` first.
+  * :func:`inertia_tensor` assumes a **closed, watertight mesh of uniform density**.
+    It raises on a non-watertight mesh (the result would be undefined) and
+    settles a mixed winding with a warning.
   * :func:`orient_consistent` propagates a winding over the **edge-manifold**
     adjacency graph; a non-manifold edge (shared by >2 faces) is a break in that
     graph and orientation cannot cross it.
@@ -66,6 +65,7 @@ raising ``ValueError`` on malformed input rather than returning garbage.
 from __future__ import annotations
 
 import heapq
+import warnings
 from collections import defaultdict
 
 import numpy as np
@@ -323,6 +323,79 @@ def orient_consistent(V, F):
         F = F[:, [0, 2, 1]]
         flipped = ~flipped
     return np.ascontiguousarray(F, np.int64), int(flipped.sum())
+
+
+def _balanced_edges(F) -> bool:
+    """True iff every edge is walked equally often in both directions / どの辺も両方向に同じ回数だけ通る。"""
+    a, b = F.ravel(), F[:, [1, 2, 0]].ravel()
+    a, b = a[a != b], b[a != b]                            # a repeated corner has no direction
+    n = int(F.max(initial=0)) + 1
+    return bool(np.array_equal(np.sort(a * n + b), np.sort(b * n + a)))
+
+
+def _shell_labels(F) -> np.ndarray:
+    """Number the shells of a closed edge-manifold mesh: faces joined across edges, not at single corners."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    E = _sorted_edges(F)
+    order = np.lexsort((E[:, 1], E[:, 0]))
+    pair = np.tile(np.arange(len(F)), 3)[order].reshape(-1, 2)            # each edge has exactly two faces
+    graph = coo_matrix((np.ones(len(pair), bool), pair.T), shape=(len(F), len(F)))
+    return connected_components(graph, directed=False)[1]
+
+
+def _shell_signs(V, shells) -> np.ndarray:
+    """+1 for a shell that bounds material from outside, -1 for the wall of a cavity (inside an odd number of others)."""
+    from softmesh import _winding_number
+    lo = np.array([V[f.ravel()].min(axis=0) for f in shells])
+    hi = np.array([V[f.ravel()].max(axis=0) for f in shells])
+    signs = np.ones(len(shells), int)
+    for i, f in enumerate(shells):
+        around = np.flatnonzero((lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1))
+        pick = f[np.unique(np.linspace(0, len(f) - 1, 64).astype(int))]
+        points = np.concatenate([V[pick].mean(axis=1), V[pick[:, 0]]])
+        # the mean over many points: single ones may lie on the other shell, where the number is a fraction
+        depth = sum(abs(_winding_number(points, V, shells[j]).mean()) > 0.5 for j in around if j != i)
+        signs[i] = -1 if depth % 2 else 1
+    return signs
+
+
+def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
+    """Return *F* itself when its winding is uniform; otherwise turn the stray triangles and say so (``UserWarning``).
+
+    向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` でそろえて知らせる。
+    Shells that had one winding keep it. A shell with a mixed winding gets the one its place asks for: outwards, or
+    inwards around a cavity, judged against the other shells. Of the two overall directions the one that turns fewer
+    triangles is taken. A mesh that has no uniform winding is returned as it is, with a warning.
+    """
+    if _balanced_edges(F):
+        return F
+    G = None
+    if bool(np.all(_edge_counts(F)[1] == 2)):
+        G = orient_consistent(V, F)[0]
+    if G is None or not _balanced_edges(G):
+        warnings.warn("%s: the triangles do not all face the same way and cannot be given one winding (%s), so the "
+                      "volume has no meaning" % (op, "edges with more than two triangles" if G is None else
+                                                 "the surface has only one side"), UserWarning, stacklevel=stacklevel)
+        return F
+    label = _shell_labels(F)
+    n = int(label.max()) + 1
+    if n > 1:
+        turned = np.bincount(label, (G != F).any(axis=1), n) / np.bincount(label, minlength=n)
+        given = np.where(turned == 0.0, 1, np.where(turned == 1.0, -1, 0))       # as in F, the reverse of it, mixed
+        shells = np.split(G[np.argsort(label, kind="stable")], np.cumsum(np.bincount(label))[:-1])
+        volume = np.array([_signed_volume(V, f) for f in shells])
+        wish = _shell_signs(V, shells) * np.where(volume < 0.0, -1, 1)           # relative to G
+        frame = -1 if float(np.sum(given * wish * np.abs(volume))) < 0.0 else 1  # a body given inside out as a whole
+        flip = (np.where(given != 0, given, frame * wish) < 0)[label]
+        G = np.where(flip[:, None], G[:, [0, 2, 1]], G)
+    count = int((G != F).any(axis=1).sum())
+    if 2 * count > len(F):
+        G, count = G[:, [0, 2, 1]], int((G[:, [0, 2, 1]] != F).any(axis=1).sum())
+    warnings.warn("%s: %d of %d triangles faced the other way than the rest; the result is that of the mesh with these "
+                  "turned. meshrepair.orient_consistent repairs the mesh itself" % (op, count, len(F)),
+                  UserWarning, stacklevel=stacklevel)
+    return np.ascontiguousarray(G, np.int64)
 
 
 # --------------------------------------------------------------------------- #
@@ -806,11 +879,19 @@ def inertia_tensor(V, F, density=1.0) -> dict:
 
     **Preconditions (raises ``ValueError`` otherwise):** the mesh must be
     watertight — :func:`is_watertight` — because only a closed surface bounds a
-    solid; a non-watertight mesh has no defined volume. The winding must be
-    consistent; the sign of the total volume is normalised here (an all-inward
-    mesh is handled), but a *mixed* winding is not detectable and gives a wrong
-    result, so run :func:`orient_consistent` on untrusted input first. ``density``
-    must be finite and positive.
+    solid; a non-watertight mesh has no defined volume. ``density`` must be finite
+    and positive.
+
+    **Winding:** an all-inward mesh gives the same result as an outward one. When
+    triangles face different ways, the stray ones are turned as in
+    :func:`orient_consistent` before the calculation and a ``UserWarning`` tells
+    how many (until 1.4.5 the result was wrong without a word). A cavity stays a
+    cavity: its wall is turned towards the hollow. A closed surface with only one
+    side cannot be wound uniformly; the warning then says that the volume has no
+    meaning.
+
+    向きの混ざった網は、そろえてから計算し、直した面の数を ``UserWarning`` で知らせる
+    (空洞の壁は内向きのまま)。全部裏返しの網は今までどおり。
     """
     V, F = _validate(V, F, need_faces=True)
     density = float(density)
@@ -821,6 +902,7 @@ def inertia_tensor(V, F, density=1.0) -> dict:
             "inertia_tensor requires a watertight (closed, edge-manifold) mesh — the "
             "bounded solid is undefined otherwise; run is_watertight / fill_holes / "
             "orient_consistent first")
+    F = _settle_winding(V, F, "mesh_mass_properties")
 
     # Worked out from one vertex and moved back at the end: from a far origin the mass moments cancel to nothing.
     at = V[F[0, 0]]

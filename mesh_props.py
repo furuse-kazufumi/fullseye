@@ -347,13 +347,13 @@ def _closed_volume(V, F) -> float:
     return six / 6.0
 
 
-def _warn_if_open(V, F, op, what) -> None:
-    """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。
+def _warn_if_open(V, F, op, what):
+    """縁(1 つの三角形だけが使う辺)があれば ``UserWarning`` を出して None。閉じていれば、継ぎ目の頂点をつないだ面を返す。
 
     縁の頂点どうしは、大きさの 1e-7 以内なら同じ点とみなす(STL のばらの三角形、丸めで重ならない継ぎ目)。"""
     edges = _boundary_edge_keys(F, len(V))
     if len(edges) == 0:
-        return
+        return F
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
@@ -368,6 +368,8 @@ def _warn_if_open(V, F, op, what) -> None:
         import warnings
         warnings.warn("%s: the mesh is open (%d edges belong to one triangle only), so %s. Close it first, "
                       "for example with meshrepair.fill_holes." % (op, n, what), UserWarning, stacklevel=3)
+        return None
+    return same[F]
 
 
 def mesh_volume(mesh) -> float:
@@ -400,11 +402,18 @@ def mesh_volume(mesh) -> float:
     0 かで**先に確かめること**。自己交差があるメッシュでは重なった領域が
     符号つきで二重に数えられる(これも定理どおりの挙動で、検出はしない)。
 
+    面の向きが混ざった閉じたメッシュは、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で
+    知らせる。符号は多いほうの向きで決まる。
+
     Reference (public): 発散定理による多面体体積は標準的な公式。例えば
     C. Zhang & T. Chen, "Efficient feature extraction for 2D/3D objects in mesh
     representation", ICIP 2001。"""
     V, F = _as_mesh(mesh)
-    _warn_if_open(V, F, "mesh_volume", "it encloses no volume and the number depends on the origin")
+    closed = _warn_if_open(V, F, "mesh_volume", "it encloses no volume and the number depends on the origin")
+    if closed is not None:
+        from meshrepair import _settle_winding
+        settled = _settle_winding(V, closed, "mesh_volume")
+        F = F if settled is closed else settled
     return _closed_volume(V, F)
 
 

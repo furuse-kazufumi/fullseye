@@ -32367,13 +32367,13 @@
    "hi": "image में calibration plate के गोल marks के केंद्र खोजता है (connected components के centroid) (find_caltab)।"
   },
   "calib/camera_calibration": {
-   "fp": "6cee86e04b04",
-   "en": "[Partial] Estimates only the intrinsic matrix K from several views of a planar target by Zhang's method (camera_calibration).",
-   "zh": "[部分对应] 用 Zhang 法从平面靶标的多个视角只估计内参矩阵 K(camera_calibration)。",
-   "tw": "[部分對應] 用 Zhang 法從平面靶標的多個視角只估計內參矩陣 K(camera_calibration)。",
-   "ko": "[부분 대응] Zhang 법으로 평면 타깃의 다시점에서 내부 행렬 K만 추정한다(camera_calibration).",
-   "de": "[Teilweise] Schätzt nach Zhang nur die intrinsische Matrix K aus mehreren Ansichten eines ebenen Targets (camera_calibration).",
-   "hi": "[आंशिक] Zhang विधि से planar target के कई views से केवल intrinsic matrix K का अनुमान लगाता है (camera_calibration)।"
+   "fp": "d62e2d0ee272",
+   "en": "[Partial] Estimates only the intrinsic matrix K from several views of a planar target by Zhang's method (camera_calibration). Image points are in the order (row, col).",
+   "zh": "[部分对应] 用 Zhang 法从平面靶标的多个视角只估计内参矩阵 K(camera_calibration)。图像点的顺序为 (row, col)。",
+   "tw": "[部分對應] 用 Zhang 法從平面靶標的多個視角只估計內參矩陣 K(camera_calibration)。影像點的順序為 (row, col)。",
+   "ko": "[부분 대응] Zhang 법으로 평면 타깃의 다시점에서 내부 행렬 K만 추정한다(camera_calibration). 이미지 점은 (row, col) 순서.",
+   "de": "[Teilweise] Schätzt nach Zhang nur die intrinsische Matrix K aus mehreren Ansichten eines ebenen Targets (camera_calibration). Bildpunkte in der Reihenfolge (row, col).",
+   "hi": "[आंशिक] Zhang विधि से planar target के कई views से केवल intrinsic matrix K का अनुमान लगाता है (camera_calibration)। Image points का क्रम (row, col) है।"
   },
   "calib/find_marks_and_pose": {
    "fp": "7399df102562",
@@ -33762,13 +33762,13 @@
    "hi": "checkerboard image के भीतरी corners को sub-pixel सटीकता से detect करके board के row-major क्रम में लौटाता है (``keypoints``)।"
   },
   "calib/camera_calibration_lm": {
-   "fp": "7cc690077c36",
-   "en": "Jointly refines intrinsics, distortion and all poses by LM from Zhang's initial estimate and returns them with their covariance (``table``).",
-   "zh": "从 Zhang 法的初值出发,用 LM 同时优化内参、畸变与全部位姿,并连同协方差一起返回(``table``)。",
-   "tw": "從 Zhang 法的初值出發,用 LM 同時最佳化內參、畸變與全部姿態,並連同共變異數一起回傳(``table``)。",
-   "ko": "Zhang 법의 초기값에서 내부 파라미터·왜곡·모든 자세를 LM으로 동시에 최적화하여 공분산과 함께 반환한다(``table``).",
-   "de": "Optimiert ausgehend von Zhangs Startwert Intrinsik, Verzeichnung und alle Posen gemeinsam per LM und gibt sie mit ihrer Kovarianz zurück (``table``).",
-   "hi": "Zhang विधि के आरंभिक अनुमान से intrinsics, distortion और सभी poses को LM से एक साथ optimize करके covariance सहित लौटाता है (``table``)।"
+   "fp": "26ac9b5ab096",
+   "en": "Jointly refines intrinsics, distortion and all poses by LM from Zhang's initial estimate and returns them with their covariance (``table``). Image points are in the order (row, col).",
+   "zh": "从 Zhang 法的初值出发,用 LM 同时优化内参、畸变与全部位姿,并连同协方差一起返回(``table``)。图像点的顺序为 (row, col)。",
+   "tw": "從 Zhang 法的初值出發,用 LM 同時最佳化內參、畸變與全部姿態,並連同共變異數一起回傳(``table``)。影像點的順序為 (row, col)。",
+   "ko": "Zhang 법의 초기값에서 내부 파라미터·왜곡·모든 자세를 LM으로 동시에 최적화하여 공분산과 함께 반환한다(``table``). 이미지 점은 (row, col) 순서.",
+   "de": "Optimiert ausgehend von Zhangs Startwert Intrinsik, Verzeichnung und alle Posen gemeinsam per LM und gibt sie mit ihrer Kovarianz zurück (``table``). Bildpunkte in der Reihenfolge (row, col).",
+   "hi": "Zhang विधि के आरंभिक अनुमान से intrinsics, distortion और सभी poses को LM से एक साथ optimize करके covariance सहित लौटाता है (``table``)। Image points का क्रम (row, col) है।"
   },
   "calib/stereo_calibration_lm": {
    "fp": "6bdfbce7888b",
