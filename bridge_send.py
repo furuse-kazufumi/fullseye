@@ -309,6 +309,7 @@ class ResultSender:
         self._done: set = set()                                                   # confirmed, and still in the folder
         self._kept: set = set()                                                   # sent_...: confirmed, and the only trace of their number
         self._not_sent: set = set()                                               # set aside, and could not be renamed
+        self._trial: Optional[str] = None                                         # in _not_sent, but only until it is known whether the next one goes
         self._fails: dict = {}
         self._aside, self._aside_why, self._sent_at = 0, None, None
         self._unwritten = False                                                   # said already that sent.json cannot be written
@@ -424,8 +425,17 @@ class ResultSender:
         return ("number %d was already passed (%d), and nothing says that this result was confirmed; perhaps it was copied from another folder"
                 % (int(_NAME.match(name).group(1)), self._upto))
 
+    def _folder(self):
+        """(names that wait, names set aside). The two sets are copied before the folder is read: a confirmed file is removed first and leaves
+        its set after that, so a name read in between would look as if it still waited. A result on trial is not decided: it waits."""
+        with self._lock:
+            done, not_sent = set(self._done), self._not_sent - {self._trial}
+        names = os.listdir(self.outbox)
+        return (sorted(f for f in names if f.startswith("r_") and f.endswith(".json") and f not in done and f not in not_sent),
+                [f for f in names if f.startswith("bad_") or f in not_sent])
+
     def _waiting(self):
-        return sorted(f for f in os.listdir(self.outbox) if f.startswith("r_") and f.endswith(".json") and f not in self._done and f not in self._not_sent)
+        return self._folder()[0]
 
     def _mark(self):
         self._store_marks(self._upto, sorted(self._not_sent), sorted(self._done))
@@ -536,8 +546,7 @@ class ResultSender:
         last try went, not whether the line is up now), ``pending`` (not confirmed yet), ``sent``, ``lost``, ``set_aside`` (files in
         the folder that could not be sent, see the class) and ``set_aside_why`` (the last one), ``last_sent_at``, ``last_error``, ``last_error_at``, ``address``, ``outbox``."""
         try:
-            pending = len(self._waiting())
-            aside = sum(n.startswith("bad_") or n in self._not_sent for n in os.listdir(self.outbox))
+            pending, aside = map(len, self._folder())
         except OSError:                                                           # the folder is gone
             pending = aside = -1
         with self._lock:
@@ -642,7 +651,6 @@ class ResultSender:
         newer = max(self._number - number, later)
         result["delivery"].update(sequence=number, sent=_utc(), newer=newer, quality="old" if newer else "latest")
         self._line.deliver(result_text(result))
-        self._done.add(name)
         self._upto = max(self._upto, number)
         self._fails.pop(name, None)
         self._tries = 0
@@ -650,6 +658,7 @@ class ResultSender:
             back, self._error, self._good = self._error is not None, None, True
             self._sent += 1
             self._sent_at = _utc()
+        self._done.add(name)                                                      # after the count: when nothing waits any more, sent is complete
         if back:
             _log.warning("results are being sent to %s again", self.address)
 
@@ -661,7 +670,9 @@ class ResultSender:
         if self._fails[name] < _TRIES or not later:
             return False
         self._hang_up()
-        self._not_sent.add(name)                                                  # first: a stop right after the next one must not take it for sent
+        with self._lock:                                                          # first: a stop right after the next one must not take it for sent
+            self._trial = name
+            self._not_sent.add(name)
         try:
             sent = self._sent
             self._deliver(later[0], len(later) - 1)
@@ -669,9 +680,14 @@ class ResultSender:
         except Exception:                                                         # noqa: BLE001
             taken = False
         if not taken:
-            self._not_sent.discard(name)
+            with self._lock:
+                self._not_sent.discard(name)
+                self._trial = None
             return False
-        self._set_aside(name, "it failed %d times, and the next result was taken: %s: %s" % (_TRIES, type(exc).__name__, exc))
+        try:
+            self._set_aside(name, "it failed %d times, and the next result was taken: %s: %s" % (_TRIES, type(exc).__name__, exc))
+        finally:
+            self._trial = None
         return True
 
     def _hang_up(self):

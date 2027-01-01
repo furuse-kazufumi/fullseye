@@ -38,6 +38,7 @@ import math
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import not_text_or_flag as _num
 
 __all__ = [
     "moire_magnification", "moire_talbot_gap", "moire_overlay_image", "moire_phase",
@@ -51,10 +52,6 @@ MOIRE_LAYOUTS = ("single", "differential", "quad")
 # --------------------------------------------------------------------------- #
 # 入力の検査                                                                    #
 # --------------------------------------------------------------------------- #
-def _num(v, name, op):
-    """optics 族の契約: 文字列と bool は数として通さない(float('50') が通ると未パースの設定値が長さになる)。"""
-    if isinstance(v, (str, bytes, bool, np.bool_)):
-        raise ValueError("%s: %s must be a number, not %s %r" % (op, name, type(v).__name__, v))
 
 
 def _pos(v, name, op):

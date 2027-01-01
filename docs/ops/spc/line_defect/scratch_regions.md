@@ -8,19 +8,23 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # scratch_regions — SPC `line_defect` op
 
 - **データ種**: `image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.scratch_regions(image, false_per_image=0.1, *, polarity='dark', reference=None, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)` (実装を直接呼ぶなら `import scratches; scratches.scratch_regions(image, false_per_image=0.1, *, polarity='dark', reference=None, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)`、台帳から引くなら `opsspc.get("scratch_regions")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.scratch_regions(image, false_per_image=0.1, *, polarity='dark', reference=None, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None, search='normal')` (実装を直接呼ぶなら `import scratches; scratches.scratch_regions(image, false_per_image=0.1, *, polarity='dark', reference=None, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None, search='normal')`、台帳から引くなら `opsspc.get("scratch_regions")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
 
 Find thin dark or light lines (scratches, cracks, fibres) as regions, with the threshold set by the number of false
 regions accepted per image.
+
+Limits on photographs of real surfaces, without good images: with its defaults (dark lines only) it covered half or more of 11 of 315 marked lines
+on metal, concrete and wood; 5 of 87 photographs without a scratch got a region. An answer without a region does not mean a good
+part: try it on your own photographs first (docs/LINE_DEFECTS.en.md).
 
 Parameters
 ----------
@@ -39,6 +43,9 @@ n_directions : directions over 180 degrees; default ``max(8, round(max(lengths_p
 segments : each line is cut into this many sections; ``kth`` : the score is ``segments`` times the k-th
     smallest section sum (default ``segments // 2``), so a line must be strong in most sections: a spot or a
     glint fills one or two, a scratch all of them. ``kth=1`` asks for all sections (a broken line is missed).
+search : ``"normal"``, or ``"thorough"``: without good images marks and edges of the other polarity do not lift the
+    threshold, so far fewer scratches are missed on drawn pictures; on photographs of real surfaces ``line_defects`` gained little (what the normal search finds is all in the answer), but edges and letters give more false ones and it takes longer
+    (numbers in ``line_defects`` and docs/LINE_DEFECTS.en.md). Do not use it on pictures with letters.
 
 Returns a dict:
 
@@ -53,7 +60,13 @@ Returns a dict:
 * ``threshold_z``: the threshold chosen;
 * ``notes``: list of strings (streaks along one direction, a threshold that cannot be trusted, how many regions
   were left out because they are the edge between two gray levels and not a scratch);
-* ``checked``: what was looked at.
+* ``checked``: what was looked at;
+* ``polarity``: the polarity asked (the default looks at dark lines only);
+* ``unexamined``: without good images, how many places stand out of the noise (z over 7) but lie under the threshold; a
+  note says so (None with ``reference``). It is no sign of a missed scratch: about half of the photographs without one have such places;
+* ``detectable`` (None unless ``search="thorough"``): how faint a scratch this answer would still show: ``contrast``, the gray levels from which a
+  straight line ``length_px`` = 30 long and ``width_px`` = 2 wide is found in about 9 of 10 cases (in three quarters of
+  the directions; ``contrast_worst`` at ``worst_angle_deg`` in the hardest one). Not for the ground beside an edge.
 
 ## 参考(サンプルデータ・文献)
 

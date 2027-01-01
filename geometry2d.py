@@ -12,6 +12,8 @@ from numbers import Rational
 import numpy as np
 
 import predicates
+from geometry_validation import _notice_no_direction
+from geompred import _on_segment
 
 
 def _exact_coordinate(value):
@@ -110,12 +112,6 @@ def _line_side(point, line_start, line_end) -> int:
     return predicates.orient2d_exact(line_start, line_end, point) if side == 0 else side
 
 
-def _on_segment(a, b, p) -> bool:
-    """Return whether the collinear point p lies on the closed segment a--b."""
-    return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and
-            min(a[1], b[1]) <= p[1] <= max(a[1], b[1]))
-
-
 def _segments_intersect(a, b, c, d) -> bool:
     """Return whether two finite segments intersect, including endpoints."""
     o1 = predicates.orient2d(a, b, c)
@@ -186,11 +182,16 @@ def angle_lx(r1, c1, r2, c2) -> float:
     """
     kind = type(r1)
     if (kind is float or kind is int) and kind is type(r2) is type(c1) is type(c2):
+        if r1 != r2 or c1 != c2:
+            return math.atan2(r2 - r1, c2 - c1)
         dr, dc = r2 - r1, c2 - c1
     elif kind is np.float64 and kind is type(r2) is type(c1) is type(c2):
         dr, dc = float(r2) - float(r1), float(c2) - float(c1)
     else:
         dr, dc = _coordinate_delta(r2, r1), _coordinate_delta(c2, c1)
+    if dr or dc:
+        return math.atan2(dr, dc)
+    _notice_no_direction("angle_lx", "value")
     return math.atan2(dr, dc)
 
 
@@ -201,6 +202,8 @@ def angle_ll(ra1, ca1, rb1, cb1, ra2, ca2, rb2, cb2) -> float:
     """
     dr1, dc1 = _coordinate_delta(rb1, ra1), _coordinate_delta(cb1, ca1)
     dr2, dc2 = _coordinate_delta(rb2, ra2), _coordinate_delta(cb2, ca2)
+    if not ((dr1 or dc1) and (dr2 or dc2)):
+        _notice_no_direction("angle_ll", "value")
     a1 = math.atan2(dr1, dc1)
     a2 = math.atan2(dr2, dc2)
     d = (a2 - a1) % np.pi

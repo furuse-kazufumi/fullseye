@@ -6,6 +6,8 @@ most accurate, carried to the nodes and averaged there by area.  Units: mm, N, M
 from __future__ import annotations
 
 import numpy as np
+from _sectiongeom import _cross
+from geompred import _signed_ring_area
 
 __all__: list[str] = []
 
@@ -14,12 +16,8 @@ _GROWTH = 0.25                                             # growth of the edge 
 _MAX_NODES = 200_000
 
 
-def _cross(a, b):
-    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
-
-
 def _area(P):
-    return 0.5 * float(_cross(P, np.roll(P, -1, 0)).sum())
+    return _signed_ring_area(P)
 
 
 class _Loop:

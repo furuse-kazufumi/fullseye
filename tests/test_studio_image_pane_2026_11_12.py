@@ -414,9 +414,13 @@ def test_new_translation_rows_are_japanese_only_pending_rows():
     with open(os.path.join(ROOT, "studio_assets", "i18n.json"), encoding="utf-8") as f:
         d = json.load(f)
     pending = d["pending_translation"]
-    for key in ("— load a sample —", "all categories", "no problems", "unused by this op", "knob a — %s",
-                "knob b — %s", "(unused)", "see impl", studio._EMPTY_PROGRAM_FIRST, studio._EMPTY_PROGRAM_LAST,
-                "blur amount — Gaussian σ = 0.3 + 2.7·a", "blur amount", "blur σ", "kernel", "iterations"):
+    # 2026-12-31(1.4.4): つまみの役割の文は 6 言語の訳が付いて strings へ移った
+    for key in ("unused by this op", "knob a — %s", "knob b — %s", "(unused)", "see impl",
+                "blur amount — Gaussian σ = 0.3 + 2.7·a", "blur amount"):
+        assert key not in pending, key
+        assert all(d["strings"][key].get(c) for c in ("ja", "zh", "tw", "ko", "de", "hi")), key
+    for key in ("— load a sample —", "all categories", "no problems", studio._EMPTY_PROGRAM_FIRST,
+                studio._EMPTY_PROGRAM_LAST, "blur σ", "kernel", "iterations"):
         assert key in pending and _CJK.search(pending[key]["ja"]), key
         assert key not in d["strings"], "同じ行が strings と pending の両方にある: %s" % key
     # 「%s」を持つ行は、訳も同じ数の「%s」を持つ(書式が壊れない)

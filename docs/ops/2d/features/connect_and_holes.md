@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_connect_and_holes)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # connect_and_holes — 2D `features` op
@@ -35,7 +35,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-領域の連結成分数を数える（8 連結、``count_obj`` と同じ ``_sh_region_feat`` の ``count`` 分岐）。a, b は未使用。
+領域の連結成分の個数を数える（8 連結。``count_obj`` と同じ値）。a, b は未使用。
 
 HALCON の ``connect_and_holes``（連結成分数と穴の数の 2 つを同時に返す演算）のうち**連結成分数だけ**を返す近似 —— feature データ種は 1 スカラーしか運べないため、穴の数は含まれない（``area_holes`` が穴の面積比を別途計算する）。
 

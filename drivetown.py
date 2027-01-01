@@ -77,6 +77,7 @@ import numpy as np
 
 import drivecourse as _DC
 from argcheck import finite_or_not_number as _finite
+from drivecourse import _wrap
 
 __all__ = [
     "town_chain", "town_layout", "town_world", "town_crossing_state", "town_centerline", "town_stop_lines",
@@ -212,9 +213,6 @@ def _check_rules(rules, op: str) -> dict:
 
 # ----------------------------------------------------------------------------------------------------------------------
 # 姿勢と折線の小道具
-def _wrap(x: float) -> float:
-    y = x - _TWO_PI * math.floor((x + math.pi) / _TWO_PI)
-    return y + _TWO_PI if y <= -math.pi else y
 
 
 def _compose(p, q) -> Tuple[float, float, float]:

@@ -6,10 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>에피폴라 구속의 Sampson 거리(1 차 기하 오차, 대응별). → (N,).</p>
 <p>Raises ValueError: 점이 (N,2)가 아님 / 비유한 / 대응 수 불일치.</p>
-<p>계산: 동차 좌표 x1=(u1,v1,1), x2=(u2,v2,1)로 <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1² + 1e-12)</code>.</p>
+<p>계산: 동차 좌표 x1=(u1,v1,1), x2=(u2,v2,1)로 <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1²)</code>.</p>
 <p style="margin:2px 0 2px 12px">• <b>단위는 화소의 2제곱</b>(거리의 2제곱). 화소로 임계값을 정하려면 <code style="color:#22d3bf">sqrt</code>를 취하거나, 임계값 쪽을 2제곱한다.</p>
 <p style="margin:2px 0 2px 12px">• F는 <code style="color:#22d3bf">fundamental_8point</code>의 규약 <code style="color:#22d3bf">x2ᵀ F x1 = 0</code>(pts1 → x1, pts2 → x2). 순서를 바꾸려면 F를 전치한다.</p>
-<p style="margin:2px 0 2px 12px">• 분모에 1e-12를 더하고 있으므로 F=0이라도 예외가 되지 않고 0을 반환한다(F의 검사는 하지 않는다).</p>
+<p style="margin:2px 0 2px 12px">• 분모가 0일 때만 1e-12로 나누므로 F=0이라도 예외가 되지 않고 0을 반환한다(F의 검사는 하지 않는다).</p>
 <p style="margin:2px 0 2px 12px">• 반환값은 float64 (N,). 결정론적. (N,2)가 아님·비유한·점 수 불일치는 <code style="color:#22d3bf">ValueError</code>.</p>
 <p style="margin:2px 0 2px 12px">• 전형: <code style="color:#22d3bf">fundamental_8point</code>의 적합 확인, 오대응(큰 값)의 선별, <code style="color:#22d3bf">recover_pose</code> 전의 전처리.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>

@@ -304,3 +304,166 @@ def finite_numbers(value, count, right):
     if len(numbers) != count or not all(map(math.isfinite, numbers)):
         raise ValueError(right)
     return numbers
+
+
+def real_in_range(v, name, op, lo=None, hi=None, lo_open=True, hi_open=False):
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
+    v = float(v)
+    if not math.isfinite(v):
+        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
+    if lo is not None and (v < lo or (lo_open and v == lo)):
+        raise ValueError("%s: %s must be %s %g, got %g" % (op, name, ">" if lo_open else ">=", lo, v))
+    if hi is not None and (v > hi or (hi_open and v == hi)):
+        raise ValueError("%s: %s must be %s %g, got %g" % (op, name, "<" if hi_open else "<=", hi, v))
+    return v
+
+
+def real_number_checked(v, name, op, positive=False, nonneg=False):
+    if isinstance(v, (bool, np.bool_, str, bytes)) or v is None:
+        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
+    try:
+        x = float(v)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v)) from exc
+    if not math.isfinite(x):
+        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
+    if positive and x <= 0.0:
+        raise ValueError("%s: %s must be > 0, got %r" % (op, name, v))
+    if nonneg and x < 0.0:
+        raise ValueError("%s: %s must be >= 0, got %r" % (op, name, v))
+    return x
+
+
+def nonnegative_limit(value, name, op):
+    if value is None:
+        return None
+    try:
+        n = int(value)
+        negative = value < 0
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    if negative or n < 0:
+        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
+                         (op, name, value)) from None
+    return n
+
+
+def integer_in_span(v, name, op, lo, hi):
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
+        raise ValueError("%s: %s must be an integer, got %r" % (op, name, v))
+    v = int(v)
+    if not lo <= v <= hi:
+        raise ValueError("%s: %s must be in [%d, %d], got %d" % (op, name, lo, hi, v))
+    return v
+
+
+def finite_number_named(v, name: str, op: str) -> float:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a number, got %r" % (op, name, v)) from None
+    if not math.isfinite(f):
+        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
+    return f
+
+
+def number_in_range_got(v, name, fn, lo=None, hi=None, lo_open=False):
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
+        raise ValueError("%s: %s must be a number (got %r)" % (fn, name, v))
+    x = float(v)
+    if not math.isfinite(x):
+        raise ValueError("%s: %s must be finite (got %r)" % (fn, name, v))
+    if lo is not None and (x <= lo if lo_open else x < lo):
+        raise ValueError("%s: %s must be %s %g (got %r)" % (fn, name, ">" if lo_open else ">=", lo, v))
+    if hi is not None and x > hi:
+        raise ValueError("%s: %s must be <= %g (got %r)" % (fn, name, hi, v))
+    return x
+
+
+def integer_or_whole_in(value, name, op, lo, hi):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        if isinstance(value, (float, np.floating)) and float(value).is_integer():
+            value = int(value)
+        else:
+            raise ValueError("%s: %s must be an integer, got %r" % (op, name, value))
+    value = int(value)
+    if value < lo or value > hi:
+        raise ValueError("%s: %s must be in [%d, %d], got %d" % (op, name, lo, hi, value))
+    return value
+
+
+def positive_number_got(v, name, op):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
+    if not math.isfinite(x) or x <= 0.0:
+        raise ValueError("%s: %s must be finite and > 0 (got %r)" % (op, name, v))
+    return x
+
+
+def integer_lie_in(v, name, op, lo, hi):
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
+        raise ValueError("%s: %s must be an integer, got %r" % (op, name, v))
+    i = int(v)
+    if not lo <= i <= hi:
+        raise ValueError("%s: %s must lie in [%d, %d], got %d" % (op, name, lo, hi, i))
+    return i
+
+
+def unit_direction(v, name, op) -> np.ndarray:
+    a = np.asarray(v, np.float64).ravel()
+    n = float(np.linalg.norm(a)) if a.size == 3 else 0.0
+    if not (np.isfinite(n) and n > 0):
+        raise ValueError("%s: %s must be 3 finite numbers, not all zero" % (op, name))
+    return a / n
+
+
+def positive_number_strict(v, name, op):
+    x = float(v)
+    if not (math.isfinite(x) and x > 0.0):
+        raise ValueError("%s: %s must be finite and > 0, got %r" % (op, name, v))
+    return x
+
+
+def not_text_or_flag(v, name, op):
+    """optics 族の契約: 文字列と bool は数として通さない。"""
+    if isinstance(v, (str, bytes, bool, np.bool_)):
+        raise ValueError("%s: %s must be a number, not %s %r" % (op, name, type(v).__name__, v))
+
+
+def integer_in_got(v, name, fn, lo, hi):
+    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or not (lo <= int(v) <= hi):
+        raise ValueError("%s: %s must be an integer in [%d, %d] (got %r)" % (fn, name, lo, hi, v))
+    return int(v)
+
+
+def choice_of(value, name, op, allowed):
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError("%s: %s must be one of %s, got %r" % (op, name, list(allowed), value))
+    return value
+
+
+def _divisors(lengths):
+    """*lengths* to divide a list of vectors by. Below 1e-150 the squares underflow and the length is wrong, so such a vector becomes 0."""
+    return np.where(lengths > 1e-150, lengths, np.inf)
+
+
+def _unit_vectors(v, axis=-1):
+    """*v* divided by its length along *axis*; a vector of length 0 stays 0.
+
+    Adding 1e-12 to the length instead makes a short vector shorter than 1: one of length 1e-9 loses 0.1 %.
+    One vector may have any length. In a list of vectors one shorter than 1e-150 counts as 0. ``axis=None`` takes all numbers of *v* as one vector.
+    """
+    if v.ndim == 1:
+        length = math.sqrt(v.dot(v))
+        if not 1e-150 < length < 1e150:
+            largest = float(np.abs(v).max(initial=0.0))
+            if largest == 0.0 or not math.isfinite(largest):
+                return v / (length or 1.0)
+            v = v / largest
+            length = math.sqrt(v.dot(v))
+        return v / length
+    return v / _divisors(np.sqrt(np.add.reduce(v * v, axis=axis, keepdims=True)))

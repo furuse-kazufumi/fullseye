@@ -1,0 +1,450 @@
+{
+"clean": {
+"lines": [],
+"others": [],
+"label_px": [
+36000
+],
+"score": [
+-0.6604684080995398,
+-150582.77737445405
+],
+"notes": [],
+"checked": [
+"the line score of this image, threshold z 6.6 and 5.2 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 6.168320197613346,
+"regions": [],
+"notes": [],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 6.83 -1.48 z per image, N = 0.1 at z = 6.17"
+]
+},
+"both": {
+"t": 5.248577424517997,
+"regions": [],
+"notes": [
+"too few background lines to fit their tail; the threshold uses a slope of -3 per z and may be off"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the dark lines of this image: log N = 12.75 -3.00 z per image, N = 0.1 at z = 5.25"
+]
+}
+},
+"dark": {
+"lines": [
+[
+"dark",
+[
+[
+51.406772778031296,
+36.33248698032577
+],
+[
+68.85027221005441,
+84.26486319399781
+]
+],
+52.00772845289216,
+2.08560551120598,
+23.66670457554949,
+2.8998607161174026,
+160.00259531401787,
+0,
+""
+]
+],
+"others": [],
+"label_px": [
+35830,
+170
+],
+"score": [
+19.494906374319292,
+-357771.1575748452
+],
+"notes": [
+"the light and dark sides of this background differ (thresholds 11.2 for dark lines and 62.3 for light): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 156 deg (coherence 0.31): a line along them is found only when it is about 0.9 times stronger than one across them"
+],
+"checked": [
+"the line score of this image, threshold z 11.2 and 62.3 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 10.035388725755134,
+"regions": [
+[
+[
+61.104651162790695,
+62.08139534883721
+],
+50.9797791340397,
+30.678544998168945
+]
+],
+"notes": [
+"the light and dark sides of this background differ (thresholds 10.0 from the light lines and 48.5 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 156 deg (coherence 0.31): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 3.76 -0.60 z per image, N = 0.1 at z = 10.04"
+]
+},
+"both": {
+"t": 62.34631835443651,
+"regions": [],
+"notes": [
+"the light and dark sides of this background differ (thresholds 11.2 from the light lines and 62.3 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 156 deg (coherence 0.31): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the dark lines of this image: log N = 0.12 -0.05 z per image, N = 0.1 at z = 62.35"
+]
+}
+},
+"dark and light": {
+"lines": [],
+"others": [],
+"label_px": [
+36000
+],
+"score": [
+-11.943042779643662,
+-1797089.1683320142
+],
+"notes": [
+"the background has streaks at 111 deg (coherence 0.52): a line along them is found only when it is about 0.9 times stronger than one across them"
+],
+"checked": [
+"the line score of this image, threshold z 61.8 and 73.5 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 47.96388627220119,
+"regions": [],
+"notes": [
+"the background has streaks at 111 deg (coherence 0.52): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 0.10 -0.05 z per image, N = 0.1 at z = 47.96"
+]
+},
+"both": {
+"t": 61.826829883400094,
+"regions": [],
+"notes": [
+"the background has streaks at 111 deg (coherence 0.52): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 0.10 -0.05 z per image, N = 0.1 at z = 61.83"
+]
+}
+},
+"ring": {
+"lines": [],
+"others": [],
+"label_px": [
+36000
+],
+"score": [
+-0.8546832289613562,
+-215909.91083394847
+],
+"notes": [],
+"checked": [
+"the line score of this image, threshold z 7.6 and 6.5 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 7.177451328943379,
+"regions": [],
+"notes": [],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 10.85 -1.83 z per image, N = 0.1 at z = 7.18"
+]
+},
+"both": {
+"t": 7.555686727626393,
+"regions": [],
+"notes": [],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 10.85 -1.83 z per image, N = 0.1 at z = 7.56"
+]
+}
+},
+"ring and dark": {
+"lines": [
+[
+"dark",
+[
+[
+51.33903243401301,
+36.500524435125776
+],
+[
+68.71602207570884,
+83.76281785879871
+]
+],
+51.35557713573505,
+2.124965343704093,
+22.514367568424944,
+3.255696269735537,
+159.81297263135775,
+0,
+""
+]
+],
+"others": [],
+"label_px": [
+35949,
+51
+],
+"score": [
+2.4403831403175715,
+-331480.82640230155
+],
+"notes": [
+"the light and dark sides of this background differ (thresholds 9.7 for dark lines and 16.2 for light): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images"
+],
+"checked": [
+"the line score of this image, threshold z 9.7 and 16.2 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 8.976092390302544,
+"regions": [
+[
+[
+60.48148148148148,
+61.407407407407405
+],
+43.720002564756626,
+12.148531913757324
+]
+],
+"notes": [
+"the light and dark sides of this background differ (thresholds 9.0 from the light lines and 15.3 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 6.20 -0.95 z per image, N = 0.1 at z = 8.98"
+]
+},
+"both": {
+"t": 16.21137696376252,
+"regions": [],
+"notes": [
+"the light and dark sides of this background differ (thresholds 9.7 from the light lines and 16.2 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the dark lines of this image: log N = 9.44 -0.77 z per image, N = 0.1 at z = 16.21"
+]
+}
+},
+"part": {
+"lines": [],
+"others": [],
+"label_px": [
+36000
+],
+"score": [
+-11.943042779643662,
+-1797089.1683320142
+],
+"notes": [
+"the background has streaks at 111 deg (coherence 0.52): a line along them is found only when it is about 0.9 times stronger than one across them",
+"without good images the threshold is counted on the whole image, not only the region"
+],
+"checked": [
+"the line score of this image, threshold z 61.8 and 73.5 from the opposite polarity (no good images); score is z over that threshold, inside the region (50 % of the image)",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 47.96388627220119,
+"regions": [],
+"notes": [
+"the background has streaks at 111 deg (coherence 0.52): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 0.10 -0.05 z per image, N = 0.1 at z = 47.96"
+]
+},
+"both": {
+"t": 61.826829883400094,
+"regions": [],
+"notes": [
+"the background has streaks at 111 deg (coherence 0.52): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 0.10 -0.05 z per image, N = 0.1 at z = 61.83"
+]
+}
+},
+"wide": {
+"lines": [],
+"others": [],
+"label_px": [
+36000
+],
+"score": [
+-28.058913360052358,
+-1440504.1409874624
+],
+"notes": [
+"the light and dark sides of this background differ (thresholds 41.8 for dark lines and 68.1 for light): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 149 deg (coherence 0.43): a line along them is found only when it is about 0.9 times stronger than one across them"
+],
+"checked": [
+"the line score of this image, threshold z 41.8 and 68.1 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 34.824488157488474,
+"regions": [],
+"notes": [
+"the light and dark sides of this background differ (thresholds 34.8 from the light lines and 54.3 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 149 deg (coherence 0.43): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 1.17 -0.10 z per image, N = 0.1 at z = 34.82"
+]
+},
+"both": {
+"t": 41.76843942206408,
+"regions": [],
+"notes": [
+"the light and dark sides of this background differ (thresholds 41.8 from the light lines and 68.1 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 149 deg (coherence 0.43): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 1.17 -0.10 z per image, N = 0.1 at z = 41.77"
+]
+}
+},
+"one colour": {
+"lines": [],
+"others": [],
+"label_px": [
+36000
+],
+"score": [
+-4.49857759475708,
+-201085.34375
+],
+"notes": [],
+"checked": [
+"the line score of this image, threshold z 4.5 and 4.5 from the opposite polarity (no good images); score is z over that threshold",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 4.267528364331349,
+"regions": [],
+"notes": [
+"too few background lines to fit their tail; the threshold uses a slope of -3 per z and may be off"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 10.50 -3.00 z per image, N = 0.1 at z = 4.27"
+]
+},
+"both": {
+"t": 4.498577424517997,
+"regions": [],
+"notes": [
+"too few background lines to fit their tail; the threshold uses a slope of -3 per z and may be off"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the dark lines of this image: log N = 10.50 -3.00 z per image, N = 0.1 at z = 4.50"
+]
+}
+},
+"map": {
+"lines": [
+[
+"dark",
+[
+[
+51.46077513633956,
+36.49927647131373
+],
+[
+68.57547865250713,
+83.48680700301428
+]
+],
+51.00741046998745,
+2.0885924558437847,
+23.959842611508872,
+2.88455130304294,
+159.98639005913904,
+0,
+""
+]
+],
+"others": [],
+"label_px": [
+35901,
+99
+],
+"score": [
+5.0,
+500.20677022245064
+],
+"notes": [],
+"checked": [
+"the score map given, cut at 2.5",
+"lines followed in the image smoothed by 0.7 px, widths and depths read in the image itself, across up to 24 px"
+],
+"dark": {
+"t": 10.035388725755134,
+"regions": [
+[
+[
+61.104651162790695,
+62.08139534883721
+],
+50.9797791340397,
+30.678544998168945
+]
+],
+"notes": [
+"the light and dark sides of this background differ (thresholds 10.0 from the light lines and 48.5 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 156 deg (coherence 0.31): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the light lines of this image: log N = 3.76 -0.60 z per image, N = 0.1 at z = 10.04"
+]
+},
+"both": {
+"t": 62.34631835443651,
+"regions": [],
+"notes": [
+"the light and dark sides of this background differ (thresholds 11.2 from the light lines and 62.3 from the dark): the opposite polarity cannot stand in for good images here, so the false count asked may not hold; pass reference= good images",
+"the background has streaks at 156 deg (coherence 0.31): a scratch along them needs about 0.9 times the depth of one across them to reach the same score, and is found only when it is stronger than the streaks; none found along them does not mean none is there"
+],
+"checked": [
+"32 directions, scales 0.7, 1.5 px, lengths 16, 32, 64 px in 4 sections (k = 2), background 8 px",
+"threshold from the dark lines of this image: log N = 0.12 -0.05 z per image, N = 0.1 at z = 62.35"
+]
+}
+}
+}

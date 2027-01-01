@@ -107,6 +107,7 @@ import drivecrossing as _DC
 import drivedecide as _DD
 import drivelateral as _DL
 from argcheck import finite_must_be as _finite, nonneg_must_be as _nonneg, positive_must_be as _positive
+from _sectiongeom import _cross
 
 __all__ = [
     "SOURCES", "G", "SIGHT_EYE_HEIGHT", "SIGHT_OBJECT_HEIGHT", "SIGHT_DISTANCE_TABLE", "CREST_RADIUS_TABLE",
@@ -213,10 +214,6 @@ def _unit2(v, name: str, op: str) -> np.ndarray:
     if not n > 1e-12:
         raise ValueError("%s: %s must be non-zero" % (op, name))
     return a / n
-
-
-def _cross(a, b):
-    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
 
 
 def _merge(iv: Iterable[Tuple[float, float]]) -> np.ndarray:

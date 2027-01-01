@@ -855,15 +855,13 @@ def serve(endpoint, instance=None):
                 layout.setContentsMargins(0, 0, 0, 0)
                 layout.setSpacing(0)
             self.side, self.hides, self.decided = "top", False, None      # where the buttons are; do they hide; for what that was decided
+            # A picture that gets its new size says so in the middle of the layout. The buttons turned at once, and the layout then went on with the
+            # places from before: the column stayed as short as a row is high, and the picture as wide as without a column. So: when that is done.
+            self.turning = QtCore.QTimer(self, singleShot=True, interval=0)
+            self.turning.timeout.connect(self.turn)
             self.needs = 0, 0                                    # the length of a row and of a column with all buttons
             self.picking = False                                 # a click in the content at an edge: what hides there does not come
             self.pressed = None                                  # where a button of the mouse went down in the content
-            letters = QtGui.QFont(self.font())
-            letters.setPixelSize(11)
-            letters.setBold(True)
-            letters = QtGui.QFontMetrics(letters)
-            self.word_size = max(24, max(letters.horizontalAdvance(tr(w)) for w in ("Pin", "Top")) + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
-            self.column = max(BAR, self.word_size[0] + 4)
             self.bar = QtWidgets.QWidget(self.stage)             # a row of its own: buttons cover nothing that is drawn in the picture
             self.bar.setObjectName("view_bar")
             self.bar.setFixedHeight(BAR)
@@ -874,6 +872,14 @@ def serve(endpoint, instance=None):
                 " QToolButton:checked {{ background: {accent}; border-color: {accent}; color: {chrome}; }}"
                 " QToolButton:checked:hover {{ background: {accent_hi}; border-color: {accent_hi}; color: {chrome}; }}"
                 " QToolButton:focus {{ border: 2px solid {accent_hi}; }}"))
+            probe = QtWidgets.QToolButton(self.bar)              # measured in the letters that the style really gives to such a button
+            probe.setProperty("iconOnly", False)
+            probe.ensurePolished()
+            letters = probe.fontMetrics()
+            self.word_size = max(24, max(letters.horizontalAdvance(tr(w)) for w in ("Pin", "Top")) + 10), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
+            self.column = max(BAR, self.word_size[0] + 4)
+            probe.setParent(None)
+            probe.deleteLater()
             self.bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.bar.customContextMenuRequested.connect(lambda at: self.row_menu(self.bar.mapToGlobal(at)))
             self.row = Slide(self, self.stage, self.bar, self.halves, tr("Buttons"))
@@ -1558,7 +1564,7 @@ def serve(endpoint, instance=None):
             pane.said.connect(self.say)
             pane.view_changed.connect(self.tell_mark)
             for news in (pane.view_changed, pane.status):        # a film says so when it has been read
-                news.connect(self.turn)
+                news.connect(self.turning.start)
             for news in (pane.painted, pane.view_changed, pane.status):
                 news.connect(lambda *_: self.heeding.start())
             if hasattr(pane, "recoloured"):                      # the title says that the colours are assigned
@@ -1719,6 +1725,8 @@ def serve(endpoint, instance=None):
             self.help.raise_()
             on_row, on_column = self.side == "top", self.side == "right"
             self.help_room = 0 if self.tidy else self.help.width() + 2 if on_row else 26 if on_column else 0
+            if hasattr(self.pane, "leave_corner"):               # a pane with a row of its own at the top: nothing of it stands below the question mark
+                self.pane.leave_corner(0 if self.tidy or not self.hides and (on_row or on_column) else self.help.width() + 3)
             return self.help_room if on_column else 0
 
         def arrange_bar(self, _on=None):

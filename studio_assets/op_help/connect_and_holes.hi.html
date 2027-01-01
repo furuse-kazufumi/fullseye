@@ -12,7 +12,7 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/connect_and_holes.chain.jpg">connect_and_holes: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Region के connected components की संख्या गिनता है (8-connectivity, <code style="color:#22d3bf">count_obj</code> वाली ही <code style="color:#22d3bf">_sh_region_feat</code> की <code style="color:#22d3bf">count</code> branch)। a, b इस्तेमाल नहीं होते।</p>
+<p>Region के connected components की संख्या गिनता है (8-connectivity; मान <code style="color:#22d3bf">count_obj</code> के बराबर)। a, b इस्तेमाल नहीं होते।</p>
 <p>HALCON के <code style="color:#22d3bf">connect_and_holes</code> (connected components की संख्या और holes की संख्या, इन 2 मानों को एक साथ लौटाने वाला operation) में से <b>केवल connected components की संख्या</b> लौटाने वाला सन्निकटन — feature डेटा प्रकार केवल 1 scalar ले जा सकता है, इसलिए holes की संख्या शामिल नहीं है (<code style="color:#22d3bf">area_holes</code> holes का area अनुपात अलग से गणना करता है)।</p>
 <p>डिफ़ॉल्ट रूप से केवल 8-संयोजकता की गिनती होती है। <code style="color:#22d3bf">fullseye.apply</code> में <code style="color:#22d3bf">check_connectivity=True</code> देने पर 4 और 8 संयोजकता की गिनती अलग होने पर दोनों मान बताए जाते हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>

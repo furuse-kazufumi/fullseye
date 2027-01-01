@@ -1,6 +1,11 @@
 """リリース回答の比較条件を検証する。Check release answer coverage and approval rules."""
 
 import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -125,6 +130,43 @@ def test_only_exact_reasoned_approvals_apply_and_new_ids_are_notices(tmp_path, p
     report = conv_answers._compare(base, head, tmp_path, (0, 1), [], 0)
     assert set(report["unmatched_approvals"]) == {_ID, _NEW}
     assert report["differences"] == {_ID: observed["locations"]}
+
+
+def test_an_approval_of_cases_ignores_the_digits_of_the_others_and_nothing_more():
+    def row(change, **more):
+        return {"id": _ID, "version": "2.0.0", "reason": "Say what to do.", "cases": [2],
+                "old_fingerprint": change["old_cases_fingerprint"], "new_fingerprint": change["new_cases_fingerprint"]} | more
+
+    change = conv_answers._change(["Case 2 $"], [(0, .1), (1, "a")], [(0, .1), (1, "b")], [2])
+    other_cpu = conv_answers._change(["Case 2 $"], [(0, .1 + 2e-17), (1, "a")], [(0, .1 + 2e-17), (1, "b")], [2])
+    other_cpu["old_fingerprint"] = "0" * 64                            # case 1 has other last digits there
+    for seen in (change, other_cpu):
+        pending, approved, unmatched = conv_answers._approve({_ID: seen}, {_ID: row(change)}, "2.0.0")
+        assert pending == unmatched == {} and set(approved) == {_ID}
+    more = conv_answers._change(["Case 1 $", "Case 2 $"], [(0, .1), (1, "a")], [(0, .2), (1, "b")], [1, 2])
+    another = conv_answers._change(["Case 2 $"], [(0, .1), (1, "a")], [(0, .1), (1, "c")], [2])
+    missing = conv_answers._change(["present"], ("present",), ("absent",))
+    for seen in (more, another, missing):
+        pending, approved, unmatched = conv_answers._approve({_ID: seen}, {_ID: row(change)}, "2.0.0")
+        assert approved == {} and set(pending) == set(unmatched) == {_ID}
+
+
+def test_the_fingerprint_does_not_see_shared_objects():
+    text, copy = "".join(["val", "ue"]), "".join(["va", "lue"])
+    assert text is not copy
+    assert conv_answers._fingerprint([(0, text), (1, text)]) == conv_answers._fingerprint([(0, text), (1, copy)])
+    one, other = snapshot(np.arange(3.)), snapshot(np.arange(3.))
+    assert conv_answers._fingerprint([one, one]) == conv_answers._fingerprint([one, other])
+    assert conv_answers._fingerprint([one, one]) != conv_answers._fingerprint([one, snapshot(np.arange(3.) + 1)])
+
+
+@pytest.mark.parametrize("cases", [[], [0], [2, 1], [1, 1], [True], ["1"], 1, None])
+def test_an_approval_needs_plain_ascending_case_numbers(tmp_path, cases):
+    path = tmp_path / "approvals.json"
+    path.write_text(json.dumps([{"id": _ID, "version": "2.0.0", "reason": "x", "cases": cases,
+                                 "old_fingerprint": "0" * 64, "new_fingerprint": "1" * 64}]), encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid or duplicate"):
+        conv_answers._read_approvals(path)
 
 
 def test_shards_apply_full_floors_when_merged(tmp_path, pair):
@@ -417,3 +459,43 @@ def test_only_the_release_of_a_template_is_left_out():
         assert changed[key] == "another" and seen[key] is model[key], key
     assert conv_answers._sample_value(make, {**model, "version": "no release"})["version"] == "no release"
     assert conv_answers._sample_value(make, {"version": "1.4.1", "area": 3}) == {"version": "1.4.1", "area": 3}
+
+
+@pytest.mark.parametrize("cores, features, words", [
+    ({"numpy": "Haswell", "scipy": "SkylakeX"}, {"X86_V3"}, "scipy runs SkylakeX"),
+    ({"numpy": "Haswell"}, {"X86_V3"}, "found 1"),
+    ({"numpy": "Haswell", "scipy": "Haswell"}, set(), "lacks AVX2"),
+    ({"numpy": "Haswell", "scipy": "Haswell"}, {"X86_V3", "X86_V4"}, "still uses X86_V4")])
+def test_the_gate_stops_when_the_kernels_are_not_the_fixed_ones(cores, features, words, capsys):
+    conv_answers._require_kernels("Haswell", {"numpy": "Haswell", "scipy": "haswell"}, {"X86_V3"})
+    assert "Kernels of the answer gate" in capsys.readouterr().err
+    with pytest.raises(ValueError, match=words):
+        conv_answers._require_kernels("Haswell", cores, features)
+
+
+def test_the_gate_stops_with_another_c_library(capsys):
+    conv_answers._require_libc("glibc-2.39", "glibc-2.39", "any")
+    assert "glibc-2.39; processor any" in capsys.readouterr().err
+    for used in ("glibc-2.43", "unknown"):
+        with pytest.raises(ValueError, match=used):
+            conv_answers._require_libc("glibc-2.39", used, "any")
+    used, processor = conv_answers._c_library()
+    assert processor and (used.startswith("glibc-2.") if sys.platform == "linux" else used)
+
+
+def test_the_workflow_fixes_the_kernels_and_the_c_library():
+    text = (Path(__file__).resolve().parents[3] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    job = text[text.index("  answer-shards:"):].split("upload-artifact")[0]
+    assert "runs-on: ubuntu-24.04" in job and "--require-kernels Haswell --require-libc glibc-2.39" in job
+
+
+def test_the_kernels_in_use_are_read_from_the_libraries():
+    script = ("from tools import conv_answers as c; cores = c._blas_cores(); assert len(cores) >= 2 and all(cores.values()), cores\n"
+              "assert 'X86_V3' not in c._cpu_features(); c._require_kernels('Nehalem', cores, {'AVX2'})")
+    if platform.machine().lower() not in {"amd64", "x86_64"} or not list((Path(np.__file__).resolve().parents[1] / "numpy.libs").glob(
+            "*openblas*")):
+        pytest.skip("needs an x86-64 NumPy with an OpenBLAS of its own")
+    run = subprocess.run([sys.executable, "-c", script], cwd=conv_answers._ROOT, capture_output=True, text=True,
+                         env=os.environ | {"OPENBLAS_CORETYPE": "Nehalem", "NPY_DISABLE_CPU_FEATURES": "X86_V3"})
+    assert run.returncode == 0, run.stderr
+    assert "Nehalem" in run.stderr

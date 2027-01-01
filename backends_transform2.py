@@ -25,6 +25,7 @@ import native_kernels
 import numpy as np
 import tilestat as _tilestat
 from lazy_scipy import ndimage
+from tilestat import finite_unit_image as _img
 
 
 def _safe(fn, out_sort=None):
@@ -41,15 +42,6 @@ def _safe(fn, out_sort=None):
 # --------------------------------------------------------------------------- #
 # helpers                                                                      #
 # --------------------------------------------------------------------------- #
-def _img(v):
-    """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
-    x = np.asarray(v, np.float64)
-    if x.ndim == 3:
-        x = x.mean(axis=-1)
-    elif x.ndim != 2:
-        x = np.atleast_2d(x).astype(np.float64)
-    x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
-    return np.clip(x, 0.0, 1.0)
 
 
 def _signed01(x):

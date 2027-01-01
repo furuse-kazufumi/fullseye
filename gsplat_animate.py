@@ -22,17 +22,7 @@ import sim_source as S
 from gsplat_train import ssim
 from gsplat_train_native import _viewmat, _SH_C0, save_gaussians_ply
 from PIL import Image
-
-
-def _quat_to_R(q):
-    q = q / q.norm(dim=-1, keepdim=True).clamp_min(1e-9)
-    w, x, y, z = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
-    N = q.shape[0]
-    R = torch.empty(N, 3, 3, device=q.device, dtype=q.dtype)
-    R[:, 0, 0] = 1 - 2 * (y * y + z * z); R[:, 0, 1] = 2 * (x * y - w * z); R[:, 0, 2] = 2 * (x * z + w * y)
-    R[:, 1, 0] = 2 * (x * y + w * z); R[:, 1, 1] = 1 - 2 * (x * x + z * z); R[:, 1, 2] = 2 * (y * z - w * x)
-    R[:, 2, 0] = 2 * (x * z - w * y); R[:, 2, 1] = 2 * (y * z + w * x); R[:, 2, 2] = 1 - 2 * (x * x + y * y)
-    return R
+from gsplat_torch import quat_to_rotmat as _quat_to_R
 
 
 def _qmul(a, b):

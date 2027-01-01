@@ -192,10 +192,6 @@
     ],
     [
       "setPlainText",
-      "inspect error: %s"
-    ],
-    [
-      "setPlainText",
       "perception failed (%s):\n\n%s"
     ],
     [
@@ -208,23 +204,11 @@
     ],
     [
       "setText",
-      "%d cluster(s) of %d points (tol %.4g, min %d) — select a row to highlight its cluster in the viewer"
-    ],
-    [
-      "setText",
-      "%d region(s) from the current result (%s)%s  ·  click a row to highlight its region; click the image to select its row"
-    ],
-    [
-      "setText",
       "%s · %s · yaw %.0f° pitch %.0f° · frame %d / %d"
     ],
     [
       "setText",
       "%s — %d rows"
-    ],
-    [
-      "setText",
-      "%s: %d points — press Cluster"
     ],
     [
       "setText",
@@ -257,14 +241,6 @@
     [
       "setText",
       "frame %d / %d"
-    ],
-    [
-      "setText",
-      "no 2-D result — load an image / run a pipeline, then Refresh"
-    ],
-    [
-      "setText",
-      "no cloud loaded — Load point cloud… or Demo clusters"
     ],
     [
       "setText",
@@ -325,10 +301,6 @@
     [
       "setToolTip",
       "Double-click an operator to insert it into the pipeline"
-    ],
-    [
-      "setToolTip",
-      "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested from the cloud's nearest-neighbour spacing on load"
     ],
     [
       "setToolTip",
@@ -401,26 +373,6 @@
     [
       "setWindowTitle",
       "Variable — %s"
-    ],
-    [
-      "set_message",
-      "No image loaded\n\nuse File ▸ Open image  or  Synthetic demo"
-    ],
-    [
-      "set_message",
-      "Nothing to display"
-    ],
-    [
-      "set_message",
-      "Result is a contour set (%d contour(s))\n\nno raster preview"
-    ],
-    [
-      "set_message",
-      "Result is a scalar feature\n\nvalue = %s\n\n(see the Inspector below)"
-    ],
-    [
-      "set_message",
-      "no 2-D result to inspect\n\nrun a pipeline, then Refresh"
     ]
   ]
 }

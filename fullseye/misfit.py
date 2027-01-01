@@ -58,9 +58,26 @@ def _came_back(out, v):
     return "other"
 
 
-#: Operators whose own error for an input of the wrong form was a bare Python or NumPy text ("only integers, slices ...").
-#: With ``on_error="raise"`` the same exception now says what to do. / 素の例外の文だった op。型は変えず、文だけを直す。
-SAYS_WHAT_TO_DO = frozenset({"diameter_xld", "rectangularity_xld"})
+def _explain(e, notice, name) -> None:
+    """Put the sentence *notice* in front of the text of *e*, when that text does not name the operator.
+
+    With ``on_error="raise"`` the user otherwise read "tuple index out of range" or "structure and input must have equal rank".
+    The exception object, its type and its own text (now in brackets) stay. / 例外の型と元の文は残し、何をすればよいかを先に言う。
+    """
+    was, args = str(e), e.args
+    if name in was:
+        done = False
+    else:
+        text = notice["en"] + (" (%s)" % was if was else "")
+        try:
+            e.args = (text,)
+            done = str(e) == text
+        except Exception:                       # noqa: BLE001 - an exception with rules of its own keeps its text
+            done = False
+        if not done:
+            e.args = args
+    if not done and hasattr(e, "add_note"):
+        e.add_note("fullseye: " + notice["en"])
 
 
 def sentence(op, v, out=None, *, refused=False):

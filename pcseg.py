@@ -23,9 +23,12 @@ References (public literature — reimplemented, not derived from any product):
 """
 from __future__ import annotations
 
+import math
 import warnings
 
 import numpy as np
+from argcheck import _unit_vectors
+from geometry_validation import _notice_line_not_plane
 from arrayform import no_masked as _no_masked, points_n3 as _pts3
 
 __all__ = [
@@ -90,7 +93,8 @@ def fit_plane(points) -> np.ndarray:
     if P.shape[0] < 3:
         raise ValueError("need >= 3 points to fit a plane")
     c = P.mean(0)
-    _, _, Vt = np.linalg.svd(P - c, full_matrices=False)
+    _, spreads, Vt = np.linalg.svd(P - c, full_matrices=False)
+    _notice_line_not_plane("fit_plane", spreads)
     n = Vt[-1]
     n = n / max(np.linalg.norm(n), 1e-12)
     return np.append(n, -n @ c)
@@ -251,8 +255,9 @@ def fit_cylinder_ransac(points, normals=None, thresh: float = 0.01,
     r_floor = 1e-9 * float(np.sqrt(np.mean(np.sum((P - P.mean(0)) ** 2, axis=1))))
 
     def hypo(i, j):
-        w = np.cross(N[i], N[j])
-        wn = np.linalg.norm(w)
+        (ax, ay, az), (bx, by, bz) = N[i].tolist(), N[j].tolist()
+        w = np.array((ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx))
+        wn = math.sqrt(w.dot(w))
         if wn < 1e-9:
             return None
         w = w / wn
@@ -261,12 +266,13 @@ def fit_cylinder_ransac(points, normals=None, thresh: float = 0.01,
             return v - (v @ w) * w
         p0, p1 = proj(P[i]), proj(P[j])
         d0, d1 = proj(N[i]), proj(N[j])
-        n0, n1 = np.linalg.norm(d0), np.linalg.norm(d1)
+        n0, n1 = math.sqrt(d0.dot(d0)), math.sqrt(d1.dot(d1))
         if n0 < 1e-9 or n1 < 1e-9:
             return None
         d0, d1 = d0 / n0, d1 / n1
         # intersect lines p0 + s d0 and p1 + t d1 (least squares for skew safety)
-        A = np.stack([d0, -d1], 1)
+        A = np.empty((3, 2))
+        A[:, 0], A[:, 1] = d0, -d1
         st, *_ = np.linalg.lstsq(A, p1 - p0, rcond=None)
         c = p0 + st[0] * d0
         r = np.linalg.norm(p0 - c)
@@ -277,7 +283,7 @@ def fit_cylinder_ransac(points, normals=None, thresh: float = 0.01,
     def axis_dist(c, w, r):
         rel = P - c
         perp = rel - (rel @ w)[:, None] * w
-        return np.abs(np.linalg.norm(perp, axis=1) - r)
+        return np.abs(np.sqrt(np.add.reduce(perp * perp, axis=1)) - r)
 
     best = None
     for _ in range(int(iters)):
@@ -286,14 +292,31 @@ def fit_cylinder_ransac(points, normals=None, thresh: float = 0.01,
         if h is None:
             continue
         c, w, r = h
-        inl = axis_dist(c, w, r) <= thresh
-        cnt = int(inl.sum())
+        off = axis_dist(c, w, r)
+        inl = off <= thresh
+        cnt = np.count_nonzero(inl)
         if best is None or cnt > best[0]:
-            best = (cnt, c, w, r, inl)
+            best = (cnt, c, w, r, inl, off)
     floor = _consensus_floor(n, 2, min_inliers, min_inlier_frac)
     if best is None or best[0] < floor:
         return None                                # no consensus -> honest "no cylinder"
-    return best[1], best[2], float(best[3]), best[4]
+    _, c, w, r, inl, before = best
+    # The two points only choose the cylinder; all its points together measure it, as for the plane and the sphere.
+    from ransac_fit import _fit_circle_2d, _perp_basis
+    Q, M, before = P[inl], _unit_vectors(N[inl]), before[inl]
+    before = before.dot(before)
+    axis = np.linalg.eigh(M.T @ M)[1][:, 0]
+    for u in (axis if axis @ w >= 0 else -axis, w):
+        e1, e2 = _perp_basis(u)
+        fit = _fit_circle_2d(np.stack([Q @ e1, Q @ e2], 1)) if abs(u @ w) > 0.5 else None
+        if fit is None or not fit[1] > r_floor:
+            continue
+        c2 = fit[0][0] * e1 + fit[0][1] * e2
+        off = axis_dist(c2, u, fit[1])
+        after, near = off[inl], off <= thresh
+        if np.count_nonzero(near) >= max(floor, 0.9 * best[0]) and after.dot(after) <= before:
+            return c2, u, float(fit[1]), near
+    return c, w, float(r), inl
 
 
 # --- distances / ground removal --------------------------------------------- #

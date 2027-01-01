@@ -40,6 +40,7 @@ from __future__ import annotations
 import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
+from tilestat import finite_unit_image as _img, resize_bilinear as _resize
 
 # Assumed point-spread widths / defaults (small, as the ops advertise). Exposed as
 # module constants so ground-truth tests can degrade an image with the SAME model
@@ -63,36 +64,10 @@ def _safe(fn, out_sort=None):
 # --------------------------------------------------------------------------- #
 # helpers                                                                      #
 # --------------------------------------------------------------------------- #
-def _img(v):
-    """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
-    x = np.asarray(v, np.float64)
-    if x.ndim == 3:
-        x = x.mean(axis=-1)
-    elif x.ndim != 2:
-        x = np.atleast_2d(x).astype(np.float64)
-    x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
-    return np.clip(x, 0.0, 1.0)
 
 
 def _clip01(x):
     return np.clip(np.asarray(x, np.float64), 0.0, 1.0)
-
-
-def _resize(x, H, W):
-    """Deterministic bilinear resample of a 2-D image to exactly (H, W)."""
-    x = np.asarray(x, np.float64)
-    h, w = x.shape[:2]
-    if h < 1 or w < 1:
-        return np.zeros((H, W), np.float64)
-    if (h, w) == (H, W):
-        return x.copy()
-    rr = np.linspace(0.0, h - 1, H)
-    cc = np.linspace(0.0, w - 1, W)
-    R, C = np.meshgrid(rr, cc, indexing="ij")
-    out = ndimage.map_coordinates(
-        x, np.vstack([R.ravel(), C.ravel()]), order=1, mode="nearest",
-    )
-    return out.reshape(H, W)
 
 
 def _amt(a, lo, hi):

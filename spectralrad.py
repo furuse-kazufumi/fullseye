@@ -31,6 +31,7 @@ import math
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import positive_number_strict as _positive
 
 __all__ = [
     "PLANCK_H", "LIGHT_C", "BOLTZMANN_K",
@@ -78,13 +79,6 @@ def _curve(c, name, op):
     if np.any(a[:, 0] <= 0.0) or np.any(np.diff(a[:, 0]) <= 0.0):
         raise ValueError("%s: %s wavelengths must be > 0 and strictly increasing" % (op, name))
     return a
-
-
-def _positive(v, name, op):
-    x = float(v)
-    if not (math.isfinite(x) and x > 0.0):
-        raise ValueError("%s: %s must be finite and > 0, got %r" % (op, name, v))
-    return x
 
 
 # --------------------------------------------------------------------------- #

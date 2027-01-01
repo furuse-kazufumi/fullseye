@@ -44,6 +44,7 @@ from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
 from backend_safe import require_int_param
+from geompred import _signed_ring_area
 from lazy_scipy import ndimage as ndi
 from argcheck import finite_must_be as _finite
 
@@ -239,8 +240,7 @@ def voronoi_cells(seeds, size) -> Dict[str, object]:
             areas.append(0.0)
             per_int.append(0.0)
             continue
-        y, x = poly[:, 0], poly[:, 1]
-        areas.append(0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))))
+        areas.append(abs(_signed_ring_area(poly)))
         li = 0.0
         for k in range(len(poly)):
             p, q = poly[k], poly[(k + 1) % len(poly)]

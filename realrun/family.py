@@ -1666,3 +1666,16 @@ def complement_each(F) -> RunFamily:
         raise ValueError("complement needs an extent (the family has none)")
     full = RunSet.full(F.extent, frame=F.frame, quantum=F.quantum)
     return setop("difference", full, F, family="each")
+
+
+def _dispatch(X, family, name):
+    check_mode(family)
+    if not is_family(X):
+        if not isinstance(X, RunSet):
+            raise TypeError("%s takes a RunSet or a RunFamily" % name)
+        return X, False
+    if family is None:
+        refuse(name)
+    if family == "union":
+        return union_all(X), False
+    return X, True

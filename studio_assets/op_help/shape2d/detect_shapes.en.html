@@ -26,7 +26,7 @@
 <p><code style="color:#22d3bf">closed</code> と <code style="color:#22d3bf">segments</code>: 描く順に並んだ線分(<code style="color:#22d3bf">p0 p1</code>)・円弧(<code style="color:#22d3bf">p0 p1 cx cy r start_deg end_deg clockwise</code>)・折れ線(<code style="color:#22d3bf">p0 p1 points</code>)。前の終点が次の始点で、閉じた形は最後の終点が最初の始点に戻る。</p>
 <p><code style="color:#22d3bf">size</code>(<b>unit の単位</b>: diameter、length、width、center_distance、corner_radius、radius、across_flats、</p>
 <p>extent_x …)と <code style="color:#22d3bf">size_sd</code>(雑音だけから出した標準偏差。系統誤差は含まない。出せない時は None)</p>
-<p><code style="color:#22d3bf">rms_px</code>・<code style="color:#22d3bf">max_dev_px</code>(この行だけで描き直した線から、実際の端の点までの最大のずれ)・<code style="color:#22d3bf">coverage</code>(輪郭のうち実際に見えて形に乗った割合 0–1)・<code style="color:#22d3bf">contrast</code>・</p>
+<p><code style="color:#22d3bf">rms_px</code>・<code style="color:#22d3bf">max_dev_px</code>(この行だけで描き直した線から、実際の端の点までの最大のずれ)・<code style="color:#22d3bf">coverage</code>(輪郭のうち実際に見えて形に乗った割合 0–1)・<code style="color:#22d3bf">fill</code> と <code style="color:#22d3bf">around</code>(中と周りの明るさ。差が明暗の差)・</p>
 <p><code style="color:#22d3bf">inside</code>(&quot;dark&quot; = 中が暗い / &quot;bright&quot; / 直線と円弧は None)・<code style="color:#22d3bf">within</code>(すぐ外側の形の id か None)</p>
 <p><code style="color:#22d3bf">certainty</code>(&quot;high&quot; / &quot;low&quot;)と <code style="color:#22d3bf">reasons</code>(low の理由): <code style="color:#22d3bf">gap_bridged</code>(切れ目をつないだ)、</p>
 <p><code style="color:#22d3bf">part_of_outline_off_the_shape</code>(輪郭の 3 % 超が形から外れる)、<code style="color:#22d3bf">could_be_&lt;型&gt;</code>(別の形とも区別が</p>

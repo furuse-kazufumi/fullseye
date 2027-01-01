@@ -9,25 +9,11 @@ import warnings
 
 import numpy as np
 from backend_safe import FullseyeFallbackWarning, _clipping_details, _warn_clipping
+from argcheck import nonnegative_limit as _check_limit
 
 
 def _img(a):
     return np.asarray(a, dtype=np.float64)
-
-
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-        negative = value < 0
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    if negative or n < 0:
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value))
-    return n
 
 
 # ── 自己校正 ─────────────────────────────────────────────────────────────────── #

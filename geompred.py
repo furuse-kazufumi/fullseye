@@ -45,6 +45,30 @@ def _pts2(poly) -> np.ndarray:
     return a
 
 
+def _signed_ring_area(points) -> float:
+    """Signed area of one closed outline (N, 2): positive when (first, second) column runs counter-clockwise as (x, y).
+
+    The first point is taken off before the products are made. Without that, two products of the size of the coordinates
+    squared are subtracted, and a small outline on map coordinates loses most of its digits. The one place for this sum.
+    """
+    if not len(points):
+        return 0.0
+    x, y = points[1:, 0] - points[0, 0], points[1:, 1] - points[0, 1]      # the two products with the first point are 0
+    return 0.5 * float(np.dot(x[:-1], y[1:]) - np.dot(x[1:], y[:-1]))
+
+
+def _ring_centroid(points):
+    """``(signed area, centre of the enclosed area)`` of one closed outline (N, 2); the centre is None when the area is 0."""
+    at = points[0]
+    q = points - at
+    n = np.roll(q, -1, axis=0)
+    cross = q[:, 0] * n[:, 1] - n[:, 0] * q[:, 1]
+    twice = float(cross.sum())
+    if twice == 0.0:
+        return 0.0, None
+    return 0.5 * twice, at + ((q + n) * cross[:, None]).sum(axis=0) / (3.0 * twice)
+
+
 def _on_segment(a, b, p) -> bool:
     """True if p lies on the closed segment a--b (a, b, p already collinear)."""
     return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and

@@ -940,7 +940,7 @@ def diabolo_render(cam: dict, params: dict, *, center=None, axis=None, phase: fl
 # ----------------------------------------------------------------------------------------------------------------------
 # 軸の推定(縁の円 + 底の板の円の透視モーメント)
 def _poly_moments(uv):
-    x, y = uv[:, 0], uv[:, 1]
+    x, y = (uv - uv[0]).T                              # far from the origin the products lose the small outline
     xn, yn = np.roll(x, -1), np.roll(y, -1)
     cr = x * yn - xn * y
     A = cr.sum() / 2
@@ -949,7 +949,7 @@ def _poly_moments(uv):
     sxx = ((x * x + x * xn + xn * xn) * cr).sum() / (12 * A) - cx * cx
     syy = ((y * y + y * yn + yn * yn) * cr).sum() / (12 * A) - cy * cy
     sxy = ((x * yn + 2 * x * y + 2 * xn * yn + xn * y) * cr).sum() / (24 * A) - cx * cy
-    return abs(A), cx, cy, sxx, sxy, syy
+    return abs(A), cx + uv[0, 0], cy + uv[0, 1], sxx, sxy, syy
 
 
 def _circle_uv(cam, C, a, r, n=720):

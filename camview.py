@@ -25,6 +25,7 @@ import numpy as np
 
 import camera
 from geometry_validation import check_rotation
+from argcheck import unit_direction as _unit
 
 __all__ = [
     "CameraModel", "camera_model", "camera_pose_convert", "camera_convention_find", "camera_conventions",
@@ -311,14 +312,6 @@ def _pixels(a, op) -> np.ndarray:
     if q.ndim != 2 or q.shape[1] != 2:
         raise ValueError("%s: uv must be (N, 2) = (column, row), got shape %r" % (op, q.shape))
     return q
-
-
-def _unit(v, name, op) -> np.ndarray:
-    a = np.asarray(v, np.float64).ravel()
-    n = float(np.linalg.norm(a)) if a.size == 3 else 0.0
-    if not (np.isfinite(n) and n > 0):
-        raise ValueError("%s: %s must be 3 finite numbers, not all zero" % (op, name))
-    return a / n
 
 
 def _first_root(coef) -> float:

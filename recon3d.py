@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import numpy as np
+from argcheck import _unit_vectors
 from lazy_scipy import lazy_attribute, ndimage
 irfftn = lazy_attribute("scipy.fft", "irfftn")
 next_fast_len = lazy_attribute("scipy.fft", "next_fast_len")
@@ -100,7 +101,7 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
         raise ValueError(
             "normals contain NaN/Inf. Drop undefined rows first with "
             "mask = np.isfinite(n).all(1), then pass points[mask] and n[mask].")
-    nn = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)   # 単位化
+    nn = _unit_vectors(n)   # 単位化
 
     ijk = (idx[:, 0], idx[:, 1], idx[:, 2])
 

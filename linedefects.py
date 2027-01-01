@@ -14,7 +14,12 @@ with an error bar. Three ways to get the map:
   per image expected at that score (its own tail, from good images left out), the two are joined by their maximum
   and the joined map is counted again on the good images left out, so the threshold gives ``false_per_image`` for
   the two maps together, not twice that.
-* neither: the line score alone, with the opposite polarity of the image as the null (``scratches.scratch_regions``).
+* neither: the line score alone, with the opposite polarity of the image as the null (``scratches.scratch_regions``),
+  A mark or an edge on that side lifts the threshold: a clear scratch beside an edge or a scratch of the other
+  brightness is then often missed, and ``unexamined`` counts the places left (about half of the photographs without a
+  scratch have some too). ``search="thorough"`` leaves such marks out
+  of the count, and puts round edges and bands between edges into ``other_regions``; a thin strip between two edges can
+  still be reported as a line, and a scratch on or within a few px of an edge can be missed.
 
 The map smooths a line (the patch map over a patch, the line score over a section), so a region's own extent reads
 0.7 to 0.95 of the line's length, and a region can hold a scratch together with the grooves beside it, or several
@@ -38,7 +43,11 @@ optical blur (a 3 px line reads about 3.2 px at a blur of 0.7 px) and is NaN und
 5 pieces of the line with 0.25 px for the sampling and what the blur may have added, judged from the flanks of the
 profile; that of the depth the spread with 4 % for the background. ``contrast`` is the peak of the mean profile; its
 error holds what the blur may have taken off. Under 2 px the peak says little about the contrast: ``contrast_err`` is
-NaN there, ``depth_px`` stays good. ``ends_err_px`` is the error of each end, along and across together.
+NaN, ``depth_px`` stays good. The peak reads 35 % low at a width of 1 px and 8 % at 2 px, because a pixel averages.
+``search="thorough"`` puts that back (the peak is then ``contrast_peak``), so ``contrast`` does not fall with the width.
+There ``contrast_resolved`` is False under 2 px, or where a blur may have taken off more than a fifth: the width is then
+an estimate from the depth over the peak (``width_est_px``). Under 1 px width and contrast cannot be told apart:
+``contrast`` is that of a line 1 px wide with the same depth, half the true one for a line 0.5 px wide. ``ends_err_px`` is the error of each end, along and across together.
 
 What the error bars promise: for a line without "not settled" in its note, on a ground like the one measured below, the
 true value lies within one bar in 68 % of the cases or more and within two bars in 95 % or more. Measured on 180 drawn
@@ -72,7 +81,14 @@ again); other regions go to ``other_regions`` (a spot, a pit, a stain), with the
 ``region=`` limits where lines are looked for; ``false_per_image`` is then for the part inside. A line counts only
 where its centre is inside: one that goes on outside ends at the border, with a note, and one that lies outside and only
 reaches in through the blur of the map is left out. Lines wider than about 5 px (an opened crack) are measured up to ``max_width_px`` (default 24)
-across; with the line score they are found only when ``widths_px`` reaches their width.
+across. With the line score they are found only when ``widths_px`` reaches their width; ``search="thorough"`` found
+most lines up to about 10 px with the default ``widths_px``.
+
+With ``search="thorough"`` and no good images (neither *reference* nor *score_map*), pictures of parts, letters or strong JPEG blocks hold many
+marks that look like scratches one by one. Broad bands between edges, strokes of like width and contrast close together
+and faint marks in a crowd are then not given as lines; they are in ``other_regions`` with the reason, and a note says
+so first. A net of cracks or a bundle of parallel scratches can end there too, but for what the normal search finds: look at
+``other_regions``, give good images, or limit ``region=``. In an image without noise one scratch can be given more than once.
 
 Where it does not do well (drawn scratches 200 um long, 4 and 8 um wide and 0.5 to 2 um deep on simulated surfaces of
 256 x 256 pixels at 2 um, 16 good images, 0.1 false regions per image asked; 120 scratches per surface from two sets):
@@ -171,9 +187,9 @@ def _pd_learn(stack, stride, folds):
 
 
 def _line_maps(flat, gain, st):
-    """The line score (z) of the whitened image, per polarity."""
+    """The line score (z) of the whitened image, per polarity, and its noise (``_z_maps``)."""
     return _sc._z_maps(_sc._whiten(flat, gain), st["scales"], st["lengths"], ("dark", "light"), st["segments"],
-                       st["kth"], st["n_directions"])[0]
+                       st["kth"], st["n_directions"])
 
 
 def _logn(z, ab):
@@ -238,7 +254,7 @@ def line_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), bac
         flats = list(ex.map(lambda x: x - _sc._sep(x, st["background_px"], odd=True), refs))
     pw = [_sc._power(f) for f in flats]
     gain = _sc._whitener(pw)
-    zl = [_line_maps(f, _sc._whitener(pw[:i] + pw[i + 1:]), st) for i, f in enumerate(flats)]
+    zl = [_line_maps(f, _sc._whitener(pw[:i] + pw[i + 1:]), st)[0] for i, f in enumerate(flats)]
     ab_patch = _sc._tail_from(*_sc._curve(zpd), 0.1)[1]
     both = [np.maximum(z["dark"], z["light"]) for z in zl]
     ab_line = {"dark": _sc._tail_from(*_sc._curve([z["dark"] for z in zl]), 0.1)[1],
@@ -344,6 +360,32 @@ def _blur_table():
     return np.array(rows[::-1]).T
 
 
+_BLURRED = 0.2           # share of the contrast a blur has taken, by the flanks, from which it is called not resolved
+_PIXEL = 0.55            # sigma of what the pixel and the reading between pixels do to a profile
+
+
+def _true_contrast(m):
+    """Turn ``contrast`` of the measured line *m* from the peak of its profile into the contrast of the line: a pixel
+    averages over 1 px and the profile is read between pixels, which takes 35 % off the peak of a 1 px line and 8 % off
+    a 2 px one. The width comes from the depth over the peak, which the noise moves least. Under 1 px width and contrast
+    cannot be told apart in any image: it is then that of a line 1 px wide. An optical blur is not known and not
+    corrected."""
+    peak, depth = m["contrast"], m["depth_px"]
+    m["contrast_peak"] = peak
+    m["contrast_resolved"] = bool(np.isfinite(m["width_px"]) and not m.get("blurred", 0.0) > _BLURRED)
+    m["width_est_px"] = m["width_px"]
+    if not (np.isfinite(peak) and peak > 0):
+        return
+    w = np.linspace(1.0, 4.0, 121)
+    left = np.array([math.erf(x / (2.0 * math.sqrt(2.0) * _PIXEL)) for x in w])
+    if np.isfinite(m["width_px"]):
+        k = float(np.interp(m["width_px"], w, left))
+    else:
+        m["width_est_px"] = float(np.interp(depth / peak if np.isfinite(depth) else 0.0, w / left, w))
+        k = float(np.interp(m["width_est_px"], w, left))
+    m["contrast"] = peak / k
+
+
 _BLUR = []
 
 
@@ -354,6 +396,17 @@ def _blur_share(flank, fwhm):
     r, w, c = _BLUR[0]
     q = flank / fwhm if fwhm > 0 else float("nan")
     return (float(np.interp(q, r, w)), float(np.interp(q, r, c))) if np.isfinite(q) else (0.0, 0.0)
+
+
+def _running_median(x, k):
+    """The median of the 2 k + 1 values around each (fewer at the two ends); *x* finite."""
+    n = x.size
+    out = np.empty(n)
+    if n > 2 * k:
+        out[k:n - k] = np.sort(np.lib.stride_tricks.sliding_window_view(x, 2 * k + 1), axis=1)[:, k]
+    for j in range(n) if n <= 2 * k else [*range(k), *range(n - k, n)]:
+        out[j] = np.median(x[max(0, j - k):j + k + 1])
+    return out
 
 
 def _middle(D, ds, centre, wide):
@@ -417,8 +470,8 @@ def _best_line(rr, cc, val, min_len, angles, near=None):
                 break
             if span <= nt:
                 B = cs[sec:] - cs[:-sec]
-                part = np.stack([B[k * sec: B.shape[0] - (3 - k) * sec] for k in range(4)])
-                z = 4.0 * np.partition(part, 1, axis=0)[1] / math.sqrt(span * q)
+                part = [B[k * sec: B.shape[0] - (3 - k) * sec] for k in range(4)]
+                z = 4.0 * _sc._kth_smallest(part, 2) / math.sqrt(span * q)
                 k = int(np.argmax(z))
                 i, j = divmod(k, nd)
                 if best is None or z[i, j] > best[0]:
@@ -574,7 +627,7 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
         centre = _middle(D, ds, centre, wide)
     # presence: the mean depth within 1 px of the centre (a running median of the path), not the deepest point
     # itself, which noise alone lifts to about 2 sigmas
-    cs_ = np.array([np.median(centre[max(0, j - 4):j + 5]) for j in range(ts.size)])
+    cs_ = _running_median(centre, 4)
     near = np.abs(ds[None, :] - cs_[:, None]) <= 1.0
     within = np.ones(ts.size, bool)
     med_all = float(np.median(np.sum(np.where(near, D, 0.0), 1)[core] / np.maximum(near.sum(1), 1)[core]))
@@ -701,7 +754,7 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
     else:
         s_err = float("nan")
     # the local tilt of the centre against the profile's normal: a slanted cut reads wide by 1 / cos
-    sm = np.array([np.median(cen[max(0, j - 6):j + 7]) for j in range(ts.size)])
+    sm = _running_median(cen, 6)
     cosl = 1.0 / np.sqrt(1.0 + np.gradient(sm) ** 2)
     # the profiles moved onto the tracked centre, then their mean; steps beside another line are left out
     clean = on[~crossed[on] & full[on]]
@@ -731,6 +784,7 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
     c_err = float(np.std(cdep) / math.sqrt(on.size))
     if crowded[0] > 0.5:                                # no clear background beside the line to read them from
         width = w_err = depth_px = d_err = contrast = c_err = float("nan")
+    less = 0.0
     if width >= 2.0:
         # what does not average out: a pixel's blur takes the more off the peak the narrower the line; the peak and
         # the depth over the width are two readings of one contrast
@@ -771,7 +825,7 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
             "contrast": contrast, "contrast_err": c_err, "straightness_px": straight, "continuity": continuity,
             "gaps": gaps, "noise": noise, "read_on": "image", "half_window": half_w, "zmean": zmean,
             "path": (ts, sm), "steps": (a, b), "frame": (ctr, u, nrm), "cut": bool(cut), "hidden": hidden,
-            "crowded": crowded[0] > 0.5, "border": border,
+            "crowded": crowded[0] > 0.5, "border": border, "blurred": less,
             "is_line": bool(length >= min_len and (not np.isfinite(width) or length >= 3.0 * width))}
 
 
@@ -915,25 +969,225 @@ _RIVAL = 0.75            # another direction this strong leaves the direction op
 _TWIN = 0.7              # a parallel line close beside a stronger one: the lip of the same groove unless this strong
 _FAINT = 0.15            # under this share of the contrast of a line of the other polarity: its echo in the background
 _BESIDE = 0.35           # a mark of the other polarity beside a line is a line too from this share of its contrast
+_EVEN_PX = 0.6           # width error of a wide mark of one width: 0.25 to 0.30 on drawn ones of 10 to 18 px
+_CROWD = 12              # so many places above the threshold (per 180 x 200 px, and at least) are no single scratches
+_LETTERS = 6             # so many alike lines, each within _LETTER_GAP px of the next, are letters or a pattern
+_LETTER_GAP = 40.0
 _MAX_LINES = 16          # lines read in one region
 
 
-def _step_here(m, seen, sgn, taken=None, wary=False):
+def _step_here(m, seen, sgn, taken=None, wary=False, bent=False):
     """Whether the measured line *m* is only the edge between two gray levels of the raw image (``_is_step``)."""
     ts, sm = m["path"]
     a, b = m["steps"]
     ctr, u, nrm = m["frame"]
     p = ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm
     at = _sc._across(seen, p[:, 0], p[:, 1], nrm)
+    c = m["contrast"] if np.isfinite(m["contrast"]) else 0.0
     if taken is None:
-        return _sc._is_step(at, sgn, m["width_px"], m["contrast"] if np.isfinite(m["contrast"]) else 0.0, wary)
+        return (_sc._is_step(at, sgn, m["width_px"], c, wary)
+                or bent and _sc._one_sided(at, sgn, m["width_px"], c, _grain(at)))
 
     def free(off):                                     # not where another line lies
         y = np.clip(np.round(p[:, :1] + off * nrm[0]).astype(int), 0, seen.shape[0] - 1)
         x = np.clip(np.round(p[:, 1:] + off * nrm[1]).astype(int), 0, seen.shape[1] - 1)
         return np.where(taken[y, x], np.nan, at(off))
 
-    return _sc._is_step(free, sgn, m["width_px"], m["contrast"] if np.isfinite(m["contrast"]) else 0.0, wary)
+    return (_sc._is_step(free, sgn, m["width_px"], c, wary)
+            or bent and _sc._one_sided(free, sgn, m["width_px"], c, _grain(at)))
+
+
+def _between_edges(m, seen):
+    """Whether a mark of 3.5 px or more has no width of its own (its pieces disagree by a quarter of it) and the ground
+    beside it is at two levels: it was read where two edges come near each other or one nears the image border."""
+    if not (m["width_px"] >= 3.5 and not m["width_err_px"] <= 0.25 * m["width_px"]):
+        return False
+    ts, sm = m["path"]
+    a, b = m["steps"]
+    ctr, u, nrm = m["frame"]
+    p = ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm
+    at = _sc._across(seen, p[:, 0], p[:, 1], nrm)
+    return _sc._sides_differ(at, m["width_px"], m["contrast"] if np.isfinite(m["contrast"]) else 0.0, _grain(at))
+
+
+def _grain(at):
+    """Noise of the raw image beside a line: the spread between neighbouring steps, which an edge does not raise."""
+    q = np.diff(at(np.arange(-12.0, 12.01, 1.0)), axis=0)
+    q = q[np.isfinite(q)]
+    return 1.4826 * float(np.median(np.abs(q))) / math.sqrt(2.0) if q.size else 0.0
+
+
+def _once(found, seen, background_px):
+    """*found* without the readings that are there already. The two polarities are cut one at a time, so a region of one
+    can lie on the echo that the background left beside a line of the other: the same line is then read from both, or
+    the echo as a faint line of its own. The first is told by its place, the second by the raw image, which does not
+    stand out of the ground there once the stronger line is left out, by a depth of the wrong sign or by a contrast under
+    a tenth of that line's -> (kept, number of echoes)."""
+    shape = seen.shape
+    bands = [_band(q[4], shape, 1.5) if "path" in q[4] else None for q in found]
+    order = sorted(range(len(found)), key=lambda k: -(found[k][4]["length_px"] * max(
+        0.0, np.nan_to_num(found[k][4]["contrast"]))))
+    kept, echoes = [], 0
+    for k in order:
+        q, m = found[k], found[k][4]
+        if bands[k] is None:
+            kept.append(k)
+            continue
+        n = max(1, int(bands[k].sum()))
+        same = next((j for j in kept if bands[j] is not None and found[j][3] == q[3]
+                     and np.count_nonzero(bands[j] & bands[k]) >= 0.6 * n), None)
+        if same is not None:                               # its part of the map goes to the line it is
+            f = found[same]
+            f[0], f[1], f[2] = np.concatenate([f[0], q[0]]), np.concatenate([f[1], q[1]]), max(f[2], q[2])
+            continue
+        by = [j for j in kept if bands[j] is not None and found[j][3] != q[3]
+              and _near(found[j][4], m, 3.0 * background_px)]
+        if by and (m["depth_px"] <= 0 or m["contrast"] < 0.1 * max(found[j][4]["contrast"] for j in by) or not _stands_out(m, seen, 1.0 if q[3] == "dark" else -1.0,
+                                  np.logical_or.reduce([_band(found[j][4], shape, 2.0) for j in by]))):
+            echoes += 1
+            continue
+        kept.append(k)
+    return [found[k] for k in sorted(kept)], echoes
+
+
+def _stands_out(m, seen, sgn, other):
+    """Whether line *m* differs from the ground beside it in the raw image, the pixels *other* left out: by a third of
+    its contrast and 4 standard errors, against each side that can be seen."""
+    ts, sm = m["path"]
+    a, b = m["steps"]
+    ctr, u, nrm = m["frame"]
+    p = ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm
+    at = _sc._across(np.where(other, np.nan, seen), p[:, 0], p[:, 1], nrm)
+    h = 0.5 * (m["width_px"] if np.isfinite(m["width_px"]) else 2.0)
+    return _sc._stands_out(at, sgn, h, m["contrast"])
+
+
+_EDGE_WHY = "the edge between two gray levels or a band between edges"
+_SPOT_WHY = "not line-shaped"
+_LETTERS_WHY = "one of many alike lines close together: letters, a pattern or a net of cracks"
+_FAINT_WHY = "faint, and one of many such places: the ground is not even noise (JPEG blocks, texture)"
+
+
+def _points(m):
+    ts, sm = m["path"]
+    a, b = m["steps"]
+    ctr, u, nrm = m["frame"]
+    return (ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm)[::3]
+
+
+def _alike(m, n, tol, wide):
+    """Whether two lines have one contrast to within the share *tol* and one width to within *wide*."""
+    w, v = (x["width_px"] if np.isfinite(x["width_px"]) else 1.5 for x in (m, n))
+    return abs(w - v) <= max(0.5, wide * max(w, v)) and abs(m["contrast"] - n["contrast"]) <= tol * max(m["contrast"],
+                                                                                                        n["contrast"])
+
+
+def _with_known(found, others, known, shape):
+    """Put the lines that the normal search reads (*known*, entries like those of *found*) into the thorough answer ->
+    (found, others, the entries that hold one of them). One of them is there already when a line of its polarity covers 0.6
+    of it; else it is added, in place of shorter readings of the same line and of the places that lie on it."""
+    def band(q):
+        if "path" in q[4]:
+            return _band(q[4], shape, 1.5)
+        out = np.zeros(shape, bool)
+        out[q[0], q[1]] = True
+        return out
+
+    found = [(q, band(q)) for q in found]
+    held = []
+    for q in known:
+        b = band(q)
+        size = max(1, np.count_nonzero(b))
+        by = [(np.count_nonzero(b & c) / size, k) for k, (g, c) in enumerate(found) if g[3] == q[3]]
+        most, k = max(by, default=(0.0, -1))
+        if most >= 0.6:                                     # its part of the map is the line's too
+            g = found[k][0]
+            at = np.unique(np.ravel_multi_index((np.concatenate([g[0], q[0]]), np.concatenate([g[1], q[1]])), shape))
+            g[0], g[1] = np.unravel_index(at, shape)
+            held.append(g)
+            continue
+        found = [(g, c) for g, c in found if g[3] != q[3] or any(g is h for h in held)
+                 or np.count_nonzero(b & c) < 0.6 * np.count_nonzero(c)] + [(q, b)]
+        held.append(q)
+        others = [o for o in others if not b[tuple(int(round(x)) for x in o["center_rc_px"])]]
+    return [g for g, _ in found], others, held
+
+
+def _doubtful(found, others, edges, sigma, spread, area):
+    """For a single image without good ones: the reason why a reading is not given as a line, or None, per entry of
+    *found*. *others*: the places above the threshold that are no lines; *edges*: whether edges were read in the image;
+    *sigma*, *spread*: the robust and the plain spread of the image less its background; *area*: its pixels."""
+    larger = max(1.0, area / 36000.0)
+    crowd = (len(found) + len(others)) / larger                 # places per 180 x 200 px
+    why = [None] * len(found)
+    ms = [q[4] for q in found]
+    ok = [k for k, m in enumerate(ms) if "path" in m]
+    for k in ok:
+        m = ms[k]
+        w, e = m["width_px"], m["width_err_px"]
+        if w > 8.0 and m["straightness_px"] > 1.5:             # a broad mark that bends: the space between two edges
+            why[k] = _EDGE_WHY
+        elif edges and m["contrast"] >= 5.0 * sigma and (w >= 3.5 and not e <= 0.5 * w
+                                                         or w > 6.5 and _note_of(m, 1).startswith(_UNSURE)):
+            why[k] = _EDGE_WHY
+    for k in ok:                                                # the other pieces of such a band
+        if why[k] is None and ms[k]["width_px"] > 6.5 and any(
+                why[j] and found[j][3] == found[k][3] and _alike(ms[j], ms[k], 0.15, 0.15) for j in ok if j != k):
+            why[k] = _EDGE_WHY
+    if crowd >= _CROWD:
+        for k, m in enumerate(ms):
+            if why[k] is None and not m["contrast"] >= max(3.0, crowd / 6.0) * spread:
+                why[k] = _FAINT_WHY
+    alone = [m["contrast"] >= 8.0 * spread for m in ms]         # a picture full of letters has a larger spread than that
+    left = [k for k in ok if why[k] in (None, _FAINT_WHY) and np.isfinite(ms[k]["contrast"]) and not alone[k]]
+    high = [q[2] for q in found]                                # letters are alike in strength: weaker marks do not count
+    spots = [(np.array(q["center_rc_px"]), q["score"]) for q in others if q["reason"] == _SPOT_WHY]
+    if len(others) >= _CROWD // 2 * larger:                     # among so many edges and spots, the lines beside them too
+        marks = [(np.array(q["center_rc_px"]), q["score"]) for q in others]
+        for k in left:
+            p = _points(ms[k])
+            if (sum(((p - c) ** 2).sum(-1).min() <= _LETTER_GAP ** 2 for c, h in marks if h >= 0.4 * high[k])
+                    + sum(((p[:, None] - _points(ms[j])[None]) ** 2).sum(-1).min() <= _LETTER_GAP ** 2
+                          for j in left if j != k and high[j] >= 0.4 * high[k])) >= 2:
+                why[k] = _LETTERS_WHY
+        left = [k for k in left if why[k] in (None, _FAINT_WHY)]
+    if len(left) + len(spots) >= _LETTERS and len(left) >= 2:
+        pts = {k: _points(ms[k]) for k in left}
+        group = {k: k for k in left}
+
+        def root(k):
+            while group[k] != k:
+                k = group[k]
+            return k
+
+        for i, k in enumerate(left):
+            for j in left[i + 1:]:
+                if (found[j][3] == found[k][3] and root(j) != root(k) and _alike(ms[j], ms[k], 0.4, 0.5)
+                        and ((pts[j][:, None] - pts[k][None]) ** 2).sum(-1).min() <= _LETTER_GAP ** 2):
+                    group[root(j)] = root(k)
+        size = {}
+        for r in {root(k) for k in left}:                       # with the bends and short strokes that are no lines
+            own = [k for k in left if root(k) == r]
+            size[r] = len(own) + (sum(min(((pts[k] - c) ** 2).sum(-1).min() for k in own) <= _LETTER_GAP ** 2
+                                      for c, h in spots if h >= 0.4 * min(high[k] for k in own)) if len(own) >= 2 else 0)
+        many = [k for k in left if size[root(k)] >= _LETTERS]
+        for k in left:
+            if k in many or any(found[j][3] == found[k][3] and _alike(ms[j], ms[k], 0.4, 0.5) for j in many):
+                why[k] = _LETTERS_WHY
+    told = [h for h, w in zip(high, why) if w == _LETTERS_WHY]
+    if told and len(told) + sum(h >= 0.4 * np.median(told) for _, h in spots) >= _LETTERS:
+        top = 2.5 * float(np.median(told))                      # a picture of letters: the rest cannot be told from them,
+        why = [w or (_LETTERS_WHY if h <= top and not a else None) for w, h, a in zip(why, high, alone)]      # but for one far stronger
+    return why
+
+
+def _near(m, n, reach):
+    """Whether half of line *n* or more lies within *reach* px (three times the background's scale) of the line *m*."""
+    reach += 0.5 * m["width_px"] if np.isfinite(m["width_px"]) else 1.0
+    (p, q), (e, f) = ([np.asarray(x, float) for x in k["ends_rc_px"]] for k in (m, n))
+    x = e + np.linspace(0.0, 1.0, 21)[:, None] * (f - e)
+    t = np.clip((x - p) @ (q - p) / max(float((q - p) @ (q - p)), 1e-9), 0.0, 1.0)
+    return bool(np.mean(np.hypot(*(x - p - t[:, None] * (q - p)).T) <= reach) >= 0.5)
 
 
 def _runs_on(m, seen, sgn):
@@ -1104,7 +1358,7 @@ def _beyond(m):
     return p[:, 0], p[:, 1]
 
 
-def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=None):
+def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=None, wide_at=math.inf, thorough=False):
     """The lines of one region of the map, strongest first -> (list of (polarity, measure), {"edges", "outside"}: how
     many steps between two gray levels and how many lines outside the inspected part were read and left out).
 
@@ -1112,6 +1366,8 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
     in; the whitened image too when there are good images. In each the strongest straight stretch over the region is
     found over all directions, so a region that covers a scratch and the grooves beside it is read along the scratch
     and not along the region's own axis.
+    *thorough*: an edge does not hide a fainter line beside it, and a round edge is told too. A mark wider than *wide_at*
+    whose width changes along it, or a narrower one with the ground at two levels besides, is a band between two edges.
     The line is then followed and measured, taken out, and the rest of the region is searched again."""
     H, W = mask.shape
     rs, cs = np.flatnonzero(mask.any(1)), np.flatnonzero(mask.any(0))
@@ -1131,11 +1387,11 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
     taken = lined = None                               # looked at already; the lines among it
     white = _white_of(looks)
     out = []
-    left_out = {"edges": 0, "outside": 0}
+    left_out = {"edges": 0, "outside": 0, "bands": 0}
     echo = {}                                          # looked at and left out, per polarity: a line of the other may cross
     beyond = []                                        # the lines outside the inspected part
     first = None
-    top = 0.0                                          # the strongest line or edge so far
+    top = 0.0                                          # the strongest line (or edge, unless thorough) so far
     for _ in range(_MAX_LINES):
         open_ = np.ones(rr.size, bool) if taken is None else ~taken[rr, cc]
         if open_.sum() < 3:
@@ -1153,7 +1409,7 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
         if not cand:
             break
         z, z_far, _name, _im, pol, f = max(cand, key=lambda q: q[0])
-        if (top > 0 and (z < max(_Z_MORE, weak_z) or z < _MORE * top)) or (left_out["outside"] and z < weak_z):
+        if ((top > 0 or left_out["edges"] or left_out["bands"]) and (z < max(_Z_MORE, weak_z) or z < _MORE * top)) or (left_out["outside"] and z < weak_z):
             break
         other = bool(out) and pol != out[0][0]
         sgn = 1.0 if pol == "dark" else -1.0
@@ -1182,6 +1438,11 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
                 break
             mm = _measure(seen, found, scan, sgn, min_len, mw, find=fi, half=hw, taken=taken,
                           also=white if nm == "image" else None, inside=inside)
+            if (math.isfinite(wide_at) and mm is not None and not mm.get("outside")
+                    and _step_here(mm, seen, sgn, None if other else lined, other or bool(beyond), thorough)):
+                mm["read_on"], mm["agrees"] = nm, False                # an edge already: no need to read it closer
+                best = mm
+                break
             w_was, kept = 0.0, None
             for turn in range(8):                      # twice as a thin line, then as a mark of its width
                 if mm is None or mm.get("outside"):
@@ -1239,13 +1500,22 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
             taken = bnd if taken is None else (taken | bnd)
             continue
         # what an edge leaves beside it is asked again, a line of the same polarity is not
-        if _step_here(best, seen, sgn, None if other else lined, other or bool(beyond)):
+        if _step_here(best, seen, sgn, None if other else lined, other or bool(beyond), thorough):
             left_out["edges"] += 1
-            top = max(top, z)
+            if not thorough:
+                top = max(top, z)
+            leave_out(_band(best, (H, W), 2.0))          # an edge is no measure for a scratch beside it
+            continue
+        if (best["width_px"] > wide_at and not best["width_err_px"] <= _EVEN_PX
+                or math.isfinite(wide_at) and _between_edges(best, seen)):
+            left_out["bands"] += 1
             leave_out(_band(best, (H, W), 2.0))
             continue
         best["line_z"], best["rival"], best["parts"] = z, z_far / max(z, 1e-9), 1
-        if out and not (best["is_line"] and best["agrees"] and best["read_on"] == "image"):
+        # the pieces of a broken line lie in one region: the stretch found spans several, the one followed is as strong
+        piece = (math.isfinite(wide_at) and bool(out) and pol == out[0][0] and best["is_line"]
+                 and best["read_on"] == "image" and best["contrast"] >= 0.5 * out[0][1]["contrast"])
+        if out and not piece and not (best["is_line"] and best["agrees"] and best["read_on"] == "image"):
             if other:
                 leave_out()
                 continue
@@ -1306,7 +1576,7 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
     return out, left_out
 
 
-_INNER = ("is_line", "noise", "half_window", "map_len", "zmean", "path", "steps", "frame", "cut", "line_z", "rival",
+_INNER = ("is_line", "noise", "half_window", "map_len", "zmean", "blurred", "path", "steps", "frame", "cut", "line_z", "rival",
           "agrees", "open", "parts", "crowded", "hidden", "border")
 _UNSURE = "not settled: "
 
@@ -1388,9 +1658,14 @@ def _from_map(mask, min_len):
 
 def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, reference=None, polarity="both",
                  region=None, min_length_px=None, max_width_px=24.0, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64),
-                 background_px=8.0, n_directions=None, segments=4, kth=None):
+                 background_px=8.0, n_directions=None, segments=4, kth=None, search="normal"):
     """Find line defects such as scratches and cracks and measure each one: ends, length, width, contrast and direction, with
     error bands.
+
+    Limits on photographs of real surfaces, without good images: of 369 marked lines on metal, concrete, plaster and wood the default covered half or
+    more of 19, and ``search="thorough"`` of 36. Of 87 photographs without a scratch 32 and 58 got at least one line. The better numbers
+    under *search* are from drawn pictures. An answer without a line does not mean a good part: try it on your own photographs first
+    (docs/LINE_DEFECTS.en.md).
 
     Parameters
     ----------
@@ -1405,6 +1680,13 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     min_length_px : shortest line (default the shortest of ``lengths_px``).
     max_width_px : widest line measured across (the profile spans twice this).
     widths_px, lengths_px, background_px, n_directions, segments, kth : the line score (``scratches``).
+    search : ``"normal"``, or ``"thorough"``: fewer missed scratches for more false ones and more time. Measured without
+        good images on drawn pictures (for real ones see above), a scratch counting as found when the labels (2 px wider) cover 30 % of its true
+        centre line: missed 57 of 626 (normal 316), 30 of 116 beside edges (109), 16 of 29 on plates with holes (22); a
+        false line on 41 of 360 pictures without a scratch (normal 21), 11 of the 41 with letters: do not use it on
+        pictures with letters. Waiting time 1.9 times in the median and up to 4 times on pictures with edges or letters,
+        1.1 times on others. Every line of the normal search is in the answer. On parts with
+        letters ``reference`` is the better way; on plates with rows of holes it misses more than ``"thorough"``.
 
     Returns
     -------
@@ -1414,9 +1696,17 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     ``depth_px`` and ``depth_err_px`` (contrast times width, gray levels x px), ``read_on``, ``note``, ``score``,
     ``expected_false`` where the threshold was counted), ``other_regions`` (regions above the threshold
     that are not line-shaped: ``center_rc_px``, ``area_px``, ``score``, ``polarity``, ``reason``), ``labels`` (int32: 1..n the
-    lines, 0 elsewhere), ``score`` (the map cut), ``threshold``, ``notes`` and ``checked``.
+    lines, 0 elsewhere), ``score`` (the map cut), ``threshold``, ``notes``, ``checked``, ``polarity`` (as asked) and
+    ``unexamined``: without good images, how many places stand out of the noise (z over 7) but lie under the threshold (a
+    note says so; None with ``reference`` or ``score_map``). It is no sign of a missed scratch: about half of the photographs without
+    a scratch have such places too. With ``search="thorough"`` also ``detectable`` (else None): how
+    faint a line this answer would still show (``contrast`` in gray levels from which a straight line ``length_px`` = 30
+    long and ``width_px`` = 2 wide is found in about 9 of 10 cases, ``contrast_worst`` in the hardest direction; None with
+    ``score_map``; without a line the first note says it too), and each line has ``contrast_peak``, ``contrast_resolved``
+    and ``width_est_px`` (see the module text).
     """
     op = "line_defects"
+    thorough = _sc._check_search(op, search)
     a = _as_image(image, op, "image")
     H, W = a.shape
     if polarity not in ("dark", "light", "both"):
@@ -1454,7 +1744,8 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     seen = a                                         # widths and depths are read here: nothing removed or smoothed
     smooth0 = _sc._sep(a, 0.7, odd=False)            # the line is followed here
     white = None                                     # ... or here, whitened by the good images
-    expected = None
+    expected = cut = left = None
+    alone = thorough and score_map is None and reference is None     # what a single image needs besides
     if score_map is not None:
         m = np.asarray(score_map, dtype=np.float64)
         if m.shape != (H, W) or not np.all(np.isfinite(m)):
@@ -1483,7 +1774,7 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
             raise ValueError("%s: the reference was learnt on images %s, not %s" % (op, reference["shape"], (H, W)))
         with ThreadPoolExecutor(max_workers=1) as ex:                  # the two maps at the same time
             pd_map = ex.submit(_pd_map, a, reference["model"])
-            zl = _line_maps(flat, reference["gain"], st)
+            zl, noise = _line_maps(flat, reference["gain"], st)
             zpd = (pd_map.result() - reference["centre"]) / reference["scale"]
         white = _sc._sep(_sc._whiten(flat, reference["gain"]), 0.7, odd=False)
 
@@ -1497,20 +1788,24 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
                          "memory guard of patchdist_fit, and short faint lines are found less often"
                          % (reference["model"]["stride"], _PD_STRIDE))
         lab, keep, _ = _hyst(s, t)
+        a_, b_ = reference["ab_line"][polarity]            # the z at which the line score alone reaches t
+        cut = {q: -(t + a_) / b_ for q in (("dark", "light") if polarity == "both" else (polarity,))}
         source = ("%d good images: the patch map and the whitened line score joined, counted on good images left "
                   "out" % reference["n_images"])
     else:
         # one polarity at a time, the other as its null (half the false count each with "both"); the line score
         # of both polarities is computed once
         pols = ("dark", "light") if polarity == "both" else (polarity,)
-        zmaps, noise = _sc._z_maps(flat, st["scales"], st["lengths"], ("dark", "light"), st["segments"], st["kth"],
-                                   st["n_directions"])
+        zmaps, noise = _sc._own_maps(flat, st, ("dark", "light"), thorough)
         lab = np.zeros((H, W), np.int32)
-        s = np.full((H, W), -50.0, np.float32)
-        ts_ = {}
+        s = np.full((H, W), -50.0)
+        ts_, n_out = {}, {}
         for q in ("dark", "light"):
             null = "light" if q == "dark" else "dark"
-            ts_[q] = _sc._tail([zmaps[null]], fpi / len(pols))[0]
+            if thorough:
+                ts_[q], _ab, _fit, n_out[q] = _sc._own_tail(zmaps[null], fpi / len(pols))
+            else:
+                ts_[q], n_out[q] = _sc._tail([zmaps[null]], fpi / len(pols))[0], 0
         for q in pols:
             lq, kq, _ = _sc._hysteresis(zmaps[q], ts_[q])
             ok_ = kq[lq] & inside & (lab == 0)
@@ -1524,13 +1819,27 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
         if sn is not None:
             notes.append("the background has streaks at %.0f deg (coherence %.2f): a line along them is found only "
                          "when it is about %.1f times stronger than one across them" % (sn[1], sn[0], sn[2]))
+        cut = {q: ts_[q] for q in pols}
+        if thorough:                                     # what the normal search reads, to be in the answer too
+            zn = _sc._own_maps(flat, st, ("dark", "light"), False)[0] if noise["blocks"] else zmaps
+            tn = {q: _sc._tail([zn["light" if q == "dark" else "dark"]], fpi / len(pols))[0] for q in pols}
+            lab_n, s_n = np.zeros((H, W), np.int32), np.full((H, W), -50.0)
+            for q in pols:
+                if float(zn[q].max()) > tn[q]:
+                    lq, kq, _ = _sc._hysteresis(zn[q], tn[q])
+                    ok_ = kq[lq] & inside & (lab_n == 0)
+                    lab_n[ok_] = lq[ok_] + int(lab_n.max())
+                s_n = np.maximum(s_n, zn[q] - ts_[q])      # over the threshold of this answer
+        left = _sc._unexamined([(zmaps[q], ts_[q]) for q in pols], lab > 0, None if region is None else inside)
+        if left and not thorough:
+            notes.append(_sc._unexamined_note(left))
         ts_ = [ts_[q] for q in pols]
         n = int(lab.max())
         keep = np.zeros(n + 1, bool)
         keep[1:] = np.bincount(lab.ravel(), minlength=n + 1)[1:] > 0
         t = 0.0
         source = ("the line score of this image, threshold z %s from the opposite polarity (no good images); score "
-                  "is z over that threshold" % " and ".join("%.1f" % x for x in ts_))
+                  "is z over that threshold" % " and ".join("%.1f" % x for x in ts_)) + _sc._taken_out(max(n_out[q] for q in pols))
         if region is not None:
             notes.append("without good images the threshold is counted on the whole image, not only the region")
     # where lines are looked for: the image whitened by the good images, and the image itself
@@ -1538,43 +1847,79 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     if white is not None:
         looks.append(("whitened image", white) + _sigma(white) + (white,))
     labels = np.zeros((H, W), np.int32)
-    lines, others, found = [], [], []
-    told = {}
+    lines = []
     only = None if region is None else inside
     weak_z = max(_Z_WEAK, reference.get("line_z", 0.0)) if isinstance(reference, dict) else _Z_WEAK
-    for idx in np.flatnonzero(keep):
-        mreg = lab == idx
-        sc_ = float(s[mreg].max())
-        rr, cc = np.nonzero(mreg)
-        # a lit scratch can show light on one side and dark on the other: read it both ways when either is asked
-        tries = ("dark", "light") if polarity == "both" else (polarity,)
-        got, left_out = _read_region(mreg, tries, seen, looks, min_len, mw, weak_z, only)
-        got = [g for i, g in enumerate(got) if g[1]["is_line"] or i == 0]
-        why = ("the line lies outside the region inspected; only its blur in the map reaches inside"
-               if left_out["outside"] else
-               "not line-shaped" if not left_out["edges"] else
-               "the edge between two gray levels (a part's step), not a groove or a ridge"
-               + ("" if only is None else "; it may be the flank of a line outside the region inspected"))
-        if not got and (left_out["edges"] or left_out["outside"]):
-            pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
-        elif not got and only is not None and _along_border(mreg, only):
-            why = "the image shows no line here and the region lies along the border of the part inspected"
-            pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
-        elif not got:
-            pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
-            meas = _from_map(mreg, min_len) if (polarity == "both" or pol == polarity) else None
-            if meas is not None:
-                meas["note"] = "the image does not show a line here: the extent is the map region's own"
-            got = [(pol, meas)] if meas is not None else []
-        if not got or not got[0][1]["is_line"]:
-            others.append({"center_rc_px": (float(rr.mean()), float(cc.mean())), "area_px": int(mreg.sum()),
-                           "score": sc_, "polarity": got[0][0] if got else pol, "reason": why})
-            told[why] = told.get(why, 0) + 1
-            continue
-        near_of = _nearest_line(rr, cc, [g[1] for g in got]) if len(got) > 1 else np.zeros(rr.size, int)
-        found += [[rr[near_of == i], cc[near_of == i], sc_, g[0], g[1], len(got)] for i, g in enumerate(got)]
-    if len(found) <= 300:
-        found = _join_across(found, seen, looks, min_len, mw, only)
+
+    def read(regions, ids, score, bent, wide_at=math.inf):
+        """The regions *ids* read as lines -> (the lines, the others, how often each reason was given)."""
+        found, others, told = [], [], {}
+        for idx in ids:
+            mreg = regions == idx
+            sc_ = float(score[mreg].max())
+            rr, cc = np.nonzero(mreg)
+            # a lit scratch can show light on one side and dark on the other: read it both ways when either is asked
+            tries = ("dark", "light") if polarity == "both" else (polarity,)
+            got, left_out = _read_region(mreg, tries, seen, looks, min_len, mw, weak_z, only,
+                                         wide_at, bent)
+            got = [g for i, g in enumerate(got) if g[1]["is_line"] or i == 0]
+            why = ("the line lies outside the region inspected; only its blur in the map reaches inside"
+                   if left_out["outside"] else
+                   "a band between two edges that are not parallel, not a line of one width"
+                   if left_out["bands"] and not left_out["edges"] else
+                   _SPOT_WHY if not left_out["edges"] else
+                   "the edge between two gray levels (a part's step), not a groove or a ridge"
+                   + ("" if only is None else "; it may be the flank of a line outside the region inspected"))
+            if not got and any(left_out.values()):
+                pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
+            elif not got and only is not None and _along_border(mreg, only):
+                why = "the image shows no line here and the region lies along the border of the part inspected"
+                pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
+            elif not got:
+                pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
+                meas = _from_map(mreg, min_len) if (polarity == "both" or pol == polarity) else None
+                if meas is not None:
+                    meas["note"] = "the image does not show a line here: the extent is the map region's own"
+                got = [(pol, meas)] if meas is not None else []
+            if not got or not got[0][1]["is_line"]:
+                others.append({"center_rc_px": (float(rr.mean()), float(cc.mean())), "area_px": int(mreg.sum()),
+                               "score": sc_, "polarity": got[0][0] if got else pol, "reason": why})
+                told[why] = told.get(why, 0) + 1
+                continue
+            near_of = _nearest_line(rr, cc, [g[1] for g in got]) if len(got) > 1 else np.zeros(rr.size, int)
+            found += [[rr[near_of == i], cc[near_of == i], sc_, g[0], g[1], len(got)] for i, g in enumerate(got)]
+        if len(found) <= 300:
+            found = _join_across(found, seen, looks, min_len, mw, only)
+        return found, others, told
+
+    found, others, told = read(lab, np.flatnonzero(keep), s, alone, 6.0 * max(st["scales"]) if alone else math.inf)
+    if alone and 1 < len(found) <= 300:
+        found, echoes = _once(found, seen, st["background_px"])
+        if echoes:
+            notes.append("%d faint reading%s of the other polarity beside a stronger line left out: what the background "
+                         "removed under that line leaves beside it" % (echoes, "" if echoes == 1 else "s"))
+    known, apart = [], 0
+    if alone and lab_n.any():
+        found, others, known = _with_known(found, others, read(lab_n, np.unique(lab_n[lab_n > 0]), s_n, False)[0], (H, W))
+        told = {why: sum(q["reason"] == why for q in others) for why in told}
+        told = {why: n_ for why, n_ in told.items() if n_}
+    if alone and found:
+        doubt = _doubtful(found, others, any("edge" in why for why in told), max(_sigma(flat)[1], 0.5 * float(np.std(flat))),
+                          float(np.std(flat)), flat.size)
+        doubt = [None if any(q is g for g in known) else why for q, why in zip(found, doubt)]
+        apart = sum(why is not None for why in doubt)
+        for q, why in zip(found, doubt):
+            if why is not None:
+                p = np.stack(q[:2]) if q[0].size else np.array(q[4]["ends_rc_px"]).T        # none left by its neighbours
+                others.append({"center_rc_px": tuple(p.mean(1).tolist()), "area_px": int(q[0].size),
+                               "score": q[2], "polarity": q[3], "reason": why})
+                told[why] = told.get(why, 0) + 1
+        found = [q for q, why in zip(found, doubt) if why is None]
+        found.sort(key=lambda q: not any(q is g for g in known))       # pixels that two lines share go to these
+    if alone and (len(others) >= _CROWD * max(1.0, flat.size / 36000.0) or _LETTERS_WHY in told or _EDGE_WHY in told):
+        notes.insert(0, "many edges, letters or patterns in this picture: what looks like them is in other_regions and not in "
+                        "lines, and a scratch among them can be there too; pass good images (reference=) or look at a part "
+                        "of the picture (region=)")
     for rr, cc, sc_, pol, meas, k in found:
         new = len(lines) + 1
         free = labels[rr, cc] == 0
@@ -1582,6 +1927,8 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
         if "note" not in meas:                         # a line read off the map only carries its note already
             meas["note"] = _note_of(meas, k, max(_Z_WEAK, _background_z(reference, meas["angle_deg"])
                                                           if isinstance(reference, dict) else 0.0))
+        if thorough:
+            _true_contrast(meas)
         for q in _INNER:
             meas.pop(q, None)
         meas.update({"label": new, "polarity": pol, "area_px": int(rr.size), "score": sc_,
@@ -1597,8 +1944,20 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
             why = "not line-shaped (shorter than %g px or under 3 times as long as wide)" % min_len
         notes.append("%d region%s above the threshold left out of the lines, see other_regions: %s"
                      % (k, "" if k == 1 else "s", why))
+    vis = None if cut is None or not thorough else _sc._visible(noise["raw"], cut, st["background_px"], st["segments"], st["kth"],
+                                                st["n_directions"], reference["gain"] if reference is not None else None,
+                                                _sc._gray_step(image))
+    if thorough and others:                              # never "no line, none this strong was missed" with these unseen
+        notes.insert(0, ("%d line%s set apart as letters, a pattern or edges, and may be scratches: look at other_regions"
+                         % (apart, " was" if apart == 1 else "s were") if apart else
+                         "%d place%s above the threshold %s not given as lines: look at other_regions"
+                         % (len(others), "" if len(others) == 1 else "s", "is" if len(others) == 1 else "are"))
+                     + ("" if lines else "; no other line was found"))
+    elif thorough and not lines:
+        notes.insert(0, _sc._none_note("line" if polarity == "both" else "%s line" % polarity, vis))
     checked = [source + ("" if region is None else ", inside the region (%.0f %% of the image)" % (100 * frac)),
                "lines followed in the image smoothed by 0.7 px%s, widths and depths read in the image itself, across "
                "up to %g px" % (" and whitened by the good images" if reference is not None else "", mw)]
     return {"lines": lines, "other_regions": others, "labels": labels, "score": s, "threshold": float(t),
-            "notes": notes, "checked": checked}
+            "notes": notes, "checked": checked, "polarity": polarity, "detectable": vis,
+            "unexamined": left}

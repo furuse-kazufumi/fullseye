@@ -562,6 +562,13 @@ def drift_problems(data: dict | None = None, root: str = _ROOT) -> list:
     return probs
 
 
+def _not_run(gates: dict, ver: str) -> bool:
+    """この版では探針を回していない、と書いた記録があるか。最後に測った版(``valid_for_version``)との差を持つ物だけを認める。"""
+    keys = ("test_files_added", "test_files_changed", "tests_renamed", "tests_removed", "operators_added", "operators_removed")
+    return any(r.get("release") == ver and r.get("compared_with") == gates["valid_for_version"] and r.get("ja") and r.get("en")
+               and all(isinstance(r.get(k), list) for k in keys) for r in gates.get("not_run", []))
+
+
 def stale_problems(data: dict | None = None, release: bool = False) -> list:
     """データが今の版のものでなければ列挙する(= 版を上げたのに測り直していない)。
 
@@ -590,9 +597,9 @@ def stale_problems(data: dict | None = None, release: bool = False) -> list:
     if data["tests"]["version"] != ver:
         probs.append("test_count.json は版 %s のもの(pyproject は %s)—— 件数を測り直す"
                      % (data["tests"]["version"], ver))
-    if data["gates"]["valid_for_version"] != ver:
-        probs.append("gate_inventory.json は版 %s のもの(pyproject は %s)—— 門の棚卸しを測り直すか、"
-                     "変わっていないことを確かめて valid_for_version を上げる"
+    if data["gates"]["valid_for_version"] != ver and not _not_run(data["gates"], ver):
+        probs.append("gate_inventory.json は版 %s のもの(pyproject は %s)—— 門の棚卸しを測って valid_for_version を上げるか、"
+                     "測っていない事と前に測った版からの差を not_run に書く"
                      % (data["gates"]["valid_for_version"], ver))
     if row is not None:
         tiers = idx["tiers"]

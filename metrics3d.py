@@ -10,6 +10,7 @@ fitness ベース選択へ引き上げる鍵。すべて閉形式・GT 検証可
 既知オフセット→距離=オフセット)。scipy.spatial.cKDTree のみ依存。
 """
 import numpy as np
+from argcheck import _divisors
 
 
 def _kd(pts):
@@ -205,15 +206,15 @@ def normal_consistency(points_a, normals_a, points_b, normals_b):
         raise ValueError("normals must pair one normal with each point — "
                          "points_a %d/normals_a %d, points_b %d/normals_b %d"
                          % (len(pa), len(na), len(pb), len(nb_all)))
-    normal_lengths = np.linalg.norm(na, axis=1)
-    matched_lengths = np.linalg.norm(nb_all, axis=1)
+    normal_lengths = np.sqrt(np.add.reduce(na * na, axis=1))
+    matched_lengths = np.sqrt(np.add.reduce(nb_all * nb_all, axis=1))
     if (not np.isfinite(normal_lengths).all() or
             not np.isfinite(matched_lengths).all()):
         raise ValueError("normals must be finite vectors")
     _, idx = cKDTree(pb).query(pa, k=1)
     nb = nb_all[idx]
-    na = na / (normal_lengths[:, None] + 1e-12)
-    nb = nb / (matched_lengths[idx, None] + 1e-12)
+    na = na / _divisors(normal_lengths)[:, None]
+    nb = nb / _divisors(matched_lengths)[idx, None]
     return float(np.mean(np.abs(np.sum(na * nb, axis=1))))
 
 

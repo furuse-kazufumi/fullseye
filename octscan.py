@@ -40,6 +40,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import finite_number_named as _finite
 
 __all__ = [
     "oct_design", "oct_dispersion_broadening", "oct_interferogram", "oct_bscan_simulate",
@@ -74,16 +75,6 @@ def _nonneg(v, name, op):
         raise ValueError("%s: %s must be a number, got %r" % (op, name, v)) from None
     if not (math.isfinite(x) and x >= 0.0):
         raise ValueError("%s: %s must be finite and >= 0, got %r" % (op, name, v))
-    return x
-
-
-def _finite(v, name, op):
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number, got %r" % (op, name, v)) from None
-    if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
     return x
 
 

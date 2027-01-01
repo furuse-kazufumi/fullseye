@@ -9,7 +9,7 @@ gpu: あり(lbl_orientation_region)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # orientation_region — 2D `features` op
@@ -41,7 +41,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。
 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。
 
-二次モーメントが等方で角度を求められないときは代わりに 0.5。
+二次モーメントが等方で角度を求められないときは代わりに 0.5(1 画素だけの領域は 0.25)。
 
 ``a``, ``b`` は未使用。
 

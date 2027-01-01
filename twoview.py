@@ -104,11 +104,11 @@ def sampson_distance(F, pts1, pts2):
 
     Raises ValueError: 点が (N,2) でない/非有限/対応数不一致。
 
-    計算: 同次座標 x1=(u1,v1,1)、x2=(u2,v2,1) で ``(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1² + 1e-12)``。
+    計算: 同次座標 x1=(u1,v1,1)、x2=(u2,v2,1) で ``(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1²)``。
 
     - **単位は画素の 2 乗**(距離の 2 乗)。画素で閾値を切るなら ``sqrt`` を取るか、閾値側を 2 乗する。
     - F は ``fundamental_8point`` の規約 ``x2ᵀ F x1 = 0``(pts1 → x1、pts2 → x2)。順序を入れ替えるなら F を転置する。
-    - 分母に 1e-12 を足しているので F=0 でも例外にはならず 0 を返す(F の検査は行わない)。
+    - 分母が 0 の時だけ 1e-12 で割るので F=0 でも例外にはならず 0 を返す(F の検査は行わない)。
     - 返り値は float64 (N,)。決定論的。(N,2) でない・非有限・点数不一致は ``ValueError``。
     - 典型: ``fundamental_8point`` の当てはまり確認、誤対応(大きい値)の選別、``recover_pose`` 前の前処理。
     """
@@ -121,9 +121,9 @@ def sampson_distance(F, pts1, pts2):
     x2 = _to_homog(p2)
     Fx1 = (F @ x1.T).T       # (N,3)
     Ftx2 = (F.T @ x2.T).T    # (N,3)
-    num = np.sum(x2 * Fx1, axis=1) ** 2
+    num = np.add.reduce(x2 * Fx1, axis=1) ** 2
     den = Fx1[:, 0] ** 2 + Fx1[:, 1] ** 2 + Ftx2[:, 0] ** 2 + Ftx2[:, 1] ** 2
-    return num / (den + 1e-12)
+    return num / np.where(den > 0, den, 1e-12)
 
 
 def essential_from_fundamental(F, K1, K2=None):

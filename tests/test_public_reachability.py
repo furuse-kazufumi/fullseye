@@ -69,12 +69,14 @@ _INTERNAL = {
     # 1.3.6: refuse_masked and no_masked, the check for masked values that the point and camera functions share.
     # 1.3.9: distant_origin, the local origin that the calibration, pose and ICP functions share.
     # 1.4.1: byte_table (a table over all byte values) and foreground_box (the box around a mask), shared by the operators of ops and imgmetrics.
-    "argcheck": 30, "arrayform": 20,
+    # 1.4.4: 30 -> 44 and tilestat 13 -> 18. 33 private helpers that existed in several files were merged into one copy each; the shared copies have
+    # no underscore because other modules import them. They check arguments and scale arrays, and are not operators.
+    "argcheck": 44, "arrayform": 20,
     # 1.4.1: the built-in reader of STEP files and its splines. Users reach it through read_mesh and the operator cad_read_step.
     # 1.4.1: STEP を読む内側の 2 層。利用者は read_mesh・cad_read_step から使う。
     "stepmesh": 7, "_stepmesh_spline": 5,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
-    "tilestat": 13,
+    "tilestat": 18,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
     "arrayguard": 3,
     # 2026-11-12 safe_xml(fix/safe-xml-parse-2026-11-12): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本。
@@ -691,7 +693,10 @@ def test_pending_exposure_shrinks_when_fixed():
 #   operator_options 9(灰色・端・連結性の選択肢の検査)、backend_safe 7(注意の一覧と OpenCV 無しの道)、argcheck 5(断りの文)、
 #   rank_window 5(中央値の速い核)、backends 1・lazy_optional 1(無い package の案内)。
 #   使う人が警告を選ぶのに要る ImageSaveWarning は公開した(fullseye.ImageSaveWarning)。
-_HIDDEN_FUNCTIONS_TODAY = 2498
+#   (1.4.3 の値) _HIDDEN_FUNCTIONS_TODAY = 2498
+# 1.4.4: 2498 → 2518(+20)。同じ中身の内側の補助 33 個を 1 つずつにまとめた分(074b84f24e): argcheck 14(引数の検査)、tilestat 5(画像の正規化など)、
+#   backend_safe 1(shift_edge)。ほかの module が読むので _ が無い。どれも op ではない。1.4.4 の不具合直しで足した部品は全部 _ 始まり。
+_HIDDEN_FUNCTIONS_TODAY = 2518
 
 
 def _hidden_total():

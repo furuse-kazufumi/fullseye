@@ -97,6 +97,7 @@ from lazy_scipy import ndimage
 
 import arrayguard as _arrayguard
 from backend_safe import require_finite, require_int_param, require_positive_finite
+from volxform import _spacing_tuple
 
 __all__ = [
     "vol_frangi", "vol_sato", "vol_hessian_blobness",
@@ -196,26 +197,6 @@ def _as_binary(vol, name: str = "vol_binary") -> np.ndarray:
     ``> 0.5`` (documented convention, matching ``ops.vol_count``)."""
     v = _require_volume(vol, name)
     return v > 0.5
-
-
-def _spacing_tuple(spacing, name: str = "spacing"):
-    """Normalise a spacing argument to ``(sz, sy, sx)`` floats, or ``None``.
-
-    Accepts a 3-tuple *or* a :class:`volio.VolumeMeta` (whose ``spacing_mm`` is
-    already ``(sz, sy, sx)``)."""
-    if spacing is None:
-        return None
-    if hasattr(spacing, "spacing_mm"):
-        spacing = spacing.spacing_mm
-    try:
-        sp = tuple(float(s) for s in spacing)
-    except (TypeError, ValueError):
-        raise ValueError("%s must be a length-3 (sz, sy, sx) sequence or a "
-                         "VolumeMeta, got %r" % (name, spacing)) from None
-    if len(sp) != 3 or any(not np.isfinite(s) or s <= 0.0 for s in sp):
-        raise ValueError("%s must be 3 positive finite values (sz, sy, sx), got %r"
-                         % (name, sp))
-    return sp
 
 
 def _norm01(x: np.ndarray) -> np.ndarray:

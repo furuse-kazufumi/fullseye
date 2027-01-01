@@ -12,7 +12,7 @@
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/connect_and_holes.chain.jpg">connect_and_holes: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Zählt die Anzahl der zusammenhängenden Komponenten der Region (8er-Nachbarschaft, derselbe <code style="color:#22d3bf">count</code>-Zweig von <code style="color:#22d3bf">_sh_region_feat</code> wie bei <code style="color:#22d3bf">count_obj</code>). a und b werden nicht verwendet.</p>
+<p>Zählt die zusammenhängenden Komponenten der Region (8er-Nachbarschaft; derselbe Wert wie <code style="color:#22d3bf">count_obj</code>). a und b werden nicht verwendet.</p>
 <p>Näherung, die von HALCONs <code style="color:#22d3bf">connect_and_holes</code> (Operation, die 2 Werte gleichzeitig zurückgibt: Anzahl der Zusammenhangskomponenten und Anzahl der Löcher) <b>nur die Anzahl der Zusammenhangskomponenten</b> zurückgibt — da die Datenart <code style="color:#22d3bf">feature</code> nur 1 Skalar transportieren kann, ist die Anzahl der Löcher nicht enthalten (<code style="color:#22d3bf">area_holes</code> berechnet das Flächenverhältnis der Löcher separat).</p>
 <p>Standardmäßig wird nur mit 8er-Nachbarschaft gezählt. Mit <code style="color:#22d3bf">check_connectivity=True</code> in <code style="color:#22d3bf">fullseye.apply</code> meldet der Hinweis beide Anzahlen, wenn sie sich bei 4er- und 8er-Nachbarschaft unterscheiden.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>

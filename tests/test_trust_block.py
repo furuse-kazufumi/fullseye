@@ -377,3 +377,21 @@ def test_summary_shows_each_minor_release_and_both_sides_of_each_definition_chan
     assert hist["rows"][-2]["version"] in shown
     assert shown[-1] == hist["rows"][-1]["version"]
     assert shown[-1] == data["version"]
+
+
+def test_a_release_without_a_probe_run_must_say_so():
+    """The version the probe was run for stays; a later release is accepted only with a record of what changed since then."""
+    data = copy.deepcopy(G.load_all())
+    gates, ver = data["gates"], data["version"]
+    about = lambda: [p for p in G.stale_problems(data) if "gate_inventory" in p]
+    record = {"release": ver, "compared_with": "0.0.1", "ja": "x", "en": "x", "test_files_added": [], "test_files_changed": [],
+              "tests_renamed": [], "tests_removed": [], "operators_added": [], "operators_removed": []}
+    gates["valid_for_version"], gates["not_run"] = "0.0.1", [record]
+    assert about() == []
+    for wrong in ({"release": "0.0.2"}, {"compared_with": "0.0.2"}, {"en": ""}, {"operators_added": None}):
+        gates["not_run"] = [{**record, **wrong}]
+        assert len(about()) == 1, wrong
+    gates["not_run"] = []
+    assert len(about()) == 1
+    gates["valid_for_version"] = ver
+    assert about() == []

@@ -34,6 +34,7 @@ import numpy as np
 import tilestat as _tilestat
 from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, lazy_module, module_available
+from tilestat import clip01_finite as _finish_clip01, finite_unit_image as _img
 
 # The skeleton operator family uses scikit-image when available.
 # 骨格化 op の族は利用可能なら scikit-image を使う。
@@ -53,15 +54,6 @@ else:
 # --------------------------------------------------------------------------- #
 # small helpers                                                               #
 # --------------------------------------------------------------------------- #
-def _img(v):
-    """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
-    x = np.asarray(v, np.float64)
-    if x.ndim == 3:                       # accidental colour -> luma
-        x = x.mean(axis=-1)
-    elif x.ndim != 2:
-        x = np.atleast_2d(x).astype(np.float64)
-    x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
-    return np.clip(x, 0.0, 1.0)
 
 
 def _shift_cols(x, d):
@@ -351,10 +343,6 @@ def f2_bit_slice(v, a, b):
 # --------------------------------------------------------------------------- #
 # registry hook                                                               #
 # --------------------------------------------------------------------------- #
-def _finish_clip01(out, v):
-    arr = np.asarray(out, np.float64)
-    arr = np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=0.0)
-    return np.clip(arr, 0.0, 1.0)
 
 
 def _safe(fn):

@@ -14,6 +14,8 @@ import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
 
 import arrayguard as _arrayguard
+from geometry_validation import _notice_same_centre
+from argcheck import nonnegative_limit as _check_limit
 
 __all__ = [
     "ball_detect", "ball_track", "kalman_ca", "triangulate_dlt", "track_triangulate", "bounce_detect",
@@ -31,21 +33,6 @@ def _img(image) -> np.ndarray:
     if a.ndim != 2 or a.size == 0 or not np.all(np.isfinite(a)):
         raise ValueError("image must be a finite (H, W) or (H, W, 3) array")
     return a
-
-
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-        negative = value < 0
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    if negative or n < 0:
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value))
-    return n
 
 
 # ─────────────────────────────── 検出 ───────────────────────────────
@@ -335,14 +322,19 @@ def triangulate_dlt(uvs, poses, Ks) -> dict:
     if len(Ms) < 2:
         raise ValueError("need at least 2 finite views")
     A = np.asarray(rows)
-    _, _, Vt = np.linalg.svd(A)
+    _, s, Vt = np.linalg.svd(A)
     X = Vt[-1]
+    small = 1e-9 * s.item(0)                    # a common camera centre solves every row: see reconstruction.triangulate_points
+    if s.item(3) <= small and (s.item(2) <= small or Ms[0][1][2].dot(X) ** 2 <= 1e-18 * Ms[0][1][2].dot(Ms[0][1][2])):
+        _notice_same_centre("triangulate_dlt", [M for _, M in Ms])
     if abs(X[3]) < 1e-15:
         raise ValueError("triangulation degenerate (point at infinity)")
     p = X[:3] / X[3]
     err = []
+    at = np.ones(4)
+    at[:3] = p
     for uv, M in Ms:
-        h = M @ np.r_[p, 1.0]
+        h = M @ at
         err.append(np.hypot(*(h[:2] / h[2] - uv)))
     return {"p": p, "reproj_rms": float(np.sqrt(np.mean(np.square(err)))), "n_views": len(Ms)}
 

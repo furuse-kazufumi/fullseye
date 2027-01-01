@@ -323,6 +323,17 @@ def test_the_picture_is_sharp_and_apart_from_the_colours_that_mean_something(box
 
 
 # -- the entries ---------------------------------------------------------------------------- #
+def test_a_test_may_leave_studio_in_another_language():
+    """Nothing to check here: the next test fails when the language is not put back after this one (tests/conftest.py)."""
+    import studio
+    studio._UI_LANG["code"] = "ja"
+
+
+def test_the_language_was_put_back():
+    import studio
+    assert studio._UI_LANG["code"] == "en"
+
+
 def test_the_entries_of_studio(box, monkeypatch):
     import studio
     win, _ = studio.build_window(studio.PipelineModel(studio.demo_image(32)))

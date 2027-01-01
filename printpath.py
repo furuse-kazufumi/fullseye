@@ -31,6 +31,7 @@ from safe_xml import safe_xml_parse_zip_member
 import numpy as np
 from lazy_scipy import ndimage as ndi
 from backend_safe import require_int_param
+from geompred import _signed_ring_area
 from argcheck import integer_in_open as _count, number_in as _finite
 
 __all__ = [
@@ -467,7 +468,7 @@ def _fill_rings(ring, x, y, xmin, ymin, W, H, ppm) -> np.ndarray:
         py = (y[ring == rid] - ymin) * ppm
         if len(px) < 3:
             continue
-        area = 0.5 * float(np.sum(px * np.roll(py, -1) - np.roll(px, -1) * py))
+        area = _signed_ring_area(np.column_stack([px, py]))
         sign = 1 if area > 0.0 else -1
         row0 = int(max(0, math.floor(py.min())))
         row1 = int(min(H - 1, math.ceil(py.max())))

@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape_recognition_redraw]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # detect_shapes — SHAPE2D `recognition` op
@@ -54,7 +54,7 @@ dict(そのまま ``json.dumps`` できる): ``kind`` = ``"shapetable"``、``ima
   clockwise``)・折れ線(``p0 p1 points``)。前の終点が次の始点で、閉じた形は最後の終点が最初の始点に戻る。
   ``size``(**unit の単位**: diameter、length、width、center_distance、corner_radius、radius、across_flats、
   extent_x …)と ``size_sd``(雑音だけから出した標準偏差。系統誤差は含まない。出せない時は None)
-  ``rms_px``・``max_dev_px``(この行だけで描き直した線から、実際の端の点までの最大のずれ)・``coverage``(輪郭のうち実際に見えて形に乗った割合 0–1)・``contrast``・
+  ``rms_px``・``max_dev_px``(この行だけで描き直した線から、実際の端の点までの最大のずれ)・``coverage``(輪郭のうち実際に見えて形に乗った割合 0–1)・``fill`` と ``around``(中と周りの明るさ。差が明暗の差)・
   ``inside``("dark" = 中が暗い / "bright" / 直線と円弧は None)・``within``(すぐ外側の形の id か None)
   ``certainty``("high" / "low")と ``reasons``(low の理由): ``gap_bridged``(切れ目をつないだ)、
   ``part_of_outline_off_the_shape``(輪郭の 3 % 超が形から外れる)、``could_be_<型>``(別の形とも区別が

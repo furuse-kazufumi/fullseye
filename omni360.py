@@ -17,6 +17,7 @@ Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
 
 import arrayguard as _arrayguard
 from backend_safe import require_int_param, require_positive_finite
+from geometry_validation import _notice_shapes_differ
 
 
 def _unit(d):
@@ -345,6 +346,8 @@ def ws_psnr(a,b,data_range=1.0):
     Identical inputs return ``inf``, the PSNR of zero mean-squared error.
     """
     a=np.asarray(a,float); b=np.asarray(b,float); w=equirect_weight_map(a.shape[0],a.shape[1]);
+    if a.shape != b.shape and b.ndim:
+        _notice_shapes_differ("ws_psnr", a, b)
     if a.ndim==3: w=w[...,None]
     mse=np.sum(w*(a-b)**2)/(np.sum(w)*(a.shape[2] if a.ndim==3 else 1))
     return float(np.inf if mse==0 else 10*np.log10(data_range**2/mse))

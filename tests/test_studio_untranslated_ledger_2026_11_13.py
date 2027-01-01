@@ -61,7 +61,8 @@ _TR_INSIDE = ("flash", "report_error", "setText", "setToolTip", "addAction")
 # measured floor until the remaining direct literals are localized in L2c2.
 # UX-L2d: flash is now 2 because direct English messages were routed through tr().
 # UX-L2d: flash は直書きの英語を tr() に通すようになり、実測値が 2 まで減った。
-_FLOORS = {"flash": 2, "report_error": 28, "setWindowTitle": 10, "setText": 28, "setPlaceholderText": 2}
+# 2026-12-31 (1.4.4): setText は特徴量の検査の 5 文を訳して実測 23。下限はその 8 割。
+_FLOORS = {"flash": 2, "report_error": 28, "setWindowTitle": 10, "setText": 18, "setPlaceholderText": 2}
 
 _S9_FLASH_PERCENT = {
     "step %d/%d — %s (showing this stage's result)", "stage %d (%s) %s",
@@ -246,7 +247,7 @@ def _ledger():
 
 def test_untranslated_literals_match_the_ledger():
     got = untranslated_literals()
-    assert len(got) >= 100, len(got)                       # 数え方が壊れて空になっていない
+    assert len(got) >= 80, len(got)                        # 数え方が壊れて空になっていない(2026-12-31: 12 文を訳して 105 → 93)
     per_call = Counter(name for name, _text in got)
     for name, floor in _FLOORS.items():
         assert per_call[name] >= floor, (name, per_call[name], floor)

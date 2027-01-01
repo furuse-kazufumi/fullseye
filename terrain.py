@@ -20,6 +20,7 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 from backend_safe import require_finite, require_int_param, require_positive_finite
+from argcheck import nonnegative_limit as _check_limit
 
 __all__ = ["elevation_map", "fill_gaps", "traversability", "foothold_score",
            "ground_surface", "ground_plane", "detect_obstacles",
@@ -38,21 +39,6 @@ HEIGHTMAP_DEPTH_MAX_PIXELS = 4_000_000   # [px] 過大な深度画像の確保�
 HEIGHTMAP_DEPTH_RAY_PARALLEL_TOL = 1e-15 # 無次元 / dimensionless: 足場の軸と平行な光線の判定幅 / parallel-ray threshold
 HEIGHTMAP_DEPTH_STEP_BATCH = 64          # [step] 一回の march 作業配列の上限 / bound each marching work array
 HEIGHTMAP_DEPTH_RAY_BATCH = 16_384       # [ray] 一回の光線束の上限 / bound each ray bundle
-
-
-def _check_limit(value, name, op):
-    if value is None:
-        return None
-    try:
-        n = int(value)
-        negative = value < 0
-    except (TypeError, ValueError, OverflowError):
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    if negative or n < 0:
-        raise ValueError("%s: %s must be non-negative (int() conversion is used), got %r" %
-                         (op, name, value)) from None
-    return n
 
 
 def _grad2(a, cell):

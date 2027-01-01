@@ -33,20 +33,11 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import positive_number_got as _pos
 
 __all__ = ["tank_drain", "pour_from_tilt", "slosh_modes", "slosh_period_fit"]
 
 _G = 9.80665
-
-
-def _pos(v, name, op):
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(x) or x <= 0.0:
-        raise ValueError("%s: %s must be finite and > 0 (got %r)" % (op, name, v))
-    return x
 
 
 def _area_function(tank_area_m2, h0, op):

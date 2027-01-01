@@ -5,7 +5,71 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.4.3 — 未リリース
+## 1.4.4 — 2027-01-01
+
+### Fixed
+
+- `line_defects` and `scratch_regions` answer for pictures of which more than half of the pixels are 0 or 255, and for drawings without noise. They ended in a
+  `MemoryError`, after about a minute on 640x480 pixels. It happened on 10 of 298 public photographs; all 10 have an answer now, and the other 288 keep theirs.
+- Fullseye Studio no longer stops for tens of seconds when a threshold slider leaves thousands of small regions: it measures the 12 regions it lists, not all of them. `segment_objects` gives the same bits about 1.5 times faster on such pictures.
+- The status bar of Fullseye Studio shows the notice of an outdated result and its two buttons in full in a window 1200 pixels wide, in every language and with or without a message on the left; the shape of the picture and the names of the window and the program step aside while there is no room for them.
+- A picture window with small windows in it keeps all buttons of its left column and the full width of the picture when it is made larger.
+- The number of regions beside the table of features, and the last button above a diagram, are no longer covered by the question mark at the top right.
+- "Pin" and "Top" below the two switches of a picture window are written in full in every language.
+- The rows of the pipeline in Fullseye Studio fit the width of their panel: the time and the memory of a stage are always in sight. The tooltip has the whole row.
+- Fullseye Studio in a language other than English: the feature inspection window (text, feature names, buttons), the text for a result that is one number, a set of contours or nothing to draw, the field names of the inspector, the list of variables and the text next to the knobs are now translated (ja, zh, tw, ko, de, hi). The CSV of the feature table keeps the names of the program.
+- The operator search of Fullseye Studio shows whole sentences: a description is no longer cut in the middle, and names from inside the implementation (such as `_sh_region_feat`) are not shown. The summary of `connect_and_holes` is reworded in every language.
+- `ResultSender.status()` could, for a moment, count a confirmed result as `pending`, or leave out one that was still being tried again. No result was lost or sent twice.
+- Reports of small windows (HTML, Word, PowerPoint): a table without a judgement no longer has an empty third column.
+- Measurements that the points or pictures do not determine now say so once, with the reason; the values are the same as before. It concerns
+  homographies from points on one line, planes through a line, triangulation without camera movement, `undistort_points` outside the lens model,
+  `msa_gauge_rr` with one operator, and `ops.psnr` and `ws_psnr` of pictures of different shapes.
+- `fresnel_reflectance` refuses a refractive index of 0 with a reason; it was a ZeroDivisionError. The help of `proj_match_points_ransac` says
+  that the points are (row, col) and the matrix is for (x, y).
+- `wave_fringe_period` and `wave_dominant_frequency` warn when fewer than about 1.5 periods fit in the picture: every longer wave reads as about 0.7
+  of the picture size.
+- The help of `orientation_region` says that a single pixel gives 0.25, and the help of `detect_shapes` names the columns `fill` and `around`,
+  not a column `contrast` that never existed.
+- With `on_error="raise"`, 440 operators given a colour picture, or a picture where contours or points belong, ended in a text of NumPy or SciPy such as
+  "tuple index out of range". The message now starts with what to do, and the old text follows in brackets. The type of the exception is unchanged.
+- An angle that does not exist is announced, with the same value as before: `angle`, `angle_lx`, `angle_ll`, `line_orientation`, `angle_3points`,
+  `angle_between_lines`, `angle_between_planes` and `angle_line_plane` for a line of length 0, `get_contour_angle_xld` at repeated points,
+  `line_from_2points` and `plane_from_3points`. `triangulate` says why every point is NaN when both cameras stand at the same place.
+
+### Answers that changed
+
+- Areas, centres, volumes and moments of inertia of small shapes far from the origin kept few correct digits, or none: an outline of 0.1 m on
+  map coordinates had an area 12 % off, and `inertia_tensor` of a 1 mm part 2 m from the origin was 13 % off. `polygon_area`, `support_polygon`,
+  `mesh_volume`, `mesh_signed_volume`, `inertia_tensor` and 15 inner places now work from a point of the shape itself.
+- `read_image(path)` on a colour PFM file now returns a grey picture (H, W), as for every other format. It returned (H, W, 3) with red and blue
+  exchanged; pass `color=True` for the three channels. A grey PFM read as colour no longer fails.
+- Without OpenCV, colour PFM and colour float TIFF files can now be read. A grey PFM whose header has a scale other than 1 or -1 now gives other
+  values without OpenCV: they are divided by the scale, as OpenCV does (0.9 with the scale 2 is read as 0.45).
+- With a short axis, normal or light direction, `rotate_points`, `reflect_points`, `render_lambertian` and six more gave shrunken results (0.1 % at
+  a length of 1e-9). One axis or light direction may now have any length above 0; in a list of
+  normals or lights, one shorter than 1e-150 counts as having no direction (its result is 0, without a warning).
+- `uncalibrated_photometric_stereo` gives a pixel that is 0 in every picture the normal (0, 0, 0), without a warning.
+- `hom_mat2d_to_affine_par` returns `sy` = 1 for the identity, not 0.999999999999.
+- `fit_cylinder_ransac` measures the cylinder with all its points, as the plane and the sphere already did, not with the two points that
+  found it. The radius of a noisy pipe is 3 to 8 times closer, and 1.3 times when the noise is as large as `thresh`; radius, axis and inliers
+  therefore change on noisy data. The number of inliers can fall a little: in 26 of 360 trials, by at most 2 of 80 points or 3 of 294.
+
+### New
+
+- `line_defects` and `scratch_regions` take `search="thorough"`. **On photographs of real surfaces both searches miss most scratches**: of 369 marked lines the
+  default of `line_defects` covered half or more of 19 and `thorough` of 36. Of 87 photographs without a scratch, 32 and 58 got at least one line. Try it on your own
+  photographs before you use it on real parts.
+- On drawn pictures `thorough` misses far fewer: 57 of 626 on 600 pictures, the default 316 (there 30 % of a line was enough); on plates with holes 16 of 29, the default 22.
+  Every scratch that the default finds is in its answer. **It gives more false lines** there too:
+  on 41 of 360 pictures without a scratch, the default on 21; 11 of the 41 are pictures of letters, so do not use it on letters. The waiting time is
+  1.9 times in the median and up to 4 times on pictures with edges or letters, 1.1 times on others. On parts with letters `reference=` with good images is the better way.
+  Lines set apart as letters or a pattern are in `other_regions`, and the first note says how many. It also puts back what a pixel takes off the `contrast` of a thin line and tells in `detectable` how faint a scratch
+  would have been seen. [Guide and limits](docs/LINE_DEFECTS.en.md) ([日本語](docs/LINE_DEFECTS.md)).
+- The default `search="normal"` gives the answers of 1.4.2. The result now has `unexamined`, the number of places that stand well out of the noise but lie
+  under the threshold, and a note when there are any. It is no sign of a missed scratch: it came on about half of the photographs without one.
+  `polarity` tells which side was asked for.
+
+## 1.4.3 — 2026-12-31
 
 ### New
 

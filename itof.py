@@ -72,6 +72,7 @@ import numpy as np
 
 import residue
 from geompred import _wrap_low
+from argcheck import integer_in_got as _int, number_in_range_got as _num
 
 __all__ = [
     "itof_capture",
@@ -106,23 +107,6 @@ WAVEFORMS = ("sine", "square")
 
 
 # ───────────────────────────── 検査 ─────────────────────────────
-def _num(v, name, fn, lo=None, hi=None, lo_open=False):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)):
-        raise ValueError("%s: %s must be a number (got %r)" % (fn, name, v))
-    x = float(v)
-    if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite (got %r)" % (fn, name, v))
-    if lo is not None and (x <= lo if lo_open else x < lo):
-        raise ValueError("%s: %s must be %s %g (got %r)" % (fn, name, ">" if lo_open else ">=", lo, v))
-    if hi is not None and x > hi:
-        raise ValueError("%s: %s must be <= %g (got %r)" % (fn, name, hi, v))
-    return x
-
-
-def _int(v, name, fn, lo, hi):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or not (lo <= int(v) <= hi):
-        raise ValueError("%s: %s must be an integer in [%d, %d] (got %r)" % (fn, name, lo, hi, v))
-    return int(v)
 
 
 def _real_array(a, name, fn):

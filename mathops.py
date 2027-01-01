@@ -3310,6 +3310,14 @@ def _fringe_window(size):
     return np.hanning(size)
 
 
+def _too_few_periods(op, size, period):
+    """The strongest bin is the one next to the mean: any longer wave ends up there and reads alike."""
+    from backend_safe import _notice
+    _notice(op, f"fewer than about 1.5 periods fit in the picture ({size} px), so the period cannot be measured: every longer wave, and "
+                f"uneven lighting too, gives about this answer ({period:.4g} px). Use a picture with at least two periods, or take the "
+                "background out first")
+
+
 def wave_fringe_period(image, axis=1):
     """Axis-aligned fringe period in pixels. For oblique fringes use ``wave_dominant_frequency``.
 
@@ -3319,7 +3327,9 @@ def wave_fringe_period(image, axis=1):
     strongest peak. For oblique or unknown directions, use the 2-D estimator
     :func:`wave_dominant_frequency` and read ``period_px`` and ``angle_deg``.
     The 1-D method removes the profile mean and interpolates the FFT peak with
-    a parabola in the log spectrum.
+    a parabola in the log spectrum. At least two periods have to fit in the
+    picture: with fewer than about 1.5 every wave reads as 2/3 of the picture
+    size, which a warning says.
 
     軸に平行な縞専用。縦縞は ``axis=1``、横縞は ``axis=0``。斜めの縞は平均で打ち消され、
     むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の
@@ -3358,7 +3368,10 @@ def wave_fringe_period(image, axis=1):
         return float(prof.size) / max(i, 1)
     y0, y1, y2 = np.log(spec[i - 1:i + 2] + 1e-300)
     delta = 0.5 * (y0 - y2) / (y0 - 2.0 * y1 + y2)
-    return float(prof.size) / (i + float(delta))
+    period = float(prof.size) / (i + float(delta))
+    if i == 1:
+        _too_few_periods(op, prof.size, period)
+    return period
 
 
 #: :func:`wave_dominant_frequency` の窓。
@@ -3379,7 +3392,8 @@ def wave_dominant_frequency(image, window="hann"):
     ``[0, 180)``。縞 ``cos(2π(x cosθ + y sinθ)/p)`` なら θ)、``peak_fraction``(山の
     ビンとその鏡像が DC 以外の全パワーに占める割合 = 周期の確からしさ)、``window``。
 
-    ★前提: 照明むらのような低周波は山を奪う(画像より長い周期は DC の隣に出る)。
+    ★前提: 画像に 2 周期以上入っていること。およそ 1.5 周期より少ないと、どの周期でも画像の幅の
+    約 0.7 倍と出る(警告する)。照明むらのような低周波は山を奪う(画像より長い周期は DC の隣に出る)。
     むらがある画像は先に背景を引くか高域通過を掛けること。
 
     空の入力(``image`` が 0 要素)は ``ValueError``。
@@ -3434,6 +3448,8 @@ def wave_dominant_frequency(image, window="hann"):
     freq = float(np.hypot(fx, fy))
     my, mx = (2 * cy - iy) % H, (2 * cx - ix) % W         # 鏡像のビン
     peak = float(P[iy, ix]) + (float(P[my, mx]) if (my, mx) != (iy, ix) else 0.0)
+    if abs(iy - cy) <= 1 and abs(ix - cx) <= 1 and window == "hann":
+        _too_few_periods(op, W if ix != cx else H, 1.0 / freq)
     ang = float(np.degrees(np.arctan2(fy, fx))) % 180.0
     return {"fx": float(fx), "fy": float(fy), "freq_cpp": freq, "period_px": 1.0 / freq,
             "angle_deg": ang, "peak_fraction": peak / total, "window": window}

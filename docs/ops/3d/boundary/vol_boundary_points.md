@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [roi_domain_boundary]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # vol_boundary_points — 3D `boundary` op

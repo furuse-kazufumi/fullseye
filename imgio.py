@@ -959,9 +959,17 @@ def _read_pixels(path, *, camera=False):
                 return np.ascontiguousarray(image[..., order])
             return image
         return None
-    from PIL import Image
-    with Image.open(BytesIO(data)) as image:
-        return np.asarray(image)
+    samples = None if data[:2] in (b"II", b"MM") else _float_pixels(data, str(path))
+    if samples is None:
+        from PIL import Image
+        try:
+            with Image.open(BytesIO(data)) as image:
+                return np.asarray(image)
+        except OSError:
+            samples = _float_pixels(data, str(path))
+            if samples is None:
+                raise
+    return samples[..., :3] if camera and samples.ndim == 3 else samples
 
 
 def _save_cli(path, value, depth, *, report=_warn_image_save):
@@ -1113,6 +1121,19 @@ def _pil_to01(im, color: bool, stored=None, scale_notice=None, sample_info=None)
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
+def _float_pixels(data, source):
+    """Samples (RGB order) of a PFM or a float TIFF in more than one channel, which Pillow cannot open; None for another file."""
+    import io
+
+    import raster
+    if data[:2] in (b"PF", b"Pf"):
+        samples, scale = raster._parse_pfm(data, source)
+        return samples if scale == 1.0 else samples / np.float32(scale)              # as OpenCV reads it
+    if data[:2] in (b"II", b"MM") and raster._tiff_first_page(data).get(339) == 3:
+        return raster._read_tiff(io.BytesIO(data))[0]
+    return None
+
+
 def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *,
                 _legacy_float=False, _scale_notice=None, _exact_float=False, _sample_info=None):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
@@ -1155,23 +1176,41 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
         im = _decode_cv(data, flag, cv2)
         if im is not None and (not float_tiff or im.dtype.kind == "f"):
-            if color:
+            # The PFM decoder takes no notice of the flag: a grey file stays grey and a colour file stays BGR.
+            ignored = im.ndim == 2 if color else im.ndim == 3
+            if im.ndim == 3:
                 im = im[:, :, ::-1]
             if _sample_info is not None:
                 _remember_sample_format(_sample_info, im.dtype)
                 if not color:
-                    _sample_info["grey_method"] = "decoder_luma" if data.startswith(_JPEG_MAGIC) else "bt601_opencv"
+                    _sample_info["grey_method"] = "decoder_luma" if data.startswith(_JPEG_MAGIC) else (
+                        "bt601" if ignored else "bt601_opencv")
             if (_legacy_float or float_tiff) and im.dtype.kind == "f":
-                return im.astype(np.float64)
-            _note_raster_scale(im, _scale_notice)
-            return _to01_by_depth(im)
+                out = im.astype(np.float64)
+            else:
+                _note_raster_scale(im, _scale_notice)
+                out = _to01_by_depth(im)
+            return _as_gray_or_color(out, color) if ignored else out
     if float_tiff:
         # Pillow can expose float TIFF as 8-bit RGB. Read the stored samples first.
         # Pillow が 8 bit に変換する RGB float TIFF は格納された標本を直接読む。
         samples, _ = raster._read_tiff(io.BytesIO(data))
         return _as_gray_or_color(samples.astype(np.float64), color)
     try:
-        return _pil_read01(io.BytesIO(data), color, _scale_notice, _sample_info)
+        if data[:2] not in (b"PF", b"Pf"):
+            return _pil_read01(io.BytesIO(data), color, _scale_notice, _sample_info)
+    except Exception as exc:
+        failed = exc
+    else:
+        failed = None
+    try:
+        samples = _float_pixels(data, source)
+        if samples is None:
+            raise failed
+        _remember_sample_format(_sample_info, samples.dtype)
+        if _sample_info is not None and not color and samples.ndim == 3:
+            _sample_info["grey_method"] = "bt601"
+        return _as_gray_or_color(samples.astype(np.float64) if _legacy_float else _to01_by_depth(samples), color)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
@@ -1234,7 +1273,8 @@ def _file_is_color(path: str) -> bool:
     except Exception:  # noqa: BLE001 - no Pillow, or not one of its formats: ask OpenCV
         from pathlib import Path
         cv2 = _cv2()
-        im = None if cv2 is None else _decode_cv(Path(path).read_bytes(), cv2.IMREAD_UNCHANGED, cv2)
+        data = Path(path).read_bytes()
+        im = _float_pixels(data, str(path)) if cv2 is None else _decode_cv(data, cv2.IMREAD_UNCHANGED, cv2)
         if im is None:
             raise ValueError("cannot tell whether %s is in colour; read it in Python and pass the array" % path) from None
         channels = 1 if im.ndim == 2 else im.shape[2]

@@ -8,7 +8,7 @@ gpu: なし
 examples: [profile_shape_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # profile_camber — PROFILE `measure` op

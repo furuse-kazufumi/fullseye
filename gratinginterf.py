@@ -50,6 +50,7 @@ import math
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import not_text_or_flag as _num
 
 __all__ = [
     "talbot_grating_design", "grating_stepping_simulate", "grating_three_image_retrieve",
@@ -77,10 +78,6 @@ _MAX_PIXELS = 1 << 24
 # --------------------------------------------------------------------------- #
 # 入力の検査                                                                    #
 # --------------------------------------------------------------------------- #
-def _num(v, name, op):
-    """optics 族の契約: 文字列と bool は数として通さない。"""
-    if isinstance(v, (str, bytes, bool, np.bool_)):
-        raise ValueError("%s: %s must be a number, not %s %r" % (op, name, type(v).__name__, v))
 
 
 def _pos(v, name, op):

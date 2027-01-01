@@ -373,6 +373,7 @@ QSplitter::handle:horizontal {{ width:2px; }}
 QStatusBar {{ background:{p['chrome']}; color:{p['muted']}; border-top:1px solid {p['line']}; }}
 QStatusBar QLabel {{ color:{p['muted']}; }}
 QStatusBar::item {{ border:none; }}
+QStatusBar QPushButton {{ padding:0px 8px; }}
 QProgressBar {{ background:{p['bg2']}; border:1px solid {p['line']}; border-radius:2px; }}
 QProgressBar::chunk {{ background:{p['run']}; }}
 QToolTip {{ background:{p['bg1']}; color:{p['text']}; border:1px solid {p['accent']}; border-radius:{r}px; padding:6px 8px; }}

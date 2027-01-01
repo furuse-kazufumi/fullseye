@@ -7,7 +7,7 @@
 <p>画像の最も強い周期(2-D FFT の DC 以外で最大の山)の周波数・周期・向きを返す(<code style="color:#22d3bf">table</code>)。</p>
 <p>平均を引き、<code style="color:#22d3bf">window=&quot;hann&quot;</code>(既定)なら 2-D の Hann 窓を掛けてから <code style="color:#22d3bf">fft2</code> のパワーの最大(DC は除く)を探し、山の 3 点に<b>対数の放物線</b>を行・列それぞれで当ててビンより細かく読む(<code style="color:#22d3bf">wave_fringe_period</code> の 2-D 版。あちらは 1 軸の周期だけ)。<code style="color:#22d3bf">window=&quot;none&quot;</code> は窓を掛けない(周期が画像幅にちょうど整数個入るときだけ厳密)。</p>
 <p>返す dict: <code style="color:#22d3bf">fx</code> / <code style="color:#22d3bf">fy</code>(列方向・行方向の空間周波数 [cycles/px]、山は <code style="color:#22d3bf">fx &gt;= 0</code> の半平面に揃える)、<code style="color:#22d3bf">freq_cpp</code>(<code style="color:#22d3bf">hypot(fx, fy)</code>)、<code style="color:#22d3bf">period_px</code>(<code style="color:#22d3bf">1 / freq_cpp</code>)、<code style="color:#22d3bf">angle_deg</code>(波数ベクトルの向き = 縞に<b>垂直</b>な向き。+列から +行へ回る角で <code style="color:#22d3bf">[0, 180)</code>。縞 <code style="color:#22d3bf">cos(2π(x cosθ + y sinθ)/p)</code> なら θ)、<code style="color:#22d3bf">peak_fraction</code>(山のビンとその鏡像が DC 以外の全パワーに占める割合 = 周期の確からしさ)、<code style="color:#22d3bf">window</code>。</p>
-<p>★前提: 照明むらのような低周波は山を奪う(画像より長い周期は DC の隣に出る)。むらがある画像は先に背景を引くか高域通過を掛けること。</p>
+<p>★前提: 画像に 2 周期以上入っていること。およそ 1.5 周期より少ないと、どの周期でも画像の幅の約 0.7 倍と出る(警告する)。照明むらのような低周波は山を奪う(画像より長い周期は DC の隣に出る)。むらがある画像は先に背景を引くか高域通過を掛けること。</p>
 <p>空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は <code style="color:#22d3bf">ValueError</code>。拒否(<code style="color:#22d3bf">ValueError</code>): 2-D でない、どちらかの辺が 8 画素未満、非有限の値、平らな画像(周期が無い)、未知の <code style="color:#22d3bf">window</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
 <p>mathops の全 op は入力を検証してから計算する(黙って通さない):</p>

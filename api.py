@@ -3400,7 +3400,7 @@ def _run_told(op, fn, policy, v, held=None):
     """:func:`_run_guarded` that names, on every call, an answer which is only a stand-in for an input of the wrong form.
 
     *held* is a notice of :func:`_guard_input` for a real result; the sentence about a stand-in replaces it.
-    The value returned (and what ``on_error="raise"`` raises) is the same as without it.
+    The value returned is the same as without it, and so is the type of what ``on_error="raise"`` raises.
     """
     from fullseye import misfit
     mark = _bs.mark()
@@ -3411,10 +3411,7 @@ def _run_told(op, fn, policy, v, held=None):
         if held is not None:
             _bs._notice(op.name, held)
         e._fullseye_misfit = misfit.sentence(op, v, refused=True)
-        if op.name in misfit.SAYS_WHAT_TO_DO and type(e) in (IndexError, ValueError):
-            e.args = (e._fullseye_misfit["en"],)
-        elif hasattr(e, "add_note"):
-            e.add_note("fullseye: " + e._fullseye_misfit["en"])
+        misfit._explain(e, e._fullseye_misfit, op.name)
         raise
     failed = any(e["source"] == "op" and not _bs._is_dtype_conversion(e["error"]) for e in _bs.events_since(mark))
     if not failed:

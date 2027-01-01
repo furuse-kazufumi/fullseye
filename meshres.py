@@ -57,6 +57,7 @@ import numpy as np
 from argcheck import result_dict_error
 from backend_safe import require_finite, require_int_param
 from lazy_optional import lazy_attribute
+from mesh_props import _closed_volume
 
 cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
 
@@ -906,7 +907,7 @@ def mesh_reduction_report(V, F, V2, F2, samples=4000, seed=0, detail_quantile=0.
     dh = d[hi] if hi.any() else d
 
     def vol(Vx, Fx):
-        return float(np.sum(np.einsum("ij,ij->i", Vx[Fx[:, 0]], np.cross(Vx[Fx[:, 1]], Vx[Fx[:, 2]]))) / 6.0)
+        return _closed_volume(Vx, Fx)
 
     A2, _ = _face_areas(V2, F2)
     v1 = vol(V, F)

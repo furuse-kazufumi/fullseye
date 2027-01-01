@@ -921,6 +921,10 @@ def msa_gauge_rr(table, part="part", operator="operator", value="value",
         raise ValueError("%s: pool_alpha must lie strictly between 0 and 1, got %r"
                          % (op, pool_alpha))
 
+    if o == 1:
+        from backend_safe import _notice
+        _notice(op, "there is only one operator, so the differences between operators (reproducibility) cannot be measured; it is "
+                    "given as 0 and %GRR holds the repeatability alone")
     ms_err = ss["repeatability"] / df["repeatability"]
     ms_int = ss["interaction"] / df["interaction"] if df["interaction"] > 0 else ms_err
     ms_opr = ss["operator"] / df["operator"] if df["operator"] > 0 else 0.0

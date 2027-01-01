@@ -37,6 +37,7 @@ import math
 import numpy as np
 
 import watermedia_data as _wd
+from argcheck import choice_of as _choice, integer_or_whole_in as _int
 
 __all__ = ["ocean_spectrum", "ocean_height_field", "fresnel_water_air", "snell_window", "refracted_view",
            "water_attenuation", "underwater_image", "phase_function_hg", "scattering_phase_petzold",
@@ -89,18 +90,6 @@ def _real(value, name, op, lo=None, hi=None, lo_open=False, hi_open=False):
     return v
 
 
-def _int(value, name, op, lo, hi):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-        if isinstance(value, (float, np.floating)) and float(value).is_integer():
-            value = int(value)
-        else:
-            raise ValueError("%s: %s must be an integer, got %r" % (op, name, value))
-    value = int(value)
-    if value < lo or value > hi:
-        raise ValueError("%s: %s must be in [%d, %d], got %d" % (op, name, lo, hi, value))
-    return value
-
-
 def _array(value, name, op, ndim=None, min_size=1, lo=None, hi=None, allow_scalar=True):
     """A finite real float64 array (a scalar becomes a 0-d array when allowed)."""
     if isinstance(value, (str, bytes)) or value is None:
@@ -129,12 +118,6 @@ def _array(value, name, op, ndim=None, min_size=1, lo=None, hi=None, allow_scala
     if hi is not None and (a > hi).any():
         raise ValueError("%s: %s must be <= %g, maximum is %g" % (op, name, hi, a.max()))
     return a
-
-
-def _choice(value, name, op, allowed):
-    if not isinstance(value, str) or value not in allowed:
-        raise ValueError("%s: %s must be one of %s, got %r" % (op, name, list(allowed), value))
-    return value
 
 
 def _water_index(n_water, wavelength_um, op):

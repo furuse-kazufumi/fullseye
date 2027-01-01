@@ -45,6 +45,7 @@ import numpy as np
 from argcheck import result_dict_error
 
 import raytrace as RT
+from argcheck import choice_of as _choice, integer_or_whole_in as _int
 
 __all__ = ["lens_scene", "exit_pupil_samples", "trace_sensor_rays", "scene_radiance",
            "render_scene_through_lens", "bokeh_shape", "render_ghost_overlay", "render_compare_prescriptions"]
@@ -78,24 +79,6 @@ def _real(value, name, op, lo=None, hi=None, lo_open=False, hi_open=False):
     if hi is not None and (v > hi or (hi_open and v == hi)):
         raise ValueError("%s: %s must be %s %g, got %g" % (op, name, "<" if hi_open else "<=", hi, v))
     return v
-
-
-def _int(value, name, op, lo, hi):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-        if isinstance(value, (float, np.floating)) and float(value).is_integer():
-            value = int(value)
-        else:
-            raise ValueError("%s: %s must be an integer, got %r" % (op, name, value))
-    value = int(value)
-    if value < lo or value > hi:
-        raise ValueError("%s: %s must be in [%d, %d], got %d" % (op, name, lo, hi, value))
-    return value
-
-
-def _choice(value, name, op, allowed):
-    if not isinstance(value, str) or value not in allowed:
-        raise ValueError("%s: %s must be one of %s, got %r" % (op, name, list(allowed), value))
-    return value
 
 
 def _array(value, name, op, shape_tail=None, ndim=None, min_size=1):

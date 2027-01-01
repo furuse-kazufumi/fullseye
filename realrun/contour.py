@@ -26,25 +26,13 @@ import numpy as np
 
 from . import family as FM
 from .runset import RunSet, difference, translate
+from .family import _dispatch
 
 __all__ = ["contours", "polygon_area", "contour_length", "pixel_contour"]
 
 # edge directions, counter-clockwise: +x, +row, -x, -row
 _DX = np.array([1, 0, -1, 0], np.int64)
 _DY = np.array([0, 1, 0, -1], np.int64)
-
-
-def _dispatch(X, family, name):
-    FM.check_mode(family)
-    if not FM.is_family(X):
-        if not isinstance(X, RunSet):
-            raise TypeError("%s takes a RunSet or a RunFamily" % name)
-        return X, False
-    if family is None:
-        FM.refuse(name)
-    if family == "union":
-        return FM.union_all(X), False
-    return X, True
 
 
 def _conn(connectivity):

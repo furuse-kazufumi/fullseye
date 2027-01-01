@@ -32,6 +32,7 @@ import math
 import warnings
 
 import numpy as np
+from argcheck import positive_number_got as _pos
 
 __all__ = ["bos_synth", "bos_measure", "bos_density_from_temperature"]
 
@@ -39,16 +40,6 @@ _K_AIR = 2.26e-4          # Gladstone-Dale constant of air, m^3/kg (visible ligh
 _R_AIR = 287.05           # specific gas constant of dry air, J/(kg K)
 _UNSEEN_MIN = 0.05        # a smaller share of the picture with a direction that is not seen does not change the answer
 _LINES = 0.1              # weakest against strongest squared grey slope in a window: below this the pattern may be lines
-
-
-def _pos(v, name, op):
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(x) or x <= 0.0:
-        raise ValueError("%s: %s must be finite and > 0 (got %r)" % (op, name, v))
-    return x
 
 
 def _field(a, name, op, min_side=4):
