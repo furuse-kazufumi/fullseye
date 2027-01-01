@@ -16,6 +16,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Fixed
 
+- The table of measured regions shows "–" as the orientation of every round shape. Some round holes showed angles such as 45.00 or 78.55, which came only from where the pixels fell. CSV, TSV, JSON, the clipboard, the row of mean / deviation / smallest / largest, the sorting and the region table of Fullseye Studio agree with it. Long shapes, upright rectangles and shapes of a few pixels keep their angle; conditions, limits and the functions (`object_table`, `segment_objects`) give the same numbers as before.
+- Fullseye Studio in Japanese, Chinese, Korean or German no longer mixes in English and inner words: the rows of the pipeline ("region: 1 obj, area=0.643", "feature = 9", "cache"), the memory figures in the status bar and the number of regions are in the language of the window. "Generation 3" is now "run 3" in every language. Open tool windows (feature inspection, video cube, compound eye) follow a change of the language, and so does a window that was opened while another one was in Japanese.
+- When the region table leaves out very small regions, the button says so ("See as a table (19, without 33 small ones)") and the row of the pipeline says "(all)" after its number, so that the two numbers explain each other.
+- The cards of the operator search show names and words without `:func:`, asterisks and other marks of the source text. Powers are right again: "z**2 + c" was shown as "z2 + c".
+- Moving a knob on a large picture answers in about half the time (4000 x 3000, four stages: 2.8 s to 1.4 s for one step, 6.1 s to 3.5 s until everything is up to date). Each result is measured once instead of up to five times, and the table of region features is worked out when the knob stops; until then its place says so. The results are the same to the last bit.
+- With the code panel below and pulled up as far as it goes, the row of image tools stays whole under the first steps; its lower 2 px were cut.
+- A change of the language in Fullseye Studio leaves the names of the user alone: the name of the loaded CSV and the tabs and the title of the Python Editor went back to their first text, and open files were marked as changed. With two windows open, the rows of each stay in the language of their own window.
+- A second Fullseye Studio window, or a tool window opened in Japanese, follows every change of the language. Some buttons, tool tips and titles stayed in the language they were made in; an open suggestion box did not change at all.
+- Fullseye Studio in German, Chinese, Korean and Hindi no longer shows makeshift marks such as "UI-Hinweis:" in front of English texts: about 50 texts are now translated.
 - `edges_sub_pix` called directly, not through `fullseye.apply`, says in strict mode that a colour picture has to be made grey first. It was
   "too many values to unpack".
 - `fullseye.signal_input` works after a plain `import fullseye`. It is loaded on first use; the import does not take longer.
