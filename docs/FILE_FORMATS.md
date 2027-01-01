@@ -53,7 +53,7 @@
 | PPM | `.ppm` | — | `imgio.save` | — | optional: PIL, cv2, tifffile | `tests/test_acquire.py`<br>`tests/test_acquire_contract.py`<br>+250 | — |
 | PPTX | `.pptx` | — | `formula_report.write_pptx`<br>`fullseye_plot_office.write`<br>`fullseye_view_formula_model.write`<br>`fullseye_view_insets_report.write` | — | stdlib / core | `tests/test_abi_signatures_match.py`<br>`tests/test_abi_wheel.py`<br>+435 | — |
 | XYZ text | `.pts` | `cloudio.cloud_read`<br>`fullseye.mcp.tables.decode_geometry`<br>`mesh.read_points` | `mesh.write_points` | `cloud_read` | 必須:  | `tests/test_cadstress.py`<br>`tests/test_cloud.py`<br>+13 | — |
-| PY | `.py` | — | `studio_pymode.atomic_write_text` | — | 必須: PySide6 | `tests/test_abi_apply.py`<br>`tests/test_abi_conformance.py`<br>+543 | — |
+| PY | `.py` | — | `studio_pymode.atomic_write_text` | — | 必須: PySide6 | `tests/test_abi_apply.py`<br>`tests/test_abi_conformance.py`<br>+544 | — |
 | RAW raster | `.raw` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_article_media_tool_2026_11_11.py`<br>`tests/test_contec_signal_input.py`<br>+31 | — |
 | 3D Gaussian splat | `.splat` | `gsplatnp.gs_read_file`<br>`gssel.gs_read` | `gssel.gs_write` | `gs_read`<br>`gs_read_file`<br>`gs_write` | stdlib / core | `tests/test_fixbh9_contours_round2_2026_12_10.py`<br>`tests/test_gssel.py`<br>+6 | — |
 | STEP | `.step` | `mesh.read_mesh` | — | — | stdlib / core | `tests/test_ask_ux_2026_12_02.py`<br>`tests/test_audit_file_formats.py`<br>+40 | — |
