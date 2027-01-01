@@ -523,7 +523,7 @@ def test_any_one_shell_turned_by_half_leaves_the_solid(op, name, part, reverse):
     rng = np.random.default_rng(3)
     for shell in shells:
         turned = rng.permutation(shell)[:round(part * len(shell))]
-        with pytest.warns(UserWarning, match=op + ": %d of .* 1 of %d shells .* their place decided" % (len(turned), len(shells))) as seen:
+        with pytest.warns(UserWarning, match=op + ": %d of .* 1 of %d shells .* their place decided.* are a guess" % (len(turned), len(shells))) as seen:
             assert _VOLUMES[op](W, _turn(G, turned)) == pytest.approx(want, rel=1e-9)
         assert reverse or "do not settle" not in str(seen[0].message)
 
@@ -550,7 +550,7 @@ def test_125_pores_all_shells_turned_by_half():
 def test_a_place_that_settles_nothing_is_called_a_guess():
     """A clean body in a half turned one: a body in a body, or the cavity of a mesh that is inside out?"""
     W, G, shells = _nest(_O, _B)
-    with pytest.warns(UserWarning, match="are a guess, check them"):
+    with pytest.warns(UserWarning, match="are a guess from the places, check them. Here the places do not settle it"):
         mesh_props.mesh_volume((W, _turn(G, shells[0][::2])))
 
 
@@ -576,4 +576,47 @@ def test_a_half_turned_shell_that_lies_on_another():
             turned = last + np.random.default_rng(seed).permutation(12)[:6]
             with pytest.warns(UserWarning, match="their place decided") as seen:
                 assert mesh_props.mesh_volume((W, _turn(G, turned))) == pytest.approx(want, rel=1e-9)
-            assert "guess" not in str(seen[0].message)
+            assert "do not settle" not in str(seen[0].message)
+
+
+def _plate(cuts, size, thick):
+    """A plate of 12 * 4**cuts triangles, centred / 板。"""
+    v, f = V, F
+    for _ in range(cuts):
+        corners = v[f]
+        mid = (corners + np.roll(corners, -1, axis=1)) / 2
+        a, b, c, ab, bc, ca = *np.moveaxis(corners, 1, 0), *np.moveaxis(mid, 1, 0)
+        soup = np.stack([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca], axis=1).reshape(-1, 3)
+        v, f = np.unique(soup, axis=0, return_inverse=True)
+        f = f.reshape(-1, 3)
+    return v * np.array([size, size, thick]) / 2, f
+
+
+@pytest.mark.parametrize("cuts", [0, 3])
+@pytest.mark.parametrize("thick", [1.0, 0.1, 0.01, 0.001])
+def test_a_cavity_in_a_thin_plate(cuts, thick):
+    """The point just inside went through a thin plate, and the volume was wrong in sign and size / 薄い板の中の空洞。"""
+    (v, f), (u, g) = _plate(cuts, 100.0, thick), _plate(cuts, 50.0, thick / 2)
+    W = np.r_[v, u + [3.0, 2.0, thick / 10]] @ _rotation(0.4, 1.1, -0.7).T + [3.3, -2.1, 1.4]
+    G = np.r_[f, g[:, ::-1] + len(v)]
+    assert len(f) == 12 * 4**cuts
+    want = mesh_props.mesh_volume((W, G))
+    assert want == pytest.approx(8750 * thick, rel=1e-6)
+    for shells in ((0,), (1,), (0, 1)):
+        for seed in range(4):
+            rng = np.random.default_rng(seed)
+            turned = np.concatenate([s * len(f) + rng.permutation(len(f))[:len(f) // 2] for s in shells])
+            with pytest.warns(UserWarning, match="are a guess from the places") as seen:
+                assert mesh_props.mesh_volume((W, _turn(G, turned))) == pytest.approx(want, rel=1e-6)
+            assert "do not settle" not in str(seen[0].message)
+
+
+def test_a_shell_thinner_than_the_rounding_is_called_open_and_one_shell_needs_no_place(monkeypatch):
+    v, f = _plate(0, 100.0, 1e-13)
+    u, g = _plate(0, 50.0, 5e-14)
+    W, G = np.r_[v, u], np.r_[f, g[:, ::-1] + 8]
+    with pytest.warns(UserWarning, match="do not settle"):
+        mesh_props.mesh_volume((W, _turn(G, [0, 3, 4, 7, 9, 10])))
+    monkeypatch.setattr(meshrepair, "_room_behind", lambda *a: pytest.fail("one shell has no place"))
+    with pytest.warns(UserWarning, match="are a guess"):
+        assert mesh_props.mesh_volume((V, _turn(F, [0, 3, 4, 7, 9, 10]))) == pytest.approx(8.0, rel=REL)

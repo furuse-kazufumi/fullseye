@@ -392,14 +392,31 @@ def _times_around(P, tri, lo, hi) -> np.ndarray:
     return out
 
 
+def _room_behind(p, way, tri) -> float:
+    """Distance from the point *p* along the unit vector *way* to the nearest of the triangles *tri*, the one of *p* itself left out."""
+    a, b, c = tri[:, 0] - p, tri[:, 1] - p, tri[:, 2] - p
+    normal = np.cross(b - a, c - a)
+    slope = normal @ way
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = np.einsum("ij,ij->i", normal, a) / slope
+    sides = np.stack([np.cross(x, y) @ way for x, y in ((a, b), (b, c), (c, a))])
+    size = np.abs(sides).max(axis=0) * 1e-9                                      # a hit on an edge counts for both sides
+    hit = ((sides >= -size).all(axis=0) | (sides <= size).all(axis=0)) & (slope != 0) & (t > 1e-12 * np.abs(tri).max())
+    return float(t[hit].min()) if hit.any() else 0.0
+
+
 def _turn_by_place(V, G, label, turn, unclear) -> bool:
     """Settle in *turn* the shells *unclear* (bool per shell) by their place: a wall around a cavity inside material, else a body.
 
     Inside or outside is asked at points just inside the shell in question, against the shells whose box holds it, the larger
     ones first. Whether the mesh as a whole is given inside out is told by a clear shell: the largest that lies in no other,
     or else the largest of all, which looks the other way when it lies in an odd number of shells. Returns False when the
-    answer stays open: the shells cross, or only a nested shell says that the whole is inside out (as would a body in a body).
+    answer stays open: the shells are seen to cross, a shell is too thin for a point inside it, or only a nested shell says
+    that the whole is inside out (as would a body in a body). Three points are asked, so a crossing can go unseen.
     """
+    if len(unclear) == 1:
+        turn[0] = _signed_volume(V, G) < 0.0
+        return True
     order = np.argsort(label, kind="stable")
     ends = np.cumsum(np.bincount(label))
     starts = ends - np.diff(ends, prepend=0)
@@ -421,13 +438,19 @@ def _turn_by_place(V, G, label, turn, unclear) -> bool:
     def around(i, shells):
         """For each of *shells*, how often it goes around shell i, with the sign it has in G."""
         nonlocal sure
-        t = tri[starts[i]:ends[i]]
-        t = t[np.unique(np.linspace(0, len(t) - 1, 64).astype(int))]
+        own = tri[starts[i]:ends[i]]
+        t = own[np.unique(np.linspace(0, len(own) - 1, 64).astype(int))]
         normal = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
         area = np.sqrt((normal ** 2).sum(axis=1))
         best = np.argsort(-area, kind="stable")[:3]
-        step = 1e-3 * outward[i] * normal[best] / np.sqrt(np.maximum(area[best], 1e-300))[:, None]
-        points, times = (t[best].mean(axis=1) - step) @ _SKEW, []
+        points, times = [], []
+        for n in best:                                          # a little way in, but not past the middle of a thin place
+            p, way = t[n].mean(axis=0), -outward[i] * normal[n] / max(area[n], 1e-300)
+            room = _room_behind(p, way, own)
+            step = min(1e-3 * np.sqrt(area[n]), 0.5 * room)
+            sure &= step > 1e-13 * np.abs(own).max()            # else the point is lost in the rounding of the coordinates
+            points.append(p + step * way)
+        points = np.array(points) @ _SKEW
         for j in shells:
             s = slice(starts[j], ends[j])
             at = _times_around(points, skew[s], low[s], high[s])
@@ -458,7 +481,7 @@ def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
     向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` と同じにそろえて知らせる。
     Each shell gets the direction of most of its triangles, so a shell with one winding keeps it, wherever it lies. Only
     when between 40 % and 60 % of a shell face each way does its place decide: inwards around a cavity, else outwards.
-    The warning says so then, and also when the place leaves the answer open.
+    The warning then calls the result a guess to be checked, and says when the place leaves the answer open.
     A mesh that has no uniform winding, or edges with more than two triangles, is returned as it is, with a warning.
     """
     codes = _sorted_edge_codes(F)
@@ -483,9 +506,10 @@ def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
     if unclear.any():
         sure = _turn_by_place(V, G, label, turn, unclear)
         place = (". %d of %d shells had about as many triangles facing either way, so their place decided: inwards around a cavity, "
-                 "else outwards" % (unclear.sum(), len(size)))
+                 "else outwards. The sign and the cavities are a guess from the places, check them"
+                 % (unclear.sum(), len(size)))
         if not sure:
-            place += ". The places do not settle it here: the sign and the cavities are a guess, check them"
+            place += ". Here the places do not settle it"
     G = np.where(turn[label][:, None], G[:, [0, 2, 1]], G)
     count = int((G != F).any(axis=1).sum())
     warnings.warn("%s: %d of %d triangles faced the other way than the rest; the result is that of the mesh with these "
@@ -984,12 +1008,14 @@ def inertia_tensor(V, F, density=1.0) -> dict:
     a word). Each connected shell gets the direction of most of its triangles, so a
     cavity stays a cavity while less than 40 % of its wall is turned; with more than
     60 % turned it counts as a body. In between its place decides (inwards around a
-    cavity, else outwards), and the warning says so. A closed surface with only one
+    cavity, else outwards); the warning then calls the result a guess to be checked.
+    Shells that cross each other are not always noticed. A closed surface with only one
     side cannot be wound uniformly; the warning then says that the volume has no
     meaning.
 
     向きの混ざった網は、そろえてから計算し、直した面の数を ``UserWarning`` で知らせる。
-    向きは殻ごとに多いほうに合わせ、40〜60 % が裏返った殻だけ置き場所で決める(空洞の壁は内向き)。
+    向きは殻ごとに多いほうに合わせ、40〜60 % が裏返った殻だけ置き場所から推測する(空洞の壁は内向き)。
+    その時は知らせにそう書くので、符号と空洞を確かめること。殻どうしの交差は見つけられない場合がある。
     空洞の壁の 60 % を超えて裏返っていれば、空洞ではなく物体として数える。全部裏返しの網は今までどおり。
     """
     V, F = _validate(V, F, need_faces=True)
