@@ -171,6 +171,16 @@ def test_permanent_aliases_are_not_announced_as_changes_of_2_0():
     assert "merged_operator_listing" in ledger
 
 
+def test_the_notes_of_1_4_4_name_an_argument_that_read_image_has(tmp_path):
+    import inspect
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## 1.4.4")[1].split("\n## ")[0]
+    said = re.search(r"on a colour PFM file.*?pass `(\w+)=\"(\w+)\"`", text, re.S)
+    assert said and said[1] in inspect.signature(fs.read_image).parameters
+    path = tmp_path / "colour.pfm"
+    path.write_bytes(b"PF\n3 2\n-1.0\n" + np.full(18, 0.5, "<f4").tobytes())
+    assert fs.read_image(str(path)).shape == (2, 3) and fs.read_image(str(path), **{said[1]: said[2]}).shape == (2, 3, 3)
+
+
 def test_the_four_announced_operators_are_named_in_the_changelog():
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## 1.4.5")[1].split("\n## ")[0]
     future = [old for old, route in routes().items() if route.future]

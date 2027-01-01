@@ -21,6 +21,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Fixed
 
+- The notes of 1.4.4 named an argument that `read_image` does not have for reading a colour PFM file. They now say `data_kind="color"`.
 - `op_find` gives a call that runs for operators with several pictures, such as `fullseye.apply([x0, x1], 'bit_and')`. It gave `apply([x0, x1], name)` or a function
   that does not exist.
 - The table of measured regions shows "–" as the orientation of every round shape. Some round holes showed angles such as 45.00 or 78.55, which came only from where the pixels fell. CSV, TSV, JSON, the clipboard, the row of mean / deviation / smallest / largest, the sorting and the region table of Fullseye Studio agree with it. Long shapes, upright rectangles and shapes of a few pixels keep their angle; conditions, limits and the functions (`object_table`, `segment_objects`) give the same numbers as before.
@@ -91,7 +92,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   map coordinates had an area 12 % off, and `inertia_tensor` of a 1 mm part 2 m from the origin was 13 % off. `polygon_area`, `support_polygon`,
   `mesh_volume`, `mesh_signed_volume`, `inertia_tensor` and 15 inner places now work from a point of the shape itself.
 - `read_image(path)` on a colour PFM file now returns a grey picture (H, W), as for every other format. It returned (H, W, 3) with red and blue
-  exchanged; pass `color=True` for the three channels. A grey PFM read as colour no longer fails.
+  exchanged; pass `data_kind="color"` for the three channels. A grey PFM read as colour no longer fails.
 - Without OpenCV, colour PFM and colour float TIFF files can now be read. A grey PFM whose header has a scale other than 1 or -1 now gives other
   values without OpenCV: they are divided by the scale, as OpenCV does (0.9 with the scale 2 is read as 0.45).
 - With a short axis, normal or light direction, `rotate_points`, `reflect_points`, `render_lambertian` and six more gave shrunken results (0.1 % at

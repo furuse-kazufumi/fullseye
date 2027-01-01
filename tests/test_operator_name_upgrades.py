@@ -1,5 +1,6 @@
 """演算子名移行の試験。 / Exercise operator-name upgrades and their compatibility contract."""
 import json
+import re
 import warnings
 from pathlib import Path
 
@@ -166,6 +167,7 @@ def test_approved_discovery_and_localized_help(table, monkeypatch):
     record = records["2d", "identity"]
     for lang in opdocs.LANGS:
         text = opdocs._op_md(record, opdocs._op_path(record), records, lang=lang)
+        text = re.sub(r"\[(`\w+`)\]\([^)]*\)", r"\1", text)          # 旧名は旧名の頁への link / old names link to their pages
         assert all(note in text for note in names.notes("identity", lang))
     assert all(note in fs.op.old_chain.__doc__ for note in names.notes("old_chain", "en", mark=""))
 
@@ -184,7 +186,7 @@ def test_shipped_table_gate():
         assert callable(getattr(fs.op, old))
         shown = names.canonical(old)
         assert shown in current
-        assert (old in current) == names.visible(old)
+        assert old in current                             # 1.x の一覧は旧名を全部残す / listings of 1.x keep it
         for spelling in (old, route.keep):
             if spelling:
                 stages, errors = parse_hdev_program(f"{spelling} (.2, .7)", current)
@@ -207,7 +209,7 @@ def test_permanent_alias_keeps_the_callers_diagnostics():
     from fullseye.mcp.catalog import Catalog
 
     public = {row["name"] for row in fs.list_ops()}
-    assert "boundary" in public and "region_boundary" not in public
+    assert {"boundary", "region_boundary"} <= public
     assert Catalog.load().help("region_boundary")["name"] == "boundary"
     assert ops.RT["region_boundary"].__wrapped__ is ops.RT["boundary"].__wrapped__
     assert "fullseye.apply(image, 'boundary')" in fs.op.region_boundary.__doc__
