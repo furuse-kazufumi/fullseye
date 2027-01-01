@@ -9,12 +9,13 @@ check everything. In a script or in CI, 1 is therefore no failure of the command
 2.0.0 で変わる事の一覧。`fullseye upgrade-check PATH` が、自分のプログラムと保存した手順の中から下の使い方を見つけ、直し方を示します。
 終わりの値は、見つけた時が 1、全部調べて無かった時が 0、見つからず調べきれない所が残った時が 3 です。
 
-Equivalent operator aliases remain available silently. Operators whose behavior
+Old operator names whose answers equal those of the preferred name are permanent
+aliases: 2.0.0 does not change or remove them. They remain available silently. Operators whose behavior
 will follow their names in 2.0.0 announce the change on first use in each process.
 The per-operator entries in [the release ledger](changes_2_0.json) give the
 verified name that keeps today's result where one is available.
 
-同じ結果の互換別名は引き続き警告なしで使えます。2.0.0 で名前どおりの処理に
+残す名前と同じ結果の旧名は恒久の別名です。2.0.0 でも動きは変わらず、無くなりません。警告なしで使えます。2.0.0 で名前どおりの処理に
 変わる演算子は、プロセス内で最初に呼んだときに予告します。現在の結果を保つ
 名前は、確認できたものをリリース台帳に記載しています。
 
@@ -111,45 +112,14 @@ they are announced in another way.
 - `local_thickness_voxel_edges`: Measure local thickness to voxel edges
 - `coincident_point_angles`: Reject coincident endpoints in direction measurements
 - `degenerate_plane_fit`: Give degenerate primitive fits a consistent missing result
-- `operator_name_connect_and_holes`: connect_and_holes semantics
 - `operator_name_eliminate_min_max`: eliminate_min_max semantics
 - `operator_name_median_separate`: median_separate semantics
 - `operator_name_median_weighted`: median_weighted semantics
-- `operator_name_get_region_contour`: get_region_contour semantics
-- `operator_name_guided_filter`: guided_filter semantics
-- `operator_name_erosion_golay`: erosion_golay semantics
 - `operator_name_select_shape_std`: select_shape_std semantics
-- `operator_name_bit_not`: bit_not semantics
-- `operator_name_opening_golay`: opening_golay semantics
-- `operator_name_get_region_convex`: get_region_convex semantics
-- `operator_name_shape_trans`: shape_trans semantics
-- `operator_name_closing_golay`: closing_golay semantics
 - `operator_name_simulate_defocus`: simulate_defocus semantics
-- `operator_name_fft_generic`: fft_generic semantics
-- `operator_name_fft_image`: fft_image semantics
-- `operator_name_power_byte`: power_byte semantics
-- `operator_name_power_ln`: power_ln semantics
-- `operator_name_phase_deg`: phase_deg semantics
-- `operator_name_phase_rad`: phase_rad semantics
 - `operator_name_dilation_golay`: dilation_golay semantics
-- `operator_name_nonmax_suppression_amp`: nonmax_suppression_amp semantics
-- `operator_name_dual_rank`: dual_rank semantics
-- `operator_name_rank_rect`: rank_rect semantics
-- `operator_name_watersheds_threshold`: watersheds_threshold semantics
-- `operator_name_dots_image`: dots_image semantics
-- `operator_name_regiongrowing_mean`: regiongrowing_mean semantics
-- `operator_name_thinning_golay`: thinning_golay semantics
-- `operator_name_thinning_seq`: thinning_seq semantics
-- `operator_name_affine_trans_image_size`: affine_trans_image_size semantics
 - `operator_name_coherence_enhancing_diff`: coherence_enhancing_diff semantics
-- `operator_name_projective_trans_image_size`: projective_trans_image_size semantics
-- `operator_name_rgb3_to_gray`: rgb3_to_gray semantics
-- `operator_name_lines_facet`: lines_facet semantics
-- `operator_name_polar_trans_image_ext`: polar_trans_image_ext semantics
-- `operator_name_add_noise_distribution`: add_noise_distribution semantics
-- `operator_name_power_real`: power_real semantics
-- `operator_name_rft_generic`: rft_generic semantics
-- `operator_name_trimmed_mean`: trimmed_mean semantics
+- `merged_operator_listing`: op_names(), dir(fullseye.op), len(fullseye.op) and list_ops() show a merged operator once
 - `name_review_count_obj`: Name for the connected-component count
 - `name_review_edges_image`: Name for the Canny edge mask
 - `name_review_derivate_gauss`: Name for Gaussian gradient magnitude

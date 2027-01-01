@@ -26,7 +26,6 @@ INTENDED = {
        for entry in ("accel_batch", "accel_pipeline") for old in ("auto_threshold", "bin_threshold", "binary_threshold")},
     **{(entry, old): ('"refused IndexError"', "1.4.4 put the operator and the remedy into this text; the type is unchanged.")
        for entry in ("apply_empty", "apply_nan_allowed", "apply_volume") for old in ("affine_trans_polygon_xld", "gen_region_polygon_xld")},
-    ("mcp_help", "fill_holes"): ("true", "Help opens the 2-D page of fill_up; 1.4.1 asked which fill_holes was meant."),
 }
 #: OpenCV が無い環境だけの変更。 / Deliberate changes only where OpenCV is missing.
 INTENDED_WITHOUT_OPENCV = {
@@ -34,8 +33,9 @@ INTENDED_WITHOUT_OPENCV = {
        for entry in ("apply", "apply_fallback", "apply_upper", "decoded", "graph", "op", "pipeline", "recipe",
                      "mcp_apply", "mcp_pipeline", "studio_hdev_run", "studio_python", "studio_python_op")},
     ("encoded", "guided_filter"): ("[0.23, 0.78]", "1.4.3 added a path without OpenCV; 1.4.1 refused."),
-    **{(entry, old): ("[0.23, 0.78]" if entry == "encoded" else '"answer"', "1.4.5 added a path without OpenCV; 1.4.1 refused.")
-       for entry in ("apply", "apply_fallback", "apply_upper", "decoded", "encoded", "graph", "op", "pipeline", "recipe",
+    # "encoded" は変えない: OpenCV なしの genome の候補は 1.4.4 のまま。 / Genomes do not encode these without OpenCV.
+    **{(entry, old): ('"answer"', "1.4.5 added a path without OpenCV; 1.4.1 refused.")
+       for entry in ("apply", "apply_fallback", "apply_upper", "decoded", "graph", "op", "pipeline", "recipe",
                      "mcp_apply", "mcp_pipeline", "studio_hdev_run", "studio_python", "studio_python_op")
        for old in ("polar_trans_image_ext", "projective_trans_image_size")},
 }
@@ -129,7 +129,7 @@ def test_name_tables_are_built_once_and_follow_the_registry(monkeypatch):
             registry.append(op)
             ops._BY_NAME[op.name] = op
     assert names.environment() is not before
-    assert names.canonical("sk_skeleton") == "skeleton" and "shape_trans" not in fs.op_names()
+    assert names.canonical("sk_skeleton") == "skeleton" and "shape_trans" in fs.op_names()
     assert "convex_fill_mask" in fs.op_names() and fs.find_op("sk_skeleton") is by_name["sk_skeleton"]
     fs.apply([[0., 1.], [1., 1.]], "sk_skeleton", on_error="raise")
     assert names.environment() is names.environment()

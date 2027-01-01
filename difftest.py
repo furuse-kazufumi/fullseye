@@ -29,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
+import codegen
 import ops
 import problems
 from algo_difftest import compiler_label, find_c_compiler
@@ -113,13 +114,13 @@ def main() -> int:
     prob = problems.PROBLEMS[a.problem]
     ho = prob.make(cfg["n_holdout"], cfg["size"], cfg["seed"] + 10_000)
     inp = ho["input"]
-    genome = np.asarray(champ["genome"], np.float64)
+    stages = codegen._champion_stages(champ, ops.IMAGE)   # the same stages that codegen wrote
 
     # --- Python backend vs IR reference ------------------------------------- #
     gen = _import_gen(wd / f"gen_{a.problem}.py")
     py_max, n_noncomparable = 0.0, 0
     for i in range(len(inp)):
-        ref = ops.run_genome(genome, inp[i])            # raw runtime output (NOT the coercing apply_genome)
+        ref = ops.run_stages(stages, inp[i])            # raw runtime output (NOT the coercing apply_genome)
         got = gen.pipeline(inp[i].astype(np.float64))    # RAW — re-clipping here would hide a codegen clip bug
         d = _maxdiff(ref, got)
         if np.isnan(d):

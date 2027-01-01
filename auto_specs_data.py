@@ -551,7 +551,10 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          '\n'
          'HALCON の ``polar_trans_region_inv``（極座標領域を元のデカルト座標系の領域に戻す演算）に相当。実装上、円盤境界付近 1 '
          '画素程度は補間の丸めで非決定的になりうるため外側を明示的に 0 で塗って安全側に倒している（2026-09-02 修正済み、詳細は ``_sh_geom`` の '
-         '``polar_inv`` 分岐のコメント参照）。'},
+         '``polar_inv`` 分岐のコメント参照）。\n'
+         '\n'
+         'OpenCV が無い場合は倍精度の双線形補間で計算し、0.5 を超えた画素を領域にする。測った範囲(一辺 31〜512 の段差・市松・雑音の領域)で、OpenCV '
+         'と違った画素は全体の 0.4 % 以下。違う画素は 0 と 1 が入れ替わる。'},
  {'halcon': 'affine_trans_polygon_xld',
   'category': 'contour',
   'in_sort': 'contour',

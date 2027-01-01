@@ -140,9 +140,10 @@ def _resolve(name: str):
         import fslib
         return "contract", getattr(fslib, name)
     import ops
-    op = ops._BY_NAME.get(name)
+    from ._name_upgrades import source_name
+    op = ops._BY_NAME.get(name) or ops._BY_NAME.get(source_name(name))
     if op is not None:
-        return "registry", op
+        return "registry", ops._with_diagnostic_name(op, name)
     try:
         from .mcp.catalog import Catalog
         near = Catalog.load(with_facade=False).nearest(name)

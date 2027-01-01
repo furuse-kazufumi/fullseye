@@ -169,8 +169,8 @@ def _build_environment(registry, by_name):
     registered = [op.name for op in registry]
     plain = frozenset(name for name in registered if name == normalize(name) and name in by_name and (
         name not in table or (table[name].same_answer and not table[name].future)))
-    public = [name for name in registered if name not in kept]
-    public += [new_names[name] for name in registered if name in new_names]
+    # 1.x の一覧は旧名を全部残し、新しい名前を足す(まとめるのは検索とヘルプ)。 / Listings keep every old name in 1.x.
+    public = registered + [new_names[name] for name in registered if name in new_names]
     _ENVIRONMENT = _Environment(key, kept, aliases, new_names, frozenset((*kept, *aliases, *new_names, "cv_cc_count")),
                                 plain, tuple(sorted(public)))
     return _ENVIRONMENT
@@ -259,8 +259,8 @@ def visible(name):
     return canonical(name) == name
 
 
-def discovery_rows(rows, key="name", *, query=""):
-    """登録名を変更せず公開一覧を作る。 / Project public names without editing registry records."""
+def discovery_rows(rows, key="name", *, query="", every=False):
+    """登録名を変更せず公開一覧を作る。*every* は旧名の行も残す。 / Project public names; *every* keeps the rows of old names."""
     names = environment()
     new_names, hidden, special = names.new_names, names.kept, names.special
     for row in rows:
@@ -274,7 +274,7 @@ def discovery_rows(rows, key="name", *, query=""):
         if row.get("dim", row.get("d", "2d")) != "2d" or row.get("tier", "registry") in ("ledger", "z_algo"):
             yield row
             continue
-        if name not in hidden:
+        if every or name not in hidden:
             yield row
         if name in new_names:
             yield {**row, key: new_names[name]}

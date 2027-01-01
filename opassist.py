@@ -1875,7 +1875,8 @@ def _with_next_call(rows: list) -> list:
         return rows
     for h in rows:
         if h.get("call") not in ("apply", "run"):       # a function, no operator: it is not in ``fullseye.ledger``
-            h["next_call"] = h["call"]
+            h["next_call"] = (h["call"].replace("apply(", "fullseye.apply(", 1).replace(", name)", ", %r)" % h["op"])
+                              if h["call"].startswith("apply([") else h["call"])
             continue
         try:
             h["next_call"] = S._python_next_call_skeleton({"name": h["op"]})
@@ -1897,15 +1898,21 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
     rows took all places. ``match`` = ``"meaning"``: a guess from the words, not a name match."""
     try:
         from fullseye.opsearch import search_ops
+        from fullseye.taskwords import ops_for
         rows = search_ops(query, k=limit)["ops"]
+        said = bool(ops_for(query))                      # the table of tasks knows this wish, however short it is
     except Exception:  # noqa: BLE001 - the meaning search must never break the name search
         return hits
     known = {h["op"]: h for h in hits}
+    from fullseye._name_upgrades import canonical, source_name
+    # 検索は新しい公開名で答えるので、登録名の行と突き合わせる。 / The search answers with public names.
+    known.update({canonical(h["op"]): h for h in hits if h["ledger"] == _REGISTRY_LEDGER})
     registry = {op.name: op for op in _registry_ops()}
+    nary = {op.name: op for op in _nary_ops()}
     out = list(hits)
     top = max((h["score"] for h in hits), default=0.0)
     n_words = len(query.split())                        # a Japanese or Chinese request is one long "word"
-    first = 0 if n_words == 2 or (n_words == 1 and (query.isascii() or len(query.strip()) <= 4)) else _MEANING_FIRST
+    first = 0 if not said and (n_words == 2 or (n_words == 1 and (query.isascii() or len(query.strip()) <= 4))) else _MEANING_FIRST
     for rank, r in enumerate(rows):
         name = r["name"]
         ahead = rank < first                   # the first few before the rows of the descriptions, the others after them
@@ -1915,9 +1922,12 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
         if name in known:                               # found there, too: it keeps its text and takes the better place
             known[name].update(score=score, match="meaning")
             continue
-        if name in registry:
-            op = registry[name]
+        if source_name(name) in registry:
+            op = registry[source_name(name)]
             row = {"op": name, "ledger": _REGISTRY_LEDGER, "module": "ops", "category": op.category, "call": "apply"}
+        elif name in nary:
+            row = {"op": name, "ledger": "nary", "module": "imgops_nary", "category": "nary",
+                   "call": "apply([%s], name)" % ", ".join("x%d" % i for i in range(nary[name].arity))}
         else:
             mod_name, entry = _ledger_entry(name)
             row = ({"op": name, "ledger": mod_name, "module": entry.get("module"), "category": entry.get("category"),

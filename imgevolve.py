@@ -359,7 +359,7 @@ def cmd_ops(a):
         print("%s: error: --include-ledger and --image-only cannot be used together "
               "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
         raise SystemExit(2)
-    rows = list(discovery_rows(_all_ops(), query=a.search))
+    rows = list(discovery_rows(_all_ops(), query=a.search, every=not (a.search or "").strip()))  # 検索だけが 1 行にまとめる / only a search folds
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
     query_name = kw.strip()
@@ -744,6 +744,8 @@ def cmd_apply(a):
             out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", params=options)
         return _in_one_line(a.op, _print_typed_result, out, op.out_kind, a.out)
     name = a.op if has_upgrade(a.op) else op.name
+    from fullseye._name_upgrades import source_name
+    shown = a.op if source_name(a.op) != a.op else op.halcon or op.name     # 新しい名前は打った綴りで言う
     if a.memory_limit is not None:
         if options:
             raise SystemExit("Use the ordinary apply command for named operator options.")
@@ -767,12 +769,12 @@ def cmd_apply(a):
     else:
         out = _in_one_line(a.op, _api.apply, v, name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode, params=options)
     if a.channel_mode is not None and isinstance(out, list):
-        print("%s %s = %s" % (op.out_kind, op.halcon or op.name, _channel_values(out)))
+        print("%s %s = %s" % (op.out_kind, shown, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
         _tell(course, a)
         return 0
     if op.out_kind == "feature":
-        print("feature %s = %s" % (op.halcon or op.name, float(np.asarray(out).reshape(-1)[0])))
+        print("feature %s = %s" % (shown, float(np.asarray(out).reshape(-1)[0])))
         a.out = None                               # a number is not written to a file
         _tell(course, a)
         return 0
@@ -785,13 +787,13 @@ def cmd_apply(a):
         if a.out:
             with clock.step("write", "write"):
                 _imwrite(a.out, mask, a.output_depth)
-        print("contour %s: %d contours%s (rasterised)" % (op.halcon or op.name, len(out["cs"]), _where(a)))
+        print("contour %s: %d contours%s (rasterised)" % (shown, len(out["cs"]), _where(a)))
         _tell(course, a)
         return 0
     if a.out:
         with clock.step("write", "write"):
             _imwrite(a.out, out, a.output_depth)
-    print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_kind, op.out_kind, _where(a)))
+    print("applied %s (%s->%s)%s" % (shown, op.in_kind, op.out_kind, _where(a)))
     _tell(course, a)
     return 0
 

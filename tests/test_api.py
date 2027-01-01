@@ -120,7 +120,7 @@ def test_find_op_and_discovery():
     registered = [{"name": o.name} for o in ops.REGISTRY]
     names = api.op_names()
     assert "gaussian" in names
-    assert set(names) == {row["name"] for row in discovery_rows(registered)}
+    assert set(names) == {row["name"] for row in discovery_rows(registered, every=True)}
     assert all(api.find_op(row["name"]) is not None for row in registered)
     assert all(r["in_sort"] == "region" for r in api.list_ops(sort="region"))
 
@@ -171,7 +171,7 @@ def _assert_listing_matches_the_index(rows, index):
     """
     from fullseye._name_upgrades import discovery_rows
 
-    by_name = {o["name"]: o for o in discovery_rows(index["ops"])}
+    by_name = {o["name"]: o for o in discovery_rows(index["ops"], every=True)}
     got = {r["name"] for r in rows}
     extra = sorted(got - set(by_name))
     assert not extra, (

@@ -12,10 +12,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - 18 more operators run without OpenCV: `cv_open`, `cv_close`, `cv_tophat`, `cv_blackhat`, `cv_gradient`, `cv_erode`, `cv_dilate`, `cv_canny`, `cv_dist`,
   `cv_corner_harris`, `hough_line_trans`, `polar_trans_image`, `polar_trans_image_ext`, `polar_trans_image_inv`, `polar_trans_region_inv`,
   `projective_trans_image`, `projective_trans_image_size` and `projective_trans_region`. With OpenCV installed every answer stays the same.
-- The help of each one says how far the two paths differ. The largest difference is 0.014 of the full scale, in `polar_trans_image_inv`.
+- The help of each one says how far the two paths differ. Measured on pictures with sides from 31 to 512 pixels: at most 0.014 of the full scale in `polar_trans_image_inv`,
+  0.0002 in the other warps of a picture, 0.00001 in `cv_dist`, and none in `cv_canny` and the `cv_` morphology. Two cases differ more. `cv_corner_harris` can differ by 0.5 in a
+  nearly flat picture, where the strongest response lies at the cutoff of 1e-8. In `polar_trans_region_inv` and `projective_trans_region` up to 0.4 % and 0.2 % of the
+  pixels are 1 instead of 0 or the other way round.
+- Without OpenCV, a saved genome still reads as the same pipeline as in 1.4.4: these 18 operators are called by name there and are not candidates of the evolution. With OpenCV
+  nothing changes. The code generator and its check use the names saved in `pipeline_stages` when a genome from another environment would read as another pipeline.
 
 ### Fixed
 
+- `op_find` gives a call that runs for operators with several pictures, such as `fullseye.apply([x0, x1], 'bit_and')`. It gave `apply([x0, x1], name)` or a function
+  that does not exist.
 - The table of measured regions shows "–" as the orientation of every round shape. Some round holes showed angles such as 45.00 or 78.55, which came only from where the pixels fell. CSV, TSV, JSON, the clipboard, the row of mean / deviation / smallest / largest, the sorting and the region table of Fullseye Studio agree with it. Long shapes, upright rectangles and shapes of a few pixels keep their angle; conditions, limits and the functions (`object_table`, `segment_objects`) give the same numbers as before.
 - Fullseye Studio in Japanese, Chinese, Korean or German no longer mixes in English and inner words: the rows of the pipeline ("region: 1 obj, area=0.643", "feature = 9", "cache"), the memory figures in the status bar and the number of regions are in the language of the window. "Generation 3" is now "run 3" in every language. Open tool windows (feature inspection, video cube, compound eye) follow a change of the language, and so does a window that was opened while another one was in Japanese.
 - When the region table leaves out very small regions, the button says so ("See as a table (19, without 33 small ones)") and the row of the pipeline says "(all)" after its number, so that the two numbers explain each other.
@@ -34,6 +41,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `fullseye upgrade PATH` lists migration candidates and their confidence. The scan is read-only.
 - Equivalent operators now share an implementation and a public name. Existing spellings remain permanent aliases.
+- 8 operators have a new public name: `add_gaussian_noise`, `band_threshold`, `convex_fill_mask`, `fft_log_magnitude`, `fft_phase_display`, `fft_real_magnitude`, `meijering`
+  and `percentile_midpoint`. Every entrance takes them. `op_names()`, `dir(fullseye.op)`, `list_ops()` and `ops.RT` list them next to every old spelling; search and help show one.
+- `gen_gabor`, `mean_curvature_flow`, `select_shape_xld` and `texture_laws` now give a `FutureWarning` on the first call in a process: 2.0.0 changes what they compute. Their
+  answers are the same as in 1.4.4. No other name keeps today's result yet, and the message says so.
 - `otsu` is the preferred name for `auto_threshold`, `bin_threshold` and `binary_threshold`. Those spellings also work in batch calls.
 - See the [merge diagram and name history](docs/OPERATOR_NAME_UPGRADES.md) or run `fullseye has otsu --history`.
 - Operator pairs with different answers, refusal types or diagnostic wording retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.

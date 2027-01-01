@@ -2965,6 +2965,14 @@ OP_MODULE: dict[str, str] = {op.name: "ops" for op in REGISTRY}
 # 名前で指定する op は末尾に追加し、既存の番号と進化の候補列を保つ。
 # Append name-only ops to preserve existing slot indices and evolution candidates.
 _NAMED_ONLY_OPS = frozenset({"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"})
+#: 1.4.5 から OpenCV なしでも動く op。OpenCV なしの環境では、名前で呼べるが genome の候補には入れない:
+#: 候補が増えると、その環境で保存した genome が黙って別の手順に読まれる。
+#: Operators that run without OpenCV since 1.4.5. Without OpenCV they are called by name only; one more
+#: candidate would make a genome that was saved there decode to another pipeline.
+_BY_NAME_WITHOUT_OPENCV = frozenset({
+    "cv_blackhat", "cv_canny", "cv_close", "cv_corner_harris", "cv_dilate", "cv_dist", "cv_erode", "cv_gradient", "cv_open",
+    "cv_tophat", "hough_line_trans", "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv",
+    "polar_trans_region_inv", "projective_trans_image", "projective_trans_image_size", "projective_trans_region"})
 
 #: 外部依存の import 名 → (pip 配布名, ``pyproject.toml`` の extra 名または None)。
 #: ``None`` は標準依存であり、壊れた導入には ``fullseye[extra]`` でなく本体の再導入を案内する。
@@ -3436,6 +3444,11 @@ def _bind_permanent_aliases():
         fn.__name__ = old.fn.__name__
         fn.__qualname__ = old.fn.__qualname__
         old.fn = RT[name] = fn
+    # 新しい公開名も RT で引ける。REGISTRY(slot の並び)は変えない。 / New public names are keys of RT; the slots stay.
+    for name in {route.keep for route in routes().values() if route.keep} - RT.keys():
+        source = _BY_NAME.get(source_name(name))
+        if source is not None:
+            RT[name] = _with_diagnostic_name(source, name).fn
     OPS = tuple((op.name, op.fn) for op in REGISTRY)
 
 
@@ -3619,11 +3632,20 @@ def op_available(op) -> bool:
     return bool(available)
 
 
+def _opencv_missing() -> bool:
+    """この環境に OpenCV が無いか(import はしない)。 / Whether OpenCV is absent here, without importing it."""
+    import sys
+    from importlib.util import find_spec
+    return sys.modules["cv2"] is None if "cv2" in sys.modules else find_spec("cv2") is None
+
+
 def _candidates(sort: str) -> list[Op]:
+    by_name = _BY_NAME_WITHOUT_OPENCV if _opencv_missing() else ()
     return [op for op in REGISTRY
             if (op.in_kind == sort or op.in_kind == ANY)
             and op.category not in _NOT_A_CANDIDATE
             and op.name not in _NAMED_ONLY_OPS
+            and op.name not in by_name
             and op_available(op)]
 
 
@@ -3726,7 +3748,8 @@ def apply_genome(genome, img):
 
 def stage(op: str, a: float, b: float) -> Stage:
     """Build one typed stage (for hand-written baseline pipelines)."""
-    return Stage(op, a, b, _BY_NAME[op].in_kind)
+    from fullseye._name_upgrades import source_name
+    return Stage(op, a, b, _BY_NAME[op if op in _BY_NAME else source_name(op)].in_kind)
 
 
 def pipeline_str(genome, start: str = IMAGE) -> str:

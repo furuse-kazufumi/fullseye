@@ -2262,7 +2262,9 @@ def knob_summary(name: str) -> dict | None:
     ``docs/op_knob.json`` (``tools/impl2/knob_probe.py``), shipped in the wheel as
     ``fullseye/data/op_knob.json``. Rows of :func:`list_ops` carry this under ``"knobs"``.
     """
-    r = _shipped_knobs().get(name)
+    from fullseye._name_upgrades import source_name
+    knobs = _shipped_knobs()
+    r = knobs.get(name) or knobs.get(source_name(name))
     if r is None or r.get("status") != "determined":
         return None
     return {"a": r.get("a_kind"), "b": bool(r.get("b_used")),
@@ -5100,7 +5102,7 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown data kind %s; choose from: %s" % (argument_repr(data_kind), ", ".join(known)))
     out = []
-    for r in discovery_rows(rows, query=kw):
+    for r in discovery_rows(rows, query=kw, every=True):
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
             canonical_match = normalize_data_kind(r["in_sort"]) == normalize_data_kind(requested_sort)
@@ -5118,17 +5120,17 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
 
 
 def op_names(include_nary: bool = False) -> list[str]:
-    """公開する登録名の一覧。 / Sorted public registry names, with equivalent spellings folded.
+    """公開する登録名の一覧(旧名も新しい名前も)。 / Sorted public registry names, old and new spellings.
 
-    旧名は apply から呼び出せる。n 項 op は include_nary=True で含める。
-    Legacy spellings still work in apply. Pass include_nary=True to include multi-input operators.
+    同じ op の別の綴りも全部並ぶ。1 つにまとめて見せるのは検索とヘルプ。n 項 op は include_nary=True で含める。
+    Every spelling that runs is listed; search and help fold them. Pass include_nary=True to include multi-input operators.
     """
     from fullseye._name_upgrades import discovery_rows, environment
 
     if not include_nary:
         return list(environment().public)
     names = [o.name for o in _ops.REGISTRY] + list({o.name for o in _nary_by_name().values()})
-    return sorted(row["name"] for row in discovery_rows({"name": name} for name in names))
+    return sorted(row["name"] for row in discovery_rows(({"name": name} for name in names), every=True))
 
 
 def categories() -> list[str]:

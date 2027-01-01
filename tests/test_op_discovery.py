@@ -70,7 +70,9 @@ def test_new_families_are_actually_answerable_by_the_assist_layer():
 # --------------------------------------------------------------------------- #
 def test_op_namespace_covers_the_whole_registry():
     names = dir(fs.op)
-    assert set(names) == {canonical(o.name) for o in ops.REGISTRY} and len(names) == len(fs.op) >= 870   # 統合した op は 1 つの名前
+    registered = {o.name for o in ops.REGISTRY}                   # 1.x の一覧は旧名を全部残し、新しい公開名を足す
+    assert set(names) == registered | {canonical(n) for n in registered} and len(names) == len(set(names)) == len(fs.op) >= 870
+    assert all(n in ops.RT for n in names)
     assert all(o.name in fs.op for o in ops.REGISTRY)            # 旧名でも引ける
     assert names == sorted(names)
     assert "gray_erosion" in fs.op and "no_such_op_xyz" not in fs.op

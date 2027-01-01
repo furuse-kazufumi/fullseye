@@ -2656,7 +2656,9 @@ def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") ->
     for name in names:
         source = source_name(name)
         if name != source and source in table:
-            table[name] = [dict(row, name=name) for row in table[source]]
+            # 呼び方も、聞かれた名前で書く。 / The call is written with the name that was asked for.
+            table[name] = [dict(row, name=name, **({"call": row["call"].replace(repr(source), repr(name))} if row.get("call") else {}))
+                           for row in table[source]]
     if "compare_recordings" in names:
         table["compare_recordings"] = [{"name": "compare_recordings", "in_sort": "signal", "out_sort": "table"}]
     try:

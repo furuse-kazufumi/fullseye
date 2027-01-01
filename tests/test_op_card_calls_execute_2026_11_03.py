@@ -47,10 +47,6 @@ def _tiers() -> dict:
     t: dict = {}
     for row in fullseye.list_ops(include_ledger=True, include_algo=True):
         t.setdefault(row["name"], set()).add(row.get("tier"))
-    from fullseye._name_upgrades import canonical, routes
-    for old in routes():                     # 統合した旧名は一覧に出ないが、統合先と同じ入口が受ける
-        if canonical(old) in t:
-            t.setdefault(old, set()).update(t[canonical(old)])
     return t
 
 

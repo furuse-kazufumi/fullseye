@@ -725,16 +725,6 @@
       "announced": "needs_another_way"
     },
     {
-      "id": "operator_name_connect_and_holes",
-      "item": "connect_and_holes semantics",
-      "change": "Make connect_and_holes follow its name.",
-      "affected": "Calls using connect_and_holes",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
       "id": "operator_name_eliminate_min_max",
       "item": "eliminate_min_max semantics",
       "change": "Make eliminate_min_max follow its name.",
@@ -765,90 +755,10 @@
       "announced": "needs_another_way"
     },
     {
-      "id": "operator_name_get_region_contour",
-      "item": "get_region_contour semantics",
-      "change": "Make get_region_contour follow its name.",
-      "affected": "Calls using get_region_contour",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_guided_filter",
-      "item": "guided_filter semantics",
-      "change": "Make guided_filter follow its name.",
-      "affected": "Calls using guided_filter",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_erosion_golay",
-      "item": "erosion_golay semantics",
-      "change": "Make erosion_golay follow its name.",
-      "affected": "Calls using erosion_golay",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
       "id": "operator_name_select_shape_std",
       "item": "select_shape_std semantics",
       "change": "Make select_shape_std follow its name.",
       "affected": "Calls using select_shape_std",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_bit_not",
-      "item": "bit_not semantics",
-      "change": "Make bit_not follow its name.",
-      "affected": "Calls using bit_not",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_opening_golay",
-      "item": "opening_golay semantics",
-      "change": "Make opening_golay follow its name.",
-      "affected": "Calls using opening_golay",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_get_region_convex",
-      "item": "get_region_convex semantics",
-      "change": "Make get_region_convex follow its name.",
-      "affected": "Calls using get_region_convex",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_shape_trans",
-      "item": "shape_trans semantics",
-      "change": "Make shape_trans follow its name.",
-      "affected": "Calls using shape_trans",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_closing_golay",
-      "item": "closing_golay semantics",
-      "change": "Make closing_golay follow its name.",
-      "affected": "Calls using closing_golay",
       "replacement": null,
       "warn_in": null,
       "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
@@ -865,160 +775,10 @@
       "announced": "needs_another_way"
     },
     {
-      "id": "operator_name_fft_generic",
-      "item": "fft_generic semantics",
-      "change": "Make fft_generic follow its name.",
-      "affected": "Calls using fft_generic",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_fft_image",
-      "item": "fft_image semantics",
-      "change": "Make fft_image follow its name.",
-      "affected": "Calls using fft_image",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_power_byte",
-      "item": "power_byte semantics",
-      "change": "Make power_byte follow its name.",
-      "affected": "Calls using power_byte",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_power_ln",
-      "item": "power_ln semantics",
-      "change": "Make power_ln follow its name.",
-      "affected": "Calls using power_ln",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_phase_deg",
-      "item": "phase_deg semantics",
-      "change": "Make phase_deg follow its name.",
-      "affected": "Calls using phase_deg",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_phase_rad",
-      "item": "phase_rad semantics",
-      "change": "Make phase_rad follow its name.",
-      "affected": "Calls using phase_rad",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
       "id": "operator_name_dilation_golay",
       "item": "dilation_golay semantics",
       "change": "Make dilation_golay follow its name.",
       "affected": "Calls using dilation_golay",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_nonmax_suppression_amp",
-      "item": "nonmax_suppression_amp semantics",
-      "change": "Make nonmax_suppression_amp follow its name.",
-      "affected": "Calls using nonmax_suppression_amp",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_dual_rank",
-      "item": "dual_rank semantics",
-      "change": "Make dual_rank follow its name.",
-      "affected": "Calls using dual_rank",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_rank_rect",
-      "item": "rank_rect semantics",
-      "change": "Make rank_rect follow its name.",
-      "affected": "Calls using rank_rect",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_watersheds_threshold",
-      "item": "watersheds_threshold semantics",
-      "change": "Make watersheds_threshold follow its name.",
-      "affected": "Calls using watersheds_threshold",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_dots_image",
-      "item": "dots_image semantics",
-      "change": "Make dots_image follow its name.",
-      "affected": "Calls using dots_image",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_regiongrowing_mean",
-      "item": "regiongrowing_mean semantics",
-      "change": "Make regiongrowing_mean follow its name.",
-      "affected": "Calls using regiongrowing_mean",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_thinning_golay",
-      "item": "thinning_golay semantics",
-      "change": "Make thinning_golay follow its name.",
-      "affected": "Calls using thinning_golay",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_thinning_seq",
-      "item": "thinning_seq semantics",
-      "change": "Make thinning_seq follow its name.",
-      "affected": "Calls using thinning_seq",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_affine_trans_image_size",
-      "item": "affine_trans_image_size semantics",
-      "change": "Make affine_trans_image_size follow its name.",
-      "affected": "Calls using affine_trans_image_size",
       "replacement": null,
       "warn_in": null,
       "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
@@ -1035,36 +795,6 @@
       "announced": "needs_another_way"
     },
     {
-      "id": "operator_name_projective_trans_image_size",
-      "item": "projective_trans_image_size semantics",
-      "change": "Make projective_trans_image_size follow its name.",
-      "affected": "Calls using projective_trans_image_size",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_rgb3_to_gray",
-      "item": "rgb3_to_gray semantics",
-      "change": "Make rgb3_to_gray follow its name.",
-      "affected": "Calls using rgb3_to_gray",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_lines_facet",
-      "item": "lines_facet semantics",
-      "change": "Make lines_facet follow its name.",
-      "affected": "Calls using lines_facet",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
       "id": "operator_name_gen_gabor",
       "item": "gen_gabor semantics",
       "change": "Make gen_gabor follow its name.",
@@ -1075,46 +805,6 @@
       "announced": "runtime_notice"
     },
     {
-      "id": "operator_name_polar_trans_image_ext",
-      "item": "polar_trans_image_ext semantics",
-      "change": "Make polar_trans_image_ext follow its name.",
-      "affected": "Calls using polar_trans_image_ext",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_add_noise_distribution",
-      "item": "add_noise_distribution semantics",
-      "change": "Make add_noise_distribution follow its name.",
-      "affected": "Calls using add_noise_distribution",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_power_real",
-      "item": "power_real semantics",
-      "change": "Make power_real follow its name.",
-      "affected": "Calls using power_real",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
-      "id": "operator_name_rft_generic",
-      "item": "rft_generic semantics",
-      "change": "Make rft_generic follow its name.",
-      "affected": "Calls using rft_generic",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
-    },
-    {
       "id": "operator_name_texture_laws",
       "item": "texture_laws semantics",
       "change": "Make texture_laws follow its name.",
@@ -1123,16 +813,6 @@
       "warn_in": "1.4.5",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"
-    },
-    {
-      "id": "operator_name_trimmed_mean",
-      "item": "trimmed_mean semantics",
-      "change": "Make trimmed_mean follow its name.",
-      "affected": "Calls using trimmed_mean",
-      "replacement": null,
-      "warn_in": null,
-      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
-      "announced": "needs_another_way"
     },
     {
       "id": "operator_name_select_shape_xld",
@@ -1153,6 +833,16 @@
       "warn_in": "1.4.5",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"
+    },
+    {
+      "id": "merged_operator_listing",
+      "item": "op_names(), dir(fullseye.op), len(fullseye.op) and list_ops() show a merged operator once",
+      "change": "List an operator with several equivalent names under its preferred name only.",
+      "affected": "Programs that look for an old spelling in these lists or count them",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "The old spellings stay callable. In 1.x every spelling is listed; search and help already show one.",
+      "announced": "needs_another_way"
     },
     {
       "id": "name_review_count_obj",

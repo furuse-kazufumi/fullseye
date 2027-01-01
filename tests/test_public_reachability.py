@@ -168,7 +168,7 @@ _INTERNAL = {
     # studio 111 → 115 2026-12-09 (1.2.10): report_snapshot / report_html /
     # report_png_bytes / report_mime_data are Studio's report-export internals;
     # Studio のレポート出力から使う GUI 内部部品であり、op ではない。
-    "studio": 100, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    "studio": 100, "studio_errors": 3, "studio_search": 9, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
     # Studio から移した 3-D のカメラと描画。 / Internal camera and rendering functions moved from Studio.
     "_studio_viewer3d": 15,
     # ★2026-09-14: この 13 本は 2026-09-05 から wheel に**入っていなかった**もので、
@@ -262,7 +262,7 @@ _INTERNAL = {
     # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
     #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
     "fullseye_view_text": 54, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
-    "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_conditions": 36, "fullseye_view_features_board": 2, "fullseye_view_spoken": 5, "fullseye_view_pattern": 4, "fullseye_view_mt": 6, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 2,
+    "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_conditions": 36, "fullseye_view_features_board": 2, "fullseye_view_spoken": 5, "fullseye_view_pattern": 4, "fullseye_view_mt": 6, "fullseye_view_features_measure": 11, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 2,
     "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
     "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
     "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
@@ -696,7 +696,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (1.4.3 の値) _HIDDEN_FUNCTIONS_TODAY = 2498
 # 1.4.4: 2498 → 2518(+20)。同じ中身の内側の補助 33 個を 1 つずつにまとめた分(074b84f24e): argcheck 14(引数の検査)、tilestat 5(画像の正規化など)、
 #   backend_safe 1(shift_edge)。ほかの module が読むので _ が無い。どれも op ではない。1.4.4 の不具合直しで足した部品は全部 _ 始まり。
-_HIDDEN_FUNCTIONS_TODAY = 2518
+# 1.4.5: 2518 → 2520(+2)。Studio の検索と、領域の表の向きの欄が使う内側の補助 1 つずつ。
+_HIDDEN_FUNCTIONS_TODAY = 2520
 
 
 def _hidden_total():
