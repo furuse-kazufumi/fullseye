@@ -159,16 +159,30 @@ def test_inverse_polar_angle_seam_radius_and_region(opencv):
     np.testing.assert_array_equal(got, radii < 35.5 / 2)
 
 
-@pytest.mark.parametrize("name", [
-    "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv", "polar_trans_region_inv",
-    "projective_trans_image", "projective_trans_image_size", "projective_trans_region",
-])
-@pytest.mark.parametrize("policy", ["raise", "fallback"])
-def test_warps_require_opencv(monkeypatch, name, policy):
-    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
-    mask = np.broadcast_to(np.arange(7) > 3.5, (9, 7)).astype(float)
-    with pytest.raises(MissingDependencyError, match="opencv-python"):
-        fs.apply(mask, name, on_error=policy)
+#: The largest difference measured against OpenCV, as written in the notes of the operators.
+#: OpenCV との差の実測の最大。op の説明に書いた数と同じ。
+_WARP_DIFFERENCE = {"polar_trans_image": 3e-5, "polar_trans_image_ext": 3e-5, "polar_trans_image_inv": 0.014,
+                    "projective_trans_image": 2e-4, "projective_trans_image_size": 2e-4}
+
+
+@pytest.mark.parametrize("name", sorted(_WARP_DIFFERENCE) + ["polar_trans_region_inv", "projective_trans_region"])
+@pytest.mark.parametrize("shape", [(31, 64), (97, 97), (128, 77)])
+def test_warps_without_opencv_stay_within_the_stated_difference(opencv, monkeypatch, name, shape):
+    yy, xx = np.indices(shape)
+    pictures = [np.random.default_rng(5).random(shape), ((yy // 4 + xx // 4) % 2).astype(float), (xx > shape[1] / 3).astype(float)]
+    region = "region" in name
+    for picture in pictures[region:]:
+        for a, b in ((0.5, 0.5), (0.0, 1.0)):
+            monkeypatch.setattr(backends_auto, "_HAS_CV", True)
+            want = _apply(picture, name, a, b)
+            monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+            got = _apply(picture, name, a, b)
+            assert got.shape == want.shape and got.dtype == want.dtype
+            if region:
+                assert set(np.unique(got)) <= {0.0, 1.0}
+                assert np.mean(got != want) <= 0.01            # edge pixels only; small pictures have more of them
+            else:
+                assert np.abs(got - want).max() <= _WARP_DIFFERENCE[name]
 
 
 @pytest.mark.parametrize("name", ["eccentricity_xld", "elliptic_axis_xld", "moments_xld",

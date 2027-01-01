@@ -9,13 +9,16 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
-# add_noise_white — 2D `noise` op
+# add_gaussian_noise — 2D `noise` op
+
+- `add_gaussian_noise` の互換別名は [`add_noise_distribution`](add_noise_distribution.md)。
+- `add_gaussian_noise` の互換別名は `add_noise_white`。
 
 - **データ種**: `image` → `image`
-- **呼び出し**: `fullseye.apply(img, "add_noise_white", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **呼び出し**: `fullseye.apply(img, "add_gaussian_noise", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `add_noise_white`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

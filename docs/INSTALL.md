@@ -13,9 +13,9 @@ Fullseye（作業名 imgevolve）を、開発機から組み込み Linux まで�
 Fullseye の Python API の核は **numpy + scipy** で動きます。標準の `pip install fullseye` は Studio
 （PySide6-Essentials）と Pillow も導入し、重い画像処理バックエンドは optional のままです。追加バックエンドが無くても、そのバックエンド固有のオペレータだけが無効になります（graceful degradation）。
 
-### 1.2.1 wheel と標準依存（実測）
+### 1.4.3 wheel と標準依存（実測）
 
-今回作った `fullseye-1.2.1-py3-none-any.whl` は **50,287,281 bytes（47.96 MiB）**でした。
+PyPI の `fullseye-1.4.3-py3-none-any.whl` は **56,924,231 bytes（54.29 MiB）**です。
 標準インストールの直接依存は次のとおりです。
 
 `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`, `scikit-image`, `imageio`,
@@ -24,7 +24,7 @@ Fullseye の Python API の核は **numpy + scipy** で動きます。標準の 
 `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11`（必要な版は `pyproject.toml`）。
 
 `[all-cpu]` は CPU だけの明示的な集合です。既存の `[all]` は互換性のため意味を変えず、
-CUDA 用の `torch` / `kornia` / CuPy も含みます。`[all]` を入れた venv の容量は実測で
+CUDA 用の `torch` / `kornia` / CuPy も含みます。`[all]` を入れた venv の容量は 1.2.1 の実測で
 **2,401,711,170 bytes（2.237 GiB、約 2.2 GiB）**でした。CUDA の無い PC では
 `py -3.11 -m pip install "fullseye[all-cpu]"` を選んでください。
 

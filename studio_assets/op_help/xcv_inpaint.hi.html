@@ -9,7 +9,6 @@
 <p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_inpaint.inputs.jpg">xcv_inpaint: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>खोए हुए regions का अनुमान लगाकर भरने वाली मरम्मत (inpainting)।</p>
 <p>8bit में बदलने के बाद, अत्यधिक चमकीले (&gt;235) / अंधेरे (&lt;20) pixels को &quot;missing&quot; मानकर अपने-आप mask करता है, और OpenCV की Telea विधि (fast marching method पर आधारित, <code style="color:#22d3bf">cv2.INPAINT_TELEA</code>) से आसपास से भरता है। <code style="color:#22d3bf">xsk_inpaint</code> (biharmonic विधि) के समान विचार का अलग algorithm वाला संस्करण।</p>

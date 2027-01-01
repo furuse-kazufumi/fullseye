@@ -102,7 +102,9 @@ def inventory():
     for space, entries in unified._ensure()._ns.items():
         for name, op in entries.items():
             targets[f"public:unified:{space}:{name}"] = Target(op.func, "public", name)
-    for name in sorted(dir(fs.op)):
+    # dir() は統合した op を新しい名前だけで見せる。旧名も呼べるので、両方の契約と答えを比べる。
+    # dir() shows a merged op under its new name only; the old names still work and stay under test.
+    for name in sorted({*dir(fs.op), *(op.name for op in ops.REGISTRY)}):
         op = api.find_op(name)
         if op is not None:
             if name in nary:

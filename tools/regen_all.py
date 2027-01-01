@@ -87,6 +87,7 @@ CHAIN = [
      "docs/IMPL_DIFFERENTIAL.md(同じ処理の別実装の突き合わせ表)"),
     (["tools/gen_halcon_gap.py"],
      "HALCON 全 2,313 演算子の 4 分類の台帳(docs/HALCON_GAP_2026-11-02.md + 機械可読版)"),
+    (["tools/gen_op_names_merge.py"], "operator-name merge diagram and its help-page block"),
     (["tools/opdocs.py", "all"],
      "op ノート + SAMPLES + TOC + RAG skill のコーパス地図 + Studio help HTML(6 言語)"),
     (["tools/gen_op_catalog.py"], "1 ページの op カタログ"),
@@ -155,7 +156,7 @@ CHAIN = [
     (["tools/gen_docs_index_ops.py"], "docs/README*.md の ops / poc / docmap ブロック"),
     # 手書き部分にある実装由来の数だけを最後に更新する。RAG ガイドの訳は、正本・訳の
     # 差分が数値だけだと確認できた場合に限り source-sha も更新する。
-    (["tools/gen_doc_counts.py"], "README の registry 件数 + AI_RAG_GUIDE の op ノート件数"),
+    (["tools/gen_doc_counts.py"], "README の registry 件数 + AI_RAG_GUIDE の op ノート件数 + MCP で走る op の数"),
     # 採点が断る「入力の中身に依存しない op」の一覧。実行できる op の台帳(OP_GRAPH)を読む(2026-11-10)
     (["tools/gen_mcp_input_independent.py"], "fullseye/data/MCP_INPUT_INDEPENDENT.json(入力の中身に依存しない op)"),
     (["tools/gen_recipe_index.py"], "existing-example recipe retrieval index and source inventory"),
@@ -207,6 +208,7 @@ OUTPUTS = {
                                         "docs/HALCON_PARITY.md"],
     "tools/impl_differential.py": ["docs/IMPL_DIFFERENTIAL.md"],
     "tools/gen_halcon_gap.py": ["docs/HALCON_GAP_2026-11-02.md", "docs/halcon_gap_2026-11-02.json"],
+    "tools/gen_op_names_merge.py": ["docs/op_names_merge.mmd", "docs/OPERATOR_NAME_UPGRADES.md"],
     "tools/opdocs.py": ["docs/ops/*", "studio_assets/op_help/*", "docs/i18n/help_coverage.json",
                         "fullseye/skill_template/SKILL.md", "skills/fullseye-ops/SKILL.md"],
     # 2026-11-06: 英語版・中国語版(OP_CATALOG.en.md / .zh.md)も同じ段が書く(1.0.0 の文書の門)
@@ -248,7 +250,7 @@ OUTPUTS = {
     "tools/gen_docs_index_ops.py": ["docs/README.md", "docs/README.*.md", "docs/articles/README.md"],
     "tools/gen_doc_counts.py": ["docs/README.md", "docs/README.*.md",
                                  "docs/AI_RAG_GUIDE.md", "docs/AI_RAG_GUIDE.*.md",
-                                 "README.md", "docs/INTEGRATION.md", "CITATION.cff",
+                                 "README.md", "docs/INTEGRATION.md", "docs/MCP.md", "CITATION.cff",
                                  "pyproject.toml"],
     "tools/gen_mcp_data.py": ["fullseye/data/OP_INDEX.json", "fullseye/data/OP_NOTES.json",
                               "fullseye/data/OP_SEARCH.json", "fullseye/data/OP_CARDS.json",
@@ -349,7 +351,7 @@ READS = {
         "docs/REFERENCES.md", "docs/EXAMPLES.md", "docs/CONVERSION_MATRIX.md",
         "docs/TYPE_CONNECTIVITY.md", "docs/C_API_OPS.md",
         "fullseye/data/C_API_OPS.json",               # 「C / C++ から使う」の節の op 数(2026-11-30)
-        "docs/HALCON_PARITY.md", "docs/IMPL_DIFFERENTIAL.md",
+        "docs/HALCON_PARITY.md", "docs/IMPL_DIFFERENTIAL.md", "docs/OPERATOR_NAME_UPGRADES.md",
         "docs/perf/GPU_TIERS.md", "docs/perf/HALCON_OPENCL_PARITY.md", "docs/perf/gpu_fill3_2026-11-02.md",   # docmap が題を読む(2026-11-02)
         "docs/DESIGN_NOTES.md", "docs/DESIGN_NOTES.*.md",
         "docs/licenses/DEPENDENCY_INVENTORY.md", "docs/licenses/THIRD_PARTY_INVENTORY.md",
@@ -374,7 +376,7 @@ READS = {
     "tools/gen_recipe_retrieval_report.py": ["fullseye/data/RECIPE_INDEX.json",
                                               "fullseye/data/OP_GRAPH.json"],
     # 2026-11-13: plan が入力の中身を読まない op(MCP_INPUT_INDEPENDENT)を経路から外す
-    "tools/measure_mcp_context.py": ["fullseye/data/OP_INDEX.json",
+    "tools/measure_mcp_context.py": ["docs/MCP.md", "fullseye/data/OP_INDEX.json",
                                      "fullseye/data/OP_GRAPH.json", "fullseye/data/OP_SEARCH.json",
                                       "fullseye/data/OP_CARDS.json", "fullseye/data/OP_PROBE.json",
                                       "fullseye/data/RECIPE_INDEX.json", "fullseye/data/TUNING_CARDS.json",
@@ -390,7 +392,8 @@ READS = {
     "tools/gen_literature_counts.py": ["docs/ops/*"],
     "tools/gen_doc_counts.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                   "docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json",
-                                  "fullseye/data/GPU_ACCEL_USE.json"],
+                                  "fullseye/data/GPU_ACCEL_USE.json",
+                                  "fullseye/data/OP_GRAPH.json", "docs/MCP.md"],  # MCP で走る op の数を書く
     "tools/gen_first_run.py": ["README.md", "pyproject.toml", "fullseye/data/OP_INDEX.json"],
     # registry(api)を組むときに op のつまみ表を読む(書く段 gen_mcp_data は鎖の前にある)
     "tools/gen_device_rules.py": ["fullseye/data/op_knob.json"],
@@ -439,6 +442,9 @@ _LATE_PUBLIC_COUNT = ("gen_doc_counts は trust ブロック更新後に root RE
 _LATE_INTEGRATION_COUNT = ("gen_doc_counts は docmap 作成後に docs/INTEGRATION.md の現行 op 件数だけを更新する。"
                            "gen_docs_index_ops が読む題・地図の構造には影響しない。")
 ORDER_EXEMPT = {
+    ("tools/gen_doc_counts.py", "docs/MCP.md"): (
+        "gen_doc_counts は mcp-counts の区間だけを、measure_mcp_context は実測トークン数の 1 文だけを書き換える。"
+        "互いの文を読まないので、どちらが先でも 1 回で揃う。"),
     ("tools/gen_trust_block.py", "docs/README.md"): _SHARED_README,
     ("tools/gen_trust_block.py", "docs/README.*.md"): _SHARED_README,
     ("imgevolve.py", "fullseye/data/OP_INDEX.json"): _SHIPPED_DIAG,

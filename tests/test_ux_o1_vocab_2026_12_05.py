@@ -76,7 +76,7 @@ def test_cli_dim_case_fold_and_sample_category() -> None:
     """Valid folded dimension/category filters remain usable."""
     rag = _run_cli("-m", "fullseye.opsearch", "remove noise", "--lang", "en", "--dim", "2D")
     assert rag.returncode == 0
-    assert "remove_noise_region" in rag.stdout
+    assert "median_image" in rag.stdout
     samples = _run_cli("imgevolve.py", "samples", "list", "--category", "image")
     assert samples.returncode == 0
     assert "image" in samples.stdout

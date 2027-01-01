@@ -118,18 +118,24 @@ def _catalog_entries(md):
 def test_op_catalog_lists_every_note_in_both_copies(notes, families):
     """★2026-10-15 まで OP_CATALOG.md は 5 つのレジストリだけを載せ、43 族の 1,351 名が出ていなかった。
     pip だけの利用者の RAG はこのファイルしか持たない。"""
+    from fullseye._name_upgrades import discovery_rows
+
     docs = _read(os.path.join(ROOT, "docs", "OP_CATALOG.md"))
     pkg = _read(os.path.join(ROOT, "fullseye", "OP_CATALOG.md"))
     assert docs == pkg, "docs/ と fullseye/ の OP_CATALOG.md が違う(`py -3.11 tools/gen_op_catalog.py`)"
     got, n_heads = _catalog_entries(pkg)
-    assert n_heads == sum(len(c) for c in families.values()), "カテゴリ見出しの数がノートのカテゴリ数と違う"
-    missing = sorted(set(notes) - got)
-    extra = sorted(got - set(notes))
+    assert n_heads == sum(any(discovery_rows({"name": name, "dim": dim} for name in names))
+                          for dim, cats in families.items() for names in cats.values())
+    expected = {(r["dim"], r["name"]) for r in discovery_rows({"dim": d, "name": n} for d, n in notes)}
+    missing = sorted(expected - got)
+    extra = sorted(got - expected)
     assert not missing and not extra, ("OP_CATALOG.md とノートがずれた(`py -3.11 tools/gen_op_catalog.py`): "
                                        "無い %d %s / 余分 %d %s" % (len(missing), missing[:8], len(extra), extra[:8]))
 
 
 def test_every_note_is_linked_from_its_family_index(notes, families):
+    from fullseye._name_upgrades import discovery_rows, source_name
+
     linked = set()
     for idx in glob.glob(os.path.join(DOCS_OPS, "*", "INDEX.md")):
         dim = os.path.basename(os.path.dirname(idx))
@@ -137,7 +143,9 @@ def test_every_note_is_linked_from_its_family_index(notes, families):
             rel = m.group(1)
             if "/" in rel and not rel.startswith(("guides/", "../", "./")):
                 linked.add((dim, rel.rsplit("/", 1)[1]))
-    missing = sorted(set(notes) - linked)
+    expected = {(r["dim"], source_name(r["name"])) for r in
+                discovery_rows({"dim": d, "name": n} for d, n in notes)}
+    missing = sorted(expected - linked)
     assert not missing, "族の INDEX.md から辿れないノート %d: %s" % (len(missing), missing[:10])
 
 
@@ -148,7 +156,10 @@ def test_top_index_names_every_family_and_category(families, lang):
     for dim, cats in families.items():
         assert "](./%s/INDEX.md)" % dim in top, "入口 INDEX%s.md に族 %s が無い" % (lang, dim)
         for cat, ops in cats.items():
-            assert "[`%s`](./%s/INDEX.md#" % (cat, dim) in top, "入口 INDEX%s.md に %s / %s が無い" % (lang, dim, cat)
+            from fullseye._name_upgrades import discovery_rows
+
+            if any(discovery_rows({"name": name, "dim": dim} for name in ops)):
+                assert "[`%s`](./%s/INDEX.md#" % (cat, dim) in top, "入口 INDEX%s.md に %s / %s が無い" % (lang, dim, cat)
 
 
 # --------------------------------------------------------------------------- #

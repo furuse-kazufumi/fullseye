@@ -27,6 +27,9 @@ import tilestat as _tilestat
 from tilestat import divide_by_absmax as _norm
 
 
+OPENCV_GRAYSCALE_ONLY = frozenset({"xcv_inpaint", "xcv_watershed_markers"})
+
+
 def _safe(fn, out_sort=None):
     """Fail-soft wrapper -> the shared, RECORDING guard (backend_safe.guard).
 
@@ -401,6 +404,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             半径 3 画素の近傍を使う(固定)。``a``, ``b`` は未使用。しきい値が
             固定のため、本来意味のある白飛び/黒つぶれ画素まで埋められてしまう
             場合がある。
+
+            入力は H×W のグレースケール画像。scikit-image があれば、
+            xsk_inpaint も暗点・明点を自動で埋める。マスクのしきい値と補間値は異なる。
             """
             x = _u8(v)
             mask = (((x > 235) | (x < 20)) * 255).astype(np.uint8)
@@ -444,6 +450,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ``a`` が確実な前景を決めるしきい値を距離変換最大値の 30%〜70% の範囲
             で振る(大きいほど前景マーカーが小さく・保守的になり、過分割/過統合
             の傾向が変わる)。``b`` は未使用。
+
+            入力は H×W または H×W×1 のグレースケール画像。sg_watershed_gradient は
+            h-minima から種を選ぶ別の分水嶺法で、深さを別に調整しても境界線は異なり得る。
             """
             img = _to3(v)
             x = _u8(v)

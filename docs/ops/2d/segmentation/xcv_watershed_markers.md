@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # xcv_watershed_markers — 2D `segmentation` op
@@ -33,8 +33,6 @@ version: 1.4.4  # fullseye lib version this note was generated for
 
 ![xcv_watershed_markers: other inputs](../../_fig/xcv_watershed_markers.inputs.jpg)
 
-*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*
-
 ## 使い方
 
 マーカー制御ウォーターシェッドによる境界線抽出。
@@ -50,6 +48,9 @@ region として返す(近似)。
 ``a`` が確実な前景を決めるしきい値を距離変換最大値の 30%〜70% の範囲
 で振る(大きいほど前景マーカーが小さく・保守的になり、過分割/過統合
 の傾向が変わる)。``b`` は未使用。
+
+入力は H×W または H×W×1 のグレースケール画像。sg_watershed_gradient は
+h-minima から種を選ぶ別の分水嶺法で、深さを別に調整しても境界線は異なり得る。
 
 **一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 

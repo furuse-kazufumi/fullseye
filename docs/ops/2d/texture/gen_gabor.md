@@ -9,10 +9,12 @@ gpu: あり(許可リスト)
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # gen_gabor — 2D `texture` op
+
+- 2.0.0 では `gen_gabor` の処理が名前どおりになります。 現在の結果を保つ確認済みの別名はありません。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "gen_gabor", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

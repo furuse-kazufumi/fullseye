@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>極座標表現を通常の直交座標（デカルト座標）へ逆変換する（<code style="color:#22d3bf">cv2.warpPolar</code> の逆写像モード）。中心から半径 <code style="color:#22d3bf">min(h,w)/2</code> の円盤の外側は 0 で埋め、<code style="color:#22d3bf">_rebinarise</code> により 0.5 しきい値で二値領域に戻す。a, b は未使用（<code style="color:#22d3bf">polar_trans_image_inv</code> と同じ <code style="color:#22d3bf">_sh_geom</code> の <code style="color:#22d3bf">polar_inv</code> 分岐を共有）。</p>
 <p>HALCON の <code style="color:#22d3bf">polar_trans_region_inv</code>（極座標領域を元のデカルト座標系の領域に戻す演算）に相当。実装上、円盤境界付近 1 画素程度は補間の丸めで非決定的になりうるため外側を明示的に 0 で塗って安全側に倒している（2026-09-02 修正済み、詳細は <code style="color:#22d3bf">_sh_geom</code> の <code style="color:#22d3bf">polar_inv</code> 分岐のコメント参照）。</p>
+<p>OpenCV が無い場合は倍精度の双線形補間で計算し、0.5 を超えた画素を領域にする。測った範囲(一辺 31〜512 の段差・市松・雑音の領域)で、OpenCV と違った画素は全体の 0.4 % 以下。違う画素は 0 と 1 が入れ替わる。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

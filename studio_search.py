@@ -511,6 +511,38 @@ _NOT_AN_END = re.compile(r"(?:\b(?:e\.g|i\.e|vs|cf|ca|approx|etc|z\. ?B|d\. ?h|u
 _PRIVATE_NAME = re.compile(r"(?<![\w./])_[a-z][a-z0-9_]*")
 
 
+_ROLE = re.compile(r":(?:[a-z]+:)?(?:func|data|class|meth|mod|attr|exc|obj|const|ref|doc|math|term):"
+                   r"(?:`(?:[^`<]+?\s*<[^`>]+>|[^`]+)`|(?=[~!]?[A-Za-z_]))")
+_ROLE_TITLE = re.compile(r"`([^`<]+?)\s*<[^`>]+>`$")
+#: 語の字(数式の変数も)。漢字・かな・ハングルは、強調の印のすぐ隣に来るので入れない。
+_LETTER = r"[^\W\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]"
+_EMPHASIS = re.compile(r"(?<!%s)(?<![)\]*\\'\"])\*(?=[^\s*])([^*\n]{0,60}[^\s*\\(/+=-])\*(?!%s)(?![*'\"])" % (_LETTER, _LETTER))
+_STRONG = re.compile(r"(?<!%s)(?<![\]*])(?:(?<!\))|(?=\*\*[\u3040-\u9fff]))\*\*(?=[^\s*])((?:[^*\n]|\*(?!\*))*?[^\s*])\*\*(?!%s)(?!\*)" % (_LETTER, _LETTER))
+
+
+def _role_text(m) -> str:
+    """The name that a role shows: ``:func:`~pkg.mod.name``` is ``name``, ``:func:`words <target>``` is ``words``."""
+    text = m.group(0)
+    if "`" not in text:
+        return ""                                                 # ``:func:name``: the back quotes are gone already
+    title = _ROLE_TITLE.search(text)
+    if title:
+        return title.group(1)
+    name = text[text.index("`") + 1:-1]
+    return name[1:].rsplit(".", 1)[-1] if name.startswith("~") else name.lstrip("!")
+
+
+def plain_marks(text: str) -> str:
+    """*text* of a docstring without the marks of reST and Markdown: roles (``:func:``), back quotes, ``**strong**``, ``*emphasis*``
+    and escapes. Products such as ``2*pi*x`` and names such as ``A*`` keep their asterisks."""
+    text = _ROLE.sub(_role_text, text or "")
+    text = re.sub(r"``(.+?)``", r"\1", text)
+    text = re.sub(r"`([^`\n]+)`", r"\1", text)
+    text = _STRONG.sub(r"\1", text)
+    text = _EMPHASIS.sub(r"\1", text)
+    return re.sub(r"\\([*_`|])", r"\1", text).replace("★", "")
+
+
 def _wide_len(text: str) -> int:
     return sum(2 if ord(c) >= 0x1100 else 1 for c in text)
 
@@ -551,8 +583,7 @@ def _card_text(name: str, lang: Optional[str] = None, fallback: str = "", in_kin
         row = next((r for r in _index()["rows"] if r["n"] == name and canonical_sort(r.get("i") or "") == in_kind), row)
     summ = row.get("s") or {}
     full = (summ.get(lang or "en") or summ.get("en") or summ.get("ja") or fallback or "").strip()
-    full = re.sub(r"``(.+?)``", r"\1", full.split("\n\n")[0].replace("\n", " "))
-    full = re.sub(r"`([^`]+)`", r"\1", full).replace("**", "")
+    full = plain_marks(full.split("\n\n")[0].replace("\n", " "))
     parts = _sentences(_without_private_remarks(full))
     if not summ and len(parts) > 1 and parts[-1].endswith("..."):          # 渡された文が既に切ってある
         parts.pop()
@@ -608,6 +639,8 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
             "score": hit["score"], "why": _why(query, row_idx) if row_idx else [], "tier": _tier(hit["name"]),
             "fit": "unknown", "bridge": [], "extra_inputs": rest, "_rank": rank,
         }
+        if hit.get("alias_note"):
+            entry["alias_note"] = hit["alias_note"]
         if cur is None:
             group = "other"
         elif first is None:
@@ -701,13 +734,15 @@ def staples_for(query: str) -> list:
     当たる語が無ければ空のリスト。文字は NFKC で寄せて小文字にしてから、表の語を**部分文字列**として探す
     (「画像を二値化したい」でも「二値化」に当たる)。
     """
+    from fullseye._name_upgrades import canonical
+
     forms = _staple_query_forms(query)
     if forms is None:
         return []
     out: list = []
     for terms, ops in STAPLES:
         if any(_staple_term_hit(t, forms) for t in terms):
-            for name in ops:
+            for name in map(canonical, ops):
                 if name not in out and _row_of(name) is not None:
                     out.append(name)
     return out[:STAPLES_MAX]

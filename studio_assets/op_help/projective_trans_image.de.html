@@ -1,5 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">projective_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• Hier zusammengeführt: <a style="color:#22d3bf" href="op:projective_trans_image_size"><code style="color:#22d3bf">projective_trans_image_size</code></a> (seit 1.4.5).</p>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;projective_trans_image&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">projective_trans_image</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
@@ -16,6 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Perspektivische (projektive) Transformation (<code style="color:#22d3bf">cv2.warpPerspective</code>). Erzeugt eine trapezförmige (perspektivisch verzerrte) Verzerrung, indem die oberen zwei der vier Ecken im Verhältnis <code style="color:#22d3bf">d=0.06+0.12*a</code> nach innen gezogen werden. Bereiche außerhalb des Rahmens werden durch Spiegelung gefüllt. Entspricht HALCONs <code style="color:#22d3bf">projective_trans_image</code> (Apply a projective transformation to an image.) (HALCON erlaubt eine beliebige Homographie-Matrix, hier ist es jedoch eine Annäherung, die auf ein einziges Trapezverzerrungsmuster beschränkt ist).</p>
 <p><code style="color:#22d3bf">a</code> variiert die Stärke der Verzerrung, <code style="color:#22d3bf">b</code> die Links-Rechts-Asymmetrie (welche Seite stärker verzerrt wird). Beide werden verwendet.</p>
+<p>Ohne OpenCV wird bilinear in doppelter Genauigkeit interpoliert. Bei Stufen, Schachbrettmustern und Rauschen mit Seitenlängen von 31 bis 512 wichen die Werte höchstens um 2e-4 von OpenCV ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

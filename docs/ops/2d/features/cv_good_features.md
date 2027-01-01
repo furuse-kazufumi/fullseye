@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # cv_good_features — 2D `features` op
@@ -32,6 +32,8 @@ version: 1.4.4  # fullseye lib version this note was generated for
 Shi-Tomasi 法による高品質コーナー検出(1 スカラー特徴量、OpenCV 実装)。cv_min_eigen と同じ最小固有値基準でコーナーらしさを評価し、非極大抑制と最小距離フィルタで間引いた上位のコーナーを検出する —— ここでは検出できた個数だけを返す(0 個なら 0)。
 
 HALCON に直接対応するものは無い。実装は ``cv2.goodFeaturesToTrack(v, maxCorners=int(10+40*a), qualityLevel=0.01+0.1*b, minDistance=5)`` —— a は検出上限数を 10〜50 に、b は品質しきい値(最強コーナーに対する相対比。大きいほど厳しく絞り込まれ検出数が減る)を 0.01〜0.11 に振る。最小距離は 5 画素に固定。
+
+照合した OpenCV の CPU 経路では、応答計算に鏡映境界を使い、最外周の画素を候補から外した。同じ応答ではラスタ順の後ろの候補を先に調べ、採用済みの点から 5 画素未満の候補を捨てる。円形部品の画像で最小固有値を直接計算すると丸めで候補の順序と位置が変わったため、この演算には OpenCV が必要。fullseye.harris_corners(image) は Harris 法で座標を返す別の Python API で、検出点と個数が異なる。
 
 ## 詳しい使い方ガイド
 

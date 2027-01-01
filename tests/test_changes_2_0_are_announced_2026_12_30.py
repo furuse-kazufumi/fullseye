@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from fullseye import upgrade_check
+from fullseye._name_upgrades import routes
 
 ROOT = Path(__file__).resolve().parents[1]
 ROWS = json.loads((ROOT / "docs/changes_2_0.json").read_text(encoding="utf-8"))["changes"]
@@ -31,8 +32,15 @@ def test_a_candidate_is_found_by_the_checker_and_written_in_both_texts():
         elif row["announced"] == "runtime_warning":
             assert row["warn_in"] and row["replacement"] and row["notice"], name
             assert name in decided, name
+        elif row["announced"] == "runtime_notice":
+            old = row["id"].removeprefix("operator_name_")
+            route = routes()[old]
+            assert route.future and route.keep == row["replacement"] and route.steps[0].since == row["warn_in"]
         else:
             assert row["announced"] == "additive" and row["warn_in"] is None, name
+    assert {r["id"] for r in ROWS if r["announced"] == "runtime_notice"} == {
+        f"operator_name_{old}" for old, route in routes().items() if route.future
+    }
 
 
 def _listed(text, title):

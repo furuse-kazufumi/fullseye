@@ -1,37 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">sk_find_contours — 2D <code style="color:#22d3bf">contour</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">contour</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;sk_find_contours&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
-<p><img src="fig/sk_find_contours.png" alt="sk_find_contours: input → output"></p>
-<p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_find_contours.a.jpg">sk_find_contours: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
-<p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_find_contours.inputs.jpg">sk_find_contours: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">threshold_sub_pix — 2D <code style="color:#22d3bf">contour</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">threshold_sub_pix</code>, also known as <code style="color:#22d3bf">sk_find_contours</code>.</p>
+<p><a style="color:#22d3bf" href="op:threshold_sub_pix"><code style="color:#22d3bf">threshold_sub_pix</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Contour extraction (marching squares). Traces curves that cross a specified level value on a grayscale image and returns them as a set of sub-pixel-accuracy contour coordinate sequences -- unlike binary contour extraction, this can handle continuous-valued contours, not just the outer boundary of a binary image.</p>
-<p>HALCON has no direct counterpart (left blank). The implementation is <code style="color:#22d3bf">measure.find_contours(v, level=0.2+0.5*a)</code> with fragments of fewer than 3 vertices discarded — a sweeps the contour level (threshold) over 0.2-0.7. b is unused. The return value is a dict holding the image shape and a list of contour coordinate arrays (<code style="color:#22d3bf">contour</code> type).</p>
-<p>Isolines end at the frame.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_bridge">gallery2d_bridge family guide</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
-<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
-<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Try it in Studio</h3>
-<p>The program below has been verified to run (same input as the figure). In Studio&#x27;s help this block becomes buttons that load and run it on the spot.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">sk_find_contours 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:sk_find_contours%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:sk_find_contours%200.50%200.50">Load &amp; run</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_bridge">gallery2d_bridge</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_bridge.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_contour_measure">gallery2d_contour_measure</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_contour_measure.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_cloth_towel_corners_synth">poc_cloth_towel_corners_synth</a> — <code style="color:#22d3bf">py -3.11 examples/poc_cloth_towel_corners_synth.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">contour</code> as input)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:select_contours">select_contours</a> · <a style="color:#22d3bf" href="op:smooth_contours">smooth_contours</a> · <a style="color:#22d3bf" href="op:fit_line_contours">fit_line_contours</a> · <a style="color:#22d3bf" href="op:contours_to_region">contours_to_region</a> · <a style="color:#22d3bf" href="op:count_contours">count_contours</a> · <a style="color:#22d3bf" href="op:total_length">total_length</a> · <a style="color:#22d3bf" href="op:select_contours_xld">select_contours_xld</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">contour</code>)</h3>
-<p><a style="color:#22d3bf" href="op:select_contours">select_contours</a> · <a style="color:#22d3bf" href="op:smooth_contours">smooth_contours</a> · <a style="color:#22d3bf" href="op:fit_line_contours">fit_line_contours</a> · <a style="color:#22d3bf" href="op:contours_to_region">contours_to_region</a> · <a style="color:#22d3bf" href="op:edges_sub_pix">edges_sub_pix</a> · <a style="color:#22d3bf" href="op:lines_gauss">lines_gauss</a> · <a style="color:#22d3bf" href="op:select_contours_xld">select_contours_xld</a> · <a style="color:#22d3bf" href="op:smooth_contours_xld">smooth_contours_xld</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

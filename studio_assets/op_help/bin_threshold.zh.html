@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">bin_threshold — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">region</code></p>
-<p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;bin_threshold&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">bin_threshold</code>(其含义与参数可参考 HALCON 手册)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
-<p><img src="fig/bin_threshold.png" alt="bin_threshold: input → output"></p>
-<p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*对旋钮 a，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
-<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
-<p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/bin_threshold.inputs.jpg">bin_threshold: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">otsu — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">otsu</code> 的兼容别名是 <code style="color:#22d3bf">bin_threshold</code>。</p>
+<p><a style="color:#22d3bf" href="op:otsu"><code style="color:#22d3bf">otsu</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>使用大津判别分析法（Otsu&#x27;s method）的自动阈值二值化。与 <code style="color:#22d3bf">binary_threshold</code>/<code style="color:#22d3bf">auto_threshold</code> 共享 <code style="color:#22d3bf">_sh_threshold</code> 中的 <code style="color:#22d3bf">otsu</code> 分支，a、b 未使用。比阈值更亮的像素作为前景(1)。经过与核心 <code style="color:#22d3bf">otsu</code> op 相同的函数(将数据的实际范围分成 256 个 bin，在 argmax bin 的上端切分)，因此答案与 <code style="color:#22d3bf">otsu</code> 一致，也不会裁剪 [0,1] 之外的值(2026-11-09 之前先裁剪到 [0,1] 再执行 scikit-image 的大津法，对 0..255 的 float 得到 0 % 前景，对常数图像得到与 <code style="color:#22d3bf">otsu</code> 相反的答案)。</p>
-<p>相当于 HALCON 的 <code style="color:#22d3bf">bin_threshold</code>(从多种自动阈值决定算法中选择一种进行二值化的运算，默认为最大分离度=相当于大津法(Otsu))的近似，只支持大津法，没有其他算法可选。</p>
-<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的值（0 背景，1 前景）为 <code style="color:#22d3bf">0</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.01–1</code> → <code style="color:#22d3bf">1</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
-<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
-<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
-<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">在 Studio 中试试</h3>
-<p>下面的程序已确认可以运行(与图相同的输入)。在 Studio 帮助中，此块会变成按钮，可当场加载并运行。</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">bin_threshold 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:bin_threshold%200.50%200.50">▸ 载入此流水线</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:bin_threshold%200.50%200.50">载入并运行</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_segmentation">gallery2d_segmentation</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_segmentation.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_metal_grain_size">poc_metal_grain_size</a> — <code style="color:#22d3bf">py -3.11 examples/poc_metal_grain_size.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">region</code> 作为输入)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:reg_erode">reg_erode</a> · <a style="color:#22d3bf" href="op:reg_dilate">reg_dilate</a> · <a style="color:#22d3bf" href="op:reg_open">reg_open</a> · <a style="color:#22d3bf" href="op:reg_close">reg_close</a> · <a style="color:#22d3bf" href="op:fill_holes">fill_holes</a> · <a style="color:#22d3bf" href="op:select_largest">select_largest</a> · <a style="color:#22d3bf" href="op:remove_small">remove_small</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">segmentation</code>)</h3>
-<p><a style="color:#22d3bf" href="op:threshold">threshold</a> · <a style="color:#22d3bf" href="op:ptile_threshold">ptile_threshold</a> · <a style="color:#22d3bf" href="op:sigma_threshold">sigma_threshold</a> · <a style="color:#22d3bf" href="op:otsu">otsu</a> · <a style="color:#22d3bf" href="op:canny">canny</a> · <a style="color:#22d3bf" href="op:adaptive_gauss_thresh">adaptive_gauss_thresh</a> · <a style="color:#22d3bf" href="op:sk_otsu">sk_otsu</a> · <a style="color:#22d3bf" href="op:sk_li">sk_li</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

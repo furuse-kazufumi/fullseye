@@ -2,7 +2,7 @@
   "basis": "Fullseye 1.4.0 at bc6ed2c888 and the Fullseye 2.0.0 release inventory",
   "target": "2.0.0",
   "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Every undated row gives its reason in notice.",
-  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. runtime_warning: the affected command reports the loss and its replacement. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
+  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. runtime_warning: the affected command reports the loss and its replacement. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way. runtime_notice: affected operators announce their future behavior on first use. A null replacement marks a case without a verified preserving name.",
   "changes": [
     {
       "id": "viewer_protocol",
@@ -181,7 +181,7 @@
       "affected": "Direct calls, search/Studio/MCP, C callers and saved operator-name references",
       "replacement": "Use the approved canonical entry for the specific operator once the public map is published.",
       "warn_in": "1.4.2",
-      "notice": "Planned only for an actual removal or a name whose meaning changes. Retained aliases follow the later notice policy.",
+      "notice": "Names with future behavior changes receive individual notices. Equivalent aliases remain available.",
       "announced": "needs_another_way"
     },
     {
@@ -376,38 +376,38 @@
     },
     {
       "id": "algo_aliases",
-      "item": "Retire `algo.graph_components` and `algo.convex_hull`",
-      "change": "Remove the two deprecated algo aliases after checking generated C aliases.",
+      "item": "Permanent algo aliases",
+      "change": "Keep the old algo names as permanent aliases.",
       "affected": "Python callers of the old algo names and consumers of any emitted aliases",
       "replacement": "Use algo.run_algo('graph_component_count', seq) and algo.run_algo('convex_hull_2d', seq).",
       "warn_in": "1.4.0",
-      "notice": "The existing Python notices identify the successor calls. Verify C emission separately.",
+      "notice": "The compatibility aliases are silent. The checker lists the preferred spellings.",
       "announced": "upgrade_check"
     },
     {
       "id": "region_moments_alias",
-      "item": "Remove `moments_region_2nd_invar`",
-      "change": "Remove the old moments alias while preserving its stored genome slot and rewriting saved references.",
+      "item": "Permanent moments alias",
+      "change": "Keep the old moments name as a permanent alias with its existing genome slot.",
       "affected": "Calls and stored pipelines resolving moments_region_2nd_invar, including accelerated dispatch",
-      "replacement": "Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available.",
+      "replacement": "Use fullseye.apply(region, 'moments_region_2nd') on the named path. Review saved uses with fullseye upgrade.",
       "warn_in": "1.4.2",
-      "notice": "Extend the Python notice already present in 1.4.0 to accelerated callers and the saved-name migration.",
+      "notice": "The alias is silent. The checker lists the preferred spelling.",
       "announced": "upgrade_check"
     },
     {
       "id": "consolidation_memo_0012",
       "item": "Memo 0012 morphology, stack and intensity consolidation",
-      "change": "Register the shared morphology, stack and intensity calls and retire individually approved old names with proven mappings.",
+      "change": "Register shared morphology, stack and intensity calls and retain compatible old names.",
       "affected": "Users and saved workflows of the approved older morphology, stack or intensity operators",
       "replacement": "Planned binary_morphology, gray_morphology, structuring_element, flip_region, scale_linear, rescale_range and stretch_percentile. Use mean_n, deviation_n, rank_n or min_max_gray_n for verified stack pairs.",
       "warn_in": "1.4.2",
-      "notice": "Planned per approved retirement with a pairwise result check.",
+      "notice": "Compare results pairwise before consolidating discovery names.",
       "announced": "needs_another_way"
     },
     {
       "id": "region_warp_polar",
       "item": "Region warp/polar replacements and old-name choices",
-      "change": "Add warp_region and polar_region_to_cartesian. Assess affine_trans_region and zoom_region for parity before retirement. Retain projective_trans_region and polar_trans_region_inv per the later decision.",
+      "change": "Add warp_region and polar_region_to_cartesian. Compare the existing operators with the new calls and retain the old names.",
       "affected": "Region geometry and polar callers, especially interpolation-sensitive programs",
       "replacement": "Planned warp_region(...) or polar_region_to_cartesian(...) with the verified interpolation and coordinate mapping.",
       "warn_in": "1.4.2",
@@ -722,6 +722,176 @@
       "replacement": "Check the number of regions or contour points before measuring.",
       "warn_in": null,
       "notice": "Undated: 1.4.2 gives the values and the warnings of 1.4.1. The advance notice comes in 1.4.3 or later: once per process, not in the ledger of fallbacks, and with the number of pictures it concerned.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_eliminate_min_max",
+      "item": "eliminate_min_max semantics",
+      "change": "Make eliminate_min_max follow its name.",
+      "affected": "Calls using eliminate_min_max",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_median_separate",
+      "item": "median_separate semantics",
+      "change": "Make median_separate follow its name.",
+      "affected": "Calls using median_separate",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_median_weighted",
+      "item": "median_weighted semantics",
+      "change": "Make median_weighted follow its name.",
+      "affected": "Calls using median_weighted",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_select_shape_std",
+      "item": "select_shape_std semantics",
+      "change": "Make select_shape_std follow its name.",
+      "affected": "Calls using select_shape_std",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_simulate_defocus",
+      "item": "simulate_defocus semantics",
+      "change": "Make simulate_defocus follow its name.",
+      "affected": "Calls using simulate_defocus",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_dilation_golay",
+      "item": "dilation_golay semantics",
+      "change": "Make dilation_golay follow its name.",
+      "affected": "Calls using dilation_golay",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_coherence_enhancing_diff",
+      "item": "coherence_enhancing_diff semantics",
+      "change": "Make coherence_enhancing_diff follow its name.",
+      "affected": "Calls using coherence_enhancing_diff",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred pending a verified migration with the same answers, refusals and notices.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_gen_gabor",
+      "item": "gen_gabor semantics",
+      "change": "Make gen_gabor follow its name.",
+      "affected": "Calls using gen_gabor",
+      "replacement": null,
+      "warn_in": "1.4.5",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_texture_laws",
+      "item": "texture_laws semantics",
+      "change": "Make texture_laws follow its name.",
+      "affected": "Calls using texture_laws",
+      "replacement": null,
+      "warn_in": "1.4.5",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_select_shape_xld",
+      "item": "select_shape_xld semantics",
+      "change": "Make select_shape_xld follow its name.",
+      "affected": "Calls using select_shape_xld",
+      "replacement": null,
+      "warn_in": "1.4.5",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_mean_curvature_flow",
+      "item": "mean_curvature_flow semantics",
+      "change": "Make mean_curvature_flow follow its name.",
+      "affected": "Calls using mean_curvature_flow",
+      "replacement": null,
+      "warn_in": "1.4.5",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "merged_operator_listing",
+      "item": "op_names(), dir(fullseye.op), len(fullseye.op) and list_ops() show a merged operator once",
+      "change": "List an operator with several equivalent names under its preferred name only.",
+      "affected": "Programs that look for an old spelling in these lists or count them",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "The old spellings stay callable. In 1.x every spelling is listed; search and help already show one.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "name_review_count_obj",
+      "item": "Name for the connected-component count",
+      "change": "Evaluate count_connected_components_2d and preserve count_obj.",
+      "affected": "Users counting connected components in 2-D masks",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred for review in 2.0.0.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "name_review_edges_image",
+      "item": "Name for the Canny edge mask",
+      "change": "Evaluate canny_edge_mask and preserve edges_image.",
+      "affected": "Users applying Canny edge detection",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred for review in 2.0.0.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "name_review_derivate_gauss",
+      "item": "Name for Gaussian gradient magnitude",
+      "change": "Evaluate gaussian_gradient_magnitude and preserve derivate_gauss.",
+      "affected": "Users computing Gaussian gradient magnitude",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred for review in 2.0.0.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "name_review_lines_gauss",
+      "item": "Name for Gaussian ridge contours",
+      "change": "Evaluate gaussian_ridge_contours and preserve lines_gauss.",
+      "affected": "Users extracting Gaussian ridge contours",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred for review in 2.0.0.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "name_review_connection_search",
+      "item": "Default search for connection",
+      "change": "Evaluate making blob_label discoverable by default for connection.",
+      "affected": "Default API search users looking for a label image",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
     }
   ]

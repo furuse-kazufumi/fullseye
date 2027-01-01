@@ -11,6 +11,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>High-quality corner detection via the Shi-Tomasi method (a single scalar feature, OpenCV implementation). Evaluates &quot;corner-ness&quot; using the same minimum-eigenvalue criterion as cv_min_eigen, and detects the top corners after thinning them out with non-maximum suppression and a minimum-distance filter - here, only the number of detected corners is returned (0 if none).</p>
 <p>HALCON has no direct counterpart. The implementation is <code style="color:#22d3bf">cv2.goodFeaturesToTrack(v, maxCorners=int(10+40*a), qualityLevel=0.01+0.1*b, minDistance=5)</code> -- a sweeps the maximum number of detections over 10-50, and b sweeps the quality threshold (relative to the strongest corner; larger is stricter and yields fewer detections) over 0.01-0.11. The minimum distance is fixed at 5 pixels.</p>
+<p>In the tested OpenCV CPU path, the response uses reflected borders, and candidates on the outermost row or column are excluded. Equal scores favour later pixels in raster order. A candidate less than 5 pixels from a previously selected point is discarded. This operator requires OpenCV because rounding in the direct eigenvalue calculation changed selected positions on images of round parts.</p>
+<p>Call fullseye.harris_corners(image) for Harris coordinates through a separate Python API. It uses a different detector and can return different points and counts.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

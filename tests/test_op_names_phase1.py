@@ -266,9 +266,12 @@ def test_old_names_still_resolve_in_every_door():
 
 
 def test_registry_is_not_extended_by_aliases():
-    names = [o.name for o in ops.REGISTRY]
-    assert not (set(opnames.REGISTRY_ALIASES) & set(names))
-    assert len(fs.op) == len(ops.REGISTRY) and set(dir(fs.op)) == set(names)
+    from fullseye._name_upgrades import canonical
+
+    names = {o.name for o in ops.REGISTRY}
+    assert not (set(opnames.REGISTRY_ALIASES) & names)
+    preferred = {canonical(name) for name in names}
+    assert len(fs.op) == len(preferred) and set(dir(fs.op)) == preferred
 
 
 def test_ledger_listing_is_unchanged_by_aliases():

@@ -1,5 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">polar_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• यहाँ विलय हुआ: <a style="color:#22d3bf" href="op:polar_trans_image_ext"><code style="color:#22d3bf">polar_trans_image_ext</code></a> (1.4.5 से)।</p>
 <p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;polar_trans_image&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">polar_trans_image</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
@@ -14,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Cartesian coordinates → polar coordinates transform (<code style="color:#22d3bf">cv2.warpPolar</code>)। Image के केंद्र को pole का केंद्र और <code style="color:#22d3bf">min(H,W)/2</code> को अधिकतम radius मानकर, गोल ring जैसी सामग्री को खोलता है: परिणाम की rows = कोण (screen पर घड़ी की दिशा में), columns = radius। केंद्र के चारों ओर की ring एक खड़ी पट्टी बनती है; HALCON में दोनों axes उलटे हैं। जिन pixels की mapping नहीं होती वे 0 से भरे जाते हैं (<code style="color:#22d3bf">dst</code> को पहले शून्य करके, cv2 का return value पढ़ा जाता है ―― <code style="color:#22d3bf">dst</code> buffer को खुद पढ़ने पर वह खाली हो सकता है, implementation की यह सावधानी code comment में विस्तार से लिखी है)। HALCON के <code style="color:#22d3bf">polar_trans_image</code> (Transform an image to polar coordinates) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता -- केंद्र और radius image के आकार से अपने-आप तय होते हैं, और कोई समायोजन बिंदु नहीं है।</p>
+<p>OpenCV न होने पर double precision में bilinear interpolation से गणना होती है। 31 से 512 भुजा वाले step, checkerboard और noise images पर OpenCV से अंतर अधिकतम 3e-5 रहा।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

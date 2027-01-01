@@ -9,10 +9,12 @@ gpu: あり(invert_image@twin)
 examples: [gallery2d_gray_arith, mcp_task_score, poc_metal_grain_size]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # invert_image — 2D `gray` op
+
+- ここに統合: [`bit_not`](bit_not.md)（1.4.5 以降）。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "invert_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

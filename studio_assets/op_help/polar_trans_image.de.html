@@ -1,5 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">polar_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• Hier zusammengeführt: <a style="color:#22d3bf" href="op:polar_trans_image_ext"><code style="color:#22d3bf">polar_trans_image_ext</code></a> (seit 1.4.5).</p>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;polar_trans_image&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">polar_trans_image</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
@@ -14,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Eine Transformation von kartesischen in Polarkoordinaten (<code style="color:#22d3bf">cv2.warpPolar</code>). Mit dem Bildmittelpunkt als Pol und <code style="color:#22d3bf">min(H,W)/2</code> als maximalem Radius wird ringförmiger Inhalt abgerollt: Die Zeilen des Ergebnisses sind der Winkel (auf dem Bildschirm im Uhrzeigersinn), die Spalten der Radius. Ein Ring um die Mitte wird zu einem senkrechten Band; bei HALCON sind die Achsen vertauscht. Nicht zugeordnete Pixel werden mit 0 aufgefüllt (<code style="color:#22d3bf">dst</code> wird vorab auf Null gesetzt, und der von cv2 zurückgegebene Wert wird gelesen -- ein Implementierungshinweis in den Codekommentaren erklärt ausführlich, dass das direkte Lesen des <code style="color:#22d3bf">dst</code>-Puffers manchmal leer zurückkommen kann). Entspricht HALCONs <code style="color:#22d3bf">polar_trans_image</code> (Transform an image to polar coordinates).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet -- Mittelpunkt und Radius ergeben sich automatisch aus der Bildgröße, es gibt keine Stellgröße.</p>
+<p>Ohne OpenCV wird bilinear in doppelter Genauigkeit interpoliert. Bei Stufen, Schachbrettmustern und Rauschen mit Seitenlängen von 31 bis 512 wichen die Werte höchstens um 3e-5 von OpenCV ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

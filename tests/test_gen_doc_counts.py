@@ -34,6 +34,7 @@ def test_generate_repairs_stale_counts_and_is_idempotent(tmp_path, monkeypatch):
     (tmp_path / "AI_RAG_GUIDE.de.md").write_text("**3.496 Notizen**\n", encoding="utf-8")
     stamped = []
     monkeypatch.setattr(G, "DOCS", tmp_path)
+    monkeypatch.setattr(G, "_mcp_counts", lambda: None)          # MCP の件数は別の入力(下の試験の外)
     monkeypatch.setattr(G, "counts", lambda: (940, 3535))
     monkeypatch.setattr(G, "_index_counts", lambda: (940, 3535))
     monkeypatch.setattr(G.i18n_docs, "stamp_if_numeric_only", stamped.append)
@@ -61,5 +62,5 @@ def test_regen_all_owns_the_count_outputs():
     assert regen_all.OUTPUTS["tools/gen_doc_counts.py"] == [
         "docs/README.md", "docs/README.*.md",
         "docs/AI_RAG_GUIDE.md", "docs/AI_RAG_GUIDE.*.md",
-        "README.md", "docs/INTEGRATION.md", "CITATION.cff", "pyproject.toml",
+        "README.md", "docs/INTEGRATION.md", "docs/MCP.md", "CITATION.cff", "pyproject.toml",
     ]

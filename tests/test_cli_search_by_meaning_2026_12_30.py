@@ -8,7 +8,7 @@ import imgevolve
 
 CASES = [("円の直径を測る", "fit_circle_xld", "名前では一致なし。意味の近い機能:"),
          ("remove noise", "median_image", "No name matches. Functions close in meaning:"),
-         ("count cells", "blob_count", "No name matches. Functions close in meaning:")]
+         ("count cells", "count_obj", "No name matches. Functions close in meaning:")]
 
 
 def _run(monkeypatch, capsys, *argv):

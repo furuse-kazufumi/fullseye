@@ -9,10 +9,12 @@ gpu: 鎖の中だけ(lbl_count_obj)
 examples: [gallery2d_features, mcp_task_score, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # count_obj — 2D `features` op
+
+- ここに統合: [`connect_and_holes`](connect_and_holes.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "count_obj", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

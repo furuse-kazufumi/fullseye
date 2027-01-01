@@ -9,7 +9,6 @@
 <p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_inpaint.inputs.jpg">xcv_inpaint: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>결손 영역을 추정해 메우는 복원(inpainting).</p>
 <p>8bit 변환 후, 극단적으로 밝은(&gt;235)/어두운(&lt;20) 화소를 &#x27;결손&#x27;으로 간주하여자동으로 마스크하고, OpenCV의 Telea 법(고속 마칭법 기반, <code style="color:#22d3bf">cv2.INPAINT_TELEA</code>)으로 주위로부터 메운다. <code style="color:#22d3bf">xsk_inpaint</code> (biharmonic 법)와 같은 발상의 다른 알고리즘 버전.</p>

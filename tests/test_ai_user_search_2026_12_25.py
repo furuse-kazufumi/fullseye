@@ -49,7 +49,8 @@ def test_an_everyday_request_finds_a_suitable_operator(request_, wanted):
 def test_every_name_in_the_task_table_exists():
     named = {op for _needs, _refused, ops in taskwords.TASKS for op in ops}
     assert len(named) > 40
-    assert named - INDEX <= set(taskwords.FUNCTIONS)
+    # the index keeps the older spellings; merged operators answer under their new name / 索引は旧名で持ち、統合した op は新しい名前で返る
+    assert named - INDEX - set(fullseye.op_names()) <= set(taskwords.FUNCTIONS)
     for name in taskwords.FUNCTIONS:
         assert callable(getattr(fullseye, name)) and name not in INDEX
 

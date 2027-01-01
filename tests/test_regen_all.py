@@ -101,6 +101,7 @@ _OLD_ORDER = [
     "tools/gen_oss_landscape.py", "tools/gen_view2026_story_gifs.py",
     "tools/gen_view2026_pages.py", "tools/gen_poc_pages.py", "tools/gen_trust_block.py",
     "tools/gen_literature_counts.py", "tools/gen_docs_index_ops.py", "tools/gen_examples3d_doc.py",
+    "tools/gen_op_names_merge.py",
     "tools/gen_sensor_playbook.py", "imgevolve.py",
     # 2026-11-02: GPU tier 台帳と HALCON OpenCL 対応行列(索引の直後に置く段。旧順序では docs 索引が先に読む)
     "tools/gpu_tier_rules.py", "tools/gen_halcon_opencl_parity.py", "tools/gen_gpu_fill3_report.py",
@@ -152,6 +153,8 @@ def test_the_order_gate_catches_the_old_order():
         ("tools/gen_docs_index_ops.py", "tools/halcon_compat_profile.py"),
         # 2026-11-02: HALCON の棚卸しの文書も docs 索引の文書地図に載る。
         ("tools/gen_docs_index_ops.py", "tools/gen_halcon_gap.py"),
+        # 文書地図は統合図のヘルプを読む。 / The docs index reads the merge diagram's help page.
+        ("tools/gen_docs_index_ops.py", "tools/gen_op_names_merge.py"),
         # FILE_FORMATS.md は audit_file_formats が書き、docs 索引が文書地図へ載せる。
         ("tools/gen_docs_index_ops.py", "tools/audit_file_formats.py"),
         # C SDK の help は docs 索引が文書地図へ載せる。

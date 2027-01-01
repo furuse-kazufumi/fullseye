@@ -70,6 +70,12 @@ def _is_binary(a):
         finite = sample[np.isfinite(sample)]
         if np.unique(finite).size > 2:
             return False
+    if a.size > 4096 and a.dtype.kind == "f":                   # the same answer without sorting every pixel
+        lo, hi = float(np.fmin.reduce(a, axis=None)), float(np.fmax.reduce(a, axis=None))
+        if np.isfinite(lo) and np.isfinite(hi):
+            if not np.all((a == lo) | (a == hi) | (a != a)):
+                return False
+            return {round(lo, 6), round(hi, 6)} <= {0.0, 1.0}
     u = np.unique(a[np.isfinite(a)]) if a.size else a
     return u.size <= 2 and set(np.round(u, 6).tolist()).issubset({0.0, 1.0})
 

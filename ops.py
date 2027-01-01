@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import threading
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
 import native_kernels
@@ -2750,6 +2750,12 @@ class Op:
     #: (op 名 -> 説明)を出すと、下の登録ループがここへ入れる。
     #: 読む側(``tools/opdocs.py`` / Studio ヘルプ)は ``fn.__doc__ or op.doc``。
     doc: str = ""
+    _call_name: str | None = None
+
+    @property
+    def diagnostic_name(self):
+        """診断に載せる呼び出し名。 / Spelling to show in diagnostics."""
+        return self._call_name or self.name
 
     def __reduce__(self):
         # ★pickle は**名前で**(2026-09-19 外部レビュー N5): ``fn`` は ``backend_safe._safe``
@@ -2959,6 +2965,14 @@ OP_MODULE: dict[str, str] = {op.name: "ops" for op in REGISTRY}
 # 名前で指定する op は末尾に追加し、既存の番号と進化の候補列を保つ。
 # Append name-only ops to preserve existing slot indices and evolution candidates.
 _NAMED_ONLY_OPS = frozenset({"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"})
+#: 1.4.5 から OpenCV なしでも動く op。OpenCV なしの環境では、名前で呼べるが genome の候補には入れない:
+#: 候補が増えると、その環境で保存した genome が黙って別の手順に読まれる。
+#: Operators that run without OpenCV since 1.4.5. Without OpenCV they are called by name only; one more
+#: candidate would make a genome that was saved there decode to another pipeline.
+_BY_NAME_WITHOUT_OPENCV = frozenset({
+    "cv_blackhat", "cv_canny", "cv_close", "cv_corner_harris", "cv_dilate", "cv_dist", "cv_erode", "cv_gradient", "cv_open",
+    "cv_tophat", "hough_line_trans", "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv",
+    "polar_trans_region_inv", "projective_trans_image", "projective_trans_image_size", "projective_trans_region"})
 
 #: 外部依存の import 名 → (pip 配布名, ``pyproject.toml`` の extra 名または None)。
 #: ``None`` は標準依存であり、壊れた導入には ``fullseye[extra]`` でなく本体の再導入を案内する。
@@ -3409,6 +3423,47 @@ def _label_guarded_functions_with_their_op_name() -> int:
 NATIVE_CRASH_GUARDS = _wrap_native_crash_guards()
 #: 記録名を本名にした関数の数(潰れたキーの再発をここで数える)。
 OP_NAME_LABELS = _label_guarded_functions_with_their_op_name()
+
+
+def _bind_permanent_aliases():
+    """互換名の保存スロットと診断名を保ち、本体を共有する。 / Share bodies while preserving saved slots and diagnostic names."""
+    from fullseye._name_upgrades import routes, source_name
+
+    global OPS
+    for name, route in routes().items():
+        if not route.same_answer or route.future:
+            continue
+        old, kept = _BY_NAME.get(name), _BY_NAME.get(source_name(route.keep))
+        if old is None or kept is None or old is kept:
+            continue
+        if route.swap or (old.in_kind, old.out_kind) != (kept.in_kind, kept.out_kind):
+            raise ValueError(f"Incompatible registered operator alias {name!r} for {route.keep!r}")
+        fn = kept.fn.__fullseye_bind_name__(name)
+        fn.__doc__ = old.fn.__doc__
+        fn.__module__ = old.fn.__module__
+        fn.__name__ = old.fn.__name__
+        fn.__qualname__ = old.fn.__qualname__
+        old.fn = RT[name] = fn
+    # 新しい公開名も RT で引ける。REGISTRY(slot の並び)は変えない。 / New public names are keys of RT; the slots stay.
+    for name in {route.keep for route in routes().values() if route.keep} - RT.keys():
+        source = _BY_NAME.get(source_name(name))
+        if source is not None:
+            RT[name] = _with_diagnostic_name(source, name).fn
+    OPS = tuple((op.name, op.fn) for op in REGISTRY)
+
+
+def _with_diagnostic_name(op, name):
+    """新しい公開名を診断に使う。 / Use a newly exposed spelling in diagnostics."""
+    if name == op.name:
+        return op
+    from fullseye._name_upgrades import normalize, source_name
+
+    spelling = normalize(name)
+    if spelling != op.name and source_name(spelling) == op.name:
+        return replace(op, _call_name=name, fn=op.fn.__fullseye_bind_name__(name))
+    return op
+
+
 RT = {op.name: op.fn for op in REGISTRY}
 _BY_NAME = {op.name: op for op in REGISTRY}
 OPS = tuple((op.name, op.fn) for op in REGISTRY)
@@ -3577,11 +3632,20 @@ def op_available(op) -> bool:
     return bool(available)
 
 
+def _opencv_missing() -> bool:
+    """この環境に OpenCV が無いか(import はしない)。 / Whether OpenCV is absent here, without importing it."""
+    import sys
+    from importlib.util import find_spec
+    return sys.modules["cv2"] is None if "cv2" in sys.modules else find_spec("cv2") is None
+
+
 def _candidates(sort: str) -> list[Op]:
+    by_name = _BY_NAME_WITHOUT_OPENCV if _opencv_missing() else ()
     return [op for op in REGISTRY
             if (op.in_kind == sort or op.in_kind == ANY)
             and op.category not in _NOT_A_CANDIDATE
             and op.name not in _NAMED_ONLY_OPS
+            and op.name not in by_name
             and op_available(op)]
 
 
@@ -3684,7 +3748,8 @@ def apply_genome(genome, img):
 
 def stage(op: str, a: float, b: float) -> Stage:
     """Build one typed stage (for hand-written baseline pipelines)."""
-    return Stage(op, a, b, _BY_NAME[op].in_kind)
+    from fullseye._name_upgrades import source_name
+    return Stage(op, a, b, _BY_NAME[op if op in _BY_NAME else source_name(op)].in_kind)
 
 
 def pipeline_str(genome, start: str = IMAGE) -> str:
@@ -3762,6 +3827,8 @@ def genome_for_names(stage_specs, start: str = IMAGE):
         return None
     g = np.zeros(GENOME_LEN, np.float64)
     sort = start
+    from fullseye._name_upgrades import resolve
+
     for i in range(N_SLOTS):
         if i < len(slots):
             spec = slots[i]
@@ -3773,7 +3840,12 @@ def genome_for_names(stage_specs, start: str = IMAGE):
         cands = _candidates(sort)
         idx = next((j for j, o in enumerate(cands) if o.name == name), None)
         if idx is None:
-            return None                       # この encoding では表現できない
+            idx, swap = resolve(name, {op.name: j for j, op in enumerate(cands)}.get, equivalent=True)
+            if idx is None:
+                return None  # この encoding では表現できない。 / Outside this encoding.
+            if swap:
+                a, b = b, a
+            name = cands[idx].name
         g[3 * i] = (idx + 0.5) / len(cands)   # その区間の中央 = 端の丸めに強い
         g[3 * i + 1], g[3 * i + 2] = a, b
         if name != "identity":
@@ -3789,6 +3861,8 @@ def decode_by_names(stage_specs) -> list[Stage]:
     so a champion saved by name (see :func:`pipeline_stages`) rebuilds to the same
     pipeline regardless of which optional backends shifted the index layout. Raises
     ``KeyError`` (fail-closed) if a named op is absent in this install."""
+    from fullseye._name_upgrades import resolve
+
     out: list[Stage] = []
     for spec in stage_specs:
         if isinstance(spec, dict):
@@ -3797,7 +3871,12 @@ def decode_by_names(stage_specs) -> list[Stage]:
             b = float(spec.get("b", 0.0))
         else:
             name, a, b = spec[0], float(spec[1]), float(spec[2])
-        out.append(Stage(name, a, b, _BY_NAME[name].in_kind))
+        op, swap = resolve(name, _BY_NAME.get)
+        if op is None:
+            raise KeyError(name)
+        if swap:
+            a, b = b, a
+        out.append(Stage(op.name, a, b, op.in_kind))
     return out
 
 

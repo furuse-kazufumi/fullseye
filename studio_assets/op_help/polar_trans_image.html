@@ -1,5 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">polar_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• ここに統合: <a style="color:#22d3bf" href="op:polar_trans_image_ext"><code style="color:#22d3bf">polar_trans_image_ext</code></a>（1.4.5 以降）。</p>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;polar_trans_image&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">polar_trans_image</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
@@ -14,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>直交座標→極座標変換(<code style="color:#22d3bf">cv2.warpPolar</code>)。画像中心を極の中心、<code style="color:#22d3bf">min(H,W)/2</code> を最大半径として、円環状の内容を展開する。<b>出力の行 = 角度</b>(0〜2π を H 行、画面上で時計回り)、<b>列 = 半径</b>(0〜<code style="color:#22d3bf">min(H,W)/2</code> を W 列) = OpenCV の並び。中心まわりの輪は<b>縦の帯</b>になる。HALCON は幅 = 角度・高さ = 半径(半径は 1 行 1 画素)なので、並びを合わせるには転置する。未マッピングの画素は 0 埋め(<code style="color:#22d3bf">dst</code> を事前ゼロクリアしてから、cv2 が返す戻り値を読む ―― <code style="color:#22d3bf">dst</code> バッファ自体を読むと空になることがある実装上の注意点がコードコメントに詳しい)。HALCON の <code style="color:#22d3bf">polar_trans_image</code> （Transform an image to polar coordinates）に相当。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用 ―― 中心と半径は画像サイズから自動的に決まり、調整点は無い。</p>
+<p>OpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 3e-5。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

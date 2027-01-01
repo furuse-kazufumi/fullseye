@@ -9,10 +9,14 @@ gpu: なし
 examples: [gallery2d_region, poc_crack_width, poc_fabric_defect, poc_metal_grain_size, poc_real_grain_skiz, poc_vessel_network]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # thinning — 2D `region` op
+
+- ここに統合: [`sk_thin`](sk_thin.md)（1.4.5 以降）。
+- ここに統合: [`thinning_golay`](thinning_golay.md)（1.4.5 以降）。
+- ここに統合: [`thinning_seq`](thinning_seq.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "thinning", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

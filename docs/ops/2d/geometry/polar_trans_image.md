@@ -9,10 +9,12 @@ gpu: なし
 examples: [gallery2d_geometry, poc_allsky_cloud_cover, poc_gear_tooth_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # polar_trans_image — 2D `geometry` op
+
+- ここに統合: [`polar_trans_image_ext`](polar_trans_image_ext.md)（1.4.5 以降）。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "polar_trans_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
@@ -47,6 +49,8 @@ version: 1.4.4  # fullseye lib version this note was generated for
 
 ``a``, ``b`` は未使用 ―― 中心と半径は画像サイズから自動的に決まり、
 調整点は無い。
+
+OpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 3e-5。
 
 ## 詳しい使い方ガイド
 

@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>頂帽變換（top-hat，OpenCV 實作）。計算「原圖 − 開運算結果」，只擷取位於明亮背景之上、比結構元素更小的明亮特徵。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">gray_tophat</code>(Perform a gray value top hat transformation on an image.)。實作為將 <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_TOPHAT, se)</code> 正規化後的結果，se 為橢圓形，尺寸 <code style="color:#22d3bf">3+2*int(a*3)</code> —— a 將結構元素尺寸在 3~9 之間調節。b 未使用。</p>
+<p>沒有 OpenCV 時仍使用同一點陣橢圓，每列半寬捨入到最接近的整數。每次侵蝕或膨脹只在影像內取極值。多個像素並列時回傳相同的值。</p>
 <p><b>數值可比性（實測）</b>：輸出以<b>該影像自身的最大值正規化</b>（輸出最大值恆為 1.0，輸入整體縮放不改變輸出）。因此<b>不能跨影像比較數值</b>——同樣強度的特徵會因該影像中最強特徵的不同而取不同的值；在只有弱特徵的影像中，雜訊會被抬升到 1.0。要跨影像比較，請以統一基準重新縮放。</p>
 <p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <p><b>同一處理的其他實作（實測，<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>）</b>：在相同輸入、相同 a、b 下，內部差（相對於值域之比；小於 5e-3 視為一致）為 <code style="color:#22d3bf">tophat</code> 1。不一致的原因（旋鈕對應、視窗、邊界、量化、定義不同）寫在表中。</p>

@@ -969,7 +969,7 @@ def test_entrance_a_region_result_offers_its_table(launch):
     # 表(小さな粒を落とす)は 63 行だった。この試験も、表を開く事だけを見て行の数と比べていなかった。
     n = studio._region_table_count(out)
     assert 10 < n <= ndimage.label(out, structure=np.ones((3, 3), bool))[1]
-    assert b.isVisibleTo(win) and b.text() == "表で見る(%d 個)" % n, b.text()
+    assert b.isVisibleTo(win) and b.text() == "表で見る(%d 個、小さい %d 個を除く)" % (n, ndimage.label(out, structure=np.ones((3, 3), bool))[1] - n), b.text()
     b.click(); _pump(0.6)
     dlg = win._feat_dlg
     assert dlg is not None and dlg.isVisible()

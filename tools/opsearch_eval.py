@@ -46,13 +46,14 @@ def query_lang(q: str) -> str:
 def score(ev: dict, k: int | None = None, index_path: str | None = None) -> dict:
     """集合ごと・言語ごと(``lang:ja`` / ``lang:en``)と全体の hit@k と MRR(上位 20 まで)。
     外した問い合わせは上位 k の名前つきで返す。"""
+    from fullseye._name_upgrades import canonical
     from fullseye.opsearch import search_ops
     k = k or int(ev.get("k", 5))
     per: dict = {}
     misses = []
     for q in ev["queries"]:
         names = [o["name"] for o in search_ops(q["q"], k=20, index_path=index_path)["ops"]]
-        want = set(q["ops"])
+        want = set(q["ops"]) | {canonical(name) for name in q["ops"]}
         rank = next((i + 1 for i, n in enumerate(names) if n in want), None)
         hit = rank is not None and rank <= k
         for key in (q.get("set", "all"), "lang:" + query_lang(q["q"]), "all"):

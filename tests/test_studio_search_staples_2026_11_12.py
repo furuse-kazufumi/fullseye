@@ -34,7 +34,7 @@ def test_every_staple_op_is_in_the_index():
     ("ノイズ除去", "median"), ("ぼかし", "gaussian"), ("エッジ", "sobel_amp"),
     ("画像を明るく", "scale_image"), ("回転", "rotate_image"), ("拡大", "zoom_image_factor"),
     ("膨張", "dilation_circle"), ("収縮", "erosion_circle"), ("穴埋め", "fill_up"),
-    ("ラベリング", "connect_and_holes"), ("円検出", "cv_hough_circles"),
+    ("ラベリング", "count_obj"), ("円検出", "cv_hough_circles"),
     ("テンプレートマッチング", "ncc_locate"), ("thresholding", "otsu"), ("blur", "gaussian"),
     ("edge detection", "sobel_amp"), ("fill holes", "fill_up"), ("template matching", "ncc_locate"),
     ("左右反転", "mirror_image"), ("エッジ保存平滑", "bilateral"), ("edge preserving smoothing", "bilateral"),
@@ -666,7 +666,7 @@ def test_bare_ambiguous_words_give_no_staple_but_the_specific_phrases_do():
     assert ss.staples_for("左右反転") == ["mirror_image"] and "mirror_image" in ss.staples_for("上下を反転")
     assert ss.staples_for("鏡像")[:1] == ["mirror_image"]
     for phrase in ("ラベル付け", "ラベリング"):
-        assert "connect_and_holes" in ss.staples_for(phrase), phrase
+        assert "count_obj" in ss.staples_for(phrase), phrase
 
 
 @pytest.mark.parametrize("word", ["equalize", "invert", "skeleton", "thinning", "difference"])

@@ -9,13 +9,16 @@ gpu: あり(許可リスト)
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
-# mean_sp — 2D `rank` op
+# percentile_midpoint — 2D `rank` op
+
+- `percentile_midpoint` の互換別名は `mean_sp`。
+- `percentile_midpoint` の互換別名は [`trimmed_mean`](trimmed_mean.md)。
 
 - **データ種**: `image` → `image`
-- **呼び出し**: `fullseye.apply(img, "mean_sp", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **呼び出し**: `fullseye.apply(img, "percentile_midpoint", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `mean_sp`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 

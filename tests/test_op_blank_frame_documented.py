@@ -22,6 +22,8 @@ import re
 
 import pytest
 
+from _merged_names import page_of
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 BLANK_JSON = os.path.join(ROOT, "docs", "op_blank_frame.json")
@@ -91,7 +93,7 @@ def test_every_measured_op_says_what_a_blank_frame_gives():
     """実測した答えが**ノートに載っている**こと。生成器の差し込みが消えたら落ちる。"""
     missing = []
     for r in (row for row in _rows() if row.get("binary_runs")):
-        p = _note_path(r["op"])
+        p = _note_path(page_of(r["op"]))
         if p is None:
             missing.append(f"{r['op']}: ノートが無い")
             continue
