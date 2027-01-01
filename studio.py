@@ -12,6 +12,7 @@ pipeline as a `--ops` string or as Python. It is a thin front-end over the
 from __future__ import annotations
 import ast
 import inspect
+import functools
 import json
 import csv
 import io
@@ -6567,6 +6568,15 @@ FIRST_STEPS_PYTHON = ("1. Press F5: the example in the Program runs",
                       "3. Change a number in the code and press F5 again")
 
 
+_WORD_ROLE = 257          # Qt.UserRole + 1: the English of an entry that is a word of the program
+
+
+def _mark_words(box, keys):
+    """The first entries of the list *box* are these words of the program: they follow the language of the window."""
+    for i, key in enumerate(keys):
+        box.setItemData(i, key, _WORD_ROLE)
+
+
 def tr(text):
     """UI 文字列を i18n テーブル(studio_assets/i18n.json の 'strings')で現在言語へ。
 
@@ -8182,6 +8192,17 @@ def build_window(model=None, start_mode="pipeline"):
 
     _UI_LANG["code"] = "en"                    # built in the base language, also beside a window in another one: the texts
     #                                            of a window are found again by their English at a change of the language
+
+    def _own_language(fn):
+        """*fn* writes in the language of this window: the language of ``tr`` is that of the window that changed it last."""
+        @functools.wraps(fn)
+        def in_it(*args, **kwargs):
+            shared, _UI_LANG["code"] = _UI_LANG["code"], getattr(win, "_lang", _UI_LANG["code"])
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                _UI_LANG["code"] = shared
+        return in_it
 
     def _list_selection_key(widget, role=QtCore.Qt.UserRole):
         """再構築前の選択行の安定したキーを返す。Return the selected item's stable key before *widget* is rebuilt, or None.
@@ -10656,6 +10677,7 @@ def build_window(model=None, start_mode="pipeline"):
         i = selected_index()
         refresh_stage_list(select=i if 0 <= i < len(model.stages) else None, sync_code=False, sync_ui=False)
 
+    @_own_language
     def refresh_stage_list(select=None, sync_code=True, sync_ui=True):
         """Rebuild the stage rows (and the Problems panel).
 
@@ -10748,6 +10770,7 @@ def build_window(model=None, start_mode="pipeline"):
         if sync_code:                                 # (a run keeps the editor's cursor / timings: sync_code=False)
             getattr(win, "_code_sync", lambda: None)()   # keep the program (code) view in sync
 
+    @_own_language
     def refresh_problems(states=None):
         """Populate the Problems list: static validation (unknown op / sort mismatch,
         via engine.diagnose_stages) + runtime errors (a stage that raised) + the last
@@ -10965,6 +10988,7 @@ def build_window(model=None, start_mode="pipeline"):
     def _current_run_token():
         return (model._img_ver, tuple(_stage_key(s) for s in model.stages))
 
+    @_own_language
     def _update_attribution():
         gen = model.displayed_generation or run_ctl.latest_generation
         if not gen:
@@ -11007,6 +11031,7 @@ def build_window(model=None, start_mode="pipeline"):
         text = tr("Run in progress %d/%d stages: %s") % (i + 1, n, name)
         run_status.setText(text); run_ctl.status_history.append(text)
 
+    @_own_language
     def _worker_finished(gen, i, value, exc, ms):
         snap = run_snapshots.get(gen)
         if gen != run_ctl.latest_generation:
@@ -12184,6 +12209,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     ab_restore.clicked.connect(restore_a); ab_adopt.clicked.connect(adopt_b_asked); ab_keep.clicked.connect(keep_both)
 
+    @_own_language
     def _update_region_table_button():
         """結果が 2-D の領域(0 / 1)なら「表で見る(N 個)」を出す。N は押して開く表の行の数(``_region_table_count``)。
 
@@ -12224,6 +12250,7 @@ def build_window(model=None, start_mode="pipeline"):
         if state.get("ask_failure") is not None and state.get("ask_failure_input") is not model.image:
             _forget_reported_failure()
 
+    @_own_language
     def show_result(refresh_rows=True):
         """Render the current result. The whole body is guarded, not just the
         pipeline call: inspect_result / apply_display / _to_qimage / histogram_image
@@ -12417,6 +12444,7 @@ def build_window(model=None, start_mode="pipeline"):
         """KnobRow callback: whichever widget emitted, the model gets the 0..1 knob."""
         _knob_changed(which, knob, from_spin=(source != "slider"))
 
+    @_own_language
     def on_knob_settled():
         """Debounce tail: refresh the summaries + commit ONE undo entry for the drag."""
         i = selected_index()
@@ -13395,6 +13423,7 @@ def build_window(model=None, start_mode="pipeline"):
         policy = QtWidgets.QComboBox()
         policy.addItem(tr("Do not overwrite"), "skip"); policy.addItem(tr("Overwrite"), "overwrite")
         policy.addItem(tr("Add a number"), "suffix")
+        _mark_words(policy, ("Do not overwrite", "Overwrite", "Add a number"))
         save_image = QtWidgets.QCheckBox(tr("Final image")); save_image.setChecked(True)
         save_csv = QtWidgets.QCheckBox(tr("Numeric CSV")); save_csv.setChecked(True)
         saves = QtWidgets.QWidget(); saves_lay = QtWidgets.QHBoxLayout(saves)
@@ -14630,7 +14659,7 @@ def build_window(model=None, start_mode="pipeline"):
         v = QtWidgets.QVBoxLayout(dlg)
         CodeEditor = _code_editor_class(QtWidgets, QtGui, QtCore)
         Highlighter = _python_highlighter_class(QtGui, QtCore)
-        tabs_ed = QtWidgets.QTabWidget()
+        tabs_ed = QtWidgets.QTabWidget(); tabs_ed.setProperty("_fs_user_names", True)
         tabs_ed.setTabsClosable(True); tabs_ed.setMovable(True)
         tabs_ed.setDocumentMode(True)
         out = QtWidgets.QPlainTextEdit(); out.setReadOnly(True)
@@ -14670,6 +14699,8 @@ def build_window(model=None, start_mode="pipeline"):
             if ed is tabs_ed.currentWidget():
                 dlg.setWindowTitle(tr("Python Editor — %s") % _tab_title(ed))
 
+        dlg._relabel = lambda: cur_editor() is not None and _sync_tab(cur_editor())      # "Python Editor — <file>"
+
         def open_tab(text, hint=None, path=None):
             # every document is its own tab (HDevelop main + sub-scripts); nothing is
             # ever replaced, so no discard-confirm is needed
@@ -14680,13 +14711,17 @@ def build_window(model=None, start_mode="pipeline"):
             ed._path = path; ed._hint = hint; ed._dirty = False
             ed._disk_text = text if path else None    # 開いた時のディスクの中身
             ed._disk_stamp = None                     # 開いた時のディスクの生のバイトの印(open_path が入れる)
-            ed.setPlainText(text)
+            ed.setPlainText(text); ed._typed = ed.toPlainText()
             ed.textChanged.connect(lambda ed=ed: _mark_dirty(ed))
             tabs_ed.setCurrentIndex(tabs_ed.addTab(ed, _tab_title(ed)))
             _sync_tab(ed)
             return ed
 
         def _mark_dirty(ed):
+            text_now = ed.toPlainText()
+            if text_now == ed._typed:
+                return                                # only the colours changed (another language or theme): no edit
+            ed._typed = text_now
             if not ed._dirty:
                 ed._dirty = True; _sync_tab(ed)
 
@@ -15374,6 +15409,7 @@ def build_window(model=None, start_mode="pipeline"):
         stage_list.setCurrentRow(len(model.stages) - 1)
         return _start_run_if_idle()
 
+    @_own_language
     def _flash_run_validity(*, judge=True):
         """Status bar after a run: 'ran' and 'valid' are two facts. Reports only; never fixes."""
         if not model.stages or model.image is None:
@@ -16146,6 +16182,7 @@ def build_window(model=None, start_mode="pipeline"):
             return _contour_icon(val)
         return None
 
+    @_own_language
     def refresh_variables():
         if not state["dev_update"]["var"]:
             return                            # dev_update_var('off'): variable window frozen
@@ -17236,11 +17273,11 @@ def build_window(model=None, start_mode="pipeline"):
         b_demo3 = QtWidgets.QPushButton(tr("Demo clusters"))
         tol_spin = QtWidgets.QDoubleSpinBox(); tol_spin.setDecimals(4)
         tol_spin.setRange(0.0001, 10000.0); tol_spin.setValue(0.05)
-        tol_spin.setPrefix(tr("tol ")); tol_spin.setToolTip(
+        tol_spin.setProperty("_fs_prefix_key", "tol "); tol_spin.setPrefix(tr("tol ")); tol_spin.setToolTip(
             tr("Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested "
                "from the cloud's nearest-neighbour spacing on load"))
         min_spin = QtWidgets.QSpinBox(); min_spin.setRange(1, 1000000); min_spin.setValue(10)
-        min_spin.setPrefix(tr("min ")); min_spin.setToolTip(tr("Minimum cluster size (points)"))
+        min_spin.setProperty("_fs_prefix_key", "min "); min_spin.setPrefix(tr("min ")); min_spin.setToolTip(tr("Minimum cluster size (points)"))
         b_clu = QtWidgets.QPushButton(tr("Cluster")); b_clu.setProperty("accent", True)
         b_csv3 = QtWidgets.QPushButton(tr("Copy as CSV"))
         for wdg in (b_load3, b_demo3, tol_spin, min_spin, b_clu):
@@ -17883,6 +17920,7 @@ def build_window(model=None, start_mode="pipeline"):
                           "and code windows."))
         ffam = QtWidgets.QComboBox()             # code family: "" = studio_theme's table decides
         ffam.addItem(tr("Automatic"), "")
+        _mark_words(ffam, ("Automatic",))
         for _f in studio_theme.code_font_choices():
             ffam.addItem(_f, _f)
         ffam.setCurrentIndex(max(0, ffam.findData(str(sset.value("ui/mono_font_family", "") or ""))))
@@ -17896,7 +17934,7 @@ def build_window(model=None, start_mode="pipeline"):
         _pm_set = getattr(win, "_pymode", None)
         asave = QtWidgets.QComboBox()
         for _lab in ("Autosave: off", "Autosave: after a pause in typing", "Autosave: when the Program loses the focus"):
-            asave.addItem(tr(_lab))
+            asave.addItem(tr(_lab)); asave.setItemData(asave.count() - 1, _lab, _WORD_ROLE)
         asave.setToolTip(tr("Save the Python file by itself while you type. Off by default. A program that has no "
                             "file yet is only kept in the crash-recovery backup; a file changed by another program "
                             "is never overwritten"))
@@ -17916,18 +17954,26 @@ def build_window(model=None, start_mode="pipeline"):
         scheme = QtWidgets.QComboBox()
         for _k in studio_theme.THEMES:
             scheme.addItem(tr(studio_theme.THEME_LABELS[_k]), _k)
+        _mark_words(scheme, [studio_theme.THEME_LABELS[_k] for _k in studio_theme.THEMES])
         scheme.setCurrentIndex(studio_theme.THEMES.index(studio_theme.current_name()))
         scheme.setToolTip(tr("Colour scheme") + " — applied now and restored on startup.")
         scheme.currentIndexChanged.connect(lambda _i: win._apply_theme(theme=scheme.currentData()))
         dens = QtWidgets.QComboBox()
         for _k in studio_theme.DENSITIES:
             dens.addItem(tr(studio_theme.DENSITY_LABELS[_k]), _k)
+        _mark_words(dens, [studio_theme.DENSITY_LABELS[_k] for _k in studio_theme.DENSITIES])
         dens.setCurrentIndex(studio_theme.DENSITIES.index(studio_theme.current_density()))
         dens.setToolTip(tr("Density") + " — applied now and restored on startup.")
         dens.currentIndexChanged.connect(lambda _i: win._apply_theme(level=dens.currentData()))
         dlg._theme_combos = (scheme, dens)
         # A3: tools and tabs / when they do not fit - the same QActions as View and Window > Layout
         strip_box, flow_box = QtWidgets.QComboBox(), QtWidgets.QComboBox()
+
+        def _relabel_strip_choices():                        # their words are the end of the texts of the actions
+            for box, prefix in ((strip_box, "strip_"), (flow_box, "overflow_")):
+                for i in range(box.count()):
+                    box.setItemText(i, studio_panels.plain_text(win._actions[prefix + box.itemData(i)].text()).split(": ", 1)[-1])
+        dlg._relabel = _relabel_strip_choices
         for _box, _prefix, _modes, _now in (
                 (strip_box, "strip_", studio_panels.STRIP_MODES, win._panels["strip_mode"]),
                 (flow_box, "overflow_", studio_panels.OVERFLOW_MODES, win._panels["overflow_mode"])):
@@ -18100,9 +18146,10 @@ def build_window(model=None, start_mode="pipeline"):
         mode = QtWidgets.QComboBox()
         mode.addItems([tr("cursor: stimulate the column under the mouse"),
                        tr("image: feed the current Studio image through the eye")])
+        _mark_words(mode, ("cursor: stimulate the column under the mouse", "image: feed the current Studio image through the eye"))
         ctl.addWidget(mode)
         shuffle = QtWidgets.QCheckBox(tr("degree-preserving shuffle (control)")); ctl.addWidget(shuffle)
-        radius = QtWidgets.QSpinBox(); radius.setRange(0, 4); radius.setValue(1); radius.setPrefix(tr("neighbourhood r = ")); ctl.addWidget(radius)
+        radius = QtWidgets.QSpinBox(); radius.setRange(0, 4); radius.setValue(1); radius.setPrefix(tr("neighbourhood r = ")); radius.setProperty("_fs_prefix_key", "neighbourhood r = "); ctl.addWidget(radius)
         status = QtWidgets.QLabel(tr("hover over the eye")); status.setProperty("hint", True); lay.addWidget(status)
         # 背景 = 全 soma(間引き)、前景 = 部分グラフ。脳を上にする(z を反転)
         flip = lambda Q: np.column_stack([Q[:, 0], Q[:, 1], -Q[:, 2]])          # noqa: E731
@@ -18237,6 +18284,9 @@ def build_window(model=None, start_mode="pipeline"):
         source = QtWidgets.QComboBox(); source.addItems([tr("demo clip (three objects crossing)"), tr("open a clip or stack…")]); ctl.addWidget(source)
         mode = QtWidgets.QComboBox(); mode.addItems([tr("motion (clip)"), tr("dark (EM stack: membranes)"), tr("bright (fluorescence)")]); ctl.addWidget(mode)
         plane = QtWidgets.QComboBox(); plane.addItems([tr("xt slit scan"), tr("yt slit scan"), tr("xy frame")]); ctl.addWidget(plane)
+        _mark_words(source, ("demo clip (three objects crossing)", "open a clip or stack…"))
+        _mark_words(mode, ("motion (clip)", "dark (EM stack: membranes)", "bright (fluorescence)"))
+        _mark_words(plane, ("xt slit scan", "yt slit scan", "xy frame"))
         pos = QtWidgets.QSlider(QtCore.Qt.Horizontal); pos.setRange(0, 100); pos.setValue(50); ctl.addWidget(pos, 1)
         save_btn = QtWidgets.QPushButton(tr("Save GIF…")); ctl.addWidget(save_btn)
         status = QtWidgets.QLabel(tr("loading the demo clip")); status.setProperty("hint", True); lay.addWidget(status)
@@ -19536,6 +19586,8 @@ def build_window(model=None, start_mode="pipeline"):
         if isinstance(root, (QtWidgets.QDialog, QtWidgets.QMainWindow)) and root.windowTitle():
             out[root] = ("wtitle", _source_key(root, root.windowTitle(), STRINGS_I18N))
         for tabs in (([root] if isinstance(root, QtWidgets.QTabWidget) else []) + list(root.findChildren(QtWidgets.QTabWidget))):
+            if tabs.property("_fs_user_names"):        # tabs named after the files of the user
+                continue
             for i in range(tabs.count()):
                 page = tabs.widget(i)
                 if page is not None and tabs.tabText(i):
@@ -19550,7 +19602,10 @@ def build_window(model=None, start_mode="pipeline"):
         for obj, (kind, en) in list((objs or win._label_en).items()):
             try:
                 txt = en if win._lang == "en" else STRINGS_I18N.get(en, {}).get(win._lang, en)
-                if kind == "text_guard" and hasattr(obj, "text") and obj.text() != win._label_shown.get(obj, en):
+                if ((kind == "text_guard" or isinstance(obj, QtWidgets.QLabel)) and hasattr(obj, "text")
+                        and obj.text() != win._label_shown.get(obj, en)):
+                    continue                           # the app wrote something else here: leave it
+                if isinstance(obj, QtWidgets.QDialog) and obj.windowTitle() != win._label_shown.get(obj, en):
                     continue                           # the app wrote something else here: leave it
                 if kind == "tab":
                     obj[0].setTabText(obj[1], txt)
@@ -19644,8 +19699,10 @@ def build_window(model=None, start_mode="pipeline"):
         win._tt_en.update(tips)
         win._label_en.update(labels)
         for o, (kind, _en) in labels.items():
-            if kind == "text_guard":                       # built in the current language: that is its own text, not a message
+            if kind == "text_guard" or isinstance(o, QtWidgets.QLabel):      # built in the current language: that is its own text, not a message
                 win._label_shown.setdefault(o, o.text())
+            elif isinstance(o, QtWidgets.QDialog):         # a title with the name of a file is not the first title again
+                win._label_shown.setdefault(o, o.windowTitle())
         _apply_tooltips(tips)
         _apply_labels(labels)
         studio_theme.release_layout_item_wrappers()      # its filled layouts were put together in Python
@@ -19689,33 +19746,30 @@ def build_window(model=None, start_mode="pipeline"):
 
     win._register_transient_dialog = _register_transient_dialog
 
-    def _relabel_open_dialogs(before):
+    def _relabel_open_dialogs():
         """The texts of the open tool windows that no table holds: entries of lists to choose from, the word in front of a
-        number, the title. *before*: the language that they show now."""
-        shown = {}
-        for key, row in STRINGS_I18N.items():
-            shown.setdefault(key if before == "en" else row.get(before), key)
-
-        def now(text):
-            return tr(shown[text]) if text in shown else text
+        number, the title. Only what the program marked as its word (:func:`_mark_words`) is touched: an entry can also be
+        the user's (a column of a CSV, the value of an argument), and it is used as it stands."""
         for dlg in win.findChildren(QtWidgets.QDialog):
             if not dlg.isVisible():
                 continue
             for combo in dlg.findChildren(QtWidgets.QComboBox):
                 blocked = combo.blockSignals(True)
                 for i in range(combo.count()):
-                    if combo.itemText(i) in shown:
-                        combo.setItemText(i, now(combo.itemText(i)))
+                    key = combo.itemData(i, _WORD_ROLE)
+                    if isinstance(key, str):
+                        combo.setItemText(i, tr(key))
                 combo.blockSignals(blocked)
             for spin in dlg.findChildren(QtWidgets.QAbstractSpinBox):
-                if getattr(spin, "prefix", None) is not None and spin.prefix() in shown:
-                    spin.setPrefix(now(spin.prefix()))
+                key = spin.property("_fs_prefix_key")
+                if isinstance(key, str):
+                    spin.setPrefix(tr(key))
             if callable(getattr(dlg, "_fs_title", None)):
                 dlg.setWindowTitle(dlg._fs_title())
             if callable(getattr(dlg, "_relabel", None)):
                 dlg._relabel()
 
-    def _relocalize_dynamic(before="en"):
+    def _relocalize_dynamic():
         """tr() で組み立てた(ラベル表に載らない)文を、いまの言語で作り直す。コンボの先頭項目・段の欄・
         問題欄・つまみの名前と説明・空のコード欄のコメント。"""
         try:
@@ -19744,7 +19798,7 @@ def build_window(model=None, start_mode="pipeline"):
                                sync_code=not model.stages)
             watch_table.setHorizontalHeaderLabels([_named_text("variables", _n) for _n in ("expression", "value")])
             _relabel_variables()                             # 変数の欄の行と値の説明
-            _relabel_open_dialogs(before)
+            _relabel_open_dialogs()
             _relabel_result()                                # 画像の欄の文とインスペクタの項目名(絵には触らない)
             _cur_msg = status.currentMessage()
             if _cur_msg and _cur_msg == state.get("run_flash_text"):     # 状態行の『Run: done / Result: …』を新しい言語で
@@ -19812,7 +19866,6 @@ def build_window(model=None, start_mode="pipeline"):
         # 受け付ける言語は i18n.json の 'languages' が決める —— ここに固定の許可リストを
         # 置いていたあいだ、メニューには出るのに選ぶと英語に戻る言語があった(表に足す
         # だけで増える、という i18n.json の約束をコード側が破っていた)。
-        before = win._lang
         win._lang = lang if lang in LANGUAGES else "en"
         _UI_LANG["code"] = win._lang
         # ヘルプの言語はページ内リンクで一時的に固定できる。UI の言語を変えたら
@@ -19826,7 +19879,7 @@ def build_window(model=None, start_mode="pipeline"):
         _refresh_language_labels()
         _refresh_graphics_titles()
         _update_current_indicator()
-        _relocalize_dynamic(before)
+        _relocalize_dynamic()
         _sync_panel_search_names()
         if getattr(win, "_apply_theme", None) is not None:
             win._apply_theme(save=False)          # the UI font stack is per language
@@ -20116,7 +20169,7 @@ def build_window(model=None, start_mode="pipeline"):
                     for s_ in LEDGER_SOURCES:
                         if s_ == "CSV file…" and spec.get("sort") != "table":
                             continue
-                        srcs.addItem(tr(s_), s_)
+                        srcs.addItem(tr(s_), s_); srcs.setItemData(srcs.count() - 1, s_, _WORD_ROLE)
                     if st["prefer_image"] and spec.get("sort") in _IMAGE_SORTS:
                         srcs.setCurrentIndex(LEDGER_SOURCES.index("current image"))   # 結果 → op
                     srcs.currentIndexChanged.connect(lambda _=0: changed())
