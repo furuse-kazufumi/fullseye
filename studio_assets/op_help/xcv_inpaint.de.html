@@ -9,7 +9,6 @@
 <p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_inpaint.inputs.jpg">xcv_inpaint: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Inpainting, das fehlende Bereiche schätzt und ausfüllt.</p>
 <p>Nach der Umwandlung in 8bit werden extrem helle (&gt;235) / dunkle (&lt;20) Pixel als &quot;fehlend&quot; betrachtet, automatisch maskiert und mit dem Telea-Verfahren von OpenCV (basierend auf der Fast-Marching-Methode, <code style="color:#22d3bf">cv2.INPAINT_TELEA</code>) aus der Umgebung aufgefüllt. Eine Variante mit anderem Algorithmus nach derselben Idee wie <code style="color:#22d3bf">xsk_inpaint</code> (biharmonisches Verfahren).</p>

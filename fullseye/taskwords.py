@@ -86,7 +86,7 @@ _FIND = r"\b(find\w*|found|detect\w*|locat\w*|spot(?:ting)?|see|show\w*|look\w*|
         r"|見つけ|見つか|検出|探|さが|調べ|確か|検査|あるか|どこ|チェック"
 _MEASURE = r"\b(measur\w*|how|what|find\w*|get\w*|determin\w*|calculat\w*|comput\w*|know|tell)\b|測|計|はか|求め|知り|調べ|どのくらい|どれくらい|何度|何mm|何ミリ"
 _FIX = r"\b(remov\w*|clean\w*|reduc\w*|get\w* rid|rid|smooth\w*|suppress\w*|less|lower\w*|fix\w*|eliminat\w*|filter\w*|correct\w*|delet\w*" \
-       r"|eras\w*|drop\w*|even\w*|level\w*|flatten\w*|without)\b|除|取り|取っ|取る|とる|とって|消|きれい|綺麗|減ら|抑え|なめらか|滑らか|なくす|無くす|なくし|補正|直し|直す|均一|ならす"
+       r"|eras\w*|tidy\w*|tidied|wip(?:e|ed|ing)|drop\w*|even\w*|level\w*|flatten\w*|without)\b|除|取り|取っ|取る|とる|とって|消|きれい|綺麗|減ら|抑え|なめらか|滑らか|なくす|無くす|なくし|補正|直し|直す|均一|ならす|掃除|片付|片づけ|落とす|落とし"
 _COUNT = r"\b(count\w*|how many|number of|tally)\b|数え|数を|個数|いくつ|何個|何本(?!も)|何枚(?!も)|何粒|本数|枚数"
 _TOUCH = (r"\b(touch\w*|stuck|stick\w*|overlap\w*|joined|joining|clump\w*|merged|adjoin\w*|glued|connected|lying on each other|on top of each other)\b"
           r"|くっつ|くっ付|接触|触れ|重な|つなが|繋が|癒着|密着|固まっ")
@@ -465,7 +465,38 @@ _TASKS_143 = (
      ("gray_features", "intensity")),
 )
 
-TASKS = _TASKS_143 + _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
+#: 1.4.5: the operators that got one shared name. / 1.4.5: 1 つの名前にまとまった op。
+_TASKS_145 = (
+    ((r"\bnois[ey]\w*\b|ノイズ|雑音", r"\b(remov\w*|clean\w*|reduc\w*|delet\w*|eras\w*)\b|消|除|取り|減", r"\b(regions?|masks?|binary)\b|領域|マスク|二値|2値"),
+     r"\b(sound|audio|signal|point cloud|volume|depth|ct|3-?d|labels?|contours?)\b|音|信号|点群|体積|奥行|深度|立体|輪郭",
+     ("opening_circle", "median_image", "bilateral")),
+    ((r"\b(binar\w*|threshold\w*)\b|二値化|2値化|しきい値|閾値", r"\bautomatic\w*\b|自動"),
+     r"\b(local\w*|adaptive\w*|uneven\w*|multi\w*|hysteresis|edges?|colou?r\w*|volumes?|3-?d|shading|video|depth)\b|局所|適応|ムラ|むら|複数|エッジ|カラー|体積|動画|奥行",
+     ("otsu",)),
+    ((r"\b(add|make|simulat\w*|synthetic)\b|足|加え|(?<!片)付け|のせ|合成", r"\b(nois[ey]\w*|grain\w*)\b|ノイズ|雑音|ざらざら", _IMG),
+     r"\b(remov\w*|denois\w*|reduc\w*|clean\w*|clear\w*|tidy\w*|eliminat\w*|suppress\w*|filter\w*|smooth\w*|get(?:ting)? rid|fix\w*|wip(?:e|ed|ing)|better|sharp\w*|without|less|depth|salt|sound|audio)\b|除|消|減|取り|取る|きれい|綺麗|抑え|なくす|なくし|無くす|無くし|直す|見やす|滑らか|なめらか|掃除|片付|片づけ|落とす|落とし|奥行|深度|ごま塩|音声|録音", ("add_gaussian_noise",)),
+    ((r"\bpixels?\b|画素|ピクセル", r"\b(between|within)\b|間|範囲", r"\b(two (?:limits|thresholds|values|levels)|limits|range|bright\w*|gr[ea]y)\b|上限|下限|明るさ|輝度|濃度"),
+     r"\b(distance|how (?:many|far)|registration|shift|frames?|hysteresis|interpolat\w*|gap|middle|midpoint)\b|真ん中|距離|何画素|補間|動画|ずれ", ("band_threshold",)),
+    ((r"\b(convex|rubber band)\b|凸|へこみを埋め|輪ゴム", r"\b(regions?|shapes?|blobs?|masks?|objects?|fill\w*)\b|領域|形|マスク|埋め"),
+     r"\b(lens\w*|mirrors?|mesh\w*|points?|3-?d|contours?|polygons?|defects?|select\w*|measure\w*|ratio|convexity|count\w*|numbers?|how many|parts?|bumps?)\b|レンズ|鏡|メッシュ|点|立体|輪郭|多角形|測|選|度合|数|いくつ|何個|欠陥|凸部|凸凹|凹凸", ("convex_fill_mask",)),
+    ((r"\b(fourier|fft|frequency content|spectrum)\b|フーリエ|周波数|スペクトル", _IMG + r"|\b2-?d\b", r"\bphases?\b|位相"),
+     r"\b(shift|unwrap\w*|fringes?|correlation|correct\w*|sound|audio)\b|ずれ|縞|相関|アンラップ", ("fft_phase_display",)),
+    ((r"\b(fourier|fft|frequency content|spectrum)\b|フーリエ|周波数の強さ", _IMG + r"|\b2-?d\b", r"\b(show|see|display|view|magnitude|power|look)\b|表示|見|強さ"),
+     r"\b(phases?|inverse|filter\w*|remov\w*|back|sound|audio|colou?r|wavelength|light)\b|位相|逆|フィルタ|除|戻|音声|波長|光", ("fft_log_magnitude",)),
+    ((r"\b(thin|fine|narrow)\b|細い|細かい枝", r"\b(branch\w*|fib(?:re|er)s?|nerves?|neurites?|dendrites?|vessels?)\b|枝|繊維|神経|血管"),
+     r"\b(measur\w*|width|count\w*|length|diameter|3-?d|volumes?)\b|測|幅|数|長さ|直径|体積|立体", ("meijering", "sk_frangi")),
+    ((r"\b(middle|midpoint|halfway)\b|真ん中|中間の値", r"\b(dark\w*|low\w*|min\w*)\b|暗|最小", r"\b(bright\w*|high\w*|max\w*)\b|明る|最大"),
+     r"\b(threshold\w*|edges?|time|frames?)\b|しきい|エッジ|時間", ("percentile_midpoint",)),
+    ((r"\b(fourier|fft)\b|フーリエ", r"\breal (?:part|component)\b|実部"), r"\b(inverse|phases?)\b|逆|位相", ("fft_real_magnitude",)),
+    ((r"\bsignals?\b|信号", r"\b(when|how long|intervals?|duration)\b|いつ|時間|区間", r"\b(above|over|exceed\w*|below|under)\b|超え|上回|下回"),
+     r"\b(images?|traffic|lamps?)\b|画像|交通|信号機|ランプ", ("signal_level_intervals",)),
+    ((_SOUND + r"|\bpitch\w*\b", r"デシベル|\b(decibels?|db)\b", r"\b(pitch\w*|frequenc\w*)\b|高さ|周波数", r"\btime\b|時間"), _NOT_SOUND,
+     ("spectrogram_calibrated", "spectrogram")),
+    ((r"\bwalls?\b|壁|肉", r"\b(thick\w*|thin\w*)\b|厚", r"\bcut (?:part|piece|open)\b|切った"),
+     r"\b(images?|volumes?|ct|holes?|rooms?|buildings?)\b|画像|穴|部屋|建物", ("section_wall_thickness", "vol_wall_thickness")),
+)
+
+TASKS = _TASKS_145 + _TASKS_143 + _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),

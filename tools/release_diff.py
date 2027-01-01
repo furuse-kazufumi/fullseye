@@ -6,11 +6,13 @@
 
 Use the release's interpreter for an installed release, or point --source at an
 unpacked source tree or wheel. Use the same optional dependencies on both sides.
-The allow file maps exact regression lines (without their status) to reasons.
+The allow file maps exact regression lines (without their status) to reasons. A reason
+may be {"reason": ..., "query": ..., "hit": ...}: it counts only while HIT is in the top of QUERY.
 Empty inventories and drops of more than a tenth of an inventory are fatal.
 
 公開面をオフラインで採取・比較する。展開したソースや wheel は --source で選ぶ。
 両側で同じ任意依存を用い、許可表には差分行をそのままキーにして理由を書く。
+問いと答えを添えた理由は、その答えが上位に在る間だけ効く。
 空の一覧と、一割を超える件数減少は許可表があっても失敗する。
 """
 from __future__ import annotations
@@ -227,7 +229,12 @@ def _snapshot(source):
             recipes.append(recipe["name"])
     queries = {row["q"] for row in _read_json(QUERY_FIXTURE)["queries"]} | set(EVERYDAY_QUERIES)
     search = {query: [row["name"] for row in fs.search_ops(query, k=TOP_K)["ops"]] for query in sorted(queries)}
-    return {"version": version, "api": sorted({name for name in fs.__all__ if hasattr(fs, name)}),
+    from fullseye._name_upgrades import canonical
+
+    # Merged names that still work but are listed under the shared name. / 今も使え、共通の名前で一覧に出る旧名。
+    renamed = {op.name: canonical(op.name) for op in sys.modules["ops"].REGISTRY
+               if op.name not in operators and canonical(op.name) in operators and fs.find_op(op.name) is not None}
+    return {"renamed": renamed, "version": version, "api": sorted({name for name in fs.__all__ if hasattr(fs, name)}),
             "operators": operators, "mcp": mcp, "recipes": sorted(recipes), "commands": _commands(scripts),
             "search": search, "extras": sorted(re.sub(r"[-_.]+", "-", e).lower() for e in extras),
             "python": {"requires": requires, "versions": sorted({
@@ -270,16 +277,20 @@ def _sanity(record, previous=None):
 def _compare(old, new):
     """Return losses and additions by public surface. / 公開面の喪失と追加を返す。"""
     losses, additions = {}, set()
+    renamed = new.get("renamed", {})
 
-    def compare_names(label, before, after):
+    def compare_names(label, before, after, by_operator=False):
         for name in set(before) - set(after):
+            if by_operator and renamed.get(name) in after:
+                additions.add(f"{label} {name} is now listed as {renamed[name]}; the old name still works")
+                continue
             losses[f"{label} removed: {name}"] = ""
         additions.update(f"{label} added: {name}" for name in set(after) - set(before))
 
     new_groups = _inventories(new)
     for label, before in _inventories(old).items():
         if label not in ("MCP operator", "search result"):
-            compare_names(label, before, new_groups[label])
+            compare_names(label, before, new_groups[label], label in ("operator", "MCP entry"))
     for name, previous_reason in old["mcp"].items():
         if name in new["mcp"] and previous_reason is None and new["mcp"][name] is not None:
             losses[f"MCP operator became unusable: {name}"] = new["mcp"][name]
@@ -301,7 +312,7 @@ def _compare(old, new):
                 losses[f"Operator {name} parameter default changed: {param} {old_default} -> {new_default}"] = ""
 
     for query in old["search"].keys() & new["search"].keys():
-        compare_names(f"Search {_json(query)} top {TOP_K}", old["search"][query], new["search"][query])
+        compare_names(f"Search {_json(query)} top {TOP_K}", old["search"][query], new["search"][query], True)
     if old["python"]["requires"] != new["python"]["requires"]:
         losses[f"Requires-Python changed: {old['python']['requires']} -> {new['python']['requires']}"] = ""
     return losses, sorted(additions)
@@ -323,6 +334,16 @@ def _write_record(path, record):
         temp.replace(path)
 
 
+def _allowance(value):
+    """許しの 1 行を (理由, 問い, 在るはずの答え) にする。 / One allowance as (reason, query, the hit it relies on)."""
+    if isinstance(value, str) and value.strip():
+        return value, None, None
+    if isinstance(value, dict) and value.keys() == {"reason", "query", "hit"} \
+            and all(isinstance(v, str) and v.strip() for v in value.values()):
+        return value["reason"], value["query"], value["hit"]
+    raise ValueError("The allow file must map exact regression lines to nonempty reasons")
+
+
 def main(argv=None):
     """Run the release gate and return its status. / リリース門を実行して終了値を返す。"""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -336,8 +357,9 @@ def main(argv=None):
         parser.error("--allow requires --against")
     try:
         allowed = _read_json(args.allow) if args.allow else {}
-        if not isinstance(allowed, dict) or any(not isinstance(v, str) or not v.strip() for v in allowed.values()):
+        if not isinstance(allowed, dict):
             raise ValueError("The allow file must map exact regression lines to nonempty reasons")
+        allowed = {line: _allowance(value) for line, value in allowed.items()}
         baseline = _read_json(args.against) if args.against else None
         if args.against and (problems := _sanity(baseline)):
             raise ValueError("Invalid release record: " + ", ".join(problems))
@@ -350,6 +372,8 @@ def main(argv=None):
             print(f"Recorded {record['version']} in {args.record}")
             return 0
         losses, additions = _compare(baseline, record)
+        allowed = {line: reason for line, (reason, query, hit) in allowed.items()
+                   if query is None or hit in record["search"].get(query, [])}
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
         print(f"release_diff: {exc}", file=sys.stderr)
         return 1

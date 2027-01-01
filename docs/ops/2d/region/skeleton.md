@@ -9,10 +9,13 @@ gpu: なし
 examples: [gallery2d_region, poc_crack_width, poc_em_branch_territory, poc_fresco_craquelure, poc_real_sem_metal_layer, poc_swc_tree_truth, poc_vessel_network]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # skeleton — 2D `region` op
+
+- ここに統合: [`morph_skeleton`](morph_skeleton.md)（1.4.5 以降）。
+- ここに統合: [`sk_skeleton`](sk_skeleton.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "skeleton", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

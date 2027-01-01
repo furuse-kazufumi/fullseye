@@ -8,7 +8,7 @@ gpu: なし
 examples: [colour_subpixel_edge, gallery2d_contour_measure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # edges_color_sub_pix_dizenzo — 2D `contour` op

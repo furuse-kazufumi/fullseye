@@ -1626,6 +1626,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
     if not q:
         raise ValueError("opassist.find: query must not be empty")
     from backends import opencv_unavailable_hint
+    from fullseye._name_upgrades import alias_text, canonical, discovery_rows, source_name
 
     exact_name = q.replace("-", "_")
     if (hint := opencv_unavailable_hint(exact_name)) is not None:
@@ -1635,6 +1636,9 @@ def find(query: str, limit: int = 20) -> list[dict]:
         return [{"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
                  "category": row.get("category"), "doc": hint, "call": hint,
                  "score": 100, "match": "exact", "next_call": hint}]
+    asked, preferred = q, canonical(q)
+    if not _is_registry_op(q):
+        q = source_name(preferred)
     q_tokens = _WORD_RE.findall(q)
     hits = []
     for mod_name, table in _LEDGERS:
@@ -1687,7 +1691,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
     # 2-D レジストリ(882 op)。台帳と同じ採点で、同点なら台帳を先に出す(-1 点)。
     seen = {h["op"] for h in hits}
     for op in _registry_ops():
-        if op.name in seen:
+        if op.name in seen and (op.name != q or canonical(op.name) == op.name):
             continue
         doc = str(op.doc or "") or _note_first_line(op.name)
         hay_name = op.name.lower()
@@ -1815,9 +1819,9 @@ def find(query: str, limit: int = 20) -> list[dict]:
             near = []
         for near_index, candidate in enumerate(near, 1):
             near_score = 100 - near_index
-            row = next((op for op in _registry_ops() if op.name == candidate), None)
+            row = next((op for op in _registry_ops() if op.name == source_name(candidate)), None)
             if row is not None:
-                hits.append({"op": row.name, "ledger": _REGISTRY_LEDGER, "module": "ops",
+                hits.append({"op": candidate, "ledger": _REGISTRY_LEDGER, "module": "ops",
                              "category": row.category, "doc": str(row.doc or "") or _note_first_line(row.name),
                              "call": "apply", "score": near_score, "near": True})
                 continue
@@ -1837,7 +1841,27 @@ def find(query: str, limit: int = 20) -> list[dict]:
         hits = _with_meaning_rows(query, hits, max(int(limit), 1))
     # at one score an operator stands before a warning or an error class
     hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"].endswith(("Warning", "Error")), h["op"]))
-    return _with_next_call(hits[: max(int(limit), 1)])
+    shown = []
+    seen_registry = set()
+    for hit in hits:
+        if hit["ledger"] != _REGISTRY_LEDGER:
+            shown.append(hit)
+            continue
+        name = canonical(hit["op"])
+        projected = ((dict(hit, op=name),) if name != hit["op"] else discovery_rows((hit,), "op"))
+        for row in projected:
+            if row["op"] in seen_registry:
+                continue
+            seen_registry.add(row["op"])
+            if row["match"] == "exact" and row["op"] != preferred:
+                row = dict(row, match="name")
+            if label := alias_text(row["op"], query=q):
+                row = dict(row, alias_note=label)
+            shown.append(row)
+    if preferred != q:
+        # 同じ綴りの台帳 op(fill_holes)は 1.4.4 と同じく先頭。 / A ledger op of that exact name stays first.
+        shown.sort(key=lambda hit: (hit["op"] != asked or hit["ledger"] == _REGISTRY_LEDGER, hit["op"] != preferred))
+    return _with_next_call(shown[: max(int(limit), 1)])
 
 
 def _with_next_call(rows: list) -> list:
@@ -1851,7 +1875,8 @@ def _with_next_call(rows: list) -> list:
         return rows
     for h in rows:
         if h.get("call") not in ("apply", "run"):       # a function, no operator: it is not in ``fullseye.ledger``
-            h["next_call"] = h["call"]
+            h["next_call"] = (h["call"].replace("apply(", "fullseye.apply(", 1).replace(", name)", ", %r)" % h["op"])
+                              if h["call"].startswith("apply([") else h["call"])
             continue
         try:
             h["next_call"] = S._python_next_call_skeleton({"name": h["op"]})
@@ -1873,15 +1898,21 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
     rows took all places. ``match`` = ``"meaning"``: a guess from the words, not a name match."""
     try:
         from fullseye.opsearch import search_ops
+        from fullseye.taskwords import ops_for
         rows = search_ops(query, k=limit)["ops"]
+        said = bool(ops_for(query))                      # the table of tasks knows this wish, however short it is
     except Exception:  # noqa: BLE001 - the meaning search must never break the name search
         return hits
     known = {h["op"]: h for h in hits}
+    from fullseye._name_upgrades import canonical, source_name
+    # 検索は新しい公開名で答えるので、登録名の行と突き合わせる。 / The search answers with public names.
+    known.update({canonical(h["op"]): h for h in hits if h["ledger"] == _REGISTRY_LEDGER})
     registry = {op.name: op for op in _registry_ops()}
+    nary = {op.name: op for op in _nary_ops()}
     out = list(hits)
     top = max((h["score"] for h in hits), default=0.0)
     n_words = len(query.split())                        # a Japanese or Chinese request is one long "word"
-    first = 0 if n_words == 2 or (n_words == 1 and (query.isascii() or len(query.strip()) <= 4)) else _MEANING_FIRST
+    first = 0 if not said and (n_words == 2 or (n_words == 1 and (query.isascii() or len(query.strip()) <= 4))) else _MEANING_FIRST
     for rank, r in enumerate(rows):
         name = r["name"]
         ahead = rank < first                   # the first few before the rows of the descriptions, the others after them
@@ -1891,9 +1922,12 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
         if name in known:                               # found there, too: it keeps its text and takes the better place
             known[name].update(score=score, match="meaning")
             continue
-        if name in registry:
-            op = registry[name]
+        if source_name(name) in registry:
+            op = registry[source_name(name)]
             row = {"op": name, "ledger": _REGISTRY_LEDGER, "module": "ops", "category": op.category, "call": "apply"}
+        elif name in nary:
+            row = {"op": name, "ledger": "nary", "module": "imgops_nary", "category": "nary",
+                   "call": "apply([%s], name)" % ", ".join("x%d" % i for i in range(nary[name].arity))}
         else:
             mod_name, entry = _ledger_entry(name)
             row = ({"op": name, "ledger": mod_name, "module": entry.get("module"), "category": entry.get("category"),

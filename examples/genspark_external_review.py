@@ -166,7 +166,7 @@ def main() -> int:
     assert nary == sorted({o.name for o in api._nary_by_name().values()}) and both == sorted(both)
     rows = {r["name"]: r for r in fs.list_ops()}
     assert all("knobs" in r for r in rows.values())
-    k = rows["add_noise_distribution"]["knobs"]
+    k = rows["add_gaussian_noise"]["knobs"]
     assert k["a"] == "continuous" and k["b"] is True, k
     assert rows["abs_image"]["knobs"]["a"] == "unused" and fs.knob_summary("abs_image") == rows["abs_image"]["knobs"]
     n_meas = sum(1 for r in rows.values() if r["knobs"] is not None)

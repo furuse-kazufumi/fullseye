@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 846c3e0a84eb -->
+<!-- i18n-source-sha: c3591fed03ed -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -20,15 +20,15 @@ Fullseye का Python API core **numpy + scipy** पर चलता है। 
 
 ---
 
-### 1.2.1 wheel और standard dependencies (मापी हुई)
+### 1.4.3 wheel और standard dependencies (मापी हुई)
 
-स्थानीय रूप से बनाया गया `fullseye-1.2.1-py3-none-any.whl` **50,287,281 bytes (47.96 MiB)** था।
+PyPI पर `fullseye-1.4.3-py3-none-any.whl` **56,924,231 bytes (54.29 MiB)** है।
 Standard install में सीधे `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`, `Pillow`,
 `scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`, `laspy`,
 `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`,
 `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11` आते हैं।
 `all-cpu` स्पष्ट CPU-only समूह है। मौजूदा `all` का अर्थ वही है और उसमें Torch/Kornia/CuPy भी हैं;
-मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी। जिस machine पर CUDA नहीं है, उस पर
+1.2.1 में मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी। जिस machine पर CUDA नहीं है, उस पर
 `py -3.11 -m pip install "fullseye[all-cpu]"` चुनें।
 
 ## (a) Prerequisites

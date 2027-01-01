@@ -9,10 +9,13 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_segmentation_gauntlet, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # watersheds — 2D `segmentation` op
+
+- ここに統合: [`pouring`](pouring.md)（1.4.5 以降）。
+- ここに統合: [`watersheds_threshold`](watersheds_threshold.md)（1.4.5 以降）。
 
 - **データ種**: `image` → `region`
 - **呼び出し**: `fullseye.apply(img, "watersheds", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 1066,
+      "line": 1068,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -99,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 1100,
+      "line": 1102,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -110,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 1120,
+      "line": 1122,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -121,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 1156,
+      "line": 1158,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -132,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 1170,
+      "line": 1172,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -398,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 3011,
+      "line": 3026,
       "exception_types": [
         "Exception"
       ],
@@ -409,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 3026,
+      "line": 3041,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -420,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3105,
+      "line": 3120,
       "exception_types": [
         "Exception"
       ],
@@ -431,7 +431,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3113,
+      "line": 3128,
       "exception_types": [
         "Exception"
       ],
@@ -442,7 +442,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3402,
+      "line": 3417,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -453,7 +453,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3465,
+      "line": 3521,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -462,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3525,
+      "line": 3581,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -473,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3527,
+      "line": 3583,
       "exception_types": [
         "Exception"
       ],
@@ -484,7 +484,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3572,
+      "line": 3628,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -495,7 +495,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3601,
+      "line": 3671,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -506,7 +506,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3680,
+      "line": 3750,
       "exception_types": [
         "Exception"
       ],

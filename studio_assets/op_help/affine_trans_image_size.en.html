@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">affine_trans_image_size — 2D <code style="color:#22d3bf">geometry</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;affine_trans_image_size&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">affine_trans_image_size</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: yes (<code style="color:#22d3bf">affine_trans_image_size</code>, fast path with <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
-<p><img src="fig/affine_trans_image_size.png" alt="affine_trans_image_size: input → output"></p>
-<p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/affine_trans_image_size.a.jpg">affine_trans_image_size: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p><b>Sweeping knob b</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/affine_trans_image_size.b.jpg">affine_trans_image_size: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/affine_trans_image_size.inputs.jpg">affine_trans_image_size: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">affine_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">affine_trans_image</code>, also known as <code style="color:#22d3bf">affine_trans_image_size</code>.</p>
+<p><a style="color:#22d3bf" href="op:affine_trans_image"><code style="color:#22d3bf">affine_trans_image</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Applies an affine transform (rotation + shear) to the image. The implementation shares the <code style="color:#22d3bf">affine</code> branch of <code style="color:#22d3bf">_sh_geom</code> with <code style="color:#22d3bf">affine_trans_image</code>; a sets the rotation angle to -20 to +20 degrees, and b sets the shear amount. Out-of-bounds areas are filled by reflection (reflect).</p>
-<p>Unlike HALCON&#x27;s <code style="color:#22d3bf">affine_trans_image_size</code> (an operation that applies an affine transformation and lets the canvas size of the output image be specified explicitly), this implementation does not accept an output size and is an approximation that always keeps the same canvas size as the input (effectively the same implementation as <code style="color:#22d3bf">affine_trans_image</code>).</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
-<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
-<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Try it in Studio</h3>
-<p>The program below has been verified to run (same input as the figure). In Studio&#x27;s help this block becomes buttons that load and run it on the spot.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">affine_trans_image_size 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:affine_trans_image_size%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:affine_trans_image_size%200.50%200.50">Load &amp; run</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_geometry">gallery2d_geometry</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_geometry.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">image</code> as input)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:gaussian">gaussian</a> · <a style="color:#22d3bf" href="op:mean_box">mean_box</a> · <a style="color:#22d3bf" href="op:mean_box_wh">mean_box_wh</a> · <a style="color:#22d3bf" href="op:bilateral">bilateral</a> · <a style="color:#22d3bf" href="op:kuwahara">kuwahara</a> · <a style="color:#22d3bf" href="op:unsharp">unsharp</a> · <a style="color:#22d3bf" href="op:median">median</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">geometry</code>)</h3>
-<p><a style="color:#22d3bf" href="op:rotate_img">rotate_img</a> · <a style="color:#22d3bf" href="op:deskew">deskew</a> · <a style="color:#22d3bf" href="op:rescale_img">rescale_img</a> · <a style="color:#22d3bf" href="op:affine_warp">affine_warp</a> · <a style="color:#22d3bf" href="op:sk_swirl">sk_swirl</a> · <a style="color:#22d3bf" href="op:mirror_image">mirror_image</a> · <a style="color:#22d3bf" href="op:transpose_region">transpose_region</a> · <a style="color:#22d3bf" href="op:rotate_image">rotate_image</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

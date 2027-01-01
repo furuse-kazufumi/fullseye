@@ -1013,7 +1013,9 @@ def _canonical_stage(i: int, s, where: str) -> list:
         if not math.isfinite(v) or not 0.0 <= v <= 1.0:
             raise defs_io.DefinitionError("%s: stage %d (%s): knob %s must be in [0, 1], got %r"
                                           % (where, i, op.name, label, v))
-    return [op.name, float(a), float(b), *options] + ([True] if bypass else [])
+    from fullseye._name_upgrades import has_upgrade
+
+    return [name if has_upgrade(name) else op.name, float(a), float(b), *options] + ([True] if bypass else [])
 
 
 def pipeline_from_dict(d, where: str = "pipeline") -> PipelineFile:

@@ -175,13 +175,14 @@ def test_filters_and_errors():
 
 
 def test_default_seven_are_distinct_implementations_and_report_aliases():
+    from fullseye._name_upgrades import source_name
     from fssystem import get_system
     assert get_system("find_ops_k") == get_system("plan_k") == 7
     rows = search_ops("automatic threshold")["ops"]
     assert len(rows) == 7
     identity, _groups = opsearch._identity_tables()
-    assert len({identity[row["name"]] for row in rows}) == len(rows)
-    assert any(row.get("same_as") for row in rows)
+    assert len({identity[source_name(row["name"])] for row in rows}) == len(rows)      # 新しい公開名は登録名の実装で見る
+    assert any(row.get("same_as") or row.get("alias_note") for row in rows)
 
 
 def test_identity_folding_does_not_merge_generic_registry_wrappers():

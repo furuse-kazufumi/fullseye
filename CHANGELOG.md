@@ -5,6 +5,59 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.5 — 2027-01-02
+
+### Without OpenCV
+
+- 18 more operators run without OpenCV: `cv_open`, `cv_close`, `cv_tophat`, `cv_blackhat`, `cv_gradient`, `cv_erode`, `cv_dilate`, `cv_canny`, `cv_dist`,
+  `cv_corner_harris`, `hough_line_trans`, `polar_trans_image`, `polar_trans_image_ext`, `polar_trans_image_inv`, `polar_trans_region_inv`,
+  `projective_trans_image`, `projective_trans_image_size` and `projective_trans_region`. With OpenCV installed every answer stays the same.
+- The help of each one says how far the two paths differ. Measured on pictures with sides from 31 to 512 pixels: at most 0.014 of the full scale in `polar_trans_image_inv`,
+  0.0002 in the other warps of a picture, 0.00001 in `cv_dist`, and none in `cv_canny` and the `cv_` morphology. Two cases differ more. `cv_corner_harris` can differ by 0.5 in a
+  nearly flat picture, where the strongest response lies at the cutoff of 1e-8. In `polar_trans_region_inv` and `projective_trans_region` up to 0.4 % and 0.2 % of the
+  pixels are 1 instead of 0 or the other way round.
+- Without OpenCV, a saved genome still reads as the same pipeline as in 1.4.4: these 18 operators are called by name there and are not candidates of the evolution. With OpenCV
+  nothing changes. The code generator and its check use the names saved in `pipeline_stages` when a genome from another environment would read as another pipeline.
+
+### Fixed
+
+- The notes of 1.4.4 named an argument that `read_image` does not have for reading a colour PFM file. They now say `data_kind="color"`.
+- `op_find` gives a call that runs for operators with several pictures, such as `fullseye.apply([x0, x1], 'bit_and')`. It gave `apply([x0, x1], name)` or a function
+  that does not exist.
+- The table of measured regions shows "–" as the orientation of every round shape. Some round holes showed angles such as 45.00 or 78.55, which came only from where the pixels fell. CSV, TSV, JSON, the clipboard, the row of mean / deviation / smallest / largest, the sorting and the region table of Fullseye Studio agree with it. Long shapes, upright rectangles and shapes of a few pixels keep their angle; conditions, limits and the functions (`object_table`, `segment_objects`) give the same numbers as before.
+- Fullseye Studio in Japanese, Chinese, Korean or German no longer mixes in English and inner words: the rows of the pipeline ("region: 1 obj, area=0.643", "feature = 9", "cache"), the memory figures in the status bar and the number of regions are in the language of the window. "Generation 3" is now "run 3" in every language. Open tool windows (feature inspection, video cube, compound eye) follow a change of the language, and so does a window that was opened while another one was in Japanese.
+- When the region table leaves out very small regions, the button says so ("See as a table (19, without 33 small ones)") and the row of the pipeline says "(all)" after its number, so that the two numbers explain each other.
+- The cards of the operator search show names and words without `:func:`, asterisks and other marks of the source text. Powers are right again: "z**2 + c" was shown as "z2 + c".
+- Moving a knob on a large picture answers in about half the time (4000 x 3000, four stages: 2.8 s to 1.4 s for one step, 6.1 s to 3.5 s until everything is up to date). Each result is measured once instead of up to five times, and the table of region features is worked out when the knob stops; until then its place says so. The results are the same to the last bit.
+- With the code panel below and pulled up as far as it goes, the row of image tools stays whole under the first steps; its lower 2 px were cut.
+- A change of the language in Fullseye Studio leaves the names of the user alone: the name of the loaded CSV and the tabs and the title of the Python Editor went back to their first text, and open files were marked as changed. With two windows open, the rows of each stay in the language of their own window.
+- A second Fullseye Studio window, or a tool window opened in Japanese, follows every change of the language. Some buttons, tool tips and titles stayed in the language they were made in; an open suggestion box did not change at all.
+- Fullseye Studio in German, Chinese, Korean and Hindi no longer shows makeshift marks such as "UI-Hinweis:" in front of English texts: about 50 texts are now translated.
+- About 70 texts of Fullseye Studio in Chinese, Korean, German and Hindi were English sentences with single words replaced ("Ausführen (F5) executes the CURRENT tab …"). Each is now translated as a whole. The first three steps are in these languages too.
+- With two Fullseye Studio windows in different languages, a tool window opens in the language of the window it is opened from.
+- `edges_sub_pix` called directly, not through `fullseye.apply`, says in strict mode that a colour picture has to be made grey first. It was
+  "too many values to unpack".
+- `fullseye.signal_input` works after a plain `import fullseye`. It is loaded on first use; the import does not take longer.
+- README, the install guide and `docs/MCP.md` give the numbers of the current version: size of the wheel, the Chinese mirrors, operators that MCP runs.
+
+### Operator names
+
+- `fullseye upgrade PATH` lists migration candidates and their confidence. The scan is read-only.
+- Equivalent operators now share an implementation and a public name. Existing spellings remain permanent aliases.
+- 8 operators have a new public name: `add_gaussian_noise`, `band_threshold`, `convex_fill_mask`, `fft_log_magnitude`, `fft_phase_display`, `fft_real_magnitude`, `meijering`
+  and `percentile_midpoint`. Every entrance takes them. `op_names()`, `dir(fullseye.op)`, `list_ops()` and `ops.RT` list them next to every old spelling; search and help show one.
+  Fullseye Studio shows their help page with the links to the other languages.
+  A search also uses the words that describe the old spellings, so that a merged operator keeps about the place of its old spelling: "fft" and "power spectrum"
+  give `fft_log_magnitude` first. Places can differ by a few.
+- `gen_gabor`, `mean_curvature_flow`, `select_shape_xld` and `texture_laws` now give a `FutureWarning` on the first call in a process: 2.0.0 changes what they compute. Their
+  answers are the same as in 1.4.4. No other name keeps today's result yet, and the message says so.
+- `otsu` is the preferred name for `auto_threshold`, `bin_threshold` and `binary_threshold`. Those spellings also work in batch calls.
+- See the [merge diagram and name history](docs/OPERATOR_NAME_UPGRADES.md) or run `fullseye has otsu --history`.
+- Operator pairs with different answers, refusal types or diagnostic wording retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.
+- When a required package is missing, a legacy name whose operator is absent is refused as in 1.4.1: same exception type, and the text names the operator you called. `shape_trans` and `get_region_convex` stay listed, so Studio still reads programs that use them.
+- The old algorithm names `graph_components` and `convex_hull` stay as permanent aliases. The warning that 2.0.0 removes them is gone.
+- The C interface accepts the new names too: `registry:add_gaussian_noise` runs the operator registered as `add_noise_distribution`.
+
 ## 1.4.4 — 2027-01-01
 
 ### Fixed
@@ -42,7 +95,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   map coordinates had an area 12 % off, and `inertia_tensor` of a 1 mm part 2 m from the origin was 13 % off. `polygon_area`, `support_polygon`,
   `mesh_volume`, `mesh_signed_volume`, `inertia_tensor` and 15 inner places now work from a point of the shape itself.
 - `read_image(path)` on a colour PFM file now returns a grey picture (H, W), as for every other format. It returned (H, W, 3) with red and blue
-  exchanged; pass `color=True` for the three channels. A grey PFM read as colour no longer fails.
+  exchanged; pass `data_kind="color"` for the three channels. A grey PFM read as colour no longer fails.
 - Without OpenCV, colour PFM and colour float TIFF files can now be read. A grey PFM whose header has a scale other than 1 or -1 now gives other
   values without OpenCV: they are divided by the scale, as OpenCV does (0.9 with the scale 2 is read as 0.45).
 - With a short axis, normal or light direction, `rotate_points`, `reflect_points`, `render_lambertian` and six more gave shrunken results (0.1 % at
@@ -219,8 +272,8 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - `d4_locate_empty`: Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results.
 - `strict_empty_fallback`: Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results.
 - `sort_names`: Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas.
-- `algo_aliases`: Remove the two deprecated algo aliases after checking generated C aliases.
-- `region_moments_alias`: Remove the old moments alias while preserving its stored genome slot and rewriting saved references.
+- `algo_aliases`: Keep the old algo names as permanent aliases.
+- `region_moments_alias`: Keep the old moments name as a permanent alias with its existing genome slot.
 - `whole_image_tiling`: Refuse diagnosed whole-image operations through simple tilers.
 - `order_antialiasing`: In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.
 - `unsafe_axes`: Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.
@@ -4672,7 +4725,7 @@ Studio の不具合の直しの版です。
 
 1.2.2 は、2 回目の不具合探しで見つかった M1・M2・X9 の不具合を直し、ViEW2026 の台帳を CL1〜CL3 として凍結した。汎用アルゴリズムの同名 op を改名し、手元だけの PoC 2 本と点群 op の説明・訳を整え、MCP・C API・Studio・入出力の fail-closed の回帰を追加した。
 
-- 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` を直接呼ぶ旧名は新名へ委譲して `DeprecationWarning` を出します。旧名は 1.4.0 で削除予定です。
+- 汎用アルゴリズムの `graph_components` は `graph_component_count`、`convex_hull` は `convex_hull_2d` に改名しました。公開カタログ・検索・MCPでは旧名はそれぞれ台帳の op だけを指し、`algo` の旧名は新名へ委譲する恒久的な互換別名です。
 - トップページから PoC の事例を見られるようにしました。ViEW2026 のページは発表の時点で凍結し、その後の事例は別の一覧に載せます。
 - MCP pipeline の resource-limit 失敗時に、中間ハンドルを残したり既存の live handle を追い出したりしないようにしました。
 - MCP task 作成で入力ハンドルの保存に失敗した場合、TaskStore に未公開の task や試行状態を残さないようにしました。
@@ -5004,7 +5057,7 @@ PySide6 6.12.0 の SIGABRT で隠れていた Linux の赤を、WSL(Ubuntu 24.04
   明示できるようにした（chain は同じ円で 1.2799、正方形で 1.0000）。既存値は変えていない。
 - §52: `moments_region_2nd_invar` を `moments_region_2nd` の非推奨別名にした。公開名と
   台帳エントリは残るため op 数は変わらず、旧名は同じ実装を呼んで `DeprecationWarning` を
-  出す。2.0 で削除予定。
+  出していた。現行版では警告なしで使え、2.0 以降も使える。
 - §53: `filtered_backprojection` の既定の出力辺長は契約どおり据え置き、元の格子へ戻す
   `size=image.shape[0]` の例を docstring と op 説明に追加した。sinogram は元画像の辺長を
   持たず不一致を判定できないため、`size` 省略時の警告は出さない。follow-up では別 op

@@ -9,10 +9,12 @@ gpu: なし
 examples: [gallery2d_geometry, poc_water_level]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # projective_trans_image — 2D `geometry` op
+
+- ここに統合: [`projective_trans_image_size`](projective_trans_image_size.md)（1.4.5 以降）。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "projective_trans_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
@@ -47,6 +49,8 @@ projective transformation to an image.）に相当(HALCON は任意のホモグ�
 
 ``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を
 振る。両方が使われる。
+
+OpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 2e-4。
 
 ## 詳しい使い方ガイド
 

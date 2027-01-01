@@ -197,8 +197,11 @@ asyncio.run(main())
 
 ## MCP から実行できる op と、実行できない op
 
-2026-11-13 の時点で、OP_GRAPH の 3,842 op のうち **2,456 が MCP から実行できる**(同じプロセスで走る registry
-などの 956 + 隔離した作業プロセスで走る台帳 op 1,500)。optics の 506 op のうち 305。残りの 1,386 は**読むだけ**
+<!-- mcp-counts:start -->
+OP_GRAPH の 4,081 op のうち **2,653 が MCP から実行できる**(同じプロセスで走る registry などの 959 + 隔離した作業プロセスで走る
+台帳 op 1,694)。残りは 1,428。載せなかった理由で多いのは `sample_run_failed` 914 op と `io_parameter` 128 op(下)。
+<!-- mcp-counts:end -->
+実行できない op は**読むだけ**
 (`fullseye_op_help` / `fullseye_op_cards`)で、走らせるのは MCP の外の Python から(カードの `call`)。
 
 - 台帳 op(光学・照明の設計、合成の入口、px→mm …)は `fullseye_pipeline` / `fullseye_apply` から、作業プロセス
@@ -214,17 +217,17 @@ asyncio.run(main())
   上限を超えた段は `resource_limit`(`limit` = `time_limit` / `memory_limit` / `output_limit`)で失敗する。
 - 引数は台帳の仕様(数・整数・真偽・選択肢・短い名前)で検査し、合わなければ 1 段も走らせずに断る(丸めない)。
   `{"profile": "<名前>.<項目>"}` で書いた引数も、引いた値を同じ仕様で検査する。
-- **optional の依存**: 2,456 は optional の依存(scikit-image・Pillow・OpenCV …)を入れた環境での数。素の
-  `pip install fullseye`(numpy と scipy だけ)では、隔離して走る 1,500 op のうち 1,478 が見本のとおりに走り、22 は
-  依存が無いので失敗した段で断る(scikit-image 15・Pillow 6・zxing-cpp 1。2026-11-15 に wheel だけを入れた venv で実測。
+- **optional の依存**: 上の数は optional の依存(scikit-image・Pillow・OpenCV …)を入れた環境での数。1.1 の頃の素の
+  `pip install fullseye`(numpy と scipy だけ)では、隔離して走る 1,500 op(当時)のうち 1,478 が見本のとおりに走り、22 は
+  依存が無いので失敗した段で断った(scikit-image 15・Pillow 6・zxing-cpp 1。2026-11-15 に wheel だけを入れた venv で実測。
   registry の側は数えていない)。誤り文の多くは入れる物の名前を言う(例 `needs the optional dependency zxing-cpp`)。
 - 入力の無い op だけの pipeline は handle が要らない(上の例)。`fullseye_apply` でも、入力の無い台帳 op は `handle` を
   省ける(例 `fullseye_apply(op="abbe_number", params={"material": "N-SF11"})`)。入力のある op は handle が要る。結果は単位つきの表(`ranking`・`recommended` …)で、
   表の中の 2-D の配列は `image` のハンドルになり、次の pipeline に渡せる。
 - どの op を載せるかは実測の台帳(`docs/mcp_isolated_ops.json`、`tools/mcp_isolated_probe.py`)が決める。載せなかった
   op は理由の符号を持ち、誤り文は「なぜ実行できないか」と「代わりに何が出来るか」(読む・Python から呼ぶ・同じ分類で
-  MCP が走らせられる op)を返す。主な理由は、自動の確認で見本の入力では動かなかった(`sample_run_failed`、897 op)と、
-  ファイル・URL・関数の引数を取る(`io_parameter`、163 op)。
+  MCP が走らせられる op)を返す。主な理由は、自動の確認で見本の入力では動かなかった(`sample_run_failed`)と、
+  ファイル・URL・関数の引数を取る(`io_parameter`)。
 - **判定 ok の意味**: 出力の形(有限・空でない・定数でない)を見ただけで、値の正しさではない。利用者の画像には真値が
   無いので、MCP からは値の正しさを確かめられない。真値で確かめられるのは `fullseye_make_task` /
   `fullseye_score_pipeline` の合成の課題だけ。明らかな異常(画像の対角とほぼ同じ長さ、入力の中身を読まない段)には

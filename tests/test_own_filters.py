@@ -55,10 +55,6 @@ def test_hough_line_raster_at_zero_and_negative_normal(backend):
         pytest.importorskip("skimage")
     h, w = 97, 180
     image = np.broadcast_to(np.arange(w) >= 40, (h, w)).astype(float)
-    if backend == "own":
-        with pytest.raises(MissingDependencyError, match="scikit-image"):
-            fs.apply(image, "hough_line_trans", on_error="fallback")
-        return
     out = fs.apply(image, "hough_line_trans", on_error="raise")
     # At theta=0, the two Sobel edges vote at rho=39 and 40. At
     # theta=-pi/2, each image row casts exactly two votes at -row.
@@ -88,8 +84,9 @@ def test_bayer_demosaics_affine_rgb_planes(backend, phase, pattern):
     np.testing.assert_array_equal(fs.apply(raw[:2] / 255, "cfa_to_rgb", a=a, on_error="raise"), 0)
 
 
-def test_hough_line_requires_scikit_image_with_opencv(monkeypatch):
+def test_hough_line_is_the_same_without_scikit_image(monkeypatch):
     pytest.importorskip("cv2")
+    pytest.importorskip("skimage")
+    want = fs.apply(np.eye(9, 13), "hough_line_trans", on_error="raise")
     monkeypatch.setattr(backends_auto, "_HAS_SK", False)
-    with pytest.raises(MissingDependencyError, match="scikit-image"):
-        fs.apply(np.eye(9, 13), "hough_line_trans", on_error="raise")
+    np.testing.assert_allclose(fs.apply(np.eye(9, 13), "hough_line_trans", on_error="raise"), want, atol=1e-12, rtol=0)

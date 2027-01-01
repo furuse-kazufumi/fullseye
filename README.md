@@ -47,6 +47,10 @@ Use `python -m studio` if the Studio launcher is missing.
 
 <!-- first-run:end -->
 
+Run `fullseye upgrade PATH` to list operator-name migration candidates in Python, notebooks and saved JSON.
+Each result gives the file, line, old name, suggested name and confidence.
+[Operator-name upgrade guide](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/OPERATOR_NAME_UPGRADES.md).
+
 **Real RGB-D 6-DoF PoC:** [`poc_real_tless_6dof`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_tless_6dof.py)
 runs the depth-to-point-cloud, normal, table-removal, clustering, PPF and ICP chain on
 BOP T-LESS (CC BY 4.0), scores it with symmetry-aware MSSD/MSPD, and compares it with
@@ -111,7 +115,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**61,091 regression tests** — included in 1.4.4, commit `4afa5fca51`, counted with `pytest --collect-only` on 2027-01-01. The count depends on which optional backends are installed.
+**61,443 regression tests** — included in 1.4.5, commit `2857666f59`, counted with `pytest --collect-only` on 2027-01-01. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -135,7 +139,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.4); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
+The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.5); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -167,9 +171,9 @@ Of 552 examples, 547 are actually run by a gate.
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
-| 1.4.2 | 2026-12-31 | 4,076 | 3,110 | 1,017 | 320 | 59,543 |
 | 1.4.3 | 2026-12-31 | 4,077 | 3,111 | 1,017 | 320 | 60,757 |
 | 1.4.4 | 2027-01-01 | 4,077 | 3,111 | 1,017 | 320 | 61,091 |
+| 1.4.5 | 2027-01-01 | 4,077 | 3,111 | 1,017 | 320 | 61,399 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -202,7 +206,7 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 
 | Door | For | Run this first | Status |
 |---|---|---|---|
-| **From an LLM (MCP)** | Claude Code / Claude Desktop users | `fullseye-mcp --demo` — search an op, read its note, load a sample, run a pipeline, get a verdict | PoC. A `full` and a smaller `minimal` tool profile (the tool list is `tools/list`; see docs/MCP.md), strict by default, runs from the wheel (the catalog index and the notes' front matter ship as package data; note bodies fall back to the shipped help HTML). As measured on 2026-11-13, 2,456 of the 3,842 entries of the type graph could be run from MCP (the breakdown is in docs/MCP.md) — the ledger ops (optics and lighting design, synthetic inputs, px→mm) in an isolated worker with a time and memory limit; the rest are read-only and say why. A verdict of ok checks the output's shape, not whether the value is right. Checked with the official `mcp` Python client (initialize → tools/list → tools/call). [`docs/MCP.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MCP.md) |
+| **From an LLM (MCP)** | Claude Code / Claude Desktop users | `fullseye-mcp --demo` — search an op, read its note, load a sample, run a pipeline, get a verdict | PoC. A `full` and a smaller `minimal` tool profile (the tool list is `tools/list`; see docs/MCP.md), strict by default, runs from the wheel (the catalog index and the notes' front matter ship as package data; note bodies fall back to the shipped help HTML). 2,653 of the 4,081 entries of the type graph can be run from MCP (the breakdown is in docs/MCP.md) — the ledger ops (optics and lighting design, synthetic inputs, px→mm) in an isolated worker with a time and memory limit; the rest are read-only and say why. A verdict of ok checks the output's shape, not whether the value is right. Checked with the official `mcp` Python client (initialize → tools/list → tools/call). [`docs/MCP.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MCP.md) |
 | **From C / C++ (native SDK)** | embedding into an existing product | `pip install fullseye`, then use `-Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"` in a normal CMake consumer project | Preview: a development SDK. Header/source SDK and CMake Config ship in the standard wheel. The consumer compiler builds the pybind11 bridge for its own ABI; the bridge embeds CPython 3.11, so Python is needed at run time too, and `Runtime()` automatically uses the Python environment that located the Config. Checked: GCC on Linux by CI on every push and pull request; MSVC and MinGW-w64 gcc on a windows-2022 runner by CI on every push and pull request (the runner's versions); on Windows 11 x64, MSVC 19.38 / 19.44 and MinGW-w64 gcc 16.1.0, measured on one PC on 2026-11-30 with CMake 4.4.1 (from 1.2.1 the CMake bundled with Visual Studio 2022 configures too; with 1.2.0 on Windows use CMake 4.x). [Five-minute C/C++ start](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md) · [compilers, Windows steps and what is not verified](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md#compilers) |
 | **From C / C++ / C# / Lua** (and Python `ctypes`) | embedding into an existing product | `cargo build --release` in `rust/fullseye_core`, then one example per language in [`rust/fullseye_core/examples/`](https://github.com/furuse-kazufumi/fullseye/tree/master/rust/fullseye_core/examples) — all four print the same five lines | A C ABI (`fullseye_abi.h`) with **one generic entry point, `fs_apply`, that reaches the whole 2-D registry** (949 single-input operators, by name + JSON parameters; 0.2.0, the registry runs in an embedded CPython, `cargo build --features embed` — the n-ary 2-D operators and the typed-ledger operators (counts: the index line at the top), whose inputs are not one image or region, are refused with a reason, not yet routed), plus a **5-operator contract** that also has a native Rust route. The contract's job is to find specification bugs by being a second implementation (nine found so far); `fs_apply` always reports which route ran |
 
@@ -244,8 +248,8 @@ Mainland China mirrors, any one (with `-i`, or as the default below) / 中国大
 | 华为云 (Huawei Cloud) | `https://mirrors.huaweicloud.com/repository/pypi/simple` |
 | 北京外国语大学 BFSU | `https://mirrors.bfsu.edu.cn/pypi/web/simple` |
 
-Checked on 2026-12-20 from Japan: all six listed fullseye 1.3.0 with the same sha256 as PyPI, and pip read them over https (certificate checked) without `--trusted-host`; a full install was done from TUNA only. Speed inside mainland China was not measured.
-2026-12-20 在日本确认：六个镜像均列出 fullseye 1.3.0，sha256 与 PyPI 相同，pip 可通过 https（校验证书）读取，无需 `--trusted-host`；完整安装只在清华 TUNA 上试过；未在中国大陆实测速度。完整中文说明见 [docs/README.zh.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/README.zh.md#pip-install-很慢或失败时)。
+Checked on 2027-01-01 from Japan: all six listed fullseye 1.4.3 with the same sha256 as PyPI, over https with the certificate checked. On 2026-12-20, with 1.3.0, pip read all six without `--trusted-host`; a full install was done from TUNA only. Speed inside mainland China was not measured.
+2027-01-01 在日本确认：六个镜像均列出 fullseye 1.4.3，sha256 与 PyPI 相同（https，校验证书）。2026-12-20 用 1.3.0 确认：pip 可读取全部六个镜像，无需 `--trusted-host`；完整安装只在清华 TUNA 上试过；未在中国大陆实测速度。完整中文说明见 [docs/README.zh.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/README.zh.md#pip-install-很慢或失败时)。
 
 Make a mirror the default (TUNA shown; `fullseye setup` then uses it too) / 设为默认（以 TUNA 为例；之后 `fullseye setup` 也会使用）:
 
@@ -283,10 +287,10 @@ Studio A/B run reproduced a process-level SIGABRT only with that release.
 
 `export-verify` is deliberately outside the full default: it contains `plyfile` (GPL-3.0-or-later) solely for independent export verification; install it only when needed with `pip install "fullseye[export-verify]"`.
 
-### What the 1.2.1 wheel installs (measured)
+### What the 1.4.3 wheel installs (measured)
 
-The locally built `fullseye-1.2.1-py3-none-any.whl` was **50,287,281 bytes
-(47.96 MiB)**. A standard install includes these direct dependencies: `numpy`, `scipy`,
+On PyPI, `fullseye-1.4.3-py3-none-any.whl` is **56,924,231 bytes
+(54.29 MiB)**. A standard install includes these direct dependencies: `numpy`, `scipy`,
 `threadpoolctl`, `PySide6-Essentials`, `Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`,
 `tifffile`, `soundfile`, `pygltflib`, `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`,
 `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`, `pyserial`, `pymodbus`,
@@ -294,7 +298,7 @@ The locally built `fullseye-1.2.1-py3-none-any.whl` was **50,287,281 bytes
 in `pyproject.toml`).
 
 `fullseye[all-cpu]` is the explicit CPU-only collection. The existing `fullseye[all]` keeps its
-compatibility meaning and adds the CUDA-oriented `torch`, `kornia`, and CuPy group. The measured
+compatibility meaning and adds the CUDA-oriented `torch`, `kornia`, and CuPy group. With 1.2.1 the
 `[all]` environment occupied **2,401,711,170 bytes (2.237 GiB)**, so reserve about **2.2 GiB**
 and expect a longer download when choosing it. Use `all-cpu` on a machine without CUDA; neither
 extra changes the meaning of the existing `all` spelling.

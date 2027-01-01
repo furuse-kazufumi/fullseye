@@ -35,7 +35,7 @@ def _index_counts() -> tuple[int, int]:
     return int(index["n_ops"]), int(index["tiers"]["ledger"])
 
 
-def _replace_one(path: Path, pattern: str, replacement: str) -> None:
+def _replace_one(path: Path, pattern: str, replacement) -> None:
     body = path.read_text(encoding="utf-8")
     changed, n = re.subn(pattern, replacement, body, count=1)
     if n != 1:
@@ -68,7 +68,28 @@ def _replace_public_count_forms(path: Path, total: int, ledger: int) -> None:
     path.write_text(body, encoding="utf-8", newline="\n")
 
 
+def _mcp_counts() -> None:
+    """Write how many operators MCP runs into docs/MCP.md, from the shipped tables / MCP で走る op の数を出荷する表から書く。"""
+    from fullseye.mcp.tables import mesh_edges
+
+    graph = json.loads((ROOT / "fullseye" / "data" / "OP_GRAPH.json").read_text(encoding="utf-8"))
+    refused = json.loads((DOCS / "mcp_isolated_ops.json").read_text(encoding="utf-8"))["counts"]["refused_by_reason"]
+    edges = mesh_edges(graph)
+    names = {edge["op"] for edge in edges}
+    runs = {edge["op"]: (edge["executor"] or {}).get("isolation") == "worker" for edge in edges if edge.get("verified_executable")}
+    worker = sum(runs.values())
+    text = ("OP_GRAPH の {:,} op のうち **{:,} が MCP から実行できる**(同じプロセスで走る registry などの {:,} + 隔離した作業プロセスで走る\n"
+            "台帳 op {:,})。残りは {:,}。載せなかった理由で多いのは `sample_run_failed` {:,} op と `io_parameter` {:,} op(下)。").format(
+                len(names), len(runs), len(runs) - worker, worker, len(names) - len(runs),
+                refused["sample_run_failed"], refused["io_parameter"])
+    _replace_one(DOCS / "MCP.md", r"(?s)(<!-- mcp-counts:start -->\n).*?(\n<!-- mcp-counts:end -->)",
+                 lambda match: match.group(1) + text + match.group(2))
+    _replace_one(ROOT / "README.md", r"[\d,]+ of the [\d,]+ entries of the type graph",
+                 "{:,} of the {:,} entries of the type graph".format(len(runs), len(names)))
+
+
 def generate() -> None:
+    _mcp_counts()
     nops, nnotes = counts()
     total, ledger = _index_counts()
 

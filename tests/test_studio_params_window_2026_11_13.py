@@ -1301,6 +1301,7 @@ def test_main_refuses_a_dangling_lang_option(capsys):
 # 1.2.0 の操作感(B6 [束]、設計書 STUDIO_INTERACTION_RULES の P07〜P09・P12〜P15)
 # ============================================================================================== #
 from PySide6.QtTest import QTest  # noqa: E402
+from _typeface import BOTH, typeface  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -2145,11 +2146,9 @@ def _contrast(a, b) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
-#: 描かれた字の色の許容: 地 -> 役割の色の距離に対する割合。字の画素が完全に塗られない(縁のにじみ)ので
-#: 一番遠い画素も少し地へ寄る。Linux(Noto、灰色の antialias)では 5.6 % 寄った(2026-11-23 実測、絶対の 24 を超えた)。
-NOTICE_INK_TOLERANCE_FRACTION = 0.10
-#: 上の割合で決まる許容の下限(従来の絶対の値)
-NOTICE_INK_TOLERANCE_MIN = 24
+#: 描かれた字の色の許容(RGB の差の和)。太く大きい字で描いて、縁のにじみの無い字の中の色を読むので、丸めの分だけ
+#: (2027-01-01。以前は小さい字を読み、にじみの分として 24 か 10 % を許していたが、細い本物の書体では足りなかった)。
+NOTICE_INK_TOLERANCE = 6
 
 
 def _far(a, b) -> int:
@@ -2237,11 +2236,16 @@ def _theme_notice(qapp, win, roles) -> int:
         tone = Q._mix(body, QtGui.QColor(roles[role]), t) if role else body
         ml = p.message_label
         assert ml.isVisible() and _far(ml.palette().color(QtGui.QPalette.WindowText), tone) <= 3, level
-        w, _h, ink, ground = _ink(win.grab().toImage(), _rect_in(ml, win), 0)
+        # The strokes of a real typeface are thinner than a pixel, so small letters never reach their own colour. The same
+        # label, under the same style sheet, is drawn once with large black letters: their inside is the colour itself.
+        small, size = ml.font(), ml.size()
+        big = QtGui.QFont(small); big.setPixelSize(40); big.setWeight(QtGui.QFont.Black)
+        ml.setFont(big); ml.resize(500, 60)
+        w, _h, ink, ground = _ink(ml.grab().toImage(), ml.rect(), 0)
+        ml.setFont(small); ml.resize(size)
         if w == 0:                                    # 字を描ける書体が無い環境(字の画素が無い)
             pytest.skip("no font draws text on this platform: the painted colour of the notice cannot be read")
-        allowed = max(NOTICE_INK_TOLERANCE_MIN, int(NOTICE_INK_TOLERANCE_FRACTION * _far(ground, tone)))
-        assert _far(ink, tone) <= allowed, (level, ink.name(), tone.name(), allowed)
+        assert _far(ink, tone) <= NOTICE_INK_TOLERANCE, (level, ink.name(), tone.name(), ground.name())
         if role:
             assert _far(ink, body) >= 60, (level, ink.name(), body.name())
         counted += 1
@@ -2280,7 +2284,7 @@ def test_params_opened_under_a_theme_is_readable(qapp, fusion, ini, tmp_path, th
     parent.deleteLater()
 
 
-def test_params_notice_is_painted_in_the_state_colour_under_a_theme(qapp, fusion, ini, tmp_path, themed):
+def test_params_notice_is_painted_in_the_state_colour_under_a_theme(qapp, fusion, letters, ini, tmp_path, themed):
     """確かめの指摘(medium): theme の QSS(QLabel { color })の下でも、▲ / ✕ の知らせの字が役割の色で**描かれる**
     (パレットに入れただけでは QSS に負けて本文の色になる)。字の画素を読むので、字を描ける書体が無い環境では skip。"""
     choose, roles = themed
@@ -2507,8 +2511,15 @@ def _notice(p):
     return p.message_wrap if not p.message_wrap.isHidden() else p.message_label
 
 
+@pytest.fixture(params=BOTH)
+def letters(request, qapp):
+    """The boxes of a platform without fonts, then Segoe UI."""
+    with typeface(qapp, request.param):
+        yield request.param
+
+
 @pytest.mark.parametrize("lang", ["ja", "en", "de"])
-def test_params_refusal_reason_is_readable_in_a_narrow_window(qapp, fusion, ini, tmp_path, lang):
+def test_params_refusal_reason_is_readable_in_a_narrow_window(qapp, fusion, letters, ini, tmp_path, lang):
     """確かめの指摘(medium): 330 px の窓でも、断りの理由が下の行で全部読める。直す前は数え方が幅を取り、知らせは
     「▲ パラメータのフ…」(79 字のうち 9 字)だった。落とした物の断り(理由が出るのは下の行だけ)はファイル名と開ける種類、
     セルの断りは理由と例が、省略されずに見えている(折り返した行は切れず、窓の内側にあり、表も残る)。知らせが消えれば

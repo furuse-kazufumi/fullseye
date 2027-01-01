@@ -15,6 +15,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Grayscale morphological closing (OpenCV implementation). Dilation followed by erosion fills dark holes and gaps smaller than the structuring element (the opposite effect of cv_open).</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">gray_closing</code> (Perform a gray value closing on an image.). The implementation is <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_CLOSE, se)</code> (elliptical structuring element, same size as cv_open, <code style="color:#22d3bf">3+2*int(a*3)</code>) —— a sweeps the structuring element size over 3–9. b is unused.</p>
+<p>The fallback uses the same raster ellipse, rounding each row’s half-width to the nearest integer. Each erosion or dilation takes its extremum over in-image pixels. Equal extrema give the same value.</p>
+<p>An H×W×1 input returns H×W. The neighbourhood is processed separately in each colour channel.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

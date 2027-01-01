@@ -18755,6 +18755,7 @@
     "category": "connect",
     "in": "mask",
     "out": "labels2d",
+    "halcon": "connection",
     "path": "docs/ops/blob/connect/blob_label.md"
    }
   ],

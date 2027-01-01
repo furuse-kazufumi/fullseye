@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>形態學梯度（OpenCV 實作）。以「膨脹結果 − 侵蝕結果」擷取區域的輪廓（邊界）—— 與常見的以微分為基礎的邊緣偵測屬於不同體系的輪廓擷取方法。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">gray_range_rect</code>(Determine the gray value range within a rectangle.)(近似。取矩形視窗內最大-最小範圍這一點是相同的思路)。實作為將 <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_GRADIENT, se)</code> 正規化後的結果，se 為橢圓形，尺寸 <code style="color:#22d3bf">3+2*int(a*3)</code> —— a 將結構元素尺寸在 3~9 之間調節。b 未使用。</p>
+<p>沒有 OpenCV 時仍使用同一點陣橢圓，每列半寬捨入到最接近的整數。每次侵蝕或膨脹只在影像內取極值。多個像素並列時回傳相同的值。</p>
 <p><b>數值可比性（實測）</b>：輸出以<b>該影像自身的最大值正規化</b>（輸出最大值恆為 1.0，輸入整體縮放不改變輸出）。因此<b>不能跨影像比較數值</b>——同樣強度的特徵會因該影像中最強特徵的不同而取不同的值；在只有弱特徵的影像中，雜訊會被抬升到 1.0。要跨影像比較，請以統一基準重新縮放。</p>
 <p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

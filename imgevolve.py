@@ -325,6 +325,8 @@ def _print_by_meaning(query, *, data_kind="", names=None, no_name_match=False):
         print("%s  %s -> %s" % (o["name"], o["in_kind"] or "-", o["out_kind"] or "-"))
         if text:
             print("    " + (text if len(text) <= 160 else text[:157] + "..."))
+        if o.get("alias_note"):
+            print("    " + o["alias_note"])
         print("    %s" % o["next_call"])
     print(("詳しい呼び方: %s has %s" if ja else "How to call it in full: %s has %s") % (_prog(), found[0]["name"]))
     return len(found)
@@ -350,14 +352,18 @@ def cmd_ops(a):
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
     """
     import api as _api
+    from fullseye._name_upgrades import alias_text, canonical, discovery_rows, names_for
+
     if a.include_ledger and a.image_only:
         # Opposite requests. --image-only used to win without a word. / 逆向きの 2 つの旗は黙って片方を勝たせない。
         print("%s: error: --include-ledger and --image-only cannot be used together "
               "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
         raise SystemExit(2)
-    rows = _all_ops()
+    rows = list(discovery_rows(_all_ops(), query=a.search, every=not (a.search or "").strip()))  # 検索だけが 1 行にまとめる / only a search folds
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
+    query_name = kw.strip()
+    preferred = canonical(query_name)
 
     # A search or a sort filter looks in every tier: "0 ops match" must never be a statement about the image vocabulary
     # alone (2026-12-18: `ops --search telecentric` said 0 while 7 ops exist; 2,889 of 3,853 ops are typed-ledger).
@@ -378,7 +384,8 @@ def cmd_ops(a):
             if not (exact or canonical):
                 return False
         return not kw or kw in _api._fold(
-            r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
+            (r["name"] if r["tier"] == "ledger" else names_for(r["name"]))
+            + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
     # "ops --search 'show a png'": showing, reading and saving a picture and the windows come first, with the command.
     # 見せる・読む・保存する・窓を閉じる、と読める問いだけ、その関数と打ち方を先に出す。ほかの検索の出力は変わらない。
@@ -394,12 +401,15 @@ def cmd_ops(a):
     # The image vocabulary first, in the 1.3.0 order; typed-ledger rows after it. Sorting on the tier name alone put
     # "ledger" before "nary" / "registry", so once a search looked in every tier, `ops --search gaussian | head` showed
     # 13 ledger rows before `gaussian` (RV-REG-1). / 画像の語彙を 1.3.0 の順で先に、台帳の行はその後に。
-    for r in sorted(shown, key=lambda r: (r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
+    for r in sorted(shown, key=lambda r: (preferred != query_name and r["name"] != preferred,
+                                         r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
         if not _hit(r) or r["name"] in everyday_names:
             continue
         print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
               % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
                  r["tier"], r["category"]))
+        if kw and r["tier"] == "registry" and (label := alias_text(r["name"])):
+            print("    " + label)
     n_shown = len(everyday) + sum(1 for r in shown if _hit(r) and r["name"] not in everyday_names)
     print("--- %d ops match ---" % n_shown)
     hidden = 0 if _all_tiers else sum(1 for r in ledger if _hit(r))
@@ -430,10 +440,36 @@ def _disposition(op):
 
 
 def cmd_has(a):
-    rows = _all_ops()
+    from fullseye._name_upgrades import canonical, discovery_rows, history_for, notes
+
+    if getattr(a, "history", False):
+        history = history_for(a.op)
+        if not history:
+            print("No operator-name history for %r." % a.op)
+            return 1
+        for row in history:
+            evidence = row["evidence"]
+            print("{version} {date} | {event} | {old} → {keep} | {reason}".format(**row)
+                  + " | {probes} probes, {differences} differences, {commit}".format(**evidence))
+        return 0
+
+    for line in notes(a.op, mark=""):
+        print(line)
+    a.op = canonical(a.op)
+    rows = list(discovery_rows(_all_ops(), query=a.op))
     q = a.op.lower()
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
     import api as _api
+    from opassist import ledger_halcon_map
+
+    if not hits:
+        for name, halcon in ledger_halcon_map().items():
+            if halcon.lower() == q:
+                row = _api._shipped_index().get(name, {})
+                print("IMPLEMENTED (typed ledger): name=%s  %s->%s  tier=ledger"
+                      % (name, row.get("in_sort", "?"), row.get("out_sort", "?")))
+                print("  call: python: fullseye.ledger.%s(<inputs>)" % name)
+                return 0
     exact = _api._shipped_index().get(a.op) or {}
     if not exact:
         # 公開済みの索引より新しい台帳も引ける / The live ledger can contain newer operators than the shipped index.
@@ -512,7 +548,9 @@ def cmd_has(a):
         print("IMPLEMENTED: halcon=%s  name=%s  %s->%s  tier=%s"
               % (r["halcon"], r["name"], r["in_sort"], r["out_sort"], r["tier"]))
         if r["tier"] == "registry":
-            nm = r["name"] if exact.get("tier") == "ledger" else r["halcon"] or r["name"]
+            named = _api.find_op(r["name"])
+            alias = _api.find_op(r["halcon"]) if r["halcon"] else None
+            nm = r["halcon"] if named is not None and alias is named else r["name"]
             print("  call: fullseye apply %s <in> <out> --a A --b B   (installed CLI; in a checkout: py -3.11 imgevolve.py apply %s ...)"
                   % (nm, nm))
             print("        python: fullseye.apply(img, %r, a, b)" % r["name"])
@@ -521,26 +559,11 @@ def cmd_has(a):
     return 0
 
 
-def _find_op(ops, key):
-    # Exact op name wins; only then fall back to the HALCON alias. Several ops
-    # share a halcon alias (e.g. remove_small carries halcon='select_shape'),
-    # so first-match-wins on (name OR halcon) could bind `apply <name>` to an
-    # unrelated op. Among halcon matches, prefer the canonical op (name==halcon).
-    for o in ops.REGISTRY:
-        if o.name == key:
-            return o
-    # Canonical alias (opnames.REGISTRY_ALIASES, phase 1): same rule and order as api.find_op.
-    import opnames as _opnames
-    target = _opnames.REGISTRY_ALIASES.get(key)
-    if target is not None:
-        return _find_op(ops, target)
-    halcon_hits = [o for o in ops.REGISTRY if o.halcon == key]
-    if not halcon_hits:
-        return None
-    for o in halcon_hits:
-        if o.name == o.halcon:
-            return o
-    return halcon_hits[0]
+def _find_op(_ops, key):
+    """CLI と API の名前解決を共有する。 / Use the API resolver for CLI calls."""
+    import api
+
+    return api.find_op(key)
 
 
 def _refuse_other_op(name, op):
@@ -682,6 +705,8 @@ def _print_typed_result(out, sort, path):
 
 def cmd_apply(a):
     import fullseye_time_cli
+    from fullseye._name_upgrades import has_upgrade
+
     if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
         raise SystemExit("times are measured for operators with one input, not for %s" % a.op)
     if a.op == "show_image":                       # shows its picture; with a file name it also hands it on unchanged
@@ -718,10 +743,13 @@ def cmd_apply(a):
         with _api._op_options.sample_units(samples):
             out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", params=options)
         return _in_one_line(a.op, _print_typed_result, out, op.out_kind, a.out)
+    name = a.op if has_upgrade(a.op) else op.name
+    from fullseye._name_upgrades import source_name
+    shown = a.op if source_name(a.op) != a.op else op.halcon or op.name     # 新しい名前は打った綴りで言う
     if a.memory_limit is not None:
         if options:
             raise SystemExit("Use the ordinary apply command for named operator options.")
-        return _run_tiled(a, [(op.name, a.a, a.b)])
+        return _run_tiled(a, [(name, a.a, a.b)])
     course = _course(a)
     if course is None and not a.out and op.out_kind != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
@@ -736,17 +764,17 @@ def cmd_apply(a):
     _refuse_other_op(a.op, op)
     if clock:
         import fullseye_time_cli
-        out = fullseye_time_cli.run(a, clock, v, [(op.name, a.a, a.b)], course=course, compute=lambda: _in_one_line(
-            a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode, params=options))
+        out = fullseye_time_cli.run(a, clock, v, [(name, a.a, a.b)], course=course, compute=lambda: _in_one_line(
+            a.op, _api.apply, v, name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode, params=options))
     else:
-        out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode, params=options)
+        out = _in_one_line(a.op, _api.apply, v, name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode, params=options)
     if a.channel_mode is not None and isinstance(out, list):
-        print("%s %s = %s" % (op.out_kind, op.halcon or op.name, _channel_values(out)))
+        print("%s %s = %s" % (op.out_kind, shown, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
         _tell(course, a)
         return 0
     if op.out_kind == "feature":
-        print("feature %s = %s" % (op.halcon or op.name, float(np.asarray(out).reshape(-1)[0])))
+        print("feature %s = %s" % (shown, float(np.asarray(out).reshape(-1)[0])))
         a.out = None                               # a number is not written to a file
         _tell(course, a)
         return 0
@@ -759,18 +787,20 @@ def cmd_apply(a):
         if a.out:
             with clock.step("write", "write"):
                 _imwrite(a.out, mask, a.output_depth)
-        print("contour %s: %d contours%s (rasterised)" % (op.halcon or op.name, len(out["cs"]), _where(a)))
+        print("contour %s: %d contours%s (rasterised)" % (shown, len(out["cs"]), _where(a)))
         _tell(course, a)
         return 0
     if a.out:
         with clock.step("write", "write"):
             _imwrite(a.out, out, a.output_depth)
-    print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_kind, op.out_kind, _where(a)))
+    print("applied %s (%s->%s)%s" % (shown, op.in_kind, op.out_kind, _where(a)))
     _tell(course, a)
     return 0
 
 
 def cmd_pipeline(a):
+    from fullseye._name_upgrades import has_upgrade
+
     ops = _load_registry()
     names = [s.strip() for s in a.ops.split(",") if s.strip()]
     if not names:
@@ -786,10 +816,12 @@ def cmd_pipeline(a):
         resolved.append(op)
     if not isinstance(a.params, dict) or a.params.keys() - set(names):
         raise SystemExit("--params must be a JSON object keyed by operators in --ops")
+    stages = [(nm if has_upgrade(nm) else op.name, a.a, a.b)
+              for nm, op in zip(names, resolved)]
     if a.memory_limit is not None:
         if a.params:
             raise SystemExit("Use the ordinary pipeline command for named operator options.")
-        return _run_tiled(a, [(op.name, a.a, a.b) for op in resolved])
+        return _run_tiled(a, stages)
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)
     if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_kind not in ("feature", "table", "labels2d"):
@@ -810,9 +842,8 @@ def cmd_pipeline(a):
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    stages = [{"op": op.name, "a": a.a, "b": a.b, "params": a.params.get(name)}
-              if name in a.params else (op.name, a.a, a.b)
-              for name, op in zip(names, resolved)]
+    stages = [{"op": stage[0], "a": a.a, "b": a.b, "params": a.params.get(nm)} if nm in a.params else stage
+              for nm, stage in zip(names, stages)]
     if clock and a.params:
         raise SystemExit("Run the pipeline with named operator options without timing flags.")
     if clock:
@@ -1392,6 +1423,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
     p.add_argument("op")
+    p.add_argument("--history", action="store_true", help="show the operator's name history")
     p.set_defaults(fn=cmd_has)
 
     p = sub.add_parser("guide", help="first-run guide, agent instructions and MCP configuration")
@@ -1453,6 +1485,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_output_depth(p, false_colour_default=True)
     p.set_defaults(fn=cmd_run)
 
+    sub.add_parser("upgrade", add_help=False, help="list operator-name migration candidates")
     sub.add_parser("upgrade-check", add_help=False, help="inspect Python and saved programs for 2.0.0 changes")
 
     p = sub.add_parser("coverage", help="print honest coverage numbers")
@@ -1524,6 +1557,10 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 def _main() -> int:
     _tolerate_unencodable_output()
     argv = sys.argv[1:]
+    if argv[:1] == ["upgrade"]:
+        from fullseye._upgrade import main
+
+        return main(argv[1:])
     if argv[:1] == ["upgrade-check"]:
         # 読み取り専用の検査ではショートカットを登録しない。 / Skip shortcut registration for the read-only checker.
         from fullseye.upgrade_check import _cli

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_morphology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # cv_erode — 2D `morphology` op
@@ -40,6 +40,8 @@ version: 1.4.4  # fullseye lib version this note was generated for
 グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換える操作で、明るい領域を縮小・暗い領域を拡大する。
 
 HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。境界は範囲内の最小値（この楕円窓では ``reflect`` と同じ。例 `2 1 | 1 2 3 4 5 | 5 4`）。 OpenCV uses its neutral erosion padding. For this centred ellipse, reflected samples repeat values already in the window and preserve its minimum.
+
+OpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。
 
 ## 詳しい使い方ガイド
 

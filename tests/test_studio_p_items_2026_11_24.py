@@ -22,6 +22,7 @@ import engine
 import fssystem
 import studio
 import studio_search
+from fullseye._name_upgrades import canonical
 from fullseye.mcp import server as mcp_server
 
 
@@ -67,7 +68,7 @@ def test_twenty_common_japanese_and_english_searches_show_the_expected_op_in_top
     """
     result = studio_search.search_grouped(query, current_sort="image", k=20)
     shown = _displayed_names(result)[:5]
-    assert expected in shown, (query, expected, shown)
+    assert canonical(expected) in shown, (query, expected, shown)      # 統合した op は残した名前で出る
 
 
 def test_search_top_five_probe_is_not_empty_or_one_language_only():

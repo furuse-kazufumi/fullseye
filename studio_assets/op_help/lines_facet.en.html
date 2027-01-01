@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">lines_facet — 2D <code style="color:#22d3bf">contour</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">contour</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;lines_facet&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">lines_facet</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
-<p><img src="fig/lines_facet.png" alt="lines_facet: input → output"></p>
-<p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/lines_facet.a.jpg">lines_facet: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p><b>Sweeping knob b</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/lines_facet.b.jpg">lines_facet: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/lines_facet.inputs.jpg">lines_facet: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">lines_gauss — 2D <code style="color:#22d3bf">contour</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">lines_gauss</code>, also known as <code style="color:#22d3bf">lines_facet</code>.</p>
+<p><a style="color:#22d3bf" href="op:lines_gauss"><code style="color:#22d3bf">lines_gauss</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Detects line-like structures (ridges) and returns them as a contour (XLD contour). The implementation computes &#x27;line-ness&#x27; using a Frangi filter (<code style="color:#22d3bf">skimage.filters.frangi</code>, multiscale sigma=1..3 ridge enhancement), and outputs the pixel coordinates of connected components exceeding the threshold <code style="color:#22d3bf">0.1+0.4a</code> directly as a contour point sequence. b is unused.</p>
-<p>An approximation whose detection principle differs from HALCON&#x27;s <code style="color:#22d3bf">lines_facet</code> (an operation that detects lines with a local polynomial approximation = facet model) — it does no sub-pixel position estimation with a facet model and merely turns the binarised region of the Frangi response into contours, so the coordinates do not have sub-pixel accuracy.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure family guide</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
-<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
-<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Try it in Studio</h3>
-<p>The program below has been verified to run (same input as the figure). In Studio&#x27;s help this block becomes buttons that load and run it on the spot.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">lines_facet 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:lines_facet%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:lines_facet%200.50%200.50">Load &amp; run</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_contour_measure">gallery2d_contour_measure</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_contour_measure.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">contour</code> as input)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:select_contours">select_contours</a> · <a style="color:#22d3bf" href="op:smooth_contours">smooth_contours</a> · <a style="color:#22d3bf" href="op:fit_line_contours">fit_line_contours</a> · <a style="color:#22d3bf" href="op:contours_to_region">contours_to_region</a> · <a style="color:#22d3bf" href="op:count_contours">count_contours</a> · <a style="color:#22d3bf" href="op:total_length">total_length</a> · <a style="color:#22d3bf" href="op:select_contours_xld">select_contours_xld</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">contour</code>)</h3>
-<p><a style="color:#22d3bf" href="op:select_contours">select_contours</a> · <a style="color:#22d3bf" href="op:smooth_contours">smooth_contours</a> · <a style="color:#22d3bf" href="op:fit_line_contours">fit_line_contours</a> · <a style="color:#22d3bf" href="op:contours_to_region">contours_to_region</a> · <a style="color:#22d3bf" href="op:sk_find_contours">sk_find_contours</a> · <a style="color:#22d3bf" href="op:edges_sub_pix">edges_sub_pix</a> · <a style="color:#22d3bf" href="op:lines_gauss">lines_gauss</a> · <a style="color:#22d3bf" href="op:select_contours_xld">select_contours_xld</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

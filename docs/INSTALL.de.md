@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 846c3e0a84eb -->
+<!-- i18n-source-sha: c3591fed03ed -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -16,15 +16,15 @@ Der Python-API-Kern von Fullseye läuft mit **numpy + scipy**. Ein normales `pip
 
 ---
 
-### Wheel und Standardabhängigkeiten (1.2.1, gemessen)
+### Wheel und Standardabhängigkeiten (1.4.3, gemessen)
 
-Das lokal gebaute `fullseye-1.2.1-py3-none-any.whl` hatte **50.287.281 Bytes (47,96 MiB)**.
+Auf PyPI hat `fullseye-1.4.3-py3-none-any.whl` **56.924.231 Bytes (54,29 MiB)**.
 Die Standardinstallation enthält direkt `numpy`, `scipy`, `threadpoolctl`, `PySide6-Essentials`,
 `Pillow`, `scikit-image`, `imageio`, `imageio-ffmpeg`, `tifffile`, `soundfile`, `pygltflib`,
 `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`,
 `nibabel`, `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua` und `pybind11`.
 `all-cpu` ist die CPU-only-Sammlung. `all` behält seine bisherige Bedeutung und enthält zusätzlich
-Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**. Auf einem Rechner ohne CUDA
+Torch/Kornia/CuPy; mit 1.2.1 belegte eine `all`-Umgebung gemessen **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**. Auf einem Rechner ohne CUDA
 wählen Sie `py -3.11 -m pip install "fullseye[all-cpu]"`.
 
 ## (a) Voraussetzungen

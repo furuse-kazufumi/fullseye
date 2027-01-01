@@ -371,7 +371,7 @@ def dropped_by(model, row):
 
 def cell_text(model, key, row, how):
     """The new condition for "only at least / at most / near the value of this row"."""
-    value = _number(float(model.value(key)[row]))
+    value = _number(float(model.shown(key)[row]))
     if not math.isfinite(value):
         raise ValueError("region %d has no %s" % (model.numbers[row], key))
     if how == "near":
@@ -551,7 +551,7 @@ def names(model, search="", turn=""):
 def span_of_data(model, key):
     """Smallest and largest value as texts of the window, ``None`` without any."""
     if ("ends", key) not in model._hist:
-        values = model.value(key)
+        values = model.shown(key)
         with np.errstate(invalid="ignore"):
             low, high = (float(f.reduce(values)) for f in (np.fmin, np.fmax)) if len(values) else (math.nan, math.nan)
         model._hist["ends", key] = (None, None) if math.isnan(low) else (model.text(key, low), model.text(key, high))

@@ -14,6 +14,7 @@ import pytest
 
 import studio_panels
 import studio_theme
+from _typeface import BOTH, typeface  # noqa: E402
 from conftest import take_back_fonts
 
 
@@ -2124,7 +2125,13 @@ def _inside_area(win, w):
     return vp.rect().contains(QtCore.QRect(w.mapTo(vp, QtCore.QPoint(0, 0)), w.size()))
 
 
-def test_image_strips_scroll_within_the_seen_part_of_a_squeezed_image_window(tmp_path, monkeypatch):
+@pytest.mark.parametrize("letters", BOTH)
+def test_image_strips_scroll_within_the_seen_part_of_a_squeezed_image_window(tmp_path, monkeypatch, letters):
+    with typeface(_app(), letters):
+        _strips_of_a_squeezed_image_window(tmp_path, monkeypatch)
+
+
+def _strips_of_a_squeezed_image_window(tmp_path, monkeypatch):
     from PySide6 import QtCore
     app, win = _launch(monkeypatch, tmp_path / "s.ini")
     try:

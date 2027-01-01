@@ -1436,12 +1436,28 @@ def _core_batch(name, imgs, a, b):
     return out if name in REDUCERS else [np.clip(value, 0.0, 1.0) for value in out]
 
 
+def _batch_stage(name, a, b):
+    """既存のバッチ経路を優先する。 / Preserve existing batch routes."""
+    if name in ACCEL:
+        return name, a, b
+    from fullseye._name_upgrades import has_upgrade, notice, resolve
+
+    if not has_upgrade(name):
+        return name, a, b
+    resolved, swap = resolve(name, lambda key: key if key in ACCEL else None, equivalent=True)
+    if resolved is not None:
+        notice(name)
+        return (resolved, b, a) if swap else (resolved, a, b)
+    return name, a, b
+
+
 def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
     """Run one accel op over a batch of images; returns a list of 2-D arrays.
 
     :data:`REDUCERS`(領域 -> 特徴・ベクトル)は 1 枚ごとの ``np.float64`` / 1-D 配列のリスト(0..1 に切らない)。
     ``b`` が kernel の実装していない選択肢を選ぶとき(:func:`_b_falls_back`)は core で答える。
     """
+    name, a, b = _batch_stage(name, a, b)
     if name not in ACCEL:
         # 1.2.6: GPU と CPU が一致しない op(illuminate・equalize_image など)は GPU の表から外した。
         # 公開の経路(fullseye.apply・api)は CPU の正本へ戻る。ここを直接呼んだ時は理由の分かる例外にする。
@@ -1485,6 +1501,7 @@ def run_pipeline(steps, imgs, device="cpu"):
         return []
     if not steps:
         return list(imgs)
+    steps = [_batch_stage(*step) for step in steps]
     t = None
     for i, (name, a, b) in enumerate(steps):
         if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:

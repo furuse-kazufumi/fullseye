@@ -17,6 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Wendet dieselbe trapezförmige Verzerrung wie <code style="color:#22d3bf">projective_trans_image</code> auf eine Region (Binärmaske) an. Da <code style="color:#22d3bf">out_kind</code> gleich <code style="color:#22d3bf">region</code> ist, umschließt <code style="color:#22d3bf">build()</code> dies mit <code style="color:#22d3bf">_rebinarise</code> und wandelt die durch Interpolation entstandenen Fließkommawerte mit <code style="color:#22d3bf">&gt;0.5</code> zurück in Binärwerte, bevor sie zurückgegeben werden (Nachbearbeitung, um den {0,1}-Vertrag der Region nicht zu brechen). Entspricht HALCONs <code style="color:#22d3bf">projective_trans_region</code> (Apply a projective transformation to a region.).</p>
 <p><code style="color:#22d3bf">a</code> variiert die Stärke der Verzerrung, <code style="color:#22d3bf">b</code> die Asymmetrie. Beide werden verwendet.</p>
+<p>Ohne OpenCV wird bilinear in doppelter Genauigkeit interpoliert; Pixel über 0,5 gehören zur Region. In den gemessenen Bildern wichen nur Randpixel von OpenCV ab, höchstens 0,2 % des Bildes.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

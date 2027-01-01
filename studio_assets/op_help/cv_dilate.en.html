@@ -13,8 +13,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_dilate.inputs.jpg">cv_dilate: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Grayscale morphological dilation (OpenCV implementation). Replaces each pixel with the maximum value of its neighborhood, expanding bright regions and shrinking dark ones (the opposite of cv_erode).</p>
+<p>Grayscale morphological dilation (OpenCV implementation). Replaces each pixel with the maximum value of its neighborhood, expanding bright regions and shrinking dark ones.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">gray_dilation</code> (Perform a gray value dilation on an image.). The implementation is <code style="color:#22d3bf">cv2.dilate(v, se)</code>; se is elliptical with size <code style="color:#22d3bf">3+2*int(a*3)</code> —— a sweeps the structuring element size over 3–9. b is unused.</p>
+<p>The fallback uses the same raster ellipse, rounding each row’s half-width to the nearest integer. Each erosion or dilation takes its extremum over in-image pixels. Equal extrema give the same value.</p>
+<p>An H×W×1 input returns H×W. The neighbourhood is processed separately in each colour channel.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

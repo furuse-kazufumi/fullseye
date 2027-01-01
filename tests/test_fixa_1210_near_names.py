@@ -113,6 +113,10 @@ _OP_FIND_129_TOP3.update({
     # 1.4.1: section_holes and depth_noise are new; their names have the words holes and noise. The exact name is still first.
     # 1.4.1: 新しい section_holes と depth_noise が holes・noise の語を名に持つ。先頭は同じ。
     "connect_and_holes": ["connect_and_holes", "find_marks_and_pose", "bit_and"],
+    # 1.4.5: the helps of the cv operators say more about the path without OpenCV. The exact name is still first.
+    # 1.4.5: cv の op の説明に OpenCV なしの道の事が増えた。先頭は同じ。
+    "cv_erode": ["cv_erode", "morph_erode3d", "erosion_seq"],
+    "hough_circle_trans": ["hough_circle_trans", "hough_line_trans", "cv_hough_circles"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.
@@ -220,8 +224,10 @@ UNRELATED = [
 
 
 def test_typo_table_has_at_least_200_rows_and_100_percent_top_match():
+    from fullseye._name_upgrades import canonical
+
     assert len(TYPO_CASES) >= 200
-    results = [(typo, expected, api.near_op_names(typo))
+    results = [(typo, canonical(expected), api.near_op_names(typo))
                for typo, expected, _kind in TYPO_CASES]
     top_matches = sum(bool(got) and got[0] == expected for _typo, expected, got in results)
     assert top_matches == len(TYPO_CASES), (top_matches, len(TYPO_CASES))
@@ -263,8 +269,23 @@ def test_established_prefix_forms_use_the_shared_candidate_gate():
     assert "canny_edge" in studio._did_you_mean("canny", ["canny_edge"])
 
 
+_CURRENT_TOP3 = {
+    "sk_butterworth": ["sk_butterworth", "bandpass", "highpass"],
+    "sk_remove_holes": ["sk_remove_holes", "fill_holes", "section_holes"],
+    # 3-D の fill_holes は独立した演算子。 / The 3-D fill_holes is a separate operator.
+    "fill_holes": ["fill_holes", "fill_up", "mesh_fill_holes"],
+    "area_holes": ["area_holes", "count_obj", "fill_holes"],
+    "tb_highpass": ["tb_highpass", "emva_highpass", "highpass"],
+    # UPG1 の基準コミットでも確認した順位。 / These rankings also occur at the pinned UPG1 baseline.
+    "cv_sharpen": ["cv_sharpen", "xsitk_laplacian_sharpen", "bent_sheet"],
+    "access_channel": ["access_channel", "dual_kvp_channels", "photon_counting_channels"],
+}
+
+
 def test_every_registered_exact_name_keeps_129_top_three_order():
     """Exact-name top three stay at 1.2.9 order / 完全一致の上位 3 件を 1.2.9 順に保つ。"""
+    from fullseye._name_upgrades import canonical, discovery_rows
+
     registered = {op.name for op in ops.REGISTRY}
     pinned = set(_OP_FIND_129_TOP3)
     assert not registered - pinned, (
@@ -278,11 +299,21 @@ def test_every_registered_exact_name_keeps_129_top_three_order():
         hits = fullseye.op_find(op.name, limit=3)
         # The 1.2.9 secondary order was measured on the full candidate corpus.
         # 完全な候補集合では従来の上位 3 を固定し、縮んだ環境でも完全一致の契約は全件見る。
-        ranking_moved = not missing and [row["op"] for row in hits] != _OP_FIND_129_TOP3[op.name]
+        expected = canonical(op.name) if op.name != "fill_holes" else op.name     # その綴りの 3-D の op が先頭(1.4.4 と同じ)
+        legacy_ranking = []
+        for name in _OP_FIND_129_TOP3[op.name]:
+            canonical_name = canonical(name)
+            if canonical_name != name:
+                legacy_ranking.append(canonical_name)
+            else:
+                legacy_ranking.extend(r["name"] for r in discovery_rows(({"name": name},)))
+        legacy_ranking = _CURRENT_TOP3.get(op.name, list(dict.fromkeys(legacy_ranking))[:3])
+        ranking_moved = not missing and [row["op"] for row in hits[:len(legacy_ranking)]] != legacy_ranking
+        unexpected_exact = any(row["match"] == "exact" and row["op"] not in (expected, canonical(op.name))
+                               and not (row["op"] == op.name and row["ledger"] != "ops") for row in hits)
         if (ranking_moved or
-                not hits or hits[0]["op"] != op.name or hits[0]["match"] != "exact" or
-                hits[0]["score"] != 100 or any(row.get("near") for row in hits) or
-                any(row["match"] == "exact" and row["op"] != op.name for row in hits)):
+                not hits or hits[0]["op"] != expected or hits[0]["match"] != "exact" or
+                hits[0]["score"] != 100 or any(row.get("near") for row in hits) or unexpected_exact):
             failures.append((op.name, _OP_FIND_129_TOP3[op.name],
                              [(row["op"], row["match"], row["score"])
                               for row in hits]))

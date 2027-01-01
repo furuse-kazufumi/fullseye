@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">affine_trans_image_size — 2D <code style="color:#22d3bf">geometry</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;affine_trans_image_size&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">affine_trans_image_size</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (<code style="color:#22d3bf">affine_trans_image_size</code>, schneller Pfad mit <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
-<p><img src="fig/affine_trans_image_size.png" alt="affine_trans_image_size: input → output"></p>
-<p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/affine_trans_image_size.a.jpg">affine_trans_image_size: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p><b>Regler b durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/affine_trans_image_size.b.jpg">affine_trans_image_size: Regler b durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/affine_trans_image_size.inputs.jpg">affine_trans_image_size: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">affine_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">affine_trans_image</code>, auch bekannt als <code style="color:#22d3bf">affine_trans_image_size</code>.</p>
+<p><a style="color:#22d3bf" href="op:affine_trans_image"><code style="color:#22d3bf">affine_trans_image</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Wendet eine affine Transformation (Rotation + Scherung) auf das Bild an. Die Implementierung teilt sich den <code style="color:#22d3bf">affine</code>-Zweig von <code style="color:#22d3bf">_sh_geom</code> mit <code style="color:#22d3bf">affine_trans_image</code>; a stellt den Rotationswinkel auf -20 bis +20 Grad ein, b den Scherbetrag. Bereiche außerhalb des Bildrandes werden durch Spiegelung (reflect) aufgefüllt.</p>
-<p>Anders als HALCONs <code style="color:#22d3bf">affine_trans_image_size</code> (Operation, die eine affine Transformation anwendet und die Leinwandgröße des Ausgabebildes explizit festlegen lässt) akzeptiert diese Implementierung keine Angabe der Ausgabegröße und ist eine Näherung, die stets dieselbe Leinwandgröße wie die Eingabe beibehält (praktisch dieselbe Implementierung wie <code style="color:#22d3bf">affine_trans_image</code>).</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
-<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
-<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">In Studio ausprobieren</h3>
-<p>Das Programm unten ist nachweislich lauffähig (gleiche Eingabe wie die Abbildung). In der Studio-Hilfe wird dieser Block zu Schaltflächen, die es sofort laden und ausführen.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">affine_trans_image_size 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:affine_trans_image_size%200.50%200.50">▸ Diese Pipeline laden</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:affine_trans_image_size%200.50%200.50">Laden &amp; ausführen</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_geometry">gallery2d_geometry</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_geometry.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">image</code> als Eingabe)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:gaussian">gaussian</a> · <a style="color:#22d3bf" href="op:mean_box">mean_box</a> · <a style="color:#22d3bf" href="op:mean_box_wh">mean_box_wh</a> · <a style="color:#22d3bf" href="op:bilateral">bilateral</a> · <a style="color:#22d3bf" href="op:kuwahara">kuwahara</a> · <a style="color:#22d3bf" href="op:unsharp">unsharp</a> · <a style="color:#22d3bf" href="op:median">median</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">geometry</code>)</h3>
-<p><a style="color:#22d3bf" href="op:rotate_img">rotate_img</a> · <a style="color:#22d3bf" href="op:deskew">deskew</a> · <a style="color:#22d3bf" href="op:rescale_img">rescale_img</a> · <a style="color:#22d3bf" href="op:affine_warp">affine_warp</a> · <a style="color:#22d3bf" href="op:sk_swirl">sk_swirl</a> · <a style="color:#22d3bf" href="op:mirror_image">mirror_image</a> · <a style="color:#22d3bf" href="op:transpose_region">transpose_region</a> · <a style="color:#22d3bf" href="op:rotate_image">rotate_image</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # hough_line_trans — 2D `features` op
@@ -48,6 +48,8 @@ regions.）に相当。
 
 ``a`` がエッジ抽出の閾値(0.2〜0.6)を振る。``b`` は未使用。半径・角度分解能
 は skimage の既定値に固定されている。
+
+OpenCV か scikit-image が無い場合も同じ投票と補間を行い、測った範囲で答えは一致した(差 1e-15 以下)。
 
 **一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 

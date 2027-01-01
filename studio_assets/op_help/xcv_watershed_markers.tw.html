@@ -11,7 +11,6 @@
 <p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_watershed_markers.inputs.jpg">xcv_watershed_markers: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>透過標記控制分水嶺演算法擷取邊界線。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">watersheds</code>(擷取分水嶺與分水嶺盆地)，但這裡回傳的不是盆地的標籤，而是只將 <b>分水嶺的邊界線</b> 作為 region 回傳(近似)。</p>

@@ -9,13 +9,18 @@ gpu: あり(許可リスト)
 examples: [degenerate_inputs, gallery2d_texture_freq, poc_moire_screen]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
-# fft_image — 2D `frequency` op
+# fft_log_magnitude — 2D `frequency` op
+
+- `fft_log_magnitude` の互換別名は [`fft_generic`](fft_generic.md)。
+- `fft_log_magnitude` の互換別名は `fft_image`。
+- `fft_log_magnitude` の互換別名は [`power_byte`](power_byte.md)。
+- `fft_log_magnitude` の互換別名は [`power_ln`](power_ln.md)。
 
 - **データ種**: `image` → `image`
-- **呼び出し**: `fullseye.apply(img, "fft_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **呼び出し**: `fullseye.apply(img, "fft_log_magnitude", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `fft_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 

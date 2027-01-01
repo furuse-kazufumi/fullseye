@@ -23,6 +23,8 @@ import re
 
 import pytest
 
+from _merged_names import page_of
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 #: image->image と region->region の 2 本。**片方だけ見る門は、もう片方の差し込みが
@@ -93,7 +95,7 @@ def test_every_determined_op_says_its_border_in_the_note():
     for r in _rows():
         if r.get("status") != "determined":
             continue
-        p = _note_path(r["op"])
+        p = _note_path(page_of(r["op"]))
         if p is None:
             missing.append(f"{r['op']}: ノートが無い")
             continue

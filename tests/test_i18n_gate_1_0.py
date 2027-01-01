@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import collections
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -128,7 +129,7 @@ def test_op_catalog_translation_is_the_translation_not_a_copy():
         with open(paths[lang][0], encoding="utf-8") as f:
             texts[lang] = f.read()
     ops = {lang: sorted(l.split("`")[1] for l in t.split("\n")
-                        if l.startswith("- `") and "` `" in l and " GPU: " in l)
+                        if re.match(r"- `[^`]+` (\(halcon: .*?\) )?`[^`]*→[^`]*` GPU: ", l))
            for lang, t in texts.items()}
     assert len(ops["ja"]) >= 3000, len(ops["ja"])
     assert ops["en"] == ops["ja"] and ops["zh"] == ops["ja"], "言語版と日本語版で op の並びが違う"

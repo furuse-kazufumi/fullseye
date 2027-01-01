@@ -9,13 +9,15 @@ gpu: なし
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
-# sk_meijering — 2D `texture` op
+# meijering — 2D `texture` op
+
+- `meijering` の互換別名は `sk_meijering`。
 
 - **データ種**: `image` → `image`
-- **呼び出し**: `fullseye.apply(img, "sk_meijering", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **呼び出し**: `fullseye.apply(img, "meijering", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `lines_gauss`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

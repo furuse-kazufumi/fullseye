@@ -507,10 +507,18 @@ def test_every_note_carries_the_structural_parts():
              and "guides" not in p.parts]
     need = ("**呼び出し**", "**データ種**", "## 実行できる例",
             "型が繋がる次の op")
+    from fullseye._name_upgrades import canonical, source_name
+
     bad = []
     for p in notes:
         s = p.read_text(encoding="utf-8")
-        miss = [w for w in need if w not in s]
+        shown = canonical(p.stem) if p.parent.parent.name == "2d" else p.stem
+        if shown != p.stem and source_name(shown) != p.stem:
+            # 統合した旧名の頁は案内だけ。構造は案内先の頁が持つ(案内先もこの走査に入る)。
+            link = re.search(r"^\[`%s`\]\(([^)]+)\)$" % re.escape(shown), s, re.M)
+            miss = [] if link and (p.parent / link.group(1)).is_file() else ["統合先への案内"]
+        else:
+            miss = [w for w in need if w not in s]
         if not s.startswith("---" + chr(10)):
             miss.append("frontmatter")
         if miss:

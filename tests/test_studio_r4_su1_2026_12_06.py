@@ -284,7 +284,7 @@ def test_failed_next_run_keeps_displayed_generation_attribution(tmp_path, monkey
         assert model.displayed_generation == 1
         assert 1 in win._run_snapshots
         assert win._run_ui["attribution"].text() == (
-            "Current settings: changed / displayed result: generation 1")
+            "Current settings: changed / displayed result: run 1")
 
         # A later edit must still find the old completed result and restore its
         # banner/show path; this is the metadata the failed run must not erase.

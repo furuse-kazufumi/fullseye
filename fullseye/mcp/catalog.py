@@ -509,9 +509,13 @@ class Catalog:
         その 5 件が実行できる op なのかノートだけなのか分からない。
         """
         from fullseye.opsearch import normalize_data_kind
+        from fullseye._name_upgrades import alias_text, canonical, discovery_rows, environment, names_for
+
         in_kind, out_kind = normalize_data_kind(in_kind), normalize_data_kind(out_kind)
         q = (query or "").strip().lower()
+        preferred = canonical(q)
         toks = [t for t in re.split(r"[\s,]+", q) if t]
+        special = environment().special
         hits = []
         for e in self.entries.values():
             variants = e.variants or [Variant(in_kind=e.in_kind, out_kind=e.out_kind,
@@ -526,27 +530,34 @@ class Catalog:
                 variant_sources = v.sources or e.sources
                 if source and source not in variant_sources:
                     continue
-                hay = " ".join(x for x in (e.name, v.halcon, v.category, v.dim, v.tier) if x).lower()
-                if toks and not all(t in hay for t in toks):
-                    continue
-                if not toks:
-                    rank = 2
-                elif e.name.lower() == q or (v.halcon or "").lower() == q:
-                    rank = 0
-                elif e.name.lower().startswith(q):
-                    rank = 1
+                # fullseye.fill_holes (a mesh function) is not the old operator name fill_holes / 公開関数は旧名の op とは別物
+                if e.name in special and variant_sources != {"facade"}:
+                    shown = [row["name"] for row in discovery_rows(
+                        ({"name": e.name, "dim": v.dim or "2d", "tier": v.tier},), query=q)]
                 else:
-                    rank = 2
-                # ★同点の割り方は `api.find_op` と同じにする: 別名を複数 op が共有するとき
-                #   `name == halcon` の**正典**を先に。次に層が多い(実行もノートもある)方。
-                canonical = 0 if (v.halcon and v.halcon == e.name) else 1
-                hits.append(((rank, canonical, -e.quality(), e.name,
-                              v.in_kind or "", v.out_kind or ""), e, v))
+                    shown = (e.name,)
+                for name in shown:
+                    names = names_for(name) if name in special and v.dim == "2d" else name
+                    hay = " ".join([x for x in (names, v.halcon, v.category, v.dim, v.tier) if x]).lower()
+                    if toks and (toks[0] not in hay or not all(t in hay for t in toks)):
+                        continue
+                    if q and name == preferred:
+                        rank = -1
+                    elif q and (q in names.lower().split() or (v.halcon or "").lower() == q):
+                        rank = 0
+                    else:
+                        rank = 1 if q and name.lower().startswith(q) else 2
+                    halcon_match = 0 if v.halcon == name else 1
+                    hits.append(((rank, halcon_match, -e.quality(), name, v.in_kind or "", v.out_kind or ""),
+                                 e, v, name))
         hits.sort(key=lambda t: t[0])
         total = len(hits)
-        rows = [v.row(e.name, e.sources) for _, e, v in hits[:limit]]
+        rows = [v.row(name, e.sources) for _, e, v, name in hits[:limit]]
+        for row in rows:
+            if row.get("dim") == "2d" and (label := alias_text(row["name"], query=q)):
+                row["alias_note"] = label
         by_sources: dict[str, int] = {}
-        for _, e, v in hits:
+        for _, e, v, _ in hits:
             k = "+".join(sorted(v.sources or e.sources))
             by_sources[k] = by_sources.get(k, 0) + 1
         return {"query": query, "total": total, "returned": len(rows),
@@ -561,11 +572,12 @@ class Catalog:
         往復で発覚)。名前の完全一致は ``entries`` が答え、近さは編集距離が答える。
         """
         import api
+        from fullseye._name_upgrades import canonical
         from fullseye.opsearch import near_names
         if name != api._SHOW and api.near_op_names(name) == [api._SHOW]:       # imshow, display, view, plot, ...
             return [api._SHOW]
         pool = list(self.entries)
-        return near_names(name, pool, n)
+        return list(dict.fromkeys(canonical(match) for match in near_names(name, pool, n)))
 
     # ------------------------------------------------------------------- help
     @_kind_keywords(in_sort="in_kind", out_sort="out_kind")
@@ -573,8 +585,22 @@ class Catalog:
              out_kind: str | None = None) -> dict:
         """知識層のノートと図を引く。曖昧な型は版一覧を返す。"""
         from fullseye.opsearch import normalize_data_kind
+        from fullseye._name_upgrades import canonical, notes, source_name
+
         in_kind, out_kind = normalize_data_kind(in_kind), normalize_data_kind(out_kind)
-        e = self.entries.get(name)
+        original = self.entries.get(name)
+        other_variant = original is not None and (in_kind or out_kind) and any(
+            v.dim != "2d" and (in_kind is None or v.in_kind == in_kind)
+            and (out_kind is None or v.out_kind == out_kind) for v in original.variants
+        )
+        # 旧名が別の op の名でもある時(fill_holes)は、型なしでは 1.4.4 と同じく版一覧を返す。
+        # An old name that is also another op lists its variants when no type is given.
+        shared = (original is not None and not in_kind and not out_kind and canonical(name) != name
+                  and {v.dim == "2d" for v in original.variants} == {True, False})
+        if not (other_variant or shared):
+            name = canonical(name)
+        entry_name = source_name(name)
+        e = self.entries.get(entry_name)
         if e is None:
             return {"found": False, "name": name,
                     "reason": "どの層にも無い op 名(%s)" % " / ".join(SOURCES),
@@ -599,6 +625,8 @@ class Catalog:
                     "variants": [v.row(name, e.sources) for v in variants]}
         variant = selected[0]
         out: dict = {"found": True, **variant.row(name, e.sources)}
+        if variant.dim == "2d" and (migrations := notes(name, mark="")):
+            out["name_upgrades"] = migrations
         body, fmt, src = None, None, None
         # Entry.note_paths is also the compatibility switch for HTML fallback.
         # Entry.note_paths は HTML フォールバックを試す互換スイッチでもある。
@@ -608,6 +636,8 @@ class Catalog:
             with open(p, encoding="utf-8") as f:
                 text = f.read()
             fm = _frontmatter(text)
+            if entry_name != name and "op" in fm:
+                fm["op"] = name
             body = _FM_RE.sub("", text, count=1)
             fmt, src = "markdown", os.path.relpath(p, ROOT).replace(os.sep, "/")
             out["frontmatter"] = fm
@@ -619,9 +649,9 @@ class Catalog:
             # 台帳族は op_help/<dim>/)に落ち、**落ちたことと本文の在り処**を書く。
             # 2026-10-01: wheel の HTML は固め書きの書庫(helpstore)。報告する在り処はパッケージ内の論理的な場所のまま。
             hroot = _help_html_root()
-            html = os.path.join(hroot, name + ".html")
+            html = os.path.join(hroot, entry_name + ".html")
             if not os.path.exists(html) and variant.dim:
-                html = os.path.join(hroot, variant.dim, name + ".html")
+                html = os.path.join(hroot, variant.dim, entry_name + ".html")
             if os.path.exists(html):
                 with open(html, encoding="utf-8") as f:
                     body = f.read()

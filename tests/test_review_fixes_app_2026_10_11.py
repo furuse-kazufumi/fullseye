@@ -453,9 +453,10 @@ def test_search_ops_exact_registered_name_is_first():
     names = sorted({o.name for o in api._ops.REGISTRY})
     assert len(names) > 900
     tops = {n: [o["name"] for o in search_ops(n, k=1)["ops"]] for n in names}
-    bad = {n: t for n, t in tops.items() if t != [n]}
+    from fullseye._name_upgrades import canonical
+    bad = {n: t for n, t in tops.items() if t != [canonical(n)]}       # 統合した旧名は、残した名前の行が先頭
     assert tops
-    assert all(t == [n] for n, t in tops.items()), "%d mismatches, e.g. %s" % (len(bad), sorted(bad.items())[:10])
+    assert all(t == [canonical(n)] for n, t in tops.items()), "%d mismatches, e.g. %s" % (len(bad), sorted(bad.items())[:10])
 
 
 def test_search_ops_alias_goes_to_the_op_apply_runs():

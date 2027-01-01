@@ -102,35 +102,19 @@ def test_registry_names_are_distinct_and_expected():
     assert len(names) == len(set(names))
 
 
-@pytest.mark.parametrize("old, seq", [("graph_components", [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]),
-                                      ("convex_hull", [4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0])])
-def test_the_call_in_the_warning_of_a_renamed_algorithm_can_be_copied(old, seq):
-    import re
-    from pathlib import Path
+def test_renamed_algo_names_silently_keep_legacy_results():
+    import warnings
 
-    algo._PY_FN_CACHE.pop(old, None)                          # the warning comes with the first use of a name
-    with pytest.warns(DeprecationWarning) as told:
-        before = algo.run_algo(old, seq)
-    algo._PY_FN_CACHE.pop(old, None)
-    call = re.search(r"algo\.run_algo\([^)]*\)", str(told[0].message))[0]
-    assert eval(call, {"algo": algo, "seq": seq}) == before
-    assert call in (Path(__file__).resolve().parents[1] / "docs/UPGRADE_2_0.md").read_text(encoding="utf-8")
-
-
-def test_renamed_algo_names_warn_and_keep_legacy_results():
     graph = [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]
     points = [4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0]
-    with pytest.warns(DeprecationWarning, match=r"graph_component_count.*2\.0\.0"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
         old_graph = algo.run_algo("graph_components", graph)
-    with pytest.warns(DeprecationWarning, match=r"convex_hull_2d.*2\.0\.0"):
         old_hull = algo.run_algo("convex_hull", points)
+        assert algo.find_algo("graph_components").name == "graph_component_count"
+        assert algo.ALGO_BY_NAME["convex_hull"].name == "convex_hull_2d"
     assert old_graph == algo.run_algo("graph_component_count", graph)
     assert old_hull == algo.run_algo("convex_hull_2d", points)
-
-    with pytest.warns(DeprecationWarning, match="graph_component_count"):
-        assert algo.find_algo("graph_components").name == "graph_component_count"
-    with pytest.warns(DeprecationWarning, match="convex_hull_2d"):
-        assert algo.ALGO_BY_NAME["convex_hull"].name == "convex_hull_2d"
 
     graph_c = algo_codegen.emit_c(algo.ALGO_BY_NAME["graph_component_count"])
     hull_c = algo_codegen.emit_c(algo.ALGO_BY_NAME["convex_hull_2d"])
