@@ -147,6 +147,17 @@ def test_two_english_texts_with_one_translation_are_told_apart(desk):
 
 
 @pytest.mark.parametrize("tool", sorted(TOOLS))
+def test_a_tool_window_is_in_the_language_of_the_window_it_is_opened_from(desk, tool):
+    """Another window was set to German last: the title of the feature inspection of a Japanese window was English."""
+    build, change = desk
+    a = build(); change(a, "ja"); alone = texts(TOOLS[tool](a))
+    b = build(); change(b, "ja")
+    other = build(); change(other, "de")
+    assert _different(alone, texts(TOOLS[tool](b))) == []
+    assert studio._UI_LANG["code"] == "de"                  # the language of the other window is as it was
+
+
+@pytest.mark.parametrize("tool", sorted(TOOLS))
 def test_a_tool_window_shown_again_is_in_the_language_of_now(desk, tool):
     """Opened in Japanese, closed, the language changed, opened again: as if it had been opened in that language."""
     build, change = desk

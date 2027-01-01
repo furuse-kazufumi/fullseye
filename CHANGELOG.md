@@ -32,6 +32,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A change of the language in Fullseye Studio leaves the names of the user alone: the name of the loaded CSV and the tabs and the title of the Python Editor went back to their first text, and open files were marked as changed. With two windows open, the rows of each stay in the language of their own window.
 - A second Fullseye Studio window, or a tool window opened in Japanese, follows every change of the language. Some buttons, tool tips and titles stayed in the language they were made in; an open suggestion box did not change at all.
 - Fullseye Studio in German, Chinese, Korean and Hindi no longer shows makeshift marks such as "UI-Hinweis:" in front of English texts: about 50 texts are now translated.
+- About 70 texts of Fullseye Studio in Chinese, Korean, German and Hindi were English sentences with single words replaced ("Ausführen (F5) executes the CURRENT tab …"). Each is now translated as a whole. The first three steps are in these languages too.
+- With two Fullseye Studio windows in different languages, a tool window opens in the language of the window it is opened from.
 - `edges_sub_pix` called directly, not through `fullseye.apply`, says in strict mode that a colour picture has to be made grey first. It was
   "too many values to unpack".
 - `fullseye.signal_input` works after a plain `import fullseye`. It is loaded on first use; the import does not take longer.

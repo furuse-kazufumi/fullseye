@@ -1165,10 +1165,10 @@
   },
   "Separate window: Operators": {
    "ja": "別ウィンドウにする: 処理を選ぶ",
-   "zh": "独立窗口: Operators",
-   "tw": "獨立視窗: Operators",
-   "ko": "별도 창으로: Operators",
-   "de": "Eigenes Fenster: Operators"
+   "zh": "独立窗口: 算子",
+   "tw": "獨立視窗: 運算子",
+   "ko": "별도 창으로: 연산자",
+   "de": "Eigenes Fenster: Operatoren"
   },
   "Separate window: Pipeline · Parameters": {
    "ja": "別ウィンドウにする: 処理手順と調整",

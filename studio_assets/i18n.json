@@ -322,11 +322,11 @@
   "guide": {
   "en": "Fullseye Studio — quick guide\n\n• \"Operators\" panel: choose an op, read its signature + HTML help, then press + to add it to the pipeline.\n• \"Program (code) — Pipeline\" panel: edit the pipeline as text, autocomplete as you type, click the gutter for breakpoints, and Run the Program as a pipeline: every line, timing each; stops at a breakpoint shows each line's ms.\n• \"Variables & Objects\" panel: every stage's output; display any of them in a graphics window.\n• \"Window\" menu: show/float panels and open several graphics windows; use \"Float all panels (multi-display)\" for multi-monitor work.\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D files (PLY / STL / PCD / OBJ in ASCII or binary, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG and audio open in the right window. \"Help\" ▸ \"Files you can open (drag & drop)…\" lists every type.\n• The window position, panel layout and language are remembered between sessions.",
   "ja": "Fullseye Studio — クイックガイド\n\n• 「処理を選ぶ」パネル: op を選び、署名と HTML ヘルプを読み、+ で処理手順へ入れます。\n• 「コード — パイプライン」パネル: 処理手順をテキストで編集し、入力で自動補完、行番号左でブレークポイント、Run(計時)で各行の ms を表示します。\n• 「変数とオブジェクト」パネル: 各段の出力。任意の変数をグラフィクス窓に表示できます。\n• 「ウィンドウ」メニュー: パネルを表示/別窓にし、複数のグラフィクス窓を開けます。「すべてのパネルを別窓にする(マルチディスプレイ)」で複数モニタ作業ができます。\n• ドラッグ・アンド・ドロップ: 画像・.py・処理手順(.json)・3-D(PLY / STL / PCD / OBJ の ASCII とバイナリ、3DGS の .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、ボリューム)・動画・イベントカメラ・Markdown / SVG・音声を、それぞれ合う窓で開きます。「ヘルプ」▸「開けるファイル(ドラッグ・アンド・ドロップ)…」に全種類があります。\n• ウィンドウ位置・パネル配置・言語はセッション間で記憶されます。",
-  "zh": "Fullseye Studio — 快速指南\n\n• 「Operators」面板: 选择算子,查看签名与 HTML 帮助,按 + 加入流水线。\n• 「代码 — 管线」面板: 以文本编辑流水线,输入即自动补全,点击行号槽设断点,Run(计时)显示每行毫秒。\n• 「Variables & Objects」面板: 每个阶段的输出;可在图形窗口中显示任意变量。\n• 「窗口」菜单: 显示/浮动面板并打开多个图形窗口;用「Float all panels (multi-display)」进行多显示器工作。\n• 拖放: 图像、.py 脚本、流水线(.json)、3-D 文件(ASCII 或二进制的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、体数据)、视频、事件相机数据、Markdown / SVG 和音频都会在合适的窗口打开。「帮助」▸「可打开的文件(拖放)…」列出全部类型。\n• 窗口位置、面板布局与语言会在会话之间保存。",
-  "tw": "Fullseye Studio — 快速指南\n\n• 「Operators」面板: 挑一個運算子,讀它的簽章 + HTML 說明,按 + 加入管線。\n• 「程式碼 — 管線」面板: 以文字編輯管線,輸入時自動完成,點擊行號槽設中斷點,Run(計時)顯示每行的 ms。\n• 「Variables & Objects」面板: 每個階段的輸出;任何一個都能顯示在圖形視窗。\n• 「視窗」選單: 顯示/浮動面板並開啟多個圖形視窗;用「Float all panels (multi-display)」做多螢幕作業。\n• 拖放: 影像、.py 腳本、管線(.json)、3-D 檔案(ASCII 或二進位的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、體積資料)、影片、事件相機資料、Markdown / SVG 與音訊都會在合適的視窗開啟。「說明」▸「可開啟的檔案(拖放)…」列出全部類型。\n• 視窗位置、面板配置與語言會在下次啟動時還原。",
-  "ko": "Fullseye Studio — 빠른 안내\n\n• 「Operators」 패널: 연산자를 고르고 시그니처와 HTML 도움말을 읽은 뒤 + 를 눌러 파이프라인에 넣습니다.\n• 「코드 — 파이프라인」 패널: 파이프라인을 텍스트로 편집하고, 입력하면 자동 완성되며, 여백을 눌러 중단점을 켜고, Run(계측)은 각 줄의 ms 를 보여 줍니다.\n• 「Variables & Objects」 패널: 각 단계의 출력. 어느 것이든 그래픽 창에 표시할 수 있습니다.\n• 「창」 메뉴: 패널을 표시/분리하고 그래픽 창을 여러 개 엽니다. 여러 모니터로 작업하려면 「Float all panels (multi-display)」를 씁니다.\n• 드래그 앤 드롭: 이미지, .py 스크립트, 파이프라인(.json), 3-D 파일(ASCII 또는 바이너리 PLY / STL / PCD / OBJ, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, 볼륨), 동영상, 이벤트 카메라 데이터, Markdown / SVG, 오디오가 각각 알맞은 창에서 열립니다. 「도움말」▸「열 수 있는 파일(드래그 앤 드롭)…」에 전체 종류가 있습니다.\n• 창 위치, 패널 배치, 언어는 다음 실행 때 복원됩니다.",
-  "de": "Fullseye Studio — Kurzanleitung\n\n• \"Operators\"-Panel: einen Operator wählen, seine Signatur und HTML-Hilfe lesen und mit + in die Pipeline übernehmen.\n• \"Programm (Code) — Pipeline\"-Panel: die Pipeline als Text bearbeiten, Autovervollständigung beim Tippen, Klick auf den Rand setzt Haltepunkte, Das Program als Pipeline ausführen: jede Zeile, jeweils mit Zeit; hält an einem Haltepunkt zeigt die ms je Zeile.\n• \"Variables & Objects\"-Panel: die Ausgabe jeder Stufe; jede lässt sich in einem Grafikfenster anzeigen.\n• \"Fenster\"-Menü: Panels anzeigen/lösen und mehrere Grafikfenster öffnen; \"Float all panels (multi-display)\" dient der Arbeit an mehreren Monitoren.\n• Drag & Drop: Bilder, .py-Skripte, Pipelines (.json), 3-D-Dateien (PLY / STL / PCD / OBJ in ASCII oder binär, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, Volumen), Videos, Eventkamera-Daten, Markdown / SVG und Audio öffnen sich im passenden Fenster. \"Hilfe\"▸\"Öffnebare Dateien (Drag & Drop)…\" listet alle Typen.\n• Fensterposition, Panel-Layout und Sprache bleiben zwischen den Sitzungen erhalten.",
-  "hi": "Fullseye Studio — क्विक गाइड\n\n• \"Operators\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
+  "zh": "Fullseye Studio — 快速指南\n\n• 「算子」面板: 选择算子,查看签名与 HTML 帮助,按 + 加入流水线。\n• 「代码 — 管线」面板: 以文本编辑流水线,输入即自动补全,点击行号槽设断点,Run(计时)显示每行毫秒。\n• 「Variables & Objects」面板: 每个阶段的输出;可在图形窗口中显示任意变量。\n• 「窗口」菜单: 显示/浮动面板并打开多个图形窗口;用「Float all panels (multi-display)」进行多显示器工作。\n• 拖放: 图像、.py 脚本、流水线(.json)、3-D 文件(ASCII 或二进制的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、体数据)、视频、事件相机数据、Markdown / SVG 和音频都会在合适的窗口打开。「帮助」▸「可打开的文件(拖放)…」列出全部类型。\n• 窗口位置、面板布局与语言会在会话之间保存。",
+  "tw": "Fullseye Studio — 快速指南\n\n• 「運算子」面板: 挑一個運算子,讀它的簽章 + HTML 說明,按 + 加入管線。\n• 「程式碼 — 管線」面板: 以文字編輯管線,輸入時自動完成,點擊行號槽設中斷點,Run(計時)顯示每行的 ms。\n• 「Variables & Objects」面板: 每個階段的輸出;任何一個都能顯示在圖形視窗。\n• 「視窗」選單: 顯示/浮動面板並開啟多個圖形視窗;用「Float all panels (multi-display)」做多螢幕作業。\n• 拖放: 影像、.py 腳本、管線(.json)、3-D 檔案(ASCII 或二進位的 PLY / STL / PCD / OBJ、3DGS .ply / .splat、glTF、LAS、MJCF / URDF、BVH、SWC、體積資料)、影片、事件相機資料、Markdown / SVG 與音訊都會在合適的視窗開啟。「說明」▸「可開啟的檔案(拖放)…」列出全部類型。\n• 視窗位置、面板配置與語言會在下次啟動時還原。",
+  "ko": "Fullseye Studio — 빠른 안내\n\n• 「연산자」 패널: 연산자를 고르고 시그니처와 HTML 도움말을 읽은 뒤 + 를 눌러 파이프라인에 넣습니다.\n• 「코드 — 파이프라인」 패널: 파이프라인을 텍스트로 편집하고, 입력하면 자동 완성되며, 여백을 눌러 중단점을 켜고, Run(계측)은 각 줄의 ms 를 보여 줍니다.\n• 「Variables & Objects」 패널: 각 단계의 출력. 어느 것이든 그래픽 창에 표시할 수 있습니다.\n• 「창」 메뉴: 패널을 표시/분리하고 그래픽 창을 여러 개 엽니다. 여러 모니터로 작업하려면 「Float all panels (multi-display)」를 씁니다.\n• 드래그 앤 드롭: 이미지, .py 스크립트, 파이프라인(.json), 3-D 파일(ASCII 또는 바이너리 PLY / STL / PCD / OBJ, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, 볼륨), 동영상, 이벤트 카메라 데이터, Markdown / SVG, 오디오가 각각 알맞은 창에서 열립니다. 「도움말」▸「열 수 있는 파일(드래그 앤 드롭)…」에 전체 종류가 있습니다.\n• 창 위치, 패널 배치, 언어는 다음 실행 때 복원됩니다.",
+  "de": "Fullseye Studio — Kurzanleitung\n\n• \"Operatoren\"-Panel: einen Operator wählen, seine Signatur und HTML-Hilfe lesen und mit + in die Pipeline übernehmen.\n• \"Programm (Code) — Pipeline\"-Panel: die Pipeline als Text bearbeiten, Autovervollständigung beim Tippen, Klick auf den Rand setzt Haltepunkte, Das Program als Pipeline ausführen: jede Zeile, jeweils mit Zeit; hält an einem Haltepunkt zeigt die ms je Zeile.\n• \"Variables & Objects\"-Panel: die Ausgabe jeder Stufe; jede lässt sich in einem Grafikfenster anzeigen.\n• \"Fenster\"-Menü: Panels anzeigen/lösen und mehrere Grafikfenster öffnen; \"Float all panels (multi-display)\" dient der Arbeit an mehreren Monitoren.\n• Drag & Drop: Bilder, .py-Skripte, Pipelines (.json), 3-D-Dateien (PLY / STL / PCD / OBJ in ASCII oder binär, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, Volumen), Videos, Eventkamera-Daten, Markdown / SVG und Audio öffnen sich im passenden Fenster. \"Hilfe\"▸\"Öffnebare Dateien (Drag & Drop)…\" listet alle Typen.\n• Fensterposition, Panel-Layout und Sprache bleiben zwischen den Sitzungen erhalten.",
+  "hi": "Fullseye Studio — क्विक गाइड\n\n• \"ऑपरेटर\" panel: कोई op चुनें, उसका signature + HTML help पढ़ें और + दबाकर pipeline में डालें।\n• \"प्रोग्राम (कोड) — पाइपलाइन\" panel: pipeline को text के रूप में edit करें, टाइप करते समय autocomplete, breakpoints के लिए gutter पर क्लिक करें, और Program को पाइपलाइन के रूप में चलाएँ: हर पंक्ति, समय के साथ; ब्रेकपॉइंट पर रुकता है हर line का ms दिखाता है।\n• \"Variables & Objects\" panel: हर stage का output; इनमें से किसी को भी graphics window में दिखाएँ।\n• \"विंडो\" मेनू: panels दिखाएँ/float करें और कई graphics windows खोलें; multi-monitor काम के लिए \"Float all panels (multi-display)\"。\n• Drag & drop: images, .py scripts, pipelines (.json), 3-D फ़ाइलें (PLY / STL / PCD / OBJ, ASCII या binary में, 3DGS .ply / .splat, glTF, LAS, MJCF / URDF, BVH, SWC, volumes), videos, event-camera data, Markdown / SVG और audio सही window में खुलते हैं। \"सहायता\"▸\"खोली जा सकने वाली फ़ाइलें (drag & drop)…\" हर प्रकार की सूची देता है।\n• Window की position, panel layout और भाषा sessions के बीच याद रखी जाती है।"
   },
  "strings": {
   "Region features: when the knob stops": {"ja": "領域ごとの特徴: つまみを止めると出ます", "zh": "各区域的特征: 停止调节后显示", "tw": "各區域的特徵: 停止調整後顯示", "ko": "영역별 특징: 조절을 멈추면 표시됩니다", "de": "Merkmale der Regionen: sobald der Regler stillsteht", "hi": "क्षेत्रों की विशेषताएँ: नॉब रुकने पर"},
@@ -3454,8 +3454,8 @@
    "ko": "그림 %d개", "de": "%d Abbildung(en)", "hi": "%d चित्र"
   },
   "%d operators": {
-   "ja": "オペレータ %d 件", "zh": "%d 算子s", "tw": "%d 運算子s",
-   "ko": "%d 연산자s", "de": "%d Operatoren", "hi": "%d ऑपरेटरs"
+   "ja": "オペレータ %d 件", "zh": "%d 个算子", "tw": "%d 個運算子",
+   "ko": "연산자 %d개", "de": "%d Operatoren", "hi": "%d ऑपरेटर"
   },
   "%s   (empty = this Studio's Python)": {
    "ja": "%s   (空欄 = この Studio の Python)", "zh": "%s   （留空 = 此 Studio 的 Python）", "tw": "%s   （留空 = 此 Studio 的 Python）",
@@ -3470,8 +3470,8 @@
    "ko": "%s: %s", "de": "%s: %s", "hi": "%s: %s"
   },
   "%s: values [%.4g, %.4g] mapped to [0, 1]": {
-   "ja": "%s: 値 [%.4g, %.4g] を [0, 1] に写しました", "zh": "%s: 值s [%.4g, %.4g] mapped to [0, 1]", "tw": "%s: 值s [%.4g, %.4g] mapped to [0, 1]",
-   "ko": "%s: 값s [%.4g, %.4g] mapped to [0, 1]", "de": "%s: Werts [%.4g, %.4g] mapped to [0, 1]", "hi": "%s: मानs [%.4g, %.4g] mapped to [0, 1]"
+   "ja": "%s: 値 [%.4g, %.4g] を [0, 1] に写しました", "zh": "%s：值 [%.4g, %.4g] 已映射到 [0, 1]", "tw": "%s：值 [%.4g, %.4g] 已對應到 [0, 1]",
+   "ko": "%s: 값 [%.4g, %.4g]을(를) [0, 1]로 옮겼습니다", "de": "%s: Werte [%.4g, %.4g] auf [0, 1] abgebildet", "hi": "%s: मान [%.4g, %.4g] को [0, 1] पर लाया गया"
   },
   "(unreadable: %s)": {
    "ja": "(読めない: %s)", "zh": "（无法读取：%s）", "tw": "（無法讀取：%s）",
@@ -3490,8 +3490,8 @@
    "ko": "2-D 예제", "de": "2-D-Beispiele", "hi": "2-D उदाहरण"
   },
   "2-D examples (%d) — morph / shape / drawing / signal / spline": {
-   "ja": "2D サンプル(%d) — morph / shape / drawing / signal / spline", "zh": "2-D 示例s (%d) — morph / shape / drawing / signal / spline", "tw": "2-D 範例s (%d) — morph / shape / drawing / signal / spline",
-   "ko": "2-D 예제s (%d) — morph / shape / drawing / signal / spline", "de": "2-D Beispiels (%d) — morph / shape / drawing / signal / spline", "hi": "2-D उदाहरणs (%d) — morph / shape / drawing / signal / spline"
+   "ja": "2D サンプル(%d) — morph / shape / drawing / signal / spline", "zh": "2-D 示例（%d）— morph / shape / drawing / signal / spline", "tw": "2-D 範例（%d）— morph / shape / drawing / signal / spline",
+   "ko": "2-D 예제(%d) — morph / shape / drawing / signal / spline", "de": "2-D-Beispiele (%d) — morph / shape / drawing / signal / spline", "hi": "2-D उदाहरण (%d) — morph / shape / drawing / signal / spline"
   },
   "2-D regions": {
    "ja": "2-D 領域", "zh": "二维区域", "tw": "2D 區域",
@@ -3514,16 +3514,16 @@
    "ko": "3-D 예제", "de": "3-D-Beispiele", "hi": "3-D उदाहरण"
   },
   "3-D examples (%d) — real Itokawa / skeleton-CT / synthetic": {
-   "ja": "3D サンプル(%d) — 実データ Itokawa / skeleton-CT / 合成", "zh": "3-D 示例s (%d) — real Itokawa / skeleton-CT / synthetic", "tw": "3-D 範例s (%d) — real Itokawa / skeleton-CT / synthetic",
-   "ko": "3-D 예제s (%d) — real Itokawa / skeleton-CT / synthetic", "de": "3-D Beispiels (%d) — real Itokawa / skeleton-CT / synthetic", "hi": "3-D उदाहरणs (%d) — real Itokawa / skeleton-CT / synthetic"
+   "ja": "3D サンプル(%d) — 実データ Itokawa / skeleton-CT / 合成", "zh": "3-D 示例（%d）— Itokawa 实测数据 / 骨骼 CT / 合成数据", "tw": "3-D 範例（%d）— Itokawa 實測資料 / 骨骼 CT / 合成資料",
+   "ko": "3-D 예제(%d) — Itokawa 실측 데이터 / 골격 CT / 합성 데이터", "de": "3-D-Beispiele (%d) — Itokawa (Messdaten) / Skelett-CT / synthetisch", "hi": "3-D उदाहरण (%d) — Itokawa का वास्तविक डेटा / कंकाल CT / कृत्रिम डेटा"
   },
   "3-D operators (%d) — point-cloud / mesh / volume": {
-   "ja": "3D オペレータ(%d) — 点群 / メッシュ / ボリューム", "zh": "3-D 算子s (%d) — point-cloud / mesh / volume", "tw": "3-D 運算子s (%d) — point-cloud / mesh / volume",
-   "ko": "3-D 연산자s (%d) — point-cloud / mesh / volume", "de": "3-D Operatoren (%d) — point-cloud / mesh / volume", "hi": "3-D ऑपरेटरs (%d) — point-cloud / mesh / volume"
+   "ja": "3D オペレータ(%d) — 点群 / メッシュ / ボリューム", "zh": "3-D 算子（%d）— 点云 / 网格 / 体数据", "tw": "3-D 運算子（%d）— 點雲 / 網格 / 體資料",
+   "ko": "3-D 연산자(%d) — 점군 / 메시 / 볼륨", "de": "3-D-Operatoren (%d) — Punktwolke / Netz / Volumen", "hi": "3-D ऑपरेटर (%d) — पॉइंट क्लाउड / मेश / वॉल्यूम"
   },
   "3-D surface needs OpenGL — unavailable in this display session": {
-   "ja": "3-D 曲面には OpenGL が必要です — この表示セッションでは利用できません", "zh": "3-D surface needs 打开GL — unavailable in this display session", "tw": "3-D surface needs 開啟GL — unavailable in this display session",
-   "ko": "3-D surface needs 열기GL — unavailable in this display session", "de": "3-D surface needs ÖffnenGL — unavailable in this display session", "hi": "3-D surface needs खोलेंGL — unavailable in this display session"
+   "ja": "3-D 曲面には OpenGL が必要です — この表示セッションでは利用できません", "zh": "3-D 曲面需要 OpenGL — 当前显示会话中不可用", "tw": "3-D 曲面需要 OpenGL — 目前的顯示工作階段無法使用",
+   "ko": "3-D 곡면에는 OpenGL이 필요합니다 — 이 화면 세션에서는 쓸 수 없습니다", "de": "Die 3-D-Oberfläche benötigt OpenGL — in dieser Anzeigesitzung nicht verfügbar", "hi": "3-D सतह के लिए OpenGL चाहिए — इस डिस्प्ले सत्र में उपलब्ध नहीं है"
   },
   "3D viewer: %s (%s, %d pts)": {
    "ja": "3D ビューア: %s (%s、%d 点)", "zh": "3D 查看器：%s（%s，%d 个点）", "tw": "3D 檢視器：%s（%s，%d 個點）",
@@ -3550,8 +3550,8 @@
    "ko": "코드", "de": "Code", "hi": "कोड"
   },
   "Code (ops string + one-shot + staged)": {
-   "ja": "コード(op の列 + 一括 + 段ごと)", "zh": "代码 (ops string + one-shot + 阶段d)", "tw": "程式碼 (ops string + one-shot + 階段d)",
-   "ko": "코드 (ops string + one-shot + 단계d)", "de": "Code (ops string + one-shot + Stufed)", "hi": "कोड (ops string + one-shot + चरणd)"
+   "ja": "コード(op の列 + 一括 + 段ごと)", "zh": "代码（op 序列 + 单次调用 + 分段）", "tw": "程式碼（op 序列 + 單次呼叫 + 分段）",
+   "ko": "코드(op 나열 + 한 번에 호출 + 단계별)", "de": "Code (Op-Folge + Einzelaufruf + stufenweise)", "hi": "कोड (op सूची + एक ही कॉल + चरणवार)"
   },
   "Continue (to breakpoint / end)": {
    "ja": "ブレークポイントまで／最後まで続ける", "zh": "继续（到断点/结束）", "tw": "繼續（到中斷點／結束）",
@@ -3562,40 +3562,40 @@
    "ko": "CSV로 복사", "de": "Als CSV kopieren", "hi": "CSV के रूप में कॉपी करें"
   },
   "Copy at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)": {
-   "ja": "元の解像度のままクリップボードへ(Word / Excel / PowerPoint にそのまま貼れる)", "zh": "复制 at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)", "tw": "複製 at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)",
-   "ko": "복사 at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)", "de": "Kopieren at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)", "hi": "कॉपी at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)"
+   "ja": "元の解像度のままクリップボードへ(Word / Excel / PowerPoint にそのまま貼れる)", "zh": "以原始分辨率复制到剪贴板（可直接粘贴到 Word / Excel / PowerPoint）", "tw": "以原始解析度複製到剪貼簿（可直接貼到 Word / Excel / PowerPoint）",
+   "ko": "원래 해상도 그대로 클립보드에 복사(Word / Excel / PowerPoint에 바로 붙여 넣을 수 있음)", "de": "In der ursprünglichen Auflösung in die Zwischenablage kopieren (direkt in Word / Excel / PowerPoint einfügbar)", "hi": "मूल रिज़ॉल्यूशन में क्लिपबोर्ड पर कॉपी करें (Word / Excel / PowerPoint में सीधे पेस्ट किया जा सकता है)"
   },
   "Copy description": {
-   "ja": "説明をコピー", "zh": "复制 description", "tw": "複製 description",
-   "ko": "복사 description", "de": "Kopieren description", "hi": "कॉपी description"
+   "ja": "説明をコピー", "zh": "复制说明", "tw": "複製說明",
+   "ko": "설명 복사", "de": "Beschreibung kopieren", "hi": "विवरण कॉपी करें"
   },
   "Copy for Excel": {
-   "ja": "Excel 用にコピー", "zh": "复制 for Excel", "tw": "複製 for Excel",
-   "ko": "복사 for Excel", "de": "Kopieren for Excel", "hi": "कॉपी for Excel"
+   "ja": "Excel 用にコピー", "zh": "复制为 Excel 格式", "tw": "複製為 Excel 格式",
+   "ko": "Excel용으로 복사", "de": "Für Excel kopieren", "hi": "Excel के लिए कॉपी करें"
   },
   "Copy for Excel (tab-separated)": {
-   "ja": "Excel 用にコピー(タブ区切り)", "zh": "复制 for Excel (tab-separated)", "tw": "複製 for Excel (tab-separated)",
-   "ko": "복사 for Excel (tab-separated)", "de": "Kopieren for Excel (tab-separated)", "hi": "कॉपी for Excel (tab-separated)"
+   "ja": "Excel 用にコピー(タブ区切り)", "zh": "复制为 Excel 格式（制表符分隔）", "tw": "複製為 Excel 格式（以 Tab 分隔）",
+   "ko": "Excel용으로 복사(탭으로 구분)", "de": "Für Excel kopieren (tabulatorgetrennt)", "hi": "Excel के लिए कॉपी करें (टैब से अलग किया हुआ)"
   },
   "Copy one-shot": {
-   "ja": "一括形をコピー", "zh": "复制 one-shot", "tw": "複製 one-shot",
-   "ko": "복사 one-shot", "de": "Kopieren one-shot", "hi": "कॉपी one-shot"
+   "ja": "一括形をコピー", "zh": "复制单次调用形式", "tw": "複製單次呼叫形式",
+   "ko": "한 번에 호출하는 형식 복사", "de": "Einzelaufruf kopieren", "hi": "एक ही कॉल वाला रूप कॉपी करें"
   },
   "Copy staged": {
-   "ja": "段ごとの形をコピー", "zh": "复制 阶段d", "tw": "複製 階段d",
-   "ko": "복사 단계d", "de": "Kopieren Stufed", "hi": "कॉपी चरणd"
+   "ja": "段ごとの形をコピー", "zh": "复制分段形式", "tw": "複製分段形式",
+   "ko": "단계별 형식 복사", "de": "Stufenweise Form kopieren", "hi": "चरणवार रूप कॉपी करें"
   },
   "Copy tab-separated text to the clipboard; pasting into Excel fills cells": {
-   "ja": "タブ区切りでクリップボードへ。Excel に貼るとセルへ展開される", "zh": "复制 tab-separated text to the clipboard; pasting into Excel fills cells", "tw": "複製 tab-separated text to the clipboard; pasting into Excel fills cells",
-   "ko": "복사 tab-separated text to the clipboard; pasting into Excel fills cells", "de": "Kopieren tab-separated text to the clipboard; pasting into Excel fills cells", "hi": "कॉपी tab-separated text to the clipboard; pasting into Excel fills cells"
+   "ja": "タブ区切りでクリップボードへ。Excel に貼るとセルへ展開される", "zh": "将制表符分隔的文本复制到剪贴板；粘贴到 Excel 时会填入各单元格", "tw": "將以 Tab 分隔的文字複製到剪貼簿；貼到 Excel 時會填入各儲存格",
+   "ko": "탭으로 구분한 텍스트를 클립보드에 복사합니다. Excel에 붙여 넣으면 셀에 나뉘어 들어갑니다", "de": "Tabulatorgetrennten Text in die Zwischenablage kopieren; beim Einfügen in Excel füllt er die Zellen", "hi": "टैब से अलग किया हुआ पाठ क्लिपबोर्ड पर कॉपी करें; Excel में पेस्ट करने पर वह अलग-अलग सेल में भर जाता है"
   },
   "Copy the single-call pipeline function to the clipboard": {
-   "ja": "1 回呼び出す処理手順の関数をクリップボードへコピー", "zh": "复制 the single-call 流水线 function to the clipboard", "tw": "複製 the single-call 管線 function to the clipboard",
-   "ko": "복사 the single-call 파이프라인 function to the clipboard", "de": "Kopieren the single-call Pipeline function to the clipboard", "hi": "कॉपी the single-call पाइपलाइन function to the clipboard"
+   "ja": "1 回呼び出す処理手順の関数をクリップボードへコピー", "zh": "将一次调用即可运行的流水线函数复制到剪贴板", "tw": "將一次呼叫即可執行的管線函式複製到剪貼簿",
+   "ko": "한 번의 호출로 실행되는 파이프라인 함수를 클립보드에 복사", "de": "Die Pipeline-Funktion für einen einzigen Aufruf in die Zwischenablage kopieren", "hi": "एक ही कॉल में चलने वाला पाइपलाइन फ़ंक्शन क्लिपबोर्ड पर कॉपी करें"
   },
   "Copy the stage-by-stage form (splice single stages, add if/for)": {
-   "ja": "段ごとの形をコピー(段をつないだり if/for を足したりできます)", "zh": "复制 the 阶段-by-阶段 form (splice single 阶段s, add if/for)", "tw": "複製 the 階段-by-階段 form (splice single 階段s, add if/for)",
-   "ko": "복사 the 단계-by-단계 form (splice single 단계s, add if/for)", "de": "Kopieren the Stufe-by-Stufe form (splice single Stufes, add if/for)", "hi": "कॉपी the चरण-by-चरण form (splice single चरणs, add if/for)"
+   "ja": "段ごとの形をコピー(段をつないだり if/for を足したりできます)", "zh": "复制分段形式（可以插入单个阶段，也可以加入 if/for）", "tw": "複製分段形式（可以插入單一階段，也可以加入 if/for）",
+   "ko": "단계별 형식을 복사합니다(단계를 하나씩 끼우거나 if/for를 넣을 수 있음)", "de": "Die stufenweise Form kopieren (einzelne Stufen einfügen, if/for ergänzen)", "hi": "चरणवार रूप कॉपी करें (इसमें अलग-अलग चरण जोड़े जा सकते हैं और if/for लगाया जा सकता है)"
   },
   "Default display mode (LUT) — applied now and restored on startup.": {
    "ja": "既定の表示モード(LUT) — 今すぐ適用し、起動時に復元します。", "zh": "默认显示模式（LUT）— 立即应用，启动时恢复。", "tw": "預設顯示模式（LUT）— 立即套用，啟動時還原。",
@@ -3626,20 +3626,20 @@
    "ko": "창에 맞추기 (F)", "de": "Einpassen (F)", "hi": "खिड़की में फ़िट करें (F)"
   },
   "Holdout image folder": {
-   "ja": "検証用画像のフォルダ", "zh": "Holdout 图像 folder", "tw": "Holdout 影像 folder",
-   "ko": "Holdout 이미지 folder", "de": "Holdout Bild folder", "hi": "Holdout चित्र folder"
+   "ja": "検証用画像のフォルダ", "zh": "留出集图像文件夹", "tw": "保留集影像資料夾",
+   "ko": "홀드아웃 이미지 폴더", "de": "Ordner mit Holdout-Bildern", "hi": "होल्डआउट छवियों का फ़ोल्डर"
   },
   "Image Viewer": {
-   "ja": "画像ビューア", "zh": "图像 Viewer", "tw": "影像 Viewer",
-   "ko": "이미지 Viewer", "de": "Bild Viewer", "hi": "चित्र Viewer"
+   "ja": "画像ビューア", "zh": "图像查看器", "tw": "影像檢視器",
+   "ko": "이미지 뷰어", "de": "Bildbetrachter", "hi": "छवि दर्शक"
   },
   "Image Viewer — %s": {
-   "ja": "画像ビューア — %s", "zh": "图像 Viewer — %s", "tw": "影像 Viewer — %s",
-   "ko": "이미지 Viewer — %s", "de": "Bild Viewer — %s", "hi": "चित्र Viewer — %s"
+   "ja": "画像ビューア — %s", "zh": "图像查看器 — %s", "tw": "影像檢視器 — %s",
+   "ko": "이미지 뷰어 — %s", "de": "Bildbetrachter — %s", "hi": "छवि दर्शक — %s"
   },
   "Images opened here; drop images or a folder here to add them": {
-   "ja": "開いた画像。ここへ画像やフォルダを落とすと足せます", "zh": "图像s opened here; drop 图像s or a folder here to add them", "tw": "影像s opened here; drop 影像s or a folder here to add them",
-   "ko": "이미지s opened here; drop 이미지s or a folder here to add them", "de": "Bilds opened here; drop Bilds or a folder here to add them", "hi": "चित्रs opened here; drop चित्रs or a folder here to add them"
+   "ja": "開いた画像。ここへ画像やフォルダを落とすと足せます", "zh": "在此打开的图像；把图像或文件夹拖到这里即可添加", "tw": "在此開啟的影像；把影像或資料夾拖到這裡即可加入",
+   "ko": "여기에서 연 이미지입니다. 이미지나 폴더를 여기에 놓으면 추가됩니다", "de": "Hier geöffnete Bilder; weitere Bilder oder einen Ordner hier ablegen, um sie hinzuzufügen", "hi": "यहाँ खोली गई छवियाँ; और जोड़ने के लिए छवियाँ या फ़ोल्डर यहाँ छोड़ें"
   },
   "Info": {
    "ja": "情報", "zh": "信息", "tw": "資訊",
@@ -3654,56 +3654,56 @@
    "ko": "팝업에서 검사…", "de": "In einem Pop-up prüfen …", "hi": "पॉपअप में निरीक्षण करें…"
   },
   "Interactively build, tune, step through and export fullseye image-operator pipelines — then evolve and codegen HALCON-parity operators.": {
-   "ja": "fullseye の画像 op の処理手順を対話的に作り、調整し、段ごとに進め、書き出します — その後は HALCON 互換 op を発展させ、コードを生成できます。", "zh": "Interactively build, tune, step through and export fullseye 图像-算子 流水线s — then evolve and codegen HALCON-parity 算子s.", "tw": "Interactively build, tune, step through and export fullseye 影像-運算子 管線s — then evolve and codegen HALCON-parity 運算子s.",
-   "ko": "Interactively build, tune, step through and export fullseye 이미지-연산자 파이프라인s — then evolve and codegen HALCON-parity 연산자s.", "de": "Interactively build, tune, step through and export fullseye Bild-Operator Pipelines — then evolve and codegen HALCON-parity Operatoren.", "hi": "Interactively build, tune, step through and export fullseye चित्र-ऑपरेटर पाइपलाइनs — then evolve and codegen HALCON-parity ऑपरेटरs."
+   "ja": "fullseye の画像 op の処理手順を対話的に作り、調整し、段ごとに進め、書き出します — その後は HALCON 互換 op を発展させ、コードを生成できます。", "zh": "以交互方式搭建、调整、逐段运行并导出 fullseye 图像算子流水线 — 之后还可以演化与 HALCON 对应的算子并生成代码。", "tw": "以互動方式建立、調整、逐段執行並匯出 fullseye 影像運算子管線 — 之後還可以演化與 HALCON 對應的運算子並產生程式碼。",
+   "ko": "fullseye 이미지 연산자 파이프라인을 대화식으로 만들고, 조정하고, 단계별로 실행하고, 내보냅니다 — 그다음 HALCON에 대응하는 연산자를 진화시키고 코드를 생성할 수 있습니다.", "de": "Pipelines aus fullseye-Bildoperatoren interaktiv aufbauen, einstellen, stufenweise ausführen und exportieren — danach HALCON-entsprechende Operatoren weiterentwickeln und Code erzeugen.", "hi": "fullseye के छवि ऑपरेटरों की पाइपलाइन को इंटरैक्टिव ढंग से बनाएँ, समायोजित करें, चरण-दर-चरण चलाएँ और निर्यात करें — फिर HALCON के समकक्ष ऑपरेटर विकसित करें और उनका कोड बनाएँ।"
   },
   "Interpreter used by the Python Editor's Run. Empty = the Python running Studio. A non-existent path is refused (fail-closed).": {
-   "ja": "Python エディタの実行で使うインタプリタ。空欄 = Studio を動かしている Python。存在しないパスは拒否します(フェイルクローズ)。", "zh": "Interpreter used by the Python Editor's 运行. Empty = the Python running Studio. A non-existent path is refused (fail-closed).", "tw": "Interpreter used by the Python Editor's 執行. Empty = the Python running Studio. A non-existent path is refused (fail-closed).",
-   "ko": "Interpreter used by the Python Editor's 실행. Empty = the Python running Studio. A non-existent path is refused (fail-closed).", "de": "Interpreter used by the Python Editor's Ausführen. Empty = the Python running Studio. A non-existent path is refused (fail-closed).", "hi": "Interpreter used by the Python Editor's चलाएँ. Empty = the Python running Studio. A non-existent path is refused (fail-closed)."
+   "ja": "Python エディタの実行で使うインタプリタ。空欄 = Studio を動かしている Python。存在しないパスは拒否します(フェイルクローズ)。", "zh": "Python 编辑器运行时使用的解释器。留空 = 运行 Studio 的 Python。不存在的路径会被拒绝（fail-closed）。", "tw": "Python 編輯器執行時使用的直譯器。留空 = 執行 Studio 的 Python。不存在的路徑會被拒絕（fail-closed）。",
+   "ko": "Python 편집기에서 실행할 때 쓰는 인터프리터. 비우면 Studio를 실행 중인 Python을 씁니다. 없는 경로는 거부합니다(fail-closed).", "de": "Interpreter für „Ausführen“ im Python-Editor. Leer = das Python, mit dem Studio läuft. Ein nicht vorhandener Pfad wird abgelehnt (fail-closed).", "hi": "Python संपादक में रन करने पर उपयोग होने वाला इंटरप्रेटर। खाली = वही Python जिससे Studio चल रहा है। जो पथ मौजूद नहीं है उसे अस्वीकार किया जाता है (fail-closed)।"
   },
   "Layout name:": {
    "ja": "レイアウト名:", "zh": "布局名称：", "tw": "版面名稱：",
    "ko": "레이아웃 이름:", "de": "Name des Layouts:", "hi": "लेआउट का नाम:"
   },
   "Load into Studio": {
-   "ja": "Studio に読み込む", "zh": "加载 into Studio", "tw": "載入 into Studio",
-   "ko": "로드 into Studio", "de": "Laden into Studio", "hi": "लोड करें into Studio"
+   "ja": "Studio に読み込む", "zh": "载入到 Studio", "tw": "載入到 Studio",
+   "ko": "Studio로 불러오기", "de": "In Studio laden", "hi": "Studio में लोड करें"
   },
   "Load point cloud…": {
    "ja": "点群を読み込む…", "zh": "载入点云…", "tw": "載入點雲…",
    "ko": "점군 불러오기…", "de": "Punktwolke laden…", "hi": "पॉइंट क्लाउड लोड करें…"
   },
   "Load this example into the Python Editor as editable, runnable code": {
-   "ja": "この例を編集・実行できるコードとして Python エディタに読み込む", "zh": "加载 this 示例 into the Python Editor as editable, runnable code", "tw": "載入 this 範例 into the Python Editor as editable, runnable code",
-   "ko": "로드 this 예제 into the Python Editor as editable, runnable code", "de": "Laden this Beispiel into the Python Editor as editable, runnable code", "hi": "लोड करें this उदाहरण into the Python Editor as editable, runnable code"
+   "ja": "この例を編集・実行できるコードとして Python エディタに読み込む", "zh": "把此示例作为可编辑、可运行的代码载入 Python 编辑器", "tw": "把此範例作為可編輯、可執行的程式碼載入 Python 編輯器",
+   "ko": "이 예제를 편집하고 실행할 수 있는 코드로 Python 편집기에 불러옵니다", "de": "Dieses Beispiel als bearbeitbaren, lauffähigen Code in den Python-Editor laden", "hi": "इस उदाहरण को संपादन और रन करने योग्य कोड के रूप में Python संपादक में लोड करें"
   },
   "Minimum cluster size (points)": {
    "ja": "クラスタの最小点数", "zh": "簇的最少点数", "tw": "群集的最少點數",
    "ko": "클러스터의 최소 점 개수", "de": "Mindestgröße eines Clusters (Punkte)", "hi": "क्लस्टर का न्यूनतम आकार (बिंदु)"
   },
   "Monospace font size for the program editor, Python Editor tabs and code windows.": {
-   "ja": "Program エディタ、Python エディタのタブ、コード窓の等幅フォントサイズ。", "zh": "Monospace font size for the program editor, Python Editor tabs and code 窗口s.", "tw": "Monospace font size for the program editor, Python Editor tabs and code 視窗s.",
-   "ko": "Monospace font size for the program editor, Python Editor tabs and code 창s.", "de": "Monospace font size for the program editor, Python Editor tabs and code Fensters.", "hi": "Monospace font size for the program editor, Python Editor tabs and code विंडोs."
+   "ja": "Program エディタ、Python エディタのタブ、コード窓の等幅フォントサイズ。", "zh": "程序编辑器、Python 编辑器标签页和代码窗口的等宽字体大小。", "tw": "程式編輯器、Python 編輯器分頁和程式碼視窗的等寬字型大小。",
+   "ko": "프로그램 편집기, Python 편집기 탭, 코드 창의 고정폭 글꼴 크기.", "de": "Größe der Festbreitenschrift im Programmeditor, in den Tabs des Python-Editors und in Codefenstern.", "hi": "प्रोग्राम संपादक, Python संपादक के टैब और कोड विंडो में समान-चौड़ाई फ़ॉन्ट का आकार।"
   },
   "OK": {
    "ja": "OK", "zh": "OK", "tw": "OK",
    "ko": "OK", "de": "OK", "hi": "OK"
   },
   "Open 3-D data (Cancel = demo cloud)": {
-   "ja": "3-D データを開く(キャンセルでデモ点群)", "zh": "打开 3-D data (Cancel = demo cloud)", "tw": "開啟 3-D data (Cancel = demo cloud)",
-   "ko": "열기 3-D data (Cancel = demo cloud)", "de": "Öffnen 3-D data (Cancel = demo cloud)", "hi": "खोलें 3-D data (Cancel = demo cloud)"
+   "ja": "3-D データを開く(キャンセルでデモ点群)", "zh": "打开 3-D 数据（取消 = 演示点云）", "tw": "開啟 3-D 資料（取消 = 示範點雲）",
+   "ko": "3-D 데이터 열기(취소 = 데모 점군)", "de": "3-D-Daten öffnen (Abbrechen = Demo-Punktwolke)", "hi": "3-D डेटा खोलें (रद्द करें = डेमो पॉइंट क्लाउड)"
   },
   "Open Python file": {
-   "ja": "Python ファイルを開く", "zh": "打开 Python file", "tw": "開啟 Python file",
-   "ko": "열기 Python file", "de": "Öffnen Python file", "hi": "खोलें Python file"
+   "ja": "Python ファイルを開く", "zh": "打开 Python 文件", "tw": "開啟 Python 檔案",
+   "ko": "Python 파일 열기", "de": "Python-Datei öffnen", "hi": "Python फ़ाइल खोलें"
   },
   "Open a clip or a stack": {
-   "ja": "動画またはスタックを開く", "zh": "打开 a clip or a stack", "tw": "開啟 a clip or a stack",
-   "ko": "열기 a clip or a stack", "de": "Öffnen a clip or a stack", "hi": "खोलें a clip or a stack"
+   "ja": "動画またはスタックを開く", "zh": "打开视频片段或图像栈", "tw": "開啟影片片段或影像堆疊",
+   "ko": "클립 또는 스택 열기", "de": "Clip oder Stapel öffnen", "hi": "क्लिप या स्टैक खोलें"
   },
   "Open this example's code as its own MDI window — open several samples side by side and copy fragments between them": {
-   "ja": "この例のコードを MDI の別窓で開く — 複数のサンプルを並べて断片をコピーできます", "zh": "打开 this 示例's code as its own MDI 窗口 — open several 示例s side by side and copy fragments between them", "tw": "開啟 this 範例's code as its own MDI 視窗 — open several 範例s side by side and copy fragments between them",
-   "ko": "열기 this 예제's code as its own MDI 창 — open several 샘플s side by side and copy fragments between them", "de": "Öffnen this Beispiel's code as its own MDI Fenster — open several Beispiels side by side and copy fragments between them", "hi": "खोलें this उदाहरण's code as its own MDI विंडो — open several नमूनाs side by side and copy fragments between them"
+   "ja": "この例のコードを MDI の別窓で開く — 複数のサンプルを並べて断片をコピーできます", "zh": "在单独的 MDI 窗口中打开此示例的代码 — 可以并排打开多个示例，相互复制代码片段", "tw": "在獨立的 MDI 視窗中開啟此範例的程式碼 — 可以並排開啟多個範例，互相複製程式碼片段",
+   "ko": "이 예제의 코드를 별도의 MDI 창으로 엽니다 — 여러 예제를 나란히 열고 일부를 서로 복사할 수 있습니다", "de": "Den Code dieses Beispiels in einem eigenen MDI-Fenster öffnen — mehrere Beispiele nebeneinander öffnen und Abschnitte zwischen ihnen kopieren", "hi": "इस उदाहरण का कोड उसकी अपनी MDI विंडो में खोलें — कई उदाहरण साथ-साथ खोलकर उनके बीच अंश कॉपी करें"
   },
   "Output": {
    "ja": "出力", "zh": "输出", "tw": "輸出",
@@ -3714,8 +3714,8 @@
    "ko": "FullSense 생태계의 일부입니다.", "de": "Teil des FullSense-Ökosystems.", "hi": "FullSense पारितंत्र का हिस्सा।"
   },
   "Pre-rendered result of this sample on a bundled sample image (left: input, right: output) — regenerate with tools/gen_sample_thumbs.py": {
-   "ja": "同梱画像で事前描画したこのサンプルの結果(左:入力、右:出力) — tools/gen_sample_thumbs.py で作り直せます", "zh": "Pre-rendered 结果 of this 示例 on a bundled 示例 图像 (left: input, right: output) — regenerate with tools/gen_示例_thumbs.py", "tw": "Pre-rendered 結果 of this 範例 on a bundled 範例 影像 (left: input, right: output) — regenerate with tools/gen_範例_thumbs.py",
-   "ko": "Pre-rendered 결과 of this 샘플 on a bundled 샘플 이미지 (left: input, right: output) — regenerate with tools/gen_샘플_thumbs.py", "de": "Pre-rendered Ergebnis of this Beispiel on a bundled Beispiel Bild (left: input, right: output) — regenerate with tools/gen_Beispiel_thumbs.py", "hi": "Pre-rendered परिणाम of this नमूना on a bundled नमूना चित्र (left: input, right: output) — regenerate with tools/gen_नमूना_thumbs.py"
+   "ja": "同梱画像で事前描画したこのサンプルの結果(左:入力、右:出力) — tools/gen_sample_thumbs.py で作り直せます", "zh": "此示例在自带示例图像上的预渲染结果（左：输入，右：输出）— 可用 tools/gen_sample_thumbs.py 重新生成", "tw": "此範例在隨附範例影像上的預先算繪結果（左：輸入，右：輸出）— 可用 tools/gen_sample_thumbs.py 重新產生",
+   "ko": "함께 제공되는 샘플 이미지로 미리 그려 둔 이 샘플의 결과(왼쪽: 입력, 오른쪽: 출력) — tools/gen_sample_thumbs.py로 다시 만들 수 있습니다", "de": "Vorab berechnetes Ergebnis dieses Beispiels auf einem mitgelieferten Beispielbild (links: Eingabe, rechts: Ausgabe) — neu erzeugen mit tools/gen_sample_thumbs.py", "hi": "साथ दी गई नमूना छवि पर इस नमूने का पहले से बनाया गया परिणाम (बाएँ: इनपुट, दाएँ: आउटपुट) — tools/gen_sample_thumbs.py से फिर बनाया जा सकता है"
   },
   "Python Editor — %s": {
    "ja": "Python エディタ — %s", "zh": "Python 编辑器 — %s", "tw": "Python 編輯器 — %s",
@@ -3730,8 +3730,8 @@
    "ko": "오른쪽 클릭으로 복사 / 저장", "de": "Rechtsklick zum Kopieren / Speichern", "hi": "कॉपी / सहेजने के लिए दायाँ क्लिक करें"
   },
   "Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here": {
-   "ja": "Run (F5)で現在のタブをリポジトリを PYTHONPATH にして実行し、出力をここに表示します", "zh": "运行 (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here", "tw": "執行 (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here",
-   "ko": "실행 (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here", "de": "Ausführen (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here", "hi": "चलाएँ (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here"
+   "ja": "Run (F5)で現在のタブをリポジトリを PYTHONPATH にして実行し、出力をここに表示します", "zh": "运行（F5）会执行当前标签页，并把仓库放入 PYTHONPATH；输出显示在这里", "tw": "執行（F5）會執行目前的分頁，並把儲存庫放入 PYTHONPATH；輸出顯示在這裡",
+   "ko": "실행(F5)은 저장소를 PYTHONPATH에 넣고 현재 탭을 실행합니다. 출력은 여기에 표시됩니다", "de": "Ausführen (F5) startet den AKTUELLEN Tab mit dem Repository im PYTHONPATH; die Ausgabe erscheint hier", "hi": "रन (F5) मौजूदा टैब को चलाता है और रिपॉज़िटरी को PYTHONPATH में रखता है; आउटपुट यहाँ दिखता है"
   },
   "Run from here": {
    "ja": "ここから実行", "zh": "从此处运行", "tw": "從此處執行",
@@ -3742,65 +3742,65 @@
    "ko": "여기까지 실행", "de": "Bis hier ausführen", "hi": "यहाँ तक चलाएँ"
   },
   "Run: py -3.11 examples/": {
-   "ja": "実行: py -3.11 examples/", "zh": "运行: py -3.11 示例s/", "tw": "執行: py -3.11 範例s/",
-   "ko": "실행: py -3.11 예제s/", "de": "Ausführen: py -3.11 Beispiels/", "hi": "चलाएँ: py -3.11 उदाहरणs/"
+   "ja": "実行: py -3.11 examples/", "zh": "运行: py -3.11 examples/", "tw": "執行: py -3.11 examples/",
+   "ko": "실행: py -3.11 examples/", "de": "Ausführen: py -3.11 examples/", "hi": "रन: py -3.11 examples/"
   },
   "Run: py -3.11 examples_3d/": {
-   "ja": "実行: py -3.11 examples_3d/", "zh": "运行: py -3.11 示例s_3d/", "tw": "執行: py -3.11 範例s_3d/",
-   "ko": "실행: py -3.11 예제s_3d/", "de": "Ausführen: py -3.11 Beispiels_3d/", "hi": "चलाएँ: py -3.11 उदाहरणs_3d/"
+   "ja": "実行: py -3.11 examples_3d/", "zh": "运行: py -3.11 examples_3d/", "tw": "執行: py -3.11 examples_3d/",
+   "ko": "실행: py -3.11 examples_3d/", "de": "Ausführen: py -3.11 examples_3d/", "hi": "रन: py -3.11 examples_3d/"
   },
   "SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)": {
    "ja": "SWC %s: %d ノード(細胞体は黄、軸索は青、樹状突起は赤/紫)", "zh": "SWC %s：%d 个节点（胞体黄色，轴突蓝色，树突红/紫色）", "tw": "SWC %s：%d 個節點（細胞體黃色，軸突藍色，樹突紅/紫色）",
    "ko": "SWC %s: 노드 %d개 (세포체 노랑, 축삭 파랑, 수상돌기 빨강/보라)", "de": "SWC %s: %d Knoten (Soma gelb, Axon blau, Dendriten rot/violett)", "hi": "SWC %s: %d नोड (सोमा पीला, एक्सॉन नीला, डेंड्राइट लाल/बैंगनी)"
   },
   "Sample pipelines": {
-   "ja": "サンプルの処理手順", "zh": "示例 流水线s", "tw": "範例 管線s",
-   "ko": "샘플 파이프라인s", "de": "Beispiel Pipelines", "hi": "नमूना पाइपलाइनs"
+   "ja": "サンプルの処理手順", "zh": "示例流水线", "tw": "範例管線",
+   "ko": "샘플 파이프라인", "de": "Beispiel-Pipelines", "hi": "नमूना पाइपलाइन"
   },
   "Samples & code…": {
    "ja": "サンプルとコード…", "zh": "示例和代码…", "tw": "範例與程式碼…", "ko": "샘플 및 코드…", "de": "Beispiele und Code …", "hi": "नमूने और कोड…"
   },  "Save CSV…": {
    "ja": "CSV を保存…", "zh": "保存 CSV…", "tw": "儲存 CSV…",
-   "ko": "저장 CSV…", "de": "Speichern CSV…", "hi": "सहेजें CSV…"
+   "ko": "CSV 저장…", "de": "CSV speichern…", "hi": "CSV सहेजें…"
   },
   "Save GIF…": {
    "ja": "GIF を保存…", "zh": "保存 GIF…", "tw": "儲存 GIF…",
-   "ko": "저장 GIF…", "de": "Speichern GIF…", "hi": "सहेजें GIF…"
+   "ko": "GIF 저장…", "de": "GIF speichern…", "hi": "GIF सहेजें…"
   },
   "Save PNG…": {
    "ja": "PNG を保存…", "zh": "保存 PNG…", "tw": "儲存 PNG…",
-   "ko": "저장 PNG…", "de": "Speichern PNG…", "hi": "सहेजें PNG…"
+   "ko": "PNG 저장…", "de": "PNG speichern…", "hi": "PNG सहेजें…"
   },
   "Save the orbit as GIF": {
-   "ja": "回転を GIF として保存", "zh": "保存 the orbit as GIF", "tw": "儲存 the orbit as GIF",
-   "ko": "저장 the orbit as GIF", "de": "Speichern the orbit as GIF", "hi": "सहेजें the orbit as GIF"
+   "ja": "回転を GIF として保存", "zh": "将旋转动画保存为 GIF", "tw": "將旋轉動畫儲存為 GIF",
+   "ko": "회전 화면을 GIF로 저장", "de": "Die Rotation als GIF speichern", "hi": "घूमने का दृश्य GIF के रूप में सहेजें"
   },
   "This example produces no figures (it does not call examplefig.save). Text output is in the Output tab.": {
-   "ja": "この例は図を出しません(examplefig.save を呼んでいません)。テキストの結果は Output タブにあります。", "zh": "This 示例 produces no figures (it does not call 示例fig.save). Text output is in the 输出 tab.", "tw": "This 範例 produces no figures (it does not call 範例fig.save). Text output is in the 輸出 tab.",
-   "ko": "This 예제 produces no figures (it does not call 예제fig.save). Text output is in the 출력 tab.", "de": "This Beispiel produces no figures (it does not call Beispielfig.save). Text output is in the Ausgabe tab.", "hi": "This उदाहरण produces no figures (it does not call उदाहरणfig.save). Text output is in the आउटपुट tab."
+   "ja": "この例は図を出しません(examplefig.save を呼んでいません)。テキストの結果は Output タブにあります。", "zh": "此示例不生成图（没有调用 examplefig.save）。文本输出在“输出”标签页中。", "tw": "此範例不產生圖（沒有呼叫 examplefig.save）。文字輸出在「輸出」分頁中。",
+   "ko": "이 예제는 그림을 만들지 않습니다(examplefig.save를 호출하지 않음). 텍스트 출력은 출력 탭에 있습니다.", "de": "Dieses Beispiel erzeugt keine Bilder (es ruft examplefig.save nicht auf). Die Textausgabe steht im Tab „Ausgabe“.", "hi": "यह उदाहरण कोई चित्र नहीं बनाता (यह examplefig.save को कॉल नहीं करता)। पाठ आउटपुट “आउटपुट” टैब में है।"
   },
   "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).": {
    "ja": "コードを表示・入力する場所の書体。自動: 全角文字が半角 2 文字分になる最初のインストール済み書体(BIZ UDGothic、MS Gothic)。", "zh": "所有显示或输入代码处的字体。自动：已安装字体中，第一个全角字符恰好为两个半角宽的字体（BIZ UDGothic、MS Gothic）。", "tw": "所有顯示或輸入程式碼處的字型。自動：已安裝字型中，第一個全形字元恰好為兩個半形寬的字型（BIZ UDGothic、MS Gothic）。", "ko": "코드를 보여 주거나 입력받는 모든 곳의 글꼴. 자동: 설치된 글꼴 중 전각 문자가 반각 두 칸과 정확히 같은 첫 번째 글꼴(BIZ UDGothic, MS Gothic).", "de": "Schrift überall dort, wo Code gezeigt oder eingegeben wird. Automatisch: die erste installierte Schrift, deren vollbreite Zeichen genau zwei halbbreite Zellen einnehmen (BIZ UDGothic, MS Gothic).", "hi": "कोड दिखाने या लेने वाली हर जगह का फ़ॉन्ट। स्वचालित: पहला स्थापित फ़ॉन्ट जिसके पूर्ण-चौड़ाई अक्षर ठीक दो अर्ध-चौड़ाई खानों के बराबर हों (BIZ UDGothic, MS Gothic)।"
   },
   "Use as pipeline input": {
-   "ja": "パイプラインの入力にする", "zh": "Use as 流水线 input", "tw": "Use as 管線 input",
-   "ko": "Use as 파이프라인 input", "de": "Als Pipeline-Eingang verwenden", "hi": "Use as पाइपलाइन input"
+   "ja": "パイプラインの入力にする", "zh": "用作流水线输入", "tw": "用作管線輸入",
+   "ko": "파이프라인 입력으로 사용", "de": "Als Pipeline-Eingang verwenden", "hi": "पाइपलाइन के इनपुट के रूप में उपयोग करें"
   },
   "Use this image as pipeline input (same as File ▸ Open image)": {
-   "ja": "この画像をパイプラインの入力にする(File ▸ Open image と同じ)", "zh": "Use this 图像 as 流水线 input (same as File ▸ 打开 图像)", "tw": "Use this 影像 as 管線 input (same as File ▸ 開啟 影像)",
-   "ko": "Use this 이미지 as 파이프라인 input (same as File ▸ 열기 이미지)", "de": "Use this Bild as Pipeline input (same as File ▸ Öffnen Bild)", "hi": "Use this चित्र as पाइपलाइन input (same as File ▸ खोलें चित्र)"
+   "ja": "この画像をパイプラインの入力にする(File ▸ Open image と同じ)", "zh": "将此图像用作流水线输入（与“文件 ▸ 打开图像”相同）", "tw": "將此影像用作管線輸入（與「檔案 ▸ 開啟影像」相同）",
+   "ko": "이 이미지를 파이프라인 입력으로 사용(파일 ▸ 이미지 열기와 같음)", "de": "Dieses Bild als Pipeline-Eingang verwenden (wie Datei ▸ Bild öffnen)", "hi": "इस छवि को पाइपलाइन के इनपुट के रूप में उपयोग करें (फ़ाइल ▸ चित्र खोलें जैसा ही)"
   },
   "Verified runnable example": {
-   "ja": "実行できる検証済みサンプル", "zh": "Verified runnable 示例", "tw": "Verified runnable 範例",
-   "ko": "Verified runnable 예제", "de": "Verified runnable Beispiel", "hi": "Verified runnable उदाहरण"
+   "ja": "実行できる検証済みサンプル", "zh": "经过验证、可运行的示例", "tw": "經過驗證、可執行的範例",
+   "ko": "검증된 실행 가능한 예제", "de": "Geprüftes, lauffähiges Beispiel", "hi": "जाँचा हुआ, चलने योग्य उदाहरण"
   },
   "bright (fluorescence)": {
    "ja": "明るい(蛍光)", "zh": "明亮（荧光）", "tw": "明亮（螢光）",
    "ko": "밝음(형광)", "de": "hell (Fluoreszenz)", "hi": "चमकीला (फ्लोरेसेंस)"
   },
   "build a pipeline first, then validate it on a holdout set": {
-   "ja": "先に処理手順を作り、検証用画像で確かめてください", "zh": "build a 流水线 first, then validate it on a holdout set", "tw": "build a 管線 first, then validate it on a holdout set",
-   "ko": "build a 파이프라인 first, then validate it on a holdout set", "de": "Erst eine Pipeline erstellen, dann mit einem Holdout-Satz prüfen", "hi": "build a पाइपलाइन first, then validate it on a holdout set"
+   "ja": "先に処理手順を作り、検証用画像で確かめてください", "zh": "请先搭建流水线，再用留出集验证", "tw": "請先建立管線，再用保留集驗證",
+   "ko": "먼저 파이프라인을 만든 다음 홀드아웃 세트로 확인하세요", "de": "Erst eine Pipeline erstellen, dann mit einem Holdout-Satz prüfen", "hi": "पहले पाइपलाइन बनाएँ, फिर होल्डआउट सेट पर उसकी जाँच करें"
   },
   "bypassed": {
    "ja": "バイパス", "zh": "已跳过", "tw": "已略過",
@@ -3819,8 +3819,8 @@
    "ko": "클러스터 표를 CSV로 복사했습니다(%d행)", "de": "Cluster-Tabelle als CSV kopiert (%d Zeilen)", "hi": "क्लस्टर तालिका CSV के रूप में कॉपी हुई (%d पंक्तियाँ)"
   },
   "code has %d error(s)": {
-   "ja": "コードにエラーが %d 件あります", "zh": "code has %d 错误(s)", "tw": "code has %d 錯誤(s)",
-   "ko": "code has %d 오류(s)", "de": "code has %d Fehler(s)", "hi": "code has %d त्रुटि(s)"
+   "ja": "コードにエラーが %d 件あります", "zh": "代码中有 %d 处错误", "tw": "程式碼中有 %d 處錯誤",
+   "ko": "코드에 오류가 %d개 있습니다", "de": "Der Code enthält %d Fehler", "hi": "कोड में %d त्रुटियाँ हैं"
   },
   "copied %s form of '%s' to the clipboard": {
    "ja": "%s 形式の '%s' をクリップボードへコピーしました", "zh": "已复制到剪贴板：%s 形式的“%s”", "tw": "已複製到剪貼簿：%s 形式的「%s」", "ko": "클립보드에 복사했습니다: %s 형식의 '%s'", "de": "In die Zwischenablage kopiert: %s-Form von „%s“", "hi": "क्लिपबोर्ड पर कॉपी किया गया: %s रूप में '%s'"
@@ -3830,12 +3830,12 @@
    "ko": "'%s'을(를) 클립보드에 복사했습니다", "de": "„%s“ in die Zwischenablage kopiert", "hi": "'%s' क्लिपबोर्ड पर कॉपी किया गया"
   },
   "copied 2-D example '%s' to the clipboard": {
-   "ja": "2-D 作例 '%s' をクリップボードへコピーしました", "zh": "copied 2-D 示例 '%s' to the clipboard", "tw": "copied 2-D 範例 '%s' to the clipboard",
-   "ko": "copied 2-D 예제 '%s' to the clipboard", "de": "copied 2-D Beispiel '%s' to the clipboard", "hi": "copied 2-D उदाहरण '%s' to the clipboard"
+   "ja": "2-D 作例 '%s' をクリップボードへコピーしました", "zh": "已将 2-D 示例“%s”复制到剪贴板", "tw": "已將 2-D 範例「%s」複製到剪貼簿",
+   "ko": "2-D 예제 '%s'을(를) 클립보드에 복사했습니다", "de": "2-D-Beispiel „%s“ in die Zwischenablage kopiert", "hi": "2-D उदाहरण '%s' क्लिपबोर्ड पर कॉपी किया गया"
   },
   "copied 3-D example '%s' to the clipboard": {
-   "ja": "3-D 作例 '%s' をクリップボードへコピーしました", "zh": "copied 3-D 示例 '%s' to the clipboard", "tw": "copied 3-D 範例 '%s' to the clipboard",
-   "ko": "copied 3-D 예제 '%s' to the clipboard", "de": "copied 3-D Beispiel '%s' to the clipboard", "hi": "copied 3-D उदाहरण '%s' to the clipboard"
+   "ja": "3-D 作例 '%s' をクリップボードへコピーしました", "zh": "已将 3-D 示例“%s”复制到剪贴板", "tw": "已將 3-D 範例「%s」複製到剪貼簿",
+   "ko": "3-D 예제 '%s'을(를) 클립보드에 복사했습니다", "de": "3-D-Beispiel „%s“ in die Zwischenablage kopiert", "hi": "3-D उदाहरण '%s' क्लिपबोर्ड पर कॉपी किया गया"
   },
   "copied export to the clipboard": {
    "ja": "書き出しをクリップボードへコピーしました", "zh": "已将导出内容复制到剪贴板", "tw": "已將匯出內容複製到剪貼簿",
@@ -3862,8 +3862,8 @@
    "ko": "데모 클립 (물체 세 개가 교차)", "de": "Demo-Clip (drei Objekte kreuzen sich)", "hi": "डेमो क्लिप (तीन वस्तुएँ एक-दूसरे को पार करती हैं)"
   },
   "dev_set_draw default: how a region result is painted over the image.": {
-   "ja": "dev_set_draw の既定値: 領域の結果を画像にどう描くか。", "zh": "dev_set_draw default: how a region 结果 is painted over the 图像.", "tw": "dev_set_draw default: how a region 結果 is painted over the 影像.",
-   "ko": "dev_set_draw default: how a region 결과 is painted over the 이미지.", "de": "dev_set_draw default: how a region Ergebnis is painted over the Bild.", "hi": "dev_set_draw default: how a region परिणाम is painted over the चित्र."
+   "ja": "dev_set_draw の既定値: 領域の結果を画像にどう描くか。", "zh": "dev_set_draw 的默认值：区域结果如何画在图像上。", "tw": "dev_set_draw 的預設值：區域結果如何畫在影像上。",
+   "ko": "dev_set_draw의 기본값: 영역 결과를 이미지 위에 그리는 방식.", "de": "Vorgabe von dev_set_draw: wie ein Regionsergebnis über das Bild gezeichnet wird.", "hi": "dev_set_draw का डिफ़ॉल्ट: क्षेत्र का परिणाम छवि पर कैसे बनाया जाए।"
   },
   "dev_set_line_width default for the margin draw mode.": {
    "ja": "余白描画モードの dev_set_line_width の既定値。", "zh": "margin 绘制模式的默认 dev_set_line_width。", "tw": "margin 繪製模式的預設 dev_set_line_width。",
@@ -3878,32 +3878,32 @@
    "ko": "이벤트 %s: 이벤트 %s개, %d×%d, 열 %s%s", "de": "Ereignisse %s: %s Ereignisse, %d×%d, Spalten %s%s", "hi": "घटनाएँ %s: %s घटनाएँ, %d×%d, स्तंभ %s%s"
   },
   "example source not found: %s/%s.py": {
-   "ja": "作例のソースがありません: %s/%s.py", "zh": "示例 source not found: %s/%s.py", "tw": "範例 source not found: %s/%s.py",
-   "ko": "예제 source not found: %s/%s.py", "de": "Beispiel source not found: %s/%s.py", "hi": "उदाहरण source not found: %s/%s.py"
+   "ja": "作例のソースがありません: %s/%s.py", "zh": "找不到示例源代码：%s/%s.py", "tw": "找不到範例原始碼：%s/%s.py",
+   "ko": "예제 소스를 찾을 수 없습니다: %s/%s.py", "de": "Quelltext des Beispiels nicht gefunden: %s/%s.py", "hi": "उदाहरण का स्रोत कोड नहीं मिला: %s/%s.py"
   },
   "example source not found: examples_3d/%s.py": {
-   "ja": "作例のソースがありません: examples_3d/%s.py", "zh": "示例 source not found: 示例s_3d/%s.py", "tw": "範例 source not found: 範例s_3d/%s.py",
-   "ko": "예제 source not found: 예제s_3d/%s.py", "de": "Beispiel source not found: Beispiels_3d/%s.py", "hi": "उदाहरण source not found: उदाहरणs_3d/%s.py"
+   "ja": "作例のソースがありません: examples_3d/%s.py", "zh": "找不到示例源代码：examples_3d/%s.py", "tw": "找不到範例原始碼：examples_3d/%s.py",
+   "ko": "예제 소스를 찾을 수 없습니다: examples_3d/%s.py", "de": "Quelltext des Beispiels nicht gefunden: examples_3d/%s.py", "hi": "उदाहरण का स्रोत कोड नहीं मिला: examples_3d/%s.py"
   },
   "feature table copied as CSV (%d rows)": {
    "ja": "特徴量の表を CSV としてコピーしました(%d 行)", "zh": "特征表已复制为 CSV(%d 行)", "tw": "特徵表已複製為 CSV(%d 列)",
    "ko": "특징 표를 CSV로 복사했습니다(%d행)", "de": "Merkmalstabelle als CSV kopiert (%d Zeilen)", "hi": "विशेषता तालिका CSV के रूप में कॉपी हुई (%d पंक्तियाँ)"
   },
   "filter by name / category / kind…": {
-   "ja": "名前 / カテゴリ / 種類で絞り込む…", "zh": "筛选 by name / category / kind…", "tw": "篩選 by name / category / kind…",
-   "ko": "필터 by name / category / kind…", "de": "filtern by name / category / kind…", "hi": "फ़िल्टर by name / category / kind…"
+   "ja": "名前 / カテゴリ / 種類で絞り込む…", "zh": "按名称 / 类别 / 种类筛选…", "tw": "依名稱 / 類別 / 種類篩選…",
+   "ko": "이름 / 범주 / 종류로 필터…", "de": "nach Name / Kategorie / Art filtern…", "hi": "नाम / श्रेणी / प्रकार से फ़िल्टर करें…"
   },
   "filter by name / task / data…": {
-   "ja": "名前 / 課題 / データで絞り込む…", "zh": "筛选 by name / task / data…", "tw": "篩選 by name / task / data…",
-   "ko": "필터 by name / task / data…", "de": "filtern by name / task / data…", "hi": "फ़िल्टर by name / task / data…"
+   "ja": "名前 / 課題 / データで絞り込む…", "zh": "按名称 / 任务 / 数据筛选…", "tw": "依名稱 / 任務 / 資料篩選…",
+   "ko": "이름 / 과제 / 데이터로 필터…", "de": "nach Name / Aufgabe / Daten filtern…", "hi": "नाम / कार्य / डेटा से फ़िल्टर करें…"
   },
   "filter samples… (name or ops words)": {
-   "ja": "サンプルを絞り込む…(名前または op の語)", "zh": "筛选 示例s… (name or ops words)", "tw": "篩選 範例s… (name or ops words)",
-   "ko": "필터 샘플s… (name or ops words)", "de": "filtern Beispiels… (name or ops words)", "hi": "फ़िल्टर नमूनाs… (name or ops words)"
+   "ja": "サンプルを絞り込む…(名前または op の語)", "zh": "筛选示例…（名称或 op 的词）", "tw": "篩選範例…（名稱或 op 的詞）",
+   "ko": "샘플 필터…(이름 또는 op 단어)", "de": "Beispiele filtern… (Name oder Op-Begriffe)", "hi": "नमूने फ़िल्टर करें… (नाम या op के शब्द)"
   },
   "graphics window limit reached (%d) — close one, or raise it via set_system('max_graphics_windows', n)": {
-   "ja": "グラフィクス窓の上限(%d)です。1 つ閉じるか、set_system('max_graphics_windows', n) で上げてください", "zh": "graphics 窗口 limit reached (%d) — close one, or raise it via set_system('max_graphics_窗口s', n)", "tw": "graphics 視窗 limit reached (%d) — close one, or raise it via set_system('max_graphics_視窗s', n)",
-   "ko": "graphics 창 limit reached (%d) — close one, or raise it via set_system('max_graphics_창s', n)", "de": "graphics Fenster limit reached (%d) — close one, or raise it via set_system('max_graphics_Fensters', n)", "hi": "graphics विंडो limit reached (%d) — close one, or raise it via set_system('max_graphics_विंडोs', n)"
+   "ja": "グラフィクス窓の上限(%d)です。1 つ閉じるか、set_system('max_graphics_windows', n) で上げてください", "zh": "已达到图形窗口上限（%d）— 请关闭一个，或用 set_system('max_graphics_windows', n) 提高上限", "tw": "已達到圖形視窗上限（%d）— 請關閉一個，或用 set_system('max_graphics_windows', n) 提高上限",
+   "ko": "그래픽 창 최대 개수(%d)에 도달했습니다 — 하나를 닫거나 set_system('max_graphics_windows', n)으로 늘리세요", "de": "Höchstzahl der Grafikfenster erreicht (%d) — eines schließen oder mit set_system('max_graphics_windows', n) erhöhen", "hi": "ग्राफिक्स विंडो की सीमा (%d) पूरी हो गई — एक बंद करें, या set_system('max_graphics_windows', n) से सीमा बढ़ाएँ"
   },
   "gray": {
    "ja": "灰色", "zh": "灰度", "tw": "灰階",
@@ -3922,24 +3922,24 @@
    "ko": "눈 위에 마우스를 올리세요", "de": "Maus über das Auge bewegen", "hi": "माउस को आँख के ऊपर ले जाएँ"
   },
   "image: feed the current Studio image through the eye": {
-   "ja": "画像: 現在の Studio 画像を複眼に通す", "zh": "图像: feed the 当前 Studio 图像 through the eye", "tw": "影像: feed the 目前 Studio 影像 through the eye",
-   "ko": "이미지: feed the 현재 Studio 이미지 through the eye", "de": "Bild: feed the aktuell Studio Bild through the eye", "hi": "चित्र: feed the वर्तमान Studio चित्र through the eye"
+   "ja": "画像: 現在の Studio 画像を複眼に通す", "zh": "图像：让 Studio 当前的图像通过复眼", "tw": "影像：讓 Studio 目前的影像通過複眼",
+   "ko": "이미지: 현재 Studio 이미지를 눈에 통과시킵니다", "de": "Bild: das aktuelle Studio-Bild durch das Auge leiten", "hi": "छवि: Studio की मौजूदा छवि को आँख से गुज़ारें"
   },
   "ledger: ": {
    "ja": "台帳: ", "zh": "ledger: ", "tw": "ledger: ",
    "ko": "ledger: ", "de": "ledger: ", "hi": "ledger: "
   },
   "load an image first — 3-D surface needs a height/depth map": {
-   "ja": "先に画像を読み込んでください — 3-D 曲面には高さ/奥行きマップが必要です", "zh": "load an 图像 first — 3-D surface needs a height/depth map", "tw": "load an 影像 first — 3-D surface needs a height/depth map",
-   "ko": "load an 이미지 first — 3-D surface needs a height/depth map", "de": "load an Bild first — 3-D surface needs a height/depth map", "hi": "load an चित्र first — 3-D surface needs a height/depth map"
+   "ja": "先に画像を読み込んでください — 3-D 曲面には高さ/奥行きマップが必要です", "zh": "请先载入图像 — 3-D 曲面需要高度图/深度图", "tw": "請先載入影像 — 3-D 曲面需要高度圖/深度圖",
+   "ko": "먼저 이미지를 불러오세요 — 3-D 곡면에는 높이/깊이 맵이 필요합니다", "de": "Bitte zuerst ein Bild laden — die 3-D-Oberfläche benötigt eine Höhen- oder Tiefenkarte", "hi": "पहले एक छवि लोड करें — 3-D सतह के लिए ऊँचाई/गहराई मानचित्र चाहिए"
   },
   "loaded dev_* visualization demo": {
    "ja": "dev_* 表示デモを読み込みました", "zh": "已加载 dev_* 可视化演示", "tw": "已載入 dev_* 視覺化示範",
    "ko": "dev_* 시각화 데모를 불러왔습니다", "de": "Demo der dev_*-Darstellung geladen", "hi": "dev_* दृश्यांकन डेमो लोड हुआ"
   },
   "loaded sample pipeline from help": {
-   "ja": "ヘルプから作例の処理手順を読み込みました", "zh": "loaded 示例 流水线 from help", "tw": "loaded 範例 管線 from help",
-   "ko": "loaded 샘플 파이프라인 from help", "de": "loaded Beispiel Pipeline from help", "hi": "loaded नमूना पाइपलाइन from help"
+   "ja": "ヘルプから作例の処理手順を読み込みました", "zh": "已从帮助载入示例流水线", "tw": "已從說明載入範例管線",
+   "ko": "도움말에서 샘플 파이프라인을 불러왔습니다", "de": "Beispiel-Pipeline aus der Hilfe geladen", "hi": "सहायता से नमूना पाइपलाइन लोड हुई"
   },
   "loading the demo clip": {
    "ja": "デモ動画を読み込み中", "zh": "正在加载演示片段", "tw": "正在載入示範片段",
@@ -3962,8 +3962,8 @@
    "ko": "이웃 r = ", "de": "Nachbarschaft r = ", "hi": "पड़ोस r = "
   },
   "no images (%s) in that folder": {
-   "ja": "そのフォルダに画像(%s)がありません", "zh": "no 图像s (%s) in that folder", "tw": "no 影像s (%s) in that folder",
-   "ko": "no 이미지s (%s) in that folder", "de": "no Bilds (%s) in that folder", "hi": "no चित्रs (%s) in that folder"
+   "ja": "そのフォルダに画像(%s)がありません", "zh": "该文件夹中没有图像（%s）", "tw": "該資料夾中沒有影像（%s）",
+   "ko": "그 폴더에 이미지(%s)가 없습니다", "de": "Keine Bilder (%s) in diesem Ordner", "hi": "उस फ़ोल्डर में कोई छवि (%s) नहीं है"
   },
   "nothing to run — the editor is empty": {
    "ja": "実行するものがありません — エディタが空です", "zh": "没有可运行的内容 — 编辑器为空", "tw": "沒有可執行的內容 — 編輯器是空的",
@@ -3982,16 +3982,16 @@
    "ko": "광학 흐름", "de": "Optischer Fluss", "hi": "ऑप्टिकल प्रवाह"
   },
   "pipeline input ← %s": {
-   "ja": "パイプライン入力 ← %s", "zh": "流水线 input ← %s", "tw": "管線 input ← %s",
-   "ko": "파이프라인 input ← %s", "de": "Pipeline-Eingang ← %s", "hi": "पाइपलाइन input ← %s"
+   "ja": "パイプライン入力 ← %s", "zh": "流水线输入 ← %s", "tw": "管線輸入 ← %s",
+   "ko": "파이프라인 입력 ← %s", "de": "Pipeline-Eingang ← %s", "hi": "पाइपलाइन इनपुट ← %s"
   },
   "pipeline input ← spectrogram of %s (%d × %d, dB normalised)": {
-   "ja": "パイプライン入力 ← %s のスペクトログラム(%d × %d、dB 正規化)", "zh": "流水线 input ← spectrogram of %s (%d × %d, dB normalised)", "tw": "管線 input ← spectrogram of %s (%d × %d, dB normalised)",
-   "ko": "파이프라인 input ← spectrogram of %s (%d × %d, dB normalised)", "de": "Pipeline-Eingang ← Spektrogramm von %s (%d × %d, dB normiert)", "hi": "पाइपलाइन input ← spectrogram of %s (%d × %d, dB normalised)"
+   "ja": "パイプライン入力 ← %s のスペクトログラム(%d × %d、dB 正規化)", "zh": "流水线输入 ← %s 的频谱图（%d × %d，dB 归一化）", "tw": "管線輸入 ← %s 的頻譜圖（%d × %d，dB 正規化）",
+   "ko": "파이프라인 입력 ← %s의 스펙트로그램(%d × %d, dB 정규화)", "de": "Pipeline-Eingang ← Spektrogramm von %s (%d × %d, dB normiert)", "hi": "पाइपलाइन इनपुट ← %s का स्पेक्ट्रोग्राम (%d × %d, dB में सामान्यीकृत)"
   },
   "press Run to execute this example and see its ground-truth output here": {
-   "ja": "Run を押すとこの例を実行し、正解の出力をここに表示します", "zh": "press 运行 to execute this 示例 and see its ground-truth output here", "tw": "press 執行 to execute this 範例 and see its ground-truth output here",
-   "ko": "press 실행 to execute this 예제 and see its ground-truth output here", "de": "press Ausführen to execute this Beispiel and see its ground-truth output here", "hi": "press चलाएँ to execute this उदाहरण and see its ground-truth output here"
+   "ja": "Run を押すとこの例を実行し、正解の出力をここに表示します", "zh": "按“运行”执行此示例，正确答案的输出会显示在这里", "tw": "按「執行」來執行此範例，正確答案的輸出會顯示在這裡",
+   "ko": "실행을 누르면 이 예제를 실행하고 정답 출력을 여기에 표시합니다", "de": "„Ausführen“ drücken, um dieses Beispiel zu starten; die Ausgabe mit den Referenzwerten erscheint hier", "hi": "इस उदाहरण को चलाने के लिए “रन” दबाएँ; सही उत्तर वाला आउटपुट यहाँ दिखेगा"
   },
   "recent: ": {
    "ja": "最近: ", "zh": "recent: ", "tw": "recent: ",
@@ -4002,36 +4002,36 @@
    "ko": "sample: ", "de": "sample: ", "hi": "sample: "
   },
   "search operators…": {
-   "ja": "演算子を検索…", "zh": "搜索 算子s…", "tw": "搜尋 運算子s…",
-   "ko": "검색 연산자s…", "de": "suchen Operatoren…", "hi": "खोज ऑपरेटरs…"
+   "ja": "演算子を検索…", "zh": "搜索算子…", "tw": "搜尋運算子…",
+   "ko": "연산자 검색…", "de": "Operatoren suchen…", "hi": "ऑपरेटर खोजें…"
   },
   "select any fragment — Ctrl+C copies it": {
    "ja": "任意の部分を選べます — Ctrl+C でコピー", "zh": "选择任意片段 — Ctrl+C 复制", "tw": "選取任意片段 — Ctrl+C 複製",
    "ko": "원하는 부분을 선택 — Ctrl+C로 복사", "de": "Beliebigen Abschnitt auswählen — Strg+C kopiert", "hi": "कोई भी अंश चुनें — Ctrl+C से कॉपी करें"
   },
   "set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged in Run status (native ops cannot be hard-interrupted; 0 = off).": {
-   "ja": "set_operator_timeout: 段ごとのソフトなタイムアウト — 遅い段は実行状態に表示します(ネイティブ op は強制停止不可、0 = 無効)。", "zh": "set_算子_timeout: SOFT per-阶段 timeout — a slower 阶段 is flagged in 运行 status (native ops cannot be hard-interrupted; 0 = off).", "tw": "set_運算子_timeout: SOFT per-階段 timeout — a slower 階段 is flagged in 執行 status (native ops cannot be hard-interrupted; 0 = off).",
-   "ko": "set_연산자_timeout: SOFT per-단계 timeout — a slower 단계 is flagged in 실행 status (native ops cannot be hard-interrupted; 0 = off).", "de": "set_Operator_timeout: SOFT per-Stufe timeout — a slower Stufe is flagged in Ausführen status (native ops cannot be hard-interrupted; 0 = off).", "hi": "set_ऑपरेटर_timeout: SOFT per-चरण timeout — a slower चरण is flagged in चलाएँ status (native ops cannot be hard-interrupted; 0 = off)."
+   "ja": "set_operator_timeout: 段ごとのソフトなタイムアウト — 遅い段は実行状態に表示します(ネイティブ op は強制停止不可、0 = 無効)。", "zh": "set_operator_timeout：每个阶段的软性超时 — 较慢的阶段会在运行状态中标出（无法强制中断原生 op；0 = 关闭）。", "tw": "set_operator_timeout：每個階段的軟性逾時 — 較慢的階段會在執行狀態中標出（無法強制中斷原生 op；0 = 關閉）。",
+   "ko": "set_operator_timeout: 단계별 소프트 시간 제한 — 느린 단계는 실행 상태에 표시됩니다(네이티브 op은 강제로 중단할 수 없음, 0 = 끔).", "de": "set_operator_timeout: WEICHES Zeitlimit je Stufe — eine langsamere Stufe wird im Ausführungsstatus markiert (native Ops lassen sich nicht hart abbrechen; 0 = aus).", "hi": "set_operator_timeout: हर चरण की नरम समय-सीमा — धीमा चरण रन की स्थिति में चिह्नित होता है (नेटिव op को बलपूर्वक रोका नहीं जा सकता; 0 = बंद)।"
   },
   "set_system('max_graphics_windows'): cap on open graphics windows.\nGuards every path (dev_open_window scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI.": {
-   "ja": "set_system('max_graphics_windows'): 開けるグラフィクス窓の上限。\ndev_open_window スクリプト、Ctrl+G、変数表示のすべてを守り、ループで MDI が埋まるのを防ぎます。", "zh": "set_system('max_graphics_窗口s'): cap on open graphics 窗口s.\nGuards every path (dev_open_窗口 scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI.", "tw": "set_system('max_graphics_視窗s'): cap on open graphics 視窗s.\nGuards every path (dev_open_視窗 scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI.",
-   "ko": "set_system('max_graphics_창s'): cap on open graphics 창s.\nGuards every path (dev_open_창 scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI.", "de": "set_system('max_graphics_Fensters'): cap on open graphics Fensters.\nGuards every path (dev_open_Fenster scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI.", "hi": "set_system('max_graphics_विंडोs'): cap on open graphics विंडोs.\nGuards every path (dev_open_विंडो scripts, Ctrl+G, variable display) so a looping program cannot flood the MDI."
+   "ja": "set_system('max_graphics_windows'): 開けるグラフィクス窓の上限。\ndev_open_window スクリプト、Ctrl+G、変数表示のすべてを守り、ループで MDI が埋まるのを防ぎます。", "zh": "set_system('max_graphics_windows')：可打开的图形窗口数量上限。\n对所有途径（dev_open_window 脚本、Ctrl+G、变量显示）都有效，循环程序不会让 MDI 塞满窗口。", "tw": "set_system('max_graphics_windows')：可開啟的圖形視窗數量上限。\n對所有途徑（dev_open_window 腳本、Ctrl+G、變數顯示）都有效，迴圈程式不會讓 MDI 塞滿視窗。",
+   "ko": "set_system('max_graphics_windows'): 열 수 있는 그래픽 창의 최대 개수.\n모든 경로(dev_open_window 스크립트, Ctrl+G, 변수 표시)에 적용되어, 반복하는 프로그램이 MDI를 창으로 가득 채우지 못합니다.", "de": "set_system('max_graphics_windows'): Höchstzahl offener Grafikfenster.\nGilt für alle Wege (dev_open_window-Skripte, Strg+G, Variablenanzeige), damit ein Programm in einer Schleife den MDI-Bereich nicht überflutet.", "hi": "set_system('max_graphics_windows'): खुली ग्राफिक्स विंडो की अधिकतम संख्या।\nयह हर रास्ते (dev_open_window स्क्रिप्ट, Ctrl+G, चर का प्रदर्शन) पर लागू है, ताकि लूप वाला प्रोग्राम MDI को विंडो से न भर दे।"
   },
   "set_system('thread_num'): OpenCV worker threads (0 = default / all). Affects interactive operator speed.": {
-   "ja": "set_system('thread_num'): OpenCV のワーカースレッド(0 = 既定/すべて)。対話的な op の速度に影響します。", "zh": "set_system('thread_num'): 打开CV worker threads (0 = default / all). Affects interactive 算子 speed.", "tw": "set_system('thread_num'): 開啟CV worker threads (0 = default / all). Affects interactive 運算子 speed.",
-   "ko": "set_system('thread_num'): 열기CV worker threads (0 = default / all). Affects interactive 연산자 speed.", "de": "set_system('thread_num'): ÖffnenCV worker threads (0 = default / all). Affects interactive Operator speed.", "hi": "set_system('thread_num'): खोलेंCV worker threads (0 = default / all). Affects interactive ऑपरेटर speed."
+   "ja": "set_system('thread_num'): OpenCV のワーカースレッド(0 = 既定/すべて)。対話的な op の速度に影響します。", "zh": "set_system('thread_num')：OpenCV 工作线程数（0 = 默认 / 全部）。影响交互时算子的速度。", "tw": "set_system('thread_num')：OpenCV 工作執行緒數（0 = 預設 / 全部）。影響互動時運算子的速度。",
+   "ko": "set_system('thread_num'): OpenCV 작업 스레드 수(0 = 기본값 / 전체). 대화식으로 쓸 때의 연산자 속도에 영향을 줍니다.", "de": "set_system('thread_num'): Anzahl der OpenCV-Arbeitsthreads (0 = Vorgabe / alle). Beeinflusst die Geschwindigkeit der Operatoren im interaktiven Betrieb.", "hi": "set_system('thread_num'): OpenCV के वर्कर थ्रेड (0 = डिफ़ॉल्ट / सभी)। इंटरैक्टिव उपयोग में ऑपरेटरों की गति पर असर पड़ता है।"
   },
   "settings applied (threads %d · timeout %d ms · windows ≤%d · font %dpt)": {
-   "ja": "設定を適用しました(スレッド %d · タイムアウト %d ms · 窓 ≤%d · フォント %dpt)", "zh": "settings applied (threads %d · timeout %d ms · 窗口s ≤%d · font %dpt)", "tw": "settings applied (threads %d · timeout %d ms · 視窗s ≤%d · font %dpt)",
-   "ko": "settings applied (threads %d · timeout %d ms · 창s ≤%d · font %dpt)", "de": "settings applied (threads %d · timeout %d ms · Fensters ≤%d · font %dpt)", "hi": "settings applied (threads %d · timeout %d ms · विंडोs ≤%d · font %dpt)"
+   "ja": "設定を適用しました(スレッド %d · タイムアウト %d ms · 窓 ≤%d · フォント %dpt)", "zh": "已应用设置（线程 %d · 超时 %d ms · 窗口 ≤%d · 字体 %dpt）", "tw": "已套用設定（執行緒 %d · 逾時 %d ms · 視窗 ≤%d · 字型 %dpt）",
+   "ko": "설정을 적용했습니다(스레드 %d · 시간 제한 %d ms · 창 ≤%d · 글꼴 %dpt)", "de": "Einstellungen übernommen (Threads %d · Zeitlimit %d ms · Fenster ≤%d · Schrift %dpt)", "hi": "सेटिंग लागू हुईं (थ्रेड %d · समय-सीमा %d ms · विंडो ≤%d · फ़ॉन्ट %dpt)"
   },
   "stage %d (%s) %s": {
    "ja": "段 %d (%s) %s", "zh": "阶段 %d (%s) %s", "tw": "階段 %d (%s) %s",
    "ko": "단계 %d (%s) %s", "de": "Stufe %d (%s) %s", "hi": "चरण %d (%s) %s"
   },
   "step %d/%d — %s (showing this stage's result)": {
-   "ja": "段 %d/%d — %s の結果を表示中", "zh": "step %d/%d — %s (showing this 阶段's 结果)", "tw": "step %d/%d — %s (showing this 階段's 結果)",
-   "ko": "step %d/%d — %s (showing this 단계's 결과)", "de": "step %d/%d — %s (showing this Stufe's Ergebnis)", "hi": "step %d/%d — %s (showing this चरण's परिणाम)"
+   "ja": "段 %d/%d — %s の結果を表示中", "zh": "第 %d/%d 步 — %s（正在显示该阶段的结果）", "tw": "第 %d/%d 步 — %s（正在顯示該階段的結果）",
+   "ko": "단계 %d/%d — %s(이 단계의 결과를 표시 중)", "de": "Schritt %d/%d — %s (Ergebnis dieser Stufe wird angezeigt)", "hi": "चरण %d/%d — %s (इस चरण का परिणाम दिखाया जा रहा है)"
   },
   "step summaries unavailable: %s": {
    "ja": "段の概要を表示できません: %s", "zh": "无法显示各步摘要：%s", "tw": "無法顯示各步摘要：%s",
@@ -4050,24 +4050,24 @@
    "ko": "다시 켰습니다", "de": "wieder eingeschaltet", "hi": "फिर से चालू किया गया"
   },
   "the primary graphics window stays open (resident view)": {
-   "ja": "主グラフィクス窓は開いたままです(常駐表示)", "zh": "the primary graphics 窗口 stays open (resident view)", "tw": "the primary graphics 視窗 stays open (resident view)",
-   "ko": "the primary graphics 창 stays open (resident view)", "de": "the primary graphics Fenster stays open (resident view)", "hi": "the primary graphics विंडो stays open (resident view)"
+   "ja": "主グラフィクス窓は開いたままです(常駐表示)", "zh": "主图形窗口保持打开（常驻视图）", "tw": "主要圖形視窗保持開啟（常駐檢視）",
+   "ko": "기본 그래픽 창은 열린 채로 남습니다(상주 보기)", "de": "Das primäre Grafikfenster bleibt geöffnet (ständige Ansicht)", "hi": "मुख्य ग्राफिक्स विंडो खुली रहती है (स्थायी दृश्य)"
   },
   "tol ": {
    "ja": "許容差 ", "zh": "容差 ", "tw": "容差 ",
    "ko": "허용 오차 ", "de": "Toleranz ", "hi": "सहनशीलता "
   },
   "type an action or operator…  (Enter to run)": {
-   "ja": "アクションまたは演算子を入力…  (Enterで実行)", "zh": "type an action or 算子…  (Enter to run)", "tw": "type an action or 運算子…  (Enter to run)",
-   "ko": "type an action or 연산자…  (Enter to run)", "de": "Aktion oder Operator eingeben…  (Enter startet)", "hi": "type an action or ऑपरेटर…  (Enter to run)"
+   "ja": "アクションまたは演算子を入力…  (Enterで実行)", "zh": "输入操作或算子…（按 Enter 运行）", "tw": "輸入動作或運算子…（按 Enter 執行）",
+   "ko": "동작 또는 연산자 입력…(Enter로 실행)", "de": "Aktion oder Operator eingeben…  (Enter startet)", "hi": "कोई क्रिया या ऑपरेटर लिखें… (चलाने के लिए Enter)"
   },
   "variable is not iconic — see the inspector": {
    "ja": "変数は画像ではありません — インスペクタを確認してください", "zh": "该变量不是图像 — 请看检查器", "tw": "該變數不是影像 — 請看檢查器",
    "ko": "이 변수는 이미지가 아닙니다 — 인스펙터를 보세요", "de": "Diese Variable ist kein Bild — siehe Inspektor", "hi": "यह चर चित्र नहीं है — इंस्पेक्टर देखें"
   },
   "viewer: not an image — %s": {
-   "ja": "ビューア: 画像ではありません — %s", "zh": "viewer: not an 图像 — %s", "tw": "viewer: not an 影像 — %s",
-   "ko": "viewer: not an 이미지 — %s", "de": "viewer: not an Bild — %s", "hi": "viewer: not an चित्र — %s"
+   "ja": "ビューア: 画像ではありません — %s", "zh": "查看器：不是图像 — %s", "tw": "檢視器：不是影像 — %s",
+   "ko": "뷰어: 이미지가 아닙니다 — %s", "de": "Betrachter: kein Bild — %s", "hi": "दर्शक: यह छवि नहीं है — %s"
   },
   "volume %s -> shell %s pts (thr %.4g%s)": {
    "ja": "ボリューム %s → シェル %s 点(閾値 %.4g%s)", "zh": "体数据 %s -> 外壳 %s 个点（阈值 %.4g%s）", "tw": "體積資料 %s -> 外殼 %s 個點（閾值 %.4g%s）",
@@ -5200,7 +5200,18 @@
    "ko": "값 = %s",
    "de": "Wert = %s",
    "hi": "मान = %s"
-  }
+  },
+  "First steps": {"ja": "最初の 3 手", "zh": "最初几步", "tw": "最初幾步", "ko": "첫 단계 안내", "de": "Erste Schritte", "hi": "पहले कदम"},
+  "Sample images": {"ja": "サンプル画像", "zh": "示例图像", "tw": "範例影像", "ko": "샘플 이미지", "de": "Beispielbilder", "hi": "नमूना छवियाँ"},
+  "Operators": {"ja": "処理を選ぶ", "zh": "算子", "tw": "運算子", "ko": "연산자", "de": "Operatoren", "hi": "ऑपरेटर"},
+  "1. Open a sample: File ▸ Sample images": {"ja": "1. サンプルを開く(ファイル ▸ サンプル画像)", "zh": "1. 打开示例:文件 ▸ 示例图像", "tw": "1. 開啟範例:檔案 ▸ 範例影像", "ko": "1. 샘플 열기: 파일 ▸ 샘플 이미지", "de": "1. Ein Beispiel öffnen: Datei ▸ Beispielbilder", "hi": "1. नमूना खोलें: फ़ाइल ▸ नमूना छवियाँ"},
+  "2. Open Operators from the panel bar on the left, select an operator and press +": {"ja": "2. 左端の帯から「処理を選ぶ」を出し、op を選んで + を押す", "zh": "2. 从左侧面板栏打开“算子”,选择一个算子后按 +", "tw": "2. 從左側面板列開啟「運算子」,選擇一個運算子後按 +", "ko": "2. 왼쪽 패널 막대에서 '연산자'를 열고, 연산자를 골라 + 누르기", "de": "2. Links in der Bereichsleiste „Operatoren“ öffnen, einen Operator wählen und + drücken", "hi": "2. बाईं पैनल पट्टी से “ऑपरेटर” खोलें, एक ऑपरेटर चुनें और + दबाएँ"},
+  "3. Press ▶▶ to run": {"ja": "3. ▶▶ で実行", "zh": "3. 按 ▶▶ 运行", "tw": "3. 按 ▶▶ 執行", "ko": "3. ▶▶를 눌러 실행", "de": "3. ▶▶ drücken, um auszuführen", "hi": "3. चलाने के लिए ▶▶ दबाएँ"},
+  "Hide these steps. Help ▸ First steps shows them again": {"ja": "この案内を閉じます。ヘルプ ▸ 最初の 3 手 でもう一度出せます", "zh": "隐藏这些步骤。可从“帮助 ▸ 最初几步”再次显示", "tw": "隱藏這些步驟。可從「說明 ▸ 最初幾步」再次顯示", "ko": "이 안내를 닫습니다. 도움말 ▸ 첫 단계 안내에서 다시 볼 수 있습니다", "de": "Diese Schritte ausblenden. Hilfe ▸ Erste Schritte zeigt sie wieder an", "hi": "इन कदमों को छिपाएँ। सहायता ▸ पहले कदम से ये फिर दिखते हैं"},
+  "Show the three first steps over the image again": {"ja": "最初の 3 手の案内を画像の上にもう一度出します", "zh": "在图像上方再次显示最初的三个步骤", "tw": "在影像上方再次顯示最初的三個步驟", "ko": "처음 세 단계 안내를 이미지 위에 다시 표시합니다", "de": "Die drei ersten Schritte wieder über dem Bild anzeigen", "hi": "छवि के ऊपर पहले तीन कदम फिर दिखाएँ"},
+  "Examples (%d)": {"ja": "作例(%d)", "zh": "示例 (%d)", "tw": "範例 (%d)", "ko": "예제 (%d)", "de": "Beispiele (%d)", "hi": "उदाहरण (%d)"},
+  "Examples": {"ja": "作例", "zh": "示例", "tw": "範例", "ko": "예제", "de": "Beispiele", "hi": "उदाहरण"},
+  "OPERATORS": {"ja": "処理(op)", "zh": "算子", "tw": "運算子", "ko": "연산자", "de": "OPERATOREN", "hi": "ऑपरेटर"}
  },
  "pending_translation": {
     "_note": "Rows with a Japanese text only. Other languages are NOT yet translated: the UI shows the English text for them (never a machine translation labelled as done). tests/test_studio_first_minute_2026_11_12.py counts the rows still pending per language. When a row gets all languages, move it into strings.",
@@ -5375,9 +5386,6 @@
     "(no recent files)": {
      "ja": "(最近のファイルはありません)"
     },
-    "Sample images": {
-     "ja": "サンプル画像"
-    },
     "Display mode": {
      "ja": "表示モード"
     },
@@ -5516,9 +5524,6 @@
     "SAMPLE PIPELINES": {
      "ja": "サンプルの処理手順"
     },
-    "OPERATORS": {
-     "ja": "処理(op)"
-    },
     "Copy sig": {
      "ja": "署名をコピー"
     },
@@ -5539,9 +5544,6 @@
     },
     "search / autocomplete operators…": {
      "ja": "op を検索 / 補完…"
-    },
-    "Operators": {
-     "ja": "処理を選ぶ"
     },
     "Pipeline · Parameters": {
      "ja": "処理手順と調整"
@@ -5759,26 +5761,8 @@
     "Freeze the current pipeline and input settings, then apply them to every image in a folder, one by one": {
      "ja": "いまの処理と入力設定を固定して、フォルダ内の画像へ順番に適用します"
     },
-    "First steps": {
-     "ja": "最初の 3 手"
-    },
-    "1. Open a sample: File ▸ Sample images": {
-     "ja": "1. サンプルを開く(ファイル ▸ サンプル画像)"
-    },
     "cannot run: %s": {
      "ja": "実行できません: %s"
-    },
-    "2. Open Operators from the panel bar on the left, select an operator and press +": {
-     "ja": "2. 左端の帯から「処理を選ぶ」を出し、op を選んで + を押す"
-    },
-    "3. Press ▶▶ to run": {
-     "ja": "3. ▶▶ で実行"
-    },
-    "Hide these steps. Help ▸ First steps shows them again": {
-     "ja": "この案内を閉じます。ヘルプ ▸ 最初の 3 手 でもう一度出せます"
-    },
-    "Show the three first steps over the image again": {
-     "ja": "最初の 3 手の案内を画像の上にもう一度出します"
     },
     "No help page has been written for this operator yet. The signature and category above come from its registration.": {
      "ja": "この op のヘルプページはまだ書かれていません。上の署名とカテゴリは登録情報から出しています。"
@@ -6400,12 +6384,6 @@
     },
     "Open the help of the operator selected in the list, or of the selected stage (with nothing selected: all keyboard shortcuts)": {
      "ja": "一覧で選んでいる op(段の一覧で選んでいれば、その段の op)のヘルプを開く。何も選んでいなければショートカットの一覧"
-    },
-    "Examples (%d)": {
-     "ja": "作例(%d)"
-    },
-    "Examples": {
-     "ja": "作例"
     },
     "Feature inspection: area, centre, circularity … of every region in a table; a row lights its region up in the image (Ctrl+F5)": {
      "ja": "特徴量の検査: 領域ごとの面積・重心・円形度 … を表に。行を押すと、その領域が絵の上で光ります(Ctrl+F5)"

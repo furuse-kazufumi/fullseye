@@ -10070,6 +10070,7 @@ def build_window(model=None, start_mode="pipeline"):
             win._layout_state = studio_layout.toggle_focus_image(win._layout_state)
             _apply_layout_state(); _save_layout_state()
 
+    @_own_language
     def find_panel_dialog():
         old = getattr(win, "_panel_search_dialog", None)   # D20: one window; asked again, it comes forward
         try:
@@ -10132,7 +10133,7 @@ def build_window(model=None, start_mode="pipeline"):
         _action.triggered.connect(lambda _checked=False, mid=_mode_id: set_work_mode(mid))
     act_focus_image.triggered.connect(toggle_focus_image)
     act_leave_focus.triggered.connect(lambda: toggle_focus_image(False))
-    act_find_panel.triggered.connect(find_panel_dialog)
+    act_find_panel.triggered.connect(lambda _=False: find_panel_dialog())
     win.addAction(act_leave_focus)
     for _panel, _dock in win._docks.items():
         def _record(visible, panel=_panel, dock=_dock):
@@ -13414,6 +13415,7 @@ def build_window(model=None, start_mode="pipeline"):
         _register_transient_dialog(dlg, "_roundtrip_dlg")
         dlg.setModal(False); dlg.resize(580, 230); dlg.show()
 
+    @_own_language
     def show_batch_dialog():
         dlg = QtWidgets.QDialog(win); dlg.setWindowTitle(tr("Apply this pipeline to a folder"))
         lay = QtWidgets.QVBoxLayout(dlg)
@@ -13817,6 +13819,7 @@ def build_window(model=None, start_mode="pipeline"):
             orig_close(ev)
         dlg.closeEvent = _close
 
+    @_own_language
     def show_samples():
         # Sequential-browsing gallery (user spec): open samples one after another,
         # filter by word, close what you don't need, COPY the code you do — in either
@@ -14494,6 +14497,7 @@ def build_window(model=None, start_mode="pipeline"):
         return dlg
     win._show_document_viewer = show_document_viewer
 
+    @_own_language
     def show_image_viewer(paths=None):
         """画像ビューア(MATLAB の imtool に近い): 一覧 + 拡大縮小・移動 + 画素の値 + 情報 + ヒストグラム。
 
@@ -14652,6 +14656,7 @@ def build_window(model=None, start_mode="pipeline"):
         return dlg
     win._show_image_viewer = show_image_viewer
 
+    @_own_language
     def show_python_editor(code_text=None, name_hint=None):
         # Qt Creator / HDevelop-style Python workbench: a MULTI-DOCUMENT (tabbed) editor
         # + run console, so a worked example (or any fullseye script) can be opened,
@@ -15468,7 +15473,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_viewer.triggered.connect(lambda _=False: _open_viewer_dialog())
     act_save_res.triggered.connect(save_result); act_export.triggered.connect(export)
     act_roundtrip.triggered.connect(verify_exported_python)
-    act_batch.triggered.connect(show_batch_dialog)
+    act_batch.triggered.connect(lambda _=False: show_batch_dialog())
     act_save_view.triggered.connect(save_view)
     act_copy_res.triggered.connect(copy_result); act_copy_report.triggered.connect(copy_report)
     act_quit.triggered.connect(win.close)
@@ -16843,12 +16848,12 @@ def build_window(model=None, start_mode="pipeline"):
     act_op_help.triggered.connect(
         lambda: show_op_help((op_list.currentItem().data(QtCore.Qt.UserRole))
                              if op_list.currentItem() else (op_names[0] if op_names else "")))
-    act_samples.triggered.connect(show_samples)
+    act_samples.triggered.connect(lambda _=False: show_samples())
     act_3d_examples.triggered.connect(show_3d_examples)
     act_3d_ops.triggered.connect(show_3d_ops)
     act_2d_examples.triggered.connect(show_2d_examples)
     act_pyedit.triggered.connect(lambda _=False: show_python_editor())
-    b_browse_samples.clicked.connect(show_samples)       # sample gallery reachable from the panel
+    b_browse_samples.clicked.connect(lambda _=False: show_samples())       # sample gallery reachable from the panel
     win._samples = samples
     win._category_combo = cat
     win._browse_samples = b_browse_samples
@@ -17088,6 +17093,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._open_viewer3d_window = open_viewer3d_window
 
     # ---- Feature inspection (Tools ▸ Feature inspection, Ctrl+F5) --------------- #
+    @_own_language
     def show_feature_inspection():
         """HDevelop 'Feature Inspection' workalike, 2-D + 3-D in one dialog.
 
@@ -18115,6 +18121,7 @@ def build_window(model=None, start_mode="pipeline"):
     win._sync_physical_ai_item = _sync_physical_ai_item
 
     # ------------------------------------------------------------------ Compound eye → brain(2026-09-20)
+    @_own_language
     def open_eye_brain_panel():
         """Tools ▸ Compound eye → brain: 左 = 複眼が見る像(個眼格子)、右 = 脳の立体(Viewer3D、ドラッグで視点)。
         マウスが指す個眼の柱(MaleCNS の assignedOlHex)に属する視葉ニューロンへパルスを入れ、応答の波を右に流す。
@@ -18236,6 +18243,7 @@ def build_window(model=None, start_mode="pipeline"):
         return dlg
     win._open_eye_brain_panel = open_eye_brain_panel
 
+    @_own_language
     def open_video_cube_panel(path=None, clip=None, name=None):
         """Tools ▸ Video cube: 動画(か z スタック)を空間 × 時間の立方体として見る(Video Summagator の再実装)。
         左 = 立方体(ドラッグで回転)、右上 = 断面(x–t スリットスキャン / y–t / x–y、スライダで位置、クリックでその
@@ -19995,6 +20003,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_formats.triggered.connect(lambda _=False: show_drop_formats())
     win._show_drop_formats = show_drop_formats
 
+    @_own_language
     def open_ledger_runner(op=None, prefer_image=False):
         """台帳 op を型に合った入力欄で走らせる窓(MATLAB で関数を 1 本呼ぶ感覚)。
 
