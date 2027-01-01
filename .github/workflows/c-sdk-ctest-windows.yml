@@ -1,0 +1,85 @@
+name: C SDK CTest Windows
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk-windows:
+    name: sdk-windows (${{ matrix.runtime }})
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [core, wheel, checkout]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Configure, build and test the MSVC x64 SDK
+        shell: pwsh
+        env:
+          SDK_RUNTIME: ${{ matrix.runtime }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Remove-Item Env:PYTHONPATH, Env:PYTHONHOME, Env:VIRTUAL_ENV, Env:CONDA_PREFIX -ErrorAction SilentlyContinue
+          $venv = Join-Path $env:RUNNER_TEMP 'sdk-venv'
+          python -m venv $venv
+          $py = Join-Path $venv 'Scripts/python.exe'
+          # Find python311.dll from the setup-python installation when CTest starts each executable.
+          $base = & $py -I -c 'import sys; print(sys.base_prefix)'
+          $env:Path = "$base;$env:Path"
+          $junction = $null
+          $options = @()
+          try {
+            if ($env:SDK_RUNTIME -eq 'core') {
+              & $py -m pip install pybind11==2.13.6
+              & $py -I -c 'from importlib.util import find_spec; assert all(find_spec(name) is None for name in ("numpy", "fullseye"))'
+              $options += '-DFULLSEYE_BUILD_INTEGRATION_TESTS=OFF'
+              $label = '^sdk-core$'
+            } else {
+              $wheelDir = Join-Path $env:RUNNER_TEMP 'sdk-wheels'
+              & $py -m pip wheel --no-deps --wheel-dir $wheelDir .
+              $wheels = @(Get-ChildItem -LiteralPath $wheelDir -Filter 'fullseye-*.whl' -File)
+              if ($wheels.Count -ne 1) { throw 'Expected exactly one Fullseye wheel' }
+              & $py -m pip install $wheels[0].FullName
+              & $py -m pip check
+              $purelib = & $py -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))'
+              $runtimeRoot = $purelib
+              if ($env:SDK_RUNTIME -eq 'checkout') {
+                # Prevent the installed Python bridge from shadowing the checkout.
+                & $py -m pip uninstall -y fullseye
+                & $py -I -c 'from importlib.util import find_spec; assert find_spec("fullseye") is None'
+                $link = Join-Path $env:GITHUB_WORKSPACE 'site-packages'
+                if (Test-Path -LiteralPath $link) { throw "Unexpected existing path: $link" }
+                New-Item -ItemType Junction -Path $link -Target $purelib | Out-Null
+                $junction = $link
+                $runtimeRoot = $env:GITHUB_WORKSPACE
+              }
+              if (-not (Test-Path -LiteralPath (Join-Path $runtimeRoot 'fullseye/c_api_bridge.py') -PathType Leaf)) {
+                throw "No Fullseye Python bridge under $runtimeRoot"
+              }
+              $options += '-DFULLSEYE_BUILD_INTEGRATION_TESTS=ON'
+              $options += "-DFULLSEYE_TEST_RUNTIME_ROOT=$($runtimeRoot.Replace('\', '/'))"
+              $label = '^sdk-integration$'
+            }
+            $pybind = & $py -m pybind11 --cmakedir
+            $options += "-DPython_EXECUTABLE=$($py.Replace('\', '/'))"
+            $options += "-Dpybind11_DIR=$($pybind.Replace('\', '/'))"
+            cmake -S . -B build-sdk-windows -G 'Visual Studio 17 2022' -A x64 @options
+            cmake --build build-sdk-windows --config Release --parallel 2
+            ctest --test-dir build-sdk-windows -C Release -L $label --no-tests=error --output-on-failure
+          } finally {
+            if ($null -ne $junction) {
+              # Nonrecursive: remove the junction itself, not the dependency tree.
+              [System.IO.Directory]::Delete($junction)
+            }
+          }
