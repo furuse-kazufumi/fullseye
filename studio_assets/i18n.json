@@ -252,7 +252,7 @@
   },
   "Two-frame perception mode": {
    "ja": "2 フレーム知覚モード", "zh": "双帧感知模式", "tw": "雙影格感知模式",
-   "ko": "두 프레임 지각 모드", "de": "Zwei-Bild-Wahrnehmungsmodus", "hi": "Two-frame perception mode"
+   "ko": "두 프레임 지각 모드", "de": "Zwei-Bild-Wahrnehmungsmodus"
   },
   "Open an image file (Ctrl+O)": {
    "ja": "画像ファイルを開く (Ctrl+O)", "zh": "打开图像文件 (Ctrl+O)", "tw": "開啟影像檔 (Ctrl+O)",
@@ -838,7 +838,7 @@
   },
   "Standard": {
    "ja": "標準", "zh": "标准", "tw": "標準",
-   "ko": "표준", "de": "Standard", "hi": "मानक"
+   "ko": "표준", "hi": "मानक"
   },
   "value %s (%s) / shown %s / range %s – %s": {
    "ja": "値 %s (%s) / 表示 %s / レンジ %s〜%s", "zh": "值 %s (%s) / 显示 %s / 范围 %s – %s", "tw": "值 %s (%s) / 顯示 %s / 範圍 %s – %s",
@@ -1050,11 +1050,11 @@
   },
   "Editor": {
    "ja": "エディタ", "zh": "编辑器", "tw": "編輯器",
-   "ko": "편집기", "de": "Editor", "hi": "Editor"
+   "ko": "편집기"
   },
   "Threads (thread_num)": {
    "ja": "スレッド数 (thread_num)", "zh": "线程数 (thread_num)", "tw": "執行緒數 (thread_num)",
-   "ko": "스레드 수 (thread_num)", "de": "Threads (thread_num)", "hi": "Threads (thread_num)"
+   "ko": "스레드 수 (thread_num)"
   },
   "Operator timeout": {
    "ja": "オペレータタイムアウト", "zh": "算子超时", "tw": "運算子逾時",
@@ -1134,11 +1134,11 @@
   },
   "3-D viewer: 3-D Gaussian splats": {
    "ja": "3-D ビューア: 3D ガウシアン・スプラッティング", "zh": "3-D 查看器:3D 高斯泼溅", "tw": "3-D 檢視器:3D 高斯潑濺",
-   "ko": "3-D 뷰어: 3D 가우시안 스플래팅", "de": "3-D-Ansicht: 3D Gaussian Splats", "hi": "3-D viewer: 3-D Gaussian splats"
+   "ko": "3-D 뷰어: 3D 가우시안 스플래팅", "de": "3-D-Ansicht: 3D Gaussian Splats"
   },
   "3-D viewer: medical volumes": {
    "ja": "3-D ビューア: 医用ボリューム", "zh": "3-D 查看器:医学体数据", "tw": "3-D 檢視器:醫學體積資料",
-   "ko": "3-D 뷰어: 의료 볼륨", "de": "3-D-Ansicht: medizinische Volumen", "hi": "3-D viewer: medical volumes"
+   "ko": "3-D 뷰어: 의료 볼륨", "de": "3-D-Ansicht: medizinische Volumen"
   },
   "3-D viewer: glTF scenes and LiDAR": {
    "ja": "3-D ビューア: glTF のシーンと LiDAR", "zh": "3-D 查看器:glTF 场景与 LiDAR", "tw": "3-D 檢視器:glTF 場景與 LiDAR",
@@ -1146,7 +1146,7 @@
   },
   "3-D viewer: robot models (MJCF / URDF)": {
    "ja": "3-D ビューア: ロボットのモデル(MJCF / URDF)", "zh": "3-D 查看器:机器人模型(MJCF / URDF)", "tw": "3-D 檢視器:機器人模型(MJCF / URDF)",
-   "ko": "3-D 뷰어: 로봇 모델(MJCF / URDF)", "de": "3-D-Ansicht: Robotermodelle (MJCF / URDF)", "hi": "3-D viewer: robot models (MJCF / URDF)"
+   "ko": "3-D 뷰어: 로봇 모델(MJCF / URDF)", "de": "3-D-Ansicht: Robotermodelle (MJCF / URDF)"
   },
   "3-D viewer: motion capture (BVH) and neuron morphology (SWC)": {
    "ja": "3-D ビューア: モーションキャプチャ(BVH)と神経細胞の形(SWC)", "zh": "3-D 查看器:动作捕捉(BVH)与神经元形态(SWC)", "tw": "3-D 檢視器:動作擷取(BVH)與神經元形態(SWC)",
@@ -3451,7 +3451,7 @@
   },
   "%d figure(s)": {
    "ja": "図 %d 枚", "zh": "%d 张图", "tw": "%d 張圖",
-   "ko": "그림 %d개", "de": "%d Abbildung(en)", "hi": "%d figure(s)"
+   "ko": "그림 %d개", "de": "%d Abbildung(en)"
   },
   "%d operators": {
    "ja": "オペレータ %d 件", "zh": "%d 算子s", "tw": "%d 運算子s",
@@ -3459,11 +3459,11 @@
   },
   "%s   (empty = this Studio's Python)": {
    "ja": "%s   (空欄 = この Studio の Python)", "zh": "%s   （留空 = 此 Studio 的 Python）", "tw": "%s   （留空 = 此 Studio 的 Python）",
-   "ko": "%s   (비우면 이 Studio의 Python)", "de": "%s   (leer = Python dieses Studios)", "hi": "%s   (empty = this Studio's Python)"
+   "ko": "%s   (비우면 이 Studio의 Python)", "de": "%s   (leer = Python dieses Studios)"
   },
   "%s %s: %s vertices, %s triangles (joints at qpos = 0)": {
    "ja": "%s %s: 頂点 %s 個、三角形 %s 個(qpos = 0 の関節)", "zh": "%s %s：%s 个顶点，%s 个三角形（关节 qpos = 0）", "tw": "%s %s：%s 個頂點，%s 個三角形（關節 qpos = 0）",
-   "ko": "%s %s: 꼭짓점 %s개, 삼각형 %s개 (관절 qpos = 0)", "de": "%s %s: %s Eckpunkte, %s Dreiecke (Gelenke bei qpos = 0)", "hi": "%s %s: %s vertices, %s triangles (joints at qpos = 0)"
+   "ko": "%s %s: 꼭짓점 %s개, 삼각형 %s개 (관절 qpos = 0)", "de": "%s %s: %s Eckpunkte, %s Dreiecke (Gelenke bei qpos = 0)"
   },
   "%s: %s": {
    "ja": "%s: %s", "zh": "%s: %s", "tw": "%s: %s",
@@ -3475,7 +3475,7 @@
   },
   "(unreadable: %s)": {
    "ja": "(読めない: %s)", "zh": "（无法读取：%s）", "tw": "（無法讀取：%s）",
-   "ko": "(읽을 수 없음: %s)", "de": "(nicht lesbar: %s)", "hi": "(unreadable: %s)"
+   "ko": "(읽을 수 없음: %s)", "de": "(nicht lesbar: %s)"
   },
   "1:1 (1)": {
    "ja": "1:1 (1)", "zh": "1:1 (1)", "tw": "1:1 (1)",
@@ -3483,7 +3483,7 @@
   },
   "2-D Examples — Fullseye 2D geometric vision": {
    "ja": "2D サンプル集 — Fullseye 2D geometric vision", "zh": "2-D 示例 — Fullseye 2D geometric vision", "tw": "2-D 範例 — Fullseye 2D geometric vision",
-   "ko": "2-D 예제 — Fullseye 2D geometric vision", "de": "2-D-Beispiele — Fullseye 2D geometric vision", "hi": "2-D Examples — Fullseye 2D geometric vision"
+   "ko": "2-D 예제 — Fullseye 2D geometric vision", "de": "2-D-Beispiele — Fullseye 2D geometric vision"
   },
   "2-D examples": {
    "ja": "2D サンプル", "zh": "二维示例", "tw": "2D 範例",
@@ -3499,7 +3499,7 @@
   },
   "3-D Examples — Fullseye 3D vision": {
    "ja": "3D サンプル集 — Fullseye 3D vision", "zh": "3-D 示例 — Fullseye 3D vision", "tw": "3-D 範例 — Fullseye 3D vision",
-   "ko": "3-D 예제 — Fullseye 3D vision", "de": "3-D-Beispiele — Fullseye 3D vision", "hi": "3-D Examples — Fullseye 3D vision"
+   "ko": "3-D 예제 — Fullseye 3D vision", "de": "3-D-Beispiele — Fullseye 3D vision"
   },
   "3-D Operators — Fullseye 3D vision": {
    "ja": "3D オペレータ一覧 — Fullseye 3D vision", "zh": "3-D 算子 — Fullseye 3D vision", "tw": "3-D 運算子 — Fullseye 3D vision",
@@ -3527,19 +3527,19 @@
   },
   "3D viewer: %s (%s, %d pts)": {
    "ja": "3D ビューア: %s (%s、%d 点)", "zh": "3D 查看器：%s（%s，%d 个点）", "tw": "3D 檢視器：%s（%s，%d 個點）",
-   "ko": "3D 뷰어: %s (%s, 점 %d개)", "de": "3D-Ansicht: %s (%s, %d Punkte)", "hi": "3D viewer: %s (%s, %d pts)"
+   "ko": "3D 뷰어: %s (%s, 점 %d개)", "de": "3D-Ansicht: %s (%s, %d Punkte)"
   },
   "3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC": {
    "ja": "3DGS %s: ガウス %s 個(%s 個を表示、不透明度 ≥ 0.05) — 中心を SH DC で着色", "zh": "3DGS %s：%s 个高斯（显示 %s 个，不透明度 ≥ 0.05）— 中心按 SH DC 着色", "tw": "3DGS %s：%s 個高斯（顯示 %s 個，不透明度 ≥ 0.05）— 中心依 SH DC 著色",
-   "ko": "3DGS %s: 가우시안 %s개 (%s개 표시, 불투명도 ≥ 0.05) — 중심은 SH DC로 채색", "de": "3DGS %s: %s Gauß-Elemente (%s gezeigt, Deckkraft ≥ 0.05) — Zentren nach SH DC gefärbt", "hi": "3DGS %s: %s gaussians (%s shown, opacity ≥ 0.05) — centres coloured by SH DC"
+   "ko": "3DGS %s: 가우시안 %s개 (%s개 표시, 불투명도 ≥ 0.05) — 중심은 SH DC로 채색", "de": "3DGS %s: %s Gauß-Elemente (%s gezeigt, Deckkraft ≥ 0.05) — Zentren nach SH DC gefärbt"
   },
   "Apply layout: %s": {
    "ja": "レイアウトを適用: %s", "zh": "应用布局：%s", "tw": "套用版面：%s",
-   "ko": "레이아웃 적용: %s", "de": "Layout anwenden: %s", "hi": "Apply layout: %s"
+   "ko": "레이아웃 적용: %s", "de": "Layout anwenden: %s"
   },
   "BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)": {
    "ja": "BVH %s: %d 関節 × %d フレーム(%.1f 秒) — 関節の軌跡を時刻で着色(青 → 赤)", "zh": "BVH %s：%d 个关节 × %d 帧（%.1f s）— 关节轨迹按时间着色（蓝 → 红）", "tw": "BVH %s：%d 個關節 × %d 幀（%.1f s）— 關節軌跡依時間著色（藍 → 紅）",
-   "ko": "BVH %s: 관절 %d개 × %d프레임 (%.1f s) — 관절 경로를 시간순으로 채색 (파랑 → 빨강)", "de": "BVH %s: %d Gelenke × %d Bilder (%.1f s) — Gelenkbahnen nach Zeit gefärbt (blau → rot)", "hi": "BVH %s: %d joints × %d frames (%.1f s) — joint paths coloured by time (blue → red)"
+   "ko": "BVH %s: 관절 %d개 × %d프레임 (%.1f s) — 관절 경로를 시간순으로 채색 (파랑 → 빨강)", "de": "BVH %s: %d Gelenke × %d Bilder (%.1f s) — Gelenkbahnen nach Zeit gefärbt (blau → rot)"
   },
   "Cluster": {
    "ja": "クラスタ化", "zh": "聚类", "tw": "群集",
@@ -3599,11 +3599,11 @@
   },
   "Default display mode (LUT) — applied now and restored on startup.": {
    "ja": "既定の表示モード(LUT) — 今すぐ適用し、起動時に復元します。", "zh": "默认显示模式（LUT）— 立即应用，启动时恢复。", "tw": "預設顯示模式（LUT）— 立即套用，啟動時還原。",
-   "ko": "기본 표시 모드(LUT) — 바로 적용되고 시작할 때 복원됩니다.", "de": "Standard-Anzeigemodus (LUT) — gilt sofort und wird beim Start wiederhergestellt.", "hi": "Default display mode (LUT) — applied now and restored on startup."
+   "ko": "기본 표시 모드(LUT) — 바로 적용되고 시작할 때 복원됩니다.", "de": "Standard-Anzeigemodus (LUT) — gilt sofort und wird beim Start wiederhergestellt."
   },
   "Delete layout: %s": {
    "ja": "レイアウトを削除: %s", "zh": "删除布局：%s", "tw": "刪除版面：%s",
-   "ko": "레이아웃 삭제: %s", "de": "Layout löschen: %s", "hi": "Delete layout: %s"
+   "ko": "레이아웃 삭제: %s", "de": "Layout löschen: %s"
   },
   "Demo clusters": {
    "ja": "デモクラスタ", "zh": "演示聚类", "tw": "示範群集",
@@ -3623,7 +3623,7 @@
   },
   "Fit (F)": {
    "ja": "全体表示 (F)", "zh": "适应窗口 (F)", "tw": "符合視窗 (F)",
-   "ko": "창에 맞추기 (F)", "de": "Einpassen (F)", "hi": "Fit (F)"
+   "ko": "창에 맞추기 (F)", "de": "Einpassen (F)"
   },
   "Holdout image folder": {
    "ja": "検証用画像のフォルダ", "zh": "Holdout 图像 folder", "tw": "Holdout 影像 folder",
@@ -3643,7 +3643,7 @@
   },
   "Info": {
    "ja": "情報", "zh": "信息", "tw": "資訊",
-   "ko": "정보", "de": "Info", "hi": "Info"
+   "ko": "정보"
   },
   "Inspect (panel)": {
    "ja": "調べる(パネル)", "zh": "检查（面板）", "tw": "檢查（面板）",
@@ -3663,7 +3663,7 @@
   },
   "Layout name:": {
    "ja": "レイアウト名:", "zh": "布局名称：", "tw": "版面名稱：",
-   "ko": "레이아웃 이름:", "de": "Name des Layouts:", "hi": "Layout name:"
+   "ko": "레이아웃 이름:", "de": "Name des Layouts:"
   },
   "Load into Studio": {
    "ja": "Studio に読み込む", "zh": "加载 into Studio", "tw": "載入 into Studio",
@@ -3711,7 +3711,7 @@
   },
   "Part of the FullSense ecosystem.": {
    "ja": "FullSense エコシステムの一部です。", "zh": "FullSense 生态系统的一部分。", "tw": "FullSense 生態系統的一部分。",
-   "ko": "FullSense 생태계의 일부입니다.", "de": "Teil des FullSense-Ökosystems.", "hi": "Part of the FullSense ecosystem."
+   "ko": "FullSense 생태계의 일부입니다.", "de": "Teil des FullSense-Ökosystems."
   },
   "Pre-rendered result of this sample on a bundled sample image (left: input, right: output) — regenerate with tools/gen_sample_thumbs.py": {
    "ja": "同梱画像で事前描画したこのサンプルの結果(左:入力、右:出力) — tools/gen_sample_thumbs.py で作り直せます", "zh": "Pre-rendered 结果 of this 示例 on a bundled 示例 图像 (left: input, right: output) — regenerate with tools/gen_示例_thumbs.py", "tw": "Pre-rendered 結果 of this 範例 on a bundled 範例 影像 (left: input, right: output) — regenerate with tools/gen_範例_thumbs.py",
@@ -3719,7 +3719,7 @@
   },
   "Python Editor — %s": {
    "ja": "Python エディタ — %s", "zh": "Python 编辑器 — %s", "tw": "Python 編輯器 — %s",
-   "ko": "Python 편집기 — %s", "de": "Python-Editor — %s", "hi": "Python Editor — %s"
+   "ko": "Python 편집기 — %s", "de": "Python-Editor — %s"
   },
   "Refresh from result": {
    "ja": "結果から更新", "zh": "从结果刷新", "tw": "從結果重新整理",
@@ -3727,7 +3727,7 @@
   },
   "Right-click to copy / save": {
    "ja": "右クリックでコピー / 保存", "zh": "右键单击可复制 / 保存", "tw": "按右鍵可複製 / 儲存",
-   "ko": "오른쪽 클릭으로 복사 / 저장", "de": "Rechtsklick zum Kopieren / Speichern", "hi": "Right-click to copy / save"
+   "ko": "오른쪽 클릭으로 복사 / 저장", "de": "Rechtsklick zum Kopieren / Speichern"
   },
   "Run (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here": {
    "ja": "Run (F5)で現在のタブをリポジトリを PYTHONPATH にして実行し、出力をここに表示します", "zh": "运行 (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here", "tw": "執行 (F5) executes the CURRENT tab with the repo on PYTHONPATH; output streams here",
@@ -3751,7 +3751,7 @@
   },
   "SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)": {
    "ja": "SWC %s: %d ノード(細胞体は黄、軸索は青、樹状突起は赤/紫)", "zh": "SWC %s：%d 个节点（胞体黄色，轴突蓝色，树突红/紫色）", "tw": "SWC %s：%d 個節點（細胞體黃色，軸突藍色，樹突紅/紫色）",
-   "ko": "SWC %s: 노드 %d개 (세포체 노랑, 축삭 파랑, 수상돌기 빨강/보라)", "de": "SWC %s: %d Knoten (Soma gelb, Axon blau, Dendriten rot/violett)", "hi": "SWC %s: %d nodes (soma yellow, axon blue, dendrites red/purple)"
+   "ko": "SWC %s: 노드 %d개 (세포체 노랑, 축삭 파랑, 수상돌기 빨강/보라)", "de": "SWC %s: %d Knoten (Soma gelb, Axon blau, Dendriten rot/violett)"
   },
   "Sample pipelines": {
    "ja": "サンプルの処理手順", "zh": "示例 流水线s", "tw": "範例 管線s",
@@ -3780,8 +3780,7 @@
    "ko": "This 예제 produces no figures (it does not call 예제fig.save). Text output is in the 출력 tab.", "de": "This Beispiel produces no figures (it does not call Beispielfig.save). Text output is in the Ausgabe tab.", "hi": "This उदाहरण produces no figures (it does not call उदाहरणfig.save). Text output is in the आउटपुट tab."
   },
   "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).": {
-   "ja": "コードを表示・入力する場所の書体。自動: 全角文字が半角 2 文字分になる最初のインストール済み書体(BIZ UDGothic、MS Gothic)。", "zh": "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).", "tw": "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).",
-   "ko": "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).", "de": "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic).", "hi": "Typeface of every place that shows or takes code. Automatic: the first installed face whose full-width characters are exactly two half-width cells (BIZ UDGothic, MS Gothic)."
+   "ja": "コードを表示・入力する場所の書体。自動: 全角文字が半角 2 文字分になる最初のインストール済み書体(BIZ UDGothic、MS Gothic)。"
   },
   "Use as pipeline input": {
    "ja": "パイプラインの入力にする", "zh": "Use as 流水线 input", "tw": "Use as 管線 input",
@@ -3805,7 +3804,7 @@
   },
   "bypassed": {
    "ja": "バイパス", "zh": "已跳过", "tw": "已略過",
-   "ko": "건너뜀", "de": "übersprungen", "hi": "bypassed"
+   "ko": "건너뜀", "de": "übersprungen"
   },
   "cannot display: %s": {
    "ja": "表示できません: %s", "zh": "无法显示: %s", "tw": "無法顯示: %s",
@@ -3824,12 +3823,11 @@
    "ko": "code has %d 오류(s)", "de": "code has %d Fehler(s)", "hi": "code has %d त्रुटि(s)"
   },
   "copied %s form of '%s' to the clipboard": {
-   "ja": "%s 形式の '%s' をクリップボードへコピーしました", "zh": "copied %s form of '%s' to the clipboard", "tw": "copied %s form of '%s' to the clipboard",
-   "ko": "copied %s form of '%s' to the clipboard", "de": "copied %s form of '%s' to the clipboard", "hi": "copied %s form of '%s' to the clipboard"
+   "ja": "%s 形式の '%s' をクリップボードへコピーしました"
   },
   "copied '%s' to the clipboard": {
    "ja": "'%s' をクリップボードへコピーしました", "zh": "已将“%s”复制到剪贴板", "tw": "已將「%s」複製到剪貼簿",
-   "ko": "'%s'을(를) 클립보드에 복사했습니다", "de": "„%s“ in die Zwischenablage kopiert", "hi": "copied '%s' to the clipboard"
+   "ko": "'%s'을(를) 클립보드에 복사했습니다", "de": "„%s“ in die Zwischenablage kopiert"
   },
   "copied 2-D example '%s' to the clipboard": {
    "ja": "2-D 作例 '%s' をクリップボードへコピーしました", "zh": "copied 2-D 示例 '%s' to the clipboard", "tw": "copied 2-D 範例 '%s' to the clipboard",
@@ -3841,11 +3839,11 @@
   },
   "copied export to the clipboard": {
    "ja": "書き出しをクリップボードへコピーしました", "zh": "已将导出内容复制到剪贴板", "tw": "已將匯出內容複製到剪貼簿",
-   "ko": "내보낼 내용을 클립보드에 복사했습니다", "de": "Export in die Zwischenablage kopiert", "hi": "copied export to the clipboard"
+   "ko": "내보낼 내용을 클립보드에 복사했습니다", "de": "Export in die Zwischenablage kopiert"
   },
   "cursor: stimulate the column under the mouse": {
    "ja": "カーソル: マウス下の柱を刺激", "zh": "光标：刺激鼠标下方的柱", "tw": "游標：刺激滑鼠下方的柱",
-   "ko": "커서: 마우스 아래의 기둥을 자극", "de": "Zeiger: Säule unter der Maus reizen", "hi": "cursor: stimulate the column under the mouse"
+   "ko": "커서: 마우스 아래의 기둥을 자극", "de": "Zeiger: Säule unter der Maus reizen"
   },
   "dark (EM stack: membranes)": {
    "ja": "暗い(EM スタック: 膜)", "zh": "暗部（电镜堆栈：膜）", "tw": "暗部（電子顯微鏡堆疊：膜）",
@@ -3857,11 +3855,11 @@
   },
   "degree-preserving shuffle (control)": {
    "ja": "次数保存シャッフル(対照)", "zh": "保持度数的随机重连（对照）", "tw": "保持度數的隨機重連（對照）",
-   "ko": "차수를 유지하는 무작위 재배선 (대조)", "de": "Zufällige Umverdrahtung mit gleichem Grad (Kontrolle)", "hi": "degree-preserving shuffle (control)"
+   "ko": "차수를 유지하는 무작위 재배선 (대조)", "de": "Zufällige Umverdrahtung mit gleichem Grad (Kontrolle)"
   },
   "demo clip (three objects crossing)": {
    "ja": "デモ動画(3 物体が交差)", "zh": "演示片段（三个物体交错）", "tw": "示範片段（三個物體交錯）",
-   "ko": "데모 클립 (물체 세 개가 교차)", "de": "Demo-Clip (drei Objekte kreuzen sich)", "hi": "demo clip (three objects crossing)"
+   "ko": "데모 클립 (물체 세 개가 교차)", "de": "Demo-Clip (drei Objekte kreuzen sich)"
   },
   "dev_set_draw default: how a region result is painted over the image.": {
    "ja": "dev_set_draw の既定値: 領域の結果を画像にどう描くか。", "zh": "dev_set_draw default: how a region 结果 is painted over the 图像.", "tw": "dev_set_draw default: how a region 結果 is painted over the 影像.",
@@ -3869,7 +3867,7 @@
   },
   "dev_set_line_width default for the margin draw mode.": {
    "ja": "余白描画モードの dev_set_line_width の既定値。", "zh": "margin 绘制模式的默认 dev_set_line_width。", "tw": "margin 繪製模式的預設 dev_set_line_width。",
-   "ko": "margin 그리기 모드의 기본 dev_set_line_width.", "de": "Vorgabe von dev_set_line_width für den Zeichenmodus margin.", "hi": "dev_set_line_width default for the margin draw mode."
+   "ko": "margin 그리기 모드의 기본 dev_set_line_width.", "de": "Vorgabe von dev_set_line_width für den Zeichenmodus margin."
   },
   "displayed %s in %s": {
    "ja": "%s を %s に表示しました", "zh": "已将 %s 显示在 %s", "tw": "已將 %s 顯示在 %s",
@@ -3877,7 +3875,7 @@
   },
   "events %s: %s events, %d×%d, columns %s%s": {
    "ja": "イベント %s: %s 件、%d×%d、列 %s%s", "zh": "事件 %s：%s 个事件，%d×%d，列 %s%s", "tw": "事件 %s：%s 個事件，%d×%d，欄 %s%s",
-   "ko": "이벤트 %s: 이벤트 %s개, %d×%d, 열 %s%s", "de": "Ereignisse %s: %s Ereignisse, %d×%d, Spalten %s%s", "hi": "events %s: %s events, %d×%d, columns %s%s"
+   "ko": "이벤트 %s: 이벤트 %s개, %d×%d, 열 %s%s", "de": "Ereignisse %s: %s Ereignisse, %d×%d, Spalten %s%s"
   },
   "example source not found: %s/%s.py": {
    "ja": "作例のソースがありません: %s/%s.py", "zh": "示例 source not found: %s/%s.py", "tw": "範例 source not found: %s/%s.py",
@@ -3913,15 +3911,15 @@
   },
   "guide not built: run `py -3.11 tools/opdocs.py html`": {
    "ja": "ガイドが未生成です: `py -3.11 tools/opdocs.py html` を実行してください", "zh": "指南尚未生成：请运行 `py -3.11 tools/opdocs.py html`", "tw": "指南尚未產生：請執行 `py -3.11 tools/opdocs.py html`",
-   "ko": "안내서가 아직 없습니다: `py -3.11 tools/opdocs.py html`을 실행하세요", "de": "Anleitung noch nicht erzeugt: `py -3.11 tools/opdocs.py html` ausführen", "hi": "guide not built: run `py -3.11 tools/opdocs.py html`"
+   "ko": "안내서가 아직 없습니다: `py -3.11 tools/opdocs.py html`을 실행하세요", "de": "Anleitung noch nicht erzeugt: `py -3.11 tools/opdocs.py html` ausführen"
   },
   "holdout: %d ran, %d failed%s": {
    "ja": "検証用画像: %d 件を実行、%d 件が失敗%s", "zh": "留出集：运行 %d 个，失败 %d 个%s", "tw": "保留集：執行 %d 個，失敗 %d 個%s",
-   "ko": "홀드아웃: %d개 실행, %d개 실패%s", "de": "Holdout: %d gelaufen, %d fehlgeschlagen%s", "hi": "holdout: %d ran, %d failed%s"
+   "ko": "홀드아웃: %d개 실행, %d개 실패%s", "de": "Holdout: %d gelaufen, %d fehlgeschlagen%s"
   },
   "hover over the eye": {
    "ja": "複眼の上にカーソルを置いてください", "zh": "将鼠标移到眼睛上", "tw": "將滑鼠移到眼睛上",
-   "ko": "눈 위에 마우스를 올리세요", "de": "Maus über das Auge bewegen", "hi": "hover over the eye"
+   "ko": "눈 위에 마우스를 올리세요", "de": "Maus über das Auge bewegen"
   },
   "image: feed the current Studio image through the eye": {
    "ja": "画像: 現在の Studio 画像を複眼に通す", "zh": "图像: feed the 当前 Studio 图像 through the eye", "tw": "影像: feed the 目前 Studio 影像 through the eye",
@@ -3937,7 +3935,7 @@
   },
   "loaded dev_* visualization demo": {
    "ja": "dev_* 表示デモを読み込みました", "zh": "已加载 dev_* 可视化演示", "tw": "已載入 dev_* 視覺化示範",
-   "ko": "dev_* 시각화 데모를 불러왔습니다", "de": "Demo der dev_*-Darstellung geladen", "hi": "loaded dev_* visualization demo"
+   "ko": "dev_* 시각화 데모를 불러왔습니다", "de": "Demo der dev_*-Darstellung geladen"
   },
   "loaded sample pipeline from help": {
    "ja": "ヘルプから作例の処理手順を読み込みました", "zh": "loaded 示例 流水线 from help", "tw": "loaded 範例 管線 from help",
@@ -3945,7 +3943,7 @@
   },
   "loading the demo clip": {
    "ja": "デモ動画を読み込み中", "zh": "正在加载演示片段", "tw": "正在載入示範片段",
-   "ko": "데모 클립을 불러오는 중", "de": "Demo-Clip wird geladen", "hi": "loading the demo clip"
+   "ko": "데모 클립을 불러오는 중", "de": "Demo-Clip wird geladen"
   },
   "min ": {
    "ja": "最小 ", "zh": "最少 ", "tw": "最少 ",
@@ -3953,7 +3951,7 @@
   },
   "motion (clip)": {
    "ja": "動き(動画)", "zh": "运动（片段）", "tw": "運動（片段）",
-   "ko": "움직임 (클립)", "de": "Bewegung (Clip)", "hi": "motion (clip)"
+   "ko": "움직임 (클립)", "de": "Bewegung (Clip)"
   },
   "motion overlay": {
    "ja": "動きの重ね描き", "zh": "运动叠加", "tw": "運動疊加",
@@ -3961,7 +3959,7 @@
   },
   "neighbourhood r = ": {
    "ja": "近傍 r = ", "zh": "邻域 r = ", "tw": "鄰域 r = ",
-   "ko": "이웃 r = ", "de": "Nachbarschaft r = ", "hi": "neighbourhood r = "
+   "ko": "이웃 r = ", "de": "Nachbarschaft r = "
   },
   "no images (%s) in that folder": {
    "ja": "そのフォルダに画像(%s)がありません", "zh": "no 图像s (%s) in that folder", "tw": "no 影像s (%s) in that folder",
@@ -3969,7 +3967,7 @@
   },
   "nothing to run — the editor is empty": {
    "ja": "実行するものがありません — エディタが空です", "zh": "没有可运行的内容 — 编辑器为空", "tw": "沒有可執行的內容 — 編輯器是空的",
-   "ko": "실행할 내용이 없습니다 — 편집기가 비어 있습니다", "de": "Nichts auszuführen — der Editor ist leer", "hi": "nothing to run — the editor is empty"
+   "ko": "실행할 내용이 없습니다 — 편집기가 비어 있습니다", "de": "Nichts auszuführen — der Editor ist leer"
   },
   "op: ": {
    "ja": "op: ", "zh": "op: ", "tw": "op: ",
@@ -3977,7 +3975,7 @@
   },
   "open a clip or stack…": {
    "ja": "動画またはスタックを開く…", "zh": "打开片段或图像堆栈…", "tw": "開啟片段或影像堆疊…",
-   "ko": "클립 또는 스택 열기…", "de": "Clip oder Stapel öffnen…", "hi": "open a clip or stack…"
+   "ko": "클립 또는 스택 열기…", "de": "Clip oder Stapel öffnen…"
   },
   "optical flow": {
    "ja": "光流", "zh": "光流", "tw": "光流",
@@ -4009,7 +4007,7 @@
   },
   "select any fragment — Ctrl+C copies it": {
    "ja": "任意の部分を選べます — Ctrl+C でコピー", "zh": "选择任意片段 — Ctrl+C 复制", "tw": "選取任意片段 — Ctrl+C 複製",
-   "ko": "원하는 부분을 선택 — Ctrl+C로 복사", "de": "Beliebigen Abschnitt auswählen — Strg+C kopiert", "hi": "select any fragment — Ctrl+C copies it"
+   "ko": "원하는 부분을 선택 — Ctrl+C로 복사", "de": "Beliebigen Abschnitt auswählen — Strg+C kopiert"
   },
   "set_operator_timeout: SOFT per-stage timeout — a slower stage is flagged in Run status (native ops cannot be hard-interrupted; 0 = off).": {
    "ja": "set_operator_timeout: 段ごとのソフトなタイムアウト — 遅い段は実行状態に表示します(ネイティブ op は強制停止不可、0 = 無効)。", "zh": "set_算子_timeout: SOFT per-阶段 timeout — a slower 阶段 is flagged in 运行 status (native ops cannot be hard-interrupted; 0 = off).", "tw": "set_運算子_timeout: SOFT per-階段 timeout — a slower 階段 is flagged in 執行 status (native ops cannot be hard-interrupted; 0 = off).",
@@ -4037,7 +4035,7 @@
   },
   "step summaries unavailable: %s": {
    "ja": "段の概要を表示できません: %s", "zh": "无法显示各步摘要：%s", "tw": "無法顯示各步摘要：%s",
-   "ko": "단계 요약을 표시할 수 없습니다: %s", "de": "Schritt-Zusammenfassungen nicht verfügbar: %s", "hi": "step summaries unavailable: %s"
+   "ko": "단계 요약을 표시할 수 없습니다: %s", "de": "Schritt-Zusammenfassungen nicht verfügbar: %s"
   },
   "stereo depth": {
    "ja": "ステレオ奥行き", "zh": "立体深度", "tw": "立體深度",
@@ -4049,7 +4047,7 @@
   },
   "switched on again": {
    "ja": "再び有効", "zh": "已重新启用", "tw": "已重新啟用",
-   "ko": "다시 켰습니다", "de": "wieder eingeschaltet", "hi": "switched on again"
+   "ko": "다시 켰습니다", "de": "wieder eingeschaltet"
   },
   "the primary graphics window stays open (resident view)": {
    "ja": "主グラフィクス窓は開いたままです(常駐表示)", "zh": "the primary graphics 窗口 stays open (resident view)", "tw": "the primary graphics 視窗 stays open (resident view)",
@@ -4073,7 +4071,7 @@
   },
   "volume %s -> shell %s pts (thr %.4g%s)": {
    "ja": "ボリューム %s → シェル %s 点(閾値 %.4g%s)", "zh": "体数据 %s -> 外壳 %s 个点（阈值 %.4g%s）", "tw": "體積資料 %s -> 外殼 %s 個點（閾值 %.4g%s）",
-   "ko": "볼륨 %s -> 껍질 점 %s개 (임계값 %.4g%s)", "de": "Volumen %s -> Hülle %s Punkte (Schwelle %.4g%s)", "hi": "volume %s -> shell %s pts (thr %.4g%s)"
+   "ko": "볼륨 %s -> 껍질 점 %s개 (임계값 %.4g%s)", "de": "Volumen %s -> Hülle %s Punkte (Schwelle %.4g%s)"
   },
   "xt slit scan": {
    "ja": "xt スリットスキャン", "zh": "xt slit scan", "tw": "xt slit scan",
