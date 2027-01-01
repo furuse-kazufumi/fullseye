@@ -6481,7 +6481,7 @@ PANEL_NAME_EN = {"project": "Project", "operators": "Operators", "pipeline": "Pi
 
 #: current UI language (module-level so `tr` works in any nested scope; the value is
 #: switched by build_window's apply_language and mirrors win._lang).
-_UI_LANG = {"code": "en"}
+_UI_LANG = {"code": "en", "window": None}      # window: a mark of the window that set the language last
 
 
 def _named_text(group, name):
@@ -6571,6 +6571,11 @@ FIRST_STEPS_PYTHON = ("1. Press F5: the example in the Program runs",
 _WORD_ROLE = 257          # Qt.UserRole + 1: the English of an entry that is a word of the program
 
 
+#: a translated text -> the English it was last made from. Two English texts can share one translation ("Image viewer" and
+#: "Image Viewer" are both 画像ビューア), so the English of a widget cannot be found again from its text and the table alone.
+_TR_SOURCE = {}
+
+
 def _mark_words(box, keys):
     """The first entries of the list *box* are these words of the program: they follow the language of the window."""
     for i, key in enumerate(keys):
@@ -6585,7 +6590,9 @@ def tr(text):
     なしで i18n.json だけ(ユーザー仕様 2026-08-30: 対訳はテーブルとして一箇所に)。"""
     if _UI_LANG["code"] == "en" or not text:
         return text
-    return STRINGS_I18N.get(text, {}).get(_UI_LANG["code"], text)
+    done = STRINGS_I18N.get(text, {}).get(_UI_LANG["code"], text)
+    _TR_SOURCE[done] = text
+    return done
 
 
 def _escape_action_ampersands(text):
@@ -8193,10 +8200,14 @@ def build_window(model=None, start_mode="pipeline"):
     _UI_LANG["code"] = "en"                    # built in the base language, also beside a window in another one: the texts
     #                                            of a window are found again by their English at a change of the language
 
+    this_window = _UI_LANG["window"] = object()
+
     def _own_language(fn):
         """*fn* writes in the language of this window: the language of ``tr`` is that of the window that changed it last."""
         @functools.wraps(fn)
         def in_it(*args, **kwargs):
+            if _UI_LANG["window"] is this_window:          # no other window was built or changed since
+                return fn(*args, **kwargs)
             shared, _UI_LANG["code"] = _UI_LANG["code"], getattr(win, "_lang", _UI_LANG["code"])
             try:
                 return fn(*args, **kwargs)
@@ -16678,7 +16689,7 @@ def build_window(model=None, start_mode="pipeline"):
             tag_dialog(dlg, "reference")
             _apply_density(dlg)
             studio_theme.release_layout_item_wrappers()
-        return fullseye_suggest_qt._open_dialog(win, _suggest_about, lambda: _UI_LANG.get("code", "en"), prepare=prepare)
+        return fullseye_suggest_qt._open_dialog(win, _suggest_about, lambda: win._lang, prepare=prepare)
     win._open_suggest = open_suggest
 
     def _show_suggest_button():
@@ -19528,6 +19539,9 @@ def build_window(model=None, start_mode="pipeline"):
         if plain in tables:
             return plain
         lang = win._lang
+        made_from = _TR_SOURCE.get(value, _TR_SOURCE.get(plain))
+        if isinstance(tables.get(made_from), dict) and tables[made_from].get(lang) in (value, plain):
+            return made_from
         for key, row in tables.items():
             if isinstance(row, dict) and row.get(lang) in (value, plain):
                 return key
@@ -19764,6 +19778,8 @@ def build_window(model=None, start_mode="pipeline"):
                 key = spin.property("_fs_prefix_key")
                 if isinstance(key, str):
                     spin.setPrefix(tr(key))
+            if dlg is getattr(win, "_suggestion_box", None):        # its words; the text that somebody wrote stays
+                dlg.retranslate(); dlg._make()
             if callable(getattr(dlg, "_fs_title", None)):
                 dlg.setWindowTitle(dlg._fs_title())
             if callable(getattr(dlg, "_relabel", None)):
@@ -19867,7 +19883,7 @@ def build_window(model=None, start_mode="pipeline"):
         # 置いていたあいだ、メニューには出るのに選ぶと英語に戻る言語があった(表に足す
         # だけで増える、という i18n.json の約束をコード側が破っていた)。
         win._lang = lang if lang in LANGUAGES else "en"
-        _UI_LANG["code"] = win._lang
+        _UI_LANG["code"], _UI_LANG["window"] = win._lang, this_window
         # ヘルプの言語はページ内リンクで一時的に固定できる。UI の言語を変えたら
         # その固定を解いて追従へ戻す(片方だけ古い言語のまま残らないように)。
         try:
@@ -20025,7 +20041,7 @@ def build_window(model=None, start_mode="pipeline"):
         timer = QtCore.QTimer(dlg); timer.setSingleShot(True); timer.setInterval(250)
         st = {"op": None, "specs": [], "widgets": {}, "sources": {}, "result": None,
               "sample": None, "error": None, "image": None, "history": [], "script": "",
-              "prefer_image": bool(prefer_image), "csv": {}, "column_widgets": {},
+              "prefer_image": bool(prefer_image), "csv": {}, "column_widgets": {}, "column_names": {},
               "data_check": None}
 
         column_labels = {"part": "part ID", "operator": "operator",
@@ -20157,7 +20173,7 @@ def build_window(model=None, start_mode="pipeline"):
                 form.removeRow(0)
             # 直前の結果は消さない —— 別の op の入力に「直前の結果」として渡せる(op を繋ぐ)
             st.update(op=name, specs=opassist.param_spec(name), widgets={}, sources={},
-                      sample=None, error=None, csv={}, column_widgets={}, data_check=None)
+                      sample=None, error=None, csv={}, column_widgets={}, column_names={}, data_check=None)
             try:
                 first = opassist._note_first_line(name)
             except Exception:                           # noqa: BLE001
@@ -20195,7 +20211,8 @@ def build_window(model=None, start_mode="pipeline"):
                         form.removeRow(old)
                     w = QtWidgets.QComboBox(); w.currentIndexChanged.connect(lambda _=0: update_data_check())
                     st["widgets"][p] = w; st["column_widgets"][p] = w
-                    form.addRow("%s / %s" % (p, tr(column_labels[p])), w)
+                    row_name = QtWidgets.QLabel("%s / %s" % (p, tr(column_labels[p])))
+                    st["column_names"][p] = row_name; form.addRow(row_name, w)
                 check = QtWidgets.QLabel(); check.setWordWrap(True); st["data_check"] = check
                 form.addRow(tr("Data check"), check)
             # 必須の引数は見本の値で埋めておく(空欄のまま押すと TypeError しか出ない)
@@ -20370,6 +20387,11 @@ def build_window(model=None, start_mode="pipeline"):
         dlg._state = st; dlg._select = select; dlg._run = run; dlg._search = search
         dlg._op_list = op_list; dlg._auto = auto; dlg._code = code; dlg._info = info; dlg._pic = pic
         dlg._timer = timer
+
+        def relabel_columns():
+            for p, row_name in st["column_names"].items():
+                row_name.setText("%s / %s" % (p, tr(column_labels[p])))
+        dlg._relabel = relabel_columns
         dlg._load_csv = load_csv; dlg._update_data_check = update_data_check
         dlg._insert = insert_into_editor; dlg._session_script = session_script
         win._last_ledger_runner = dlg
