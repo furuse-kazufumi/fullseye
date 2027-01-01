@@ -174,6 +174,19 @@ def _fresh_studio_settings_per_test(_isolate_windows_installer_state):
 _STUDIO_SETTINGS_SEQ = 0
 
 
+@pytest.fixture(autouse=True)
+def _the_language_of_studio_is_put_back():
+    """試験が替えた画面の言語を、その試験の前の値へ戻す。言語は process に 1 つなので、残すと次の試験の窓が別の言語で作られる。
+
+    The language of Studio is one value per process. A test that changes it would build the windows of the next test in that language."""
+    studio = sys.modules.get("studio")
+    before = studio._UI_LANG["code"] if studio is not None else "en"
+    yield
+    studio = sys.modules.get("studio")
+    if studio is not None and hasattr(studio, "_UI_LANG"):
+        studio._UI_LANG["code"] = before
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_windows_installer_state(tmp_path_factory):
     """登録先を一時フォルダへ替え、本物の既知フォルダーと HKCU Uninstall を隔離する。"""
