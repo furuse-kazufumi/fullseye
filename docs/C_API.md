@@ -356,6 +356,41 @@ PowerShell では「MISSING: a C++ compiler」と出るが、Visual Studio の�
 (`%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe`)の物だけを使う。PATH や作業フォルダに在る
 `vswhere` は実行しない。
 
+## C SDK のテスト / Testing the C SDK
+
+`FULLSEYE_BUILD_TESTS` (default `ON`) enables CTest. The `sdk-core` group
+(5 tests) does not require installing NumPy or the Fullseye Python package.
+Building the bridge still requires CPython 3.11 (including development headers
+and the embedding library) and pybind11. Use the same CMake Python and pybind11
+settings as for a normal SDK build.
+
+```sh
+cmake -S . -B build-core -DFULLSEYE_BUILD_INTEGRATION_TESTS=OFF
+cmake --build build-core
+ctest --test-dir build-core -L '^sdk-core$' --no-tests=error --output-on-failure
+```
+
+`FULLSEYE_BUILD_INTEGRATION_TESTS` defaults to `ON`. The 9 `sdk-integration`
+tests need a working Fullseye Python runtime with its dependencies. If
+`FULLSEYE_TEST_RUNTIME_ROOT` is empty, they still use the source checkout
+as before. To test an installed wheel instead, pass its `site-packages`
+directory, not the venv directory itself. The selected directory must contain
+`fullseye/c_api_bridge.py`. For example, with a Python 3.11 venv containing the
+wheel (adjust the executable path on Windows):
+
+```sh
+runtime_root=$(/path/to/venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+cmake -S . -B build-wheel -DFULLSEYE_TEST_RUNTIME_ROOT="$runtime_root"
+cmake --build build-wheel
+ctest --test-dir build-wheel -L '^sdk-integration$' --no-tests=error --output-on-failure
+```
+
+For multi-config generators, pass the same configuration to `cmake --build`
+(`--config Release`) and `ctest` (`-C Release`). Missing runtime dependencies
+fail the integration tests; they are not silently skipped. A wheel test uses
+the installed Python bridge, so also run the integration group against the
+checkout when testing changes to the source Python bridge.
+
 <a id="troubleshooting"></a>
 
 ## うまく動かないとき / Troubleshooting

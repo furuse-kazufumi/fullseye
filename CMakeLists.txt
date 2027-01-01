@@ -8,6 +8,9 @@ include(CMakePackageConfigHelpers)
 
 option(FULLSEYE_BUILD_NATIVE "Build the optional pybind11 C ABI bridge" ON)
 option(FULLSEYE_BUILD_TESTS "Build native C/C++ examples and CTest gates" ON)
+option(FULLSEYE_BUILD_INTEGRATION_TESTS "Build C SDK tests that need the Fullseye Python runtime" ON)
+set(FULLSEYE_TEST_RUNTIME_ROOT "" CACHE PATH
+    "Runtime root for C SDK integration tests (empty uses the source checkout)")
 option(FULLSEYE_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 # C/C++ public headers and the native bridge contain UTF-8 Japanese comments.
@@ -114,33 +117,10 @@ if(FULLSEYE_BUILD_NATIVE)
   if(FULLSEYE_BUILD_TESTS)
     target_compile_definitions(fullseye_c_api PRIVATE FULLSEYE_C_API_TESTING=1)
     enable_testing()
-    find_package(Threads REQUIRED)
-    add_executable(fullseye_c_example examples/c_api.c)
-    set_property(TARGET fullseye_c_example PROPERTY C_STANDARD 11)
-    target_link_libraries(fullseye_c_example PRIVATE Fullseye::C)
-    add_executable(fullseye_cpp_example examples/cpp_api.cpp)
-    target_link_libraries(fullseye_cpp_example PRIVATE Fullseye::CXX)
-    add_executable(fullseye_c_threads examples/c_threads.c)
-    set_property(TARGET fullseye_c_threads PROPERTY C_STANDARD 11)
-    target_link_libraries(fullseye_c_threads PRIVATE Fullseye::C Threads::Threads)
-    add_executable(fullseye_c_handle_safety examples/c_handle_safety.c)
-    set_property(TARGET fullseye_c_handle_safety PROPERTY C_STANDARD 11)
-    target_link_libraries(fullseye_c_handle_safety PRIVATE Fullseye::C Threads::Threads)
-    add_executable(fullseye_c_abi_0_1_consumer tests/c_abi_0_1_consumer.c)
-    set_property(TARGET fullseye_c_abi_0_1_consumer PROPERTY C_STANDARD 11)
-    target_link_libraries(fullseye_c_abi_0_1_consumer PRIVATE Fullseye::C)
-    add_executable(fullseye_cpp_abi_0_1_consumer tests/cpp_abi_0_1_consumer.cpp)
-    target_link_libraries(fullseye_cpp_abi_0_1_consumer PRIVATE Fullseye::CXX)
-    add_executable(fullseye_c_runtime_configuration examples/c_runtime_configuration.c)
-    set_property(TARGET fullseye_c_runtime_configuration PROPERTY C_STANDARD 11)
-    target_link_libraries(fullseye_c_runtime_configuration PRIVATE Fullseye::C)
     add_executable(fullseye_c_runtime_initialization_failure
                    examples/c_runtime_initialization_failure.c)
     set_property(TARGET fullseye_c_runtime_initialization_failure PROPERTY C_STANDARD 11)
     target_link_libraries(fullseye_c_runtime_initialization_failure PRIVATE Fullseye::C)
-    add_executable(fullseye_c_text_span_limits tests/c_text_span_limits.c)
-    set_property(TARGET fullseye_c_text_span_limits PROPERTY C_STANDARD 11)
-    target_link_libraries(fullseye_c_text_span_limits PRIVATE Fullseye::C)
     add_executable(fullseye_c_runtime_path_limits tests/c_runtime_path_limits.c)
     set_property(TARGET fullseye_c_runtime_path_limits PROPERTY C_STANDARD 11)
     target_link_libraries(fullseye_c_runtime_path_limits PRIVATE Fullseye::C)
@@ -153,27 +133,9 @@ if(FULLSEYE_BUILD_NATIVE)
     add_executable(fullseye_cpp_header_safety tests/cpp_header_safety.cpp)
     target_compile_features(fullseye_cpp_header_safety PRIVATE cxx_std_20)
     target_link_libraries(fullseye_cpp_header_safety PRIVATE Fullseye::CXX)
-    add_executable(fullseye_cpp_pipeline_input_lifetime tests/cpp_pipeline_input_lifetime.cpp)
-    target_compile_features(fullseye_cpp_pipeline_input_lifetime PRIVATE cxx_std_17)
-    target_link_libraries(fullseye_cpp_pipeline_input_lifetime PRIVATE Fullseye::CXX)
-    add_test(NAME fullseye_c_lifecycle
-             COMMAND fullseye_c_example ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME fullseye_cpp_lifecycle
-             COMMAND fullseye_cpp_example ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME fullseye_c_thread_errors
-             COMMAND fullseye_c_threads ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME fullseye_c_handle_safety
-             COMMAND fullseye_c_handle_safety ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME fullseye_c_abi_0_1_consumer
-             COMMAND fullseye_c_abi_0_1_consumer ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME fullseye_cpp_abi_0_1_consumer
-             COMMAND fullseye_cpp_abi_0_1_consumer ${CMAKE_CURRENT_SOURCE_DIR})
-    add_test(NAME fullseye_c_runtime_configuration
-             COMMAND fullseye_c_runtime_configuration ${CMAKE_CURRENT_SOURCE_DIR})
+
     add_test(NAME fullseye_c_runtime_initialization_failure
              COMMAND fullseye_c_runtime_initialization_failure)
-    add_test(NAME fullseye_c_text_span_limits
-             COMMAND fullseye_c_text_span_limits ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME fullseye_c_runtime_path_limits
              COMMAND fullseye_c_runtime_path_limits)
     add_test(NAME fullseye_c_missing_runtime_root
@@ -183,7 +145,79 @@ if(FULLSEYE_BUILD_NATIVE)
              COMMAND fullseye_c_runtime_diagnose)
     add_test(NAME fullseye_cpp_header_safety
              COMMAND fullseye_cpp_header_safety)
-    add_test(NAME fullseye_cpp_pipeline_input_lifetime
-             COMMAND fullseye_cpp_pipeline_input_lifetime ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(
+      fullseye_c_runtime_initialization_failure
+      fullseye_c_runtime_path_limits
+      fullseye_c_missing_runtime_root
+      fullseye_c_runtime_diagnose
+      fullseye_cpp_header_safety
+      PROPERTIES LABELS sdk-core)
+
+    if(FULLSEYE_BUILD_INTEGRATION_TESTS)
+      find_package(Threads REQUIRED)
+      set(_fullseye_test_runtime_root "${FULLSEYE_TEST_RUNTIME_ROOT}")
+      if(_fullseye_test_runtime_root STREQUAL "")
+        set(_fullseye_test_runtime_root "${CMAKE_CURRENT_SOURCE_DIR}")
+      endif()
+      message(STATUS "C SDK integration test runtime root: ${_fullseye_test_runtime_root}")
+
+      add_executable(fullseye_c_example examples/c_api.c)
+      set_property(TARGET fullseye_c_example PROPERTY C_STANDARD 11)
+      target_link_libraries(fullseye_c_example PRIVATE Fullseye::C)
+      add_executable(fullseye_cpp_example examples/cpp_api.cpp)
+      target_link_libraries(fullseye_cpp_example PRIVATE Fullseye::CXX)
+      add_executable(fullseye_c_threads examples/c_threads.c)
+      set_property(TARGET fullseye_c_threads PROPERTY C_STANDARD 11)
+      target_link_libraries(fullseye_c_threads PRIVATE Fullseye::C Threads::Threads)
+      add_executable(fullseye_c_handle_safety examples/c_handle_safety.c)
+      set_property(TARGET fullseye_c_handle_safety PROPERTY C_STANDARD 11)
+      target_link_libraries(fullseye_c_handle_safety PRIVATE Fullseye::C Threads::Threads)
+      add_executable(fullseye_c_abi_0_1_consumer tests/c_abi_0_1_consumer.c)
+      set_property(TARGET fullseye_c_abi_0_1_consumer PROPERTY C_STANDARD 11)
+      target_link_libraries(fullseye_c_abi_0_1_consumer PRIVATE Fullseye::C)
+      add_executable(fullseye_cpp_abi_0_1_consumer tests/cpp_abi_0_1_consumer.cpp)
+      target_link_libraries(fullseye_cpp_abi_0_1_consumer PRIVATE Fullseye::CXX)
+      add_executable(fullseye_c_runtime_configuration examples/c_runtime_configuration.c)
+      set_property(TARGET fullseye_c_runtime_configuration PROPERTY C_STANDARD 11)
+      target_link_libraries(fullseye_c_runtime_configuration PRIVATE Fullseye::C)
+      add_executable(fullseye_c_text_span_limits tests/c_text_span_limits.c)
+      set_property(TARGET fullseye_c_text_span_limits PROPERTY C_STANDARD 11)
+      target_link_libraries(fullseye_c_text_span_limits PRIVATE Fullseye::C)
+      add_executable(fullseye_cpp_pipeline_input_lifetime tests/cpp_pipeline_input_lifetime.cpp)
+      target_compile_features(fullseye_cpp_pipeline_input_lifetime PRIVATE cxx_std_17)
+      target_link_libraries(fullseye_cpp_pipeline_input_lifetime PRIVATE Fullseye::CXX)
+
+      add_test(NAME fullseye_c_lifecycle
+               COMMAND fullseye_c_example "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_cpp_lifecycle
+               COMMAND fullseye_cpp_example "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_c_thread_errors
+               COMMAND fullseye_c_threads "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_c_handle_safety
+               COMMAND fullseye_c_handle_safety "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_c_abi_0_1_consumer
+               COMMAND fullseye_c_abi_0_1_consumer "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_cpp_abi_0_1_consumer
+               COMMAND fullseye_cpp_abi_0_1_consumer "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_c_runtime_configuration
+               COMMAND fullseye_c_runtime_configuration "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_c_text_span_limits
+               COMMAND fullseye_c_text_span_limits "${_fullseye_test_runtime_root}")
+      add_test(NAME fullseye_cpp_pipeline_input_lifetime
+               COMMAND fullseye_cpp_pipeline_input_lifetime "${_fullseye_test_runtime_root}")
+      set_tests_properties(
+        fullseye_c_lifecycle
+        fullseye_cpp_lifecycle
+        fullseye_c_thread_errors
+        fullseye_c_handle_safety
+        fullseye_c_abi_0_1_consumer
+        fullseye_cpp_abi_0_1_consumer
+        fullseye_c_runtime_configuration
+        fullseye_c_text_span_limits
+        fullseye_cpp_pipeline_input_lifetime
+        PROPERTIES LABELS sdk-integration)
+    else()
+      message(STATUS "C SDK integration tests disabled; registering 5 sdk-core tests only")
+    endif()
   endif()
 endif()
