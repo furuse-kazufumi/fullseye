@@ -62,6 +62,7 @@
     "tests/test_linedefects_missed_2026_12_31.py",
     "tests/test_long_waves_and_one_pixel_144.py",
     "tests/test_merged_names_every_entrance_2027_01_01.py",
+    "tests/test_merged_names_review_2027_01_01.py",
     "tests/test_no_direction_notices_144.py",
     "tests/test_operator_alias_backends.py",
     "tests/test_operator_alias_parity.py",
@@ -70,6 +71,7 @@
     "tests/test_release_date.py",
     "tests/test_short_vectors_144.py",
     "tests/test_studio_card_marks_2027_01_01.py",
+    "tests/test_studio_half_translated_2027_01_01.py",
     "tests/test_studio_knob_speed_2027_01_01.py",
     "tests/test_studio_language_left_behind_2027_01_01.py",
     "tests/test_studio_many_regions_2026_12_31.py",
@@ -97,16 +99,13 @@
     "tests/test_i18n_gate_1_0.py",
     "tests/test_lazy_import_spd8.py",
     "tests/test_misfit_notices.py",
-    "tests/test_name_resolution_2026_09_20.py",
     "tests/test_nary_knobs_cli_2026_09_20.py",
     "tests/test_op_blank_frame_documented.py",
     "tests/test_op_border_documented.py",
-    "tests/test_op_card_calls_execute_2026_11_03.py",
     "tests/test_op_discovery.py",
     "tests/test_op_figures.py",
     "tests/test_op_names_phase1.py",
     "tests/test_op_normalisation_documented.py",
-    "tests/test_op_surfaces_from_shipped_side.py",
     "tests/test_opdocs_gpu_route.py",
     "tests/test_opencv_fallback_parity.py",
     "tests/test_opsearch.py",
@@ -119,6 +118,7 @@
     "tests/test_rag_by_ops.py",
     "tests/test_regen_all.py",
     "tests/test_release143_measurement_notices.py",
+    "tests/test_review_fixes_app_2026_10_11.py",
     "tests/test_rg7_overloaded_variants_2026_12_05.py",
     "tests/test_studio_first_minute_2026_11_12.py",
     "tests/test_studio_firstrun_2026_11_13.py",
@@ -152,8 +152,8 @@
     "line_defects",
     "scratch_regions"
    ],
-   "ja": "1.4.5 では変異探針を回していない。最後に測った版は 1.4.3 で、表の数字はそのまま。1.4.3 との差は次のとおり: op の数は同じ(1.4.4 で 2 つに引数 search が増えた。1.4.5 から、同じ答えの op は 1 つの名前で見せ、旧名も使える)、試験ファイルは 26 増えて 52 変わり、消えた試験は 1 件(出なくなった警告の文を見ていた)、5 件は名前と期待が変わった。増えた試験が新しい op を確かめるかどうかは測っていない。",
-   "en": "The mutation probe was not run for 1.4.5. The last release it was run for is 1.4.3, and the numbers of the table are unchanged. The difference from 1.4.3: the same number of operators (two got the new parameter search in 1.4.4; from 1.4.5 operators with the same answer are shown under one name, and the old names still work), 26 test files added and 52 changed, 1 test removed (it read the text of a warning that is no longer given), and 5 have a new name and a new expectation. Whether the added tests check a new operator was not measured."
+   "ja": "1.4.5 では変異探針を回していない。最後に測った版は 1.4.3 で、表の数字はそのまま。1.4.3 との差は次のとおり: op の数は同じ(1.4.4 で 2 つに引数 search が増えた。1.4.5 から、同じ答えの op は 1 つの名前で見せ、旧名も使える)、試験ファイルは 28 増えて 50 変わり、消えた試験は 1 件(出なくなった警告の文を見ていた)、5 件は名前と期待が変わった。増えた試験が新しい op を確かめるかどうかは測っていない。",
+   "en": "The mutation probe was not run for 1.4.5. The last release it was run for is 1.4.3, and the numbers of the table are unchanged. The difference from 1.4.3: the same number of operators (two got the new parameter search in 1.4.4; from 1.4.5 operators with the same answer are shown under one name, and the old names still work), 28 test files added and 50 changed, 1 test removed (it read the text of a warning that is no longer given), and 5 have a new name and a new expectation. Whether the added tests check a new operator was not measured."
   }
  ],
  "method": {
