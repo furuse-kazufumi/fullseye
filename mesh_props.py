@@ -349,8 +349,13 @@ def _edges_cancel(F, n_vertices, sums=1) -> bool:
         weights = weights[:n_vertices]
         weights = (weights ^ (weights >> np.uint64(29))) * np.uint64(0xBF58476D1CE4E5B9)
         weights ^= weights >> np.uint64(32)
+    if len(F) <= 2 * _BLOCK:
+        x, y, z = weights.take(F).T
+        product = x - y
+        product *= y - z
+        return not product.dot(z - x)                           # the sum is already taken modulo 2**64
     for s in range(0, len(F), 2 * _BLOCK):
-        x, y, z = weights.take(F[s:s + 2 * _BLOCK] if len(F) > 2 * _BLOCK else F).T
+        x, y, z = weights.take(F[s:s + 2 * _BLOCK]).T
         product = x - y
         product *= y - z
         total += int(product.dot(z - x))

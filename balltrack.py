@@ -192,18 +192,19 @@ def kalman_ca(z, dt: float, *, q: float = 1.0, r: float = 1.0, x0=None, P0: floa
     Xp = np.empty((N, n))
     Ps = np.empty((N, n, n))
     inn = np.full((N, D), np.nan)
+    eye, seen = np.eye(n), np.isfinite(Z).all(axis=1).tolist()
     for k in range(N):
         if k > 0:
             x = F @ x
             P = F @ P @ F.T + Q
         Xp[k] = x
         zk = Z[k]
-        if np.all(np.isfinite(zk)):
+        if seen[k]:
             y = zk - H @ x
             S = H @ P @ H.T + R
             K = P @ H.T @ np.linalg.inv(S) if r > 0 else P @ H.T @ np.linalg.pinv(S)
             x = x + K @ y
-            P = (np.eye(n) - K @ H) @ P
+            P = (eye - K @ H) @ P
             inn[k] = y
         X[k] = x
         Ps[k] = P
