@@ -118,9 +118,11 @@ def _signature_rows(rows):
     # 公開ラッパーの既定値と台帳の表示用署名も固定する。Pin wrapper defaults and displayed ledger signatures too.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        for namespace, aliases, path in ((fullseye.op, opnames.REGISTRY_ALIASES, "op"),
-                                         (fullseye.ledger, opnames.LEDGER_ALIASES, "ledger")):
-            for name in sorted(set(dir(namespace)) | aliases.keys()):
+        # 統合した op の旧名は dir() に出ないが呼べるので、登録の名前も足す。 / Merged names are callable but not in dir().
+        registered = opnames.REGISTRY_ALIASES.keys() | {row.op_id.split(":", 1)[1] for row in rows if row.tier == "registry"}
+        for namespace, aliases, path in ((fullseye.op, registered, "op"),
+                                         (fullseye.ledger, opnames.LEDGER_ALIASES.keys(), "ledger")):
+            for name in sorted(set(dir(namespace)) | aliases):
                 yield f"public:{path}:{name}", getattr(namespace, name)
 
 
