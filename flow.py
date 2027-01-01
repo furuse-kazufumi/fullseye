@@ -361,12 +361,23 @@ def flow_angle(u, v, ref=None) -> np.ndarray:
 def _warn_flat_points(img, pts, half) -> None:
     """Announce the points inside the frame with one brightness all around / まわりが一様な点の数を知らせる。"""
     H, W = img.shape
-    flat = 0
-    for x, y in pts:
-        if 0 <= x <= W - 1 and 0 <= y <= H - 1:
-            r, c = int(y), int(x)
-            patch = img[max(0, r - half):r + half + 2, max(0, c - half):c + half + 2]
-            flat += bool((patch == patch.flat[0]).all())
+    x, y = pts.T
+    inside = (x >= 0) & (x <= W - 1) & (y >= 0) & (y <= H - 1)
+    r, c = y[inside].astype(int), x[inside].astype(int)
+    near = img[r, c]
+    may = (near == img[np.minimum(r + 1, H - 1), c]) & (near == img[r, np.minimum(c + 1, W - 1)])
+    if not may.any():                                          # the usual case: some pattern right at the point
+        return
+    r, c = r[may], c[may]
+    r0, r1 = np.maximum(r - half, 0), np.minimum(r + half + 2, H)
+    c0, c1 = np.maximum(c - half, 0), np.minimum(c + half + 2, W)
+    steps = np.zeros((2, H + 1, W + 1), np.int64)              # how many neighbours differ, summed from the corner
+    steps[0, 2:, 1:] = img[1:] != img[:-1]
+    steps[1, 1:, 2:] = img[:, 1:] != img[:, :-1]
+    steps = steps.cumsum(axis=1).cumsum(axis=2)
+    down = steps[0, r1, c1] - steps[0, r0 + 1, c1] - steps[0, r1, c0] + steps[0, r0 + 1, c0]
+    across = steps[1, r1, c1] - steps[1, r0, c1] - steps[1, r1, c0 + 1] + steps[1, r0, c0 + 1]
+    flat = int(((down == 0) & (across == 0)).sum())
     if flat:
         warnings.warn("track_points: %d of %d points have a surrounding of one brightness in the first picture, so their motion "
                       "cannot be seen and the positions given for them mean nothing; ok says only that they are inside the frame" % (flat, len(pts)), RuntimeWarning, stacklevel=3)

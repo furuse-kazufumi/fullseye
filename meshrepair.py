@@ -69,7 +69,7 @@ import warnings
 from collections import defaultdict
 
 import numpy as np
-from mesh_props import _closed_volume
+from mesh_props import _closed_volume, _edges_cancel
 from lazy_scipy import lazy_attribute
 csr_matrix = lazy_attribute("scipy.sparse", "csr_matrix")
 from lazy_optional import lazy_attribute
@@ -186,8 +186,7 @@ def is_watertight(V, F) -> bool:
     V, F = _validate(V, F)
     if F.shape[0] == 0:
         return False
-    _, counts = _edge_counts(F)
-    return bool(np.all(counts == 2))
+    return _each_edge_twice(_sorted_edge_codes(F))
 
 
 # --------------------------------------------------------------------------- #
@@ -325,23 +324,52 @@ def orient_consistent(V, F):
     return np.ascontiguousarray(F, np.int64), int(flipped.sum())
 
 
-def _balanced_edges(F) -> bool:
-    """True iff every edge is walked equally often in both directions / どの辺も両方向に同じ回数だけ通る。"""
-    a, b = F.ravel(), F[:, [1, 2, 0]].ravel()
-    a, b = a[a != b], b[a != b]                            # a repeated corner has no direction
-    n = int(F.max(initial=0)) + 1
-    return bool(np.array_equal(np.sort(a * n + b), np.sort(b * n + a)))
+def _sorted_edge_codes(F) -> np.ndarray:
+    """Every walk along an edge as one sorted number: the two corners, and in the last bit the direction / 辺と向きを 1 つの整数に。"""
+    return np.sort(_edge_codes(F), axis=None)
 
 
-def _shell_labels(F) -> np.ndarray:
-    """Number the shells of a closed edge-manifold mesh: faces joined across edges, not at single corners."""
+def _edge_codes(F) -> np.ndarray:
+    a, b = F, F[:, [1, 2, 0]]
+    return (np.minimum(a, b) * (int(F.max(initial=0)) + 1) + np.maximum(a, b)) * 2 + (a > b)
+
+
+def _each_edge_twice(codes) -> bool:
+    edge = codes >> 1
+    return len(edge) % 2 == 0 and bool((edge[::2] == edge[1::2]).all() and (edge[2::2] != edge[:-2:2]).all())
+
+
+def _one_winding(codes) -> bool:
+    """For a mesh with each edge twice: every edge is walked once in each direction / どの辺も両方向に 1 回ずつ。"""
+    return bool((codes[::2] + 1 == codes[1::2]).all() and not (codes[::2] & 1).any())
+
+
+def _wind_shells(F):
+    """One winding for each shell of a mesh with each edge twice -> ``(faces, shell of each face)``, or None for a one-sided one.
+
+    The same answer as the walk of :func:`orient_consistent` before its turn outwards: the first face of a shell stays.
+    Every face stands in a graph twice, as given and turned, joined to the states of its neighbours that fit. On a shell
+    with two sides the graph falls into two halves; on a one-sided one both states of a face hang together.
+    """
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    E = _sorted_edges(F)
-    order = np.lexsort((E[:, 1], E[:, 0]))
-    pair = np.tile(np.arange(len(F)), 3)[order].reshape(-1, 2)            # each edge has exactly two faces
-    graph = coo_matrix((np.ones(len(pair), bool), pair.T), shape=(len(F), len(F)))
-    return connected_components(graph, directed=False)[1]
+    nf = len(F)
+    code = _edge_codes(F).ravel()
+    order = np.argsort(code)
+    f, g = (order // 3).reshape(-1, 2).T
+    odd = ((code[order[::2]] ^ code[order[1::2]]) & 1) == 0        # both walk the edge the same way: one has to turn
+    other = f != g
+    f, g, odd = f[other], g[other], odd[other]
+    rows, cols = np.r_[f, f + nf], np.r_[g + nf * odd, g + nf * ~odd]
+    graph = coo_matrix((np.ones(len(rows), bool), (rows, cols)), shape=(2 * nf, 2 * nf))
+    state = connected_components(graph, directed=False)[1]
+    given, turned = state[:nf], state[nf:]
+    if (given == turned).any():
+        return None
+    _, first, label = np.unique(np.minimum(given, turned), return_index=True, return_inverse=True)
+    label = label.reshape(-1)
+    turn = given != given[first][label]
+    return np.where(turn[:, None], F[:, [0, 2, 1]], F), label
 
 
 def _shell_signs(V, shells) -> np.ndarray:
@@ -363,24 +391,29 @@ def _shell_signs(V, shells) -> np.ndarray:
 def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
     """Return *F* itself when its winding is uniform; otherwise turn the stray triangles and say so (``UserWarning``).
 
-    向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` でそろえて知らせる。
+    向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` と同じにそろえて知らせる。
     Shells that had one winding keep it. A shell with a mixed winding gets the one its place asks for: outwards, or
     inwards around a cavity, judged against the other shells. Of the two overall directions the one that turns fewer
     triangles is taken. A mesh that has no uniform winding is returned as it is, with a warning.
     """
-    if _balanced_edges(F):
+    codes = _sorted_edge_codes(F)
+    twice = _each_edge_twice(codes)
+    if twice and _one_winding(codes):
         return F
-    G = None
-    if bool(np.all(_edge_counts(F)[1] == 2)):
-        G = orient_consistent(V, F)[0]
-    if G is None or not _balanced_edges(G):
+    if not twice and _edges_cancel(F, len(V)):
+        return F
+    settled = _wind_shells(F) if twice else None
+    if settled is None:
         warnings.warn("%s: the triangles do not all face the same way and cannot be given one winding (%s), so the "
-                      "volume has no meaning" % (op, "edges with more than two triangles" if G is None else
-                                                 "the surface has only one side"), UserWarning, stacklevel=stacklevel)
+                      "volume has no meaning" % (op, "the surface has only one side" if twice else
+                                                 "edges with more than two triangles"), UserWarning, stacklevel=stacklevel)
         return F
-    label = _shell_labels(F)
+    G, label = settled
     n = int(label.max()) + 1
-    if n > 1:
+    if n == 1:
+        if _signed_volume(V, G) < 0.0:
+            G = G[:, [0, 2, 1]]
+    else:
         turned = np.bincount(label, (G != F).any(axis=1), n) / np.bincount(label, minlength=n)
         given = np.where(turned == 0.0, 1, np.where(turned == 1.0, -1, 0))       # as in F, the reverse of it, mixed
         shells = np.split(G[np.argsort(label, kind="stable")], np.cumsum(np.bincount(label))[:-1])
@@ -897,12 +930,14 @@ def inertia_tensor(V, F, density=1.0) -> dict:
     density = float(density)
     if not np.isfinite(density) or density <= 0.0:
         raise ValueError("density must be finite and > 0, got %r" % (density,))
-    if not is_watertight(V, F):
+    codes = _sorted_edge_codes(F)
+    if not _each_edge_twice(codes):
         raise ValueError(
             "inertia_tensor requires a watertight (closed, edge-manifold) mesh — the "
             "bounded solid is undefined otherwise; run is_watertight / fill_holes / "
             "orient_consistent first")
-    F = _settle_winding(V, F, "mesh_mass_properties")
+    if not _one_winding(codes):
+        F = _settle_winding(V, F, "mesh_mass_properties")
 
     # Worked out from one vertex and moved back at the end: from a far origin the mass moments cancel to nothing.
     at = V[F[0, 0]]

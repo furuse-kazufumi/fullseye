@@ -14,6 +14,8 @@ from __future__ import annotations
 import numpy as np
 from backend_safe import require_int_param
 from argcheck import result_dict_error
+from mesh import _integer_faces
+from mesh_props import _edges_cancel, _edges_even, _volume_and_gap
 
 __all__ = [
     "perlin2", "fbm_params", "fbm_height", "fbm_gradient", "radial_periodogram", "spectral_slope",
@@ -565,15 +567,18 @@ def mesh_signed_volume(V, F) -> float:
     空の入力(``V`` が 0 要素)は ValueError。"""
     if np.asarray(V).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_signed_volume: V (the vertices) is empty — pass at least one element")
-    from mesh import _integer_faces
-    from mesh_props import _closed_volume
     V = np.asarray(V, np.float64)
     F = _integer_faces(F, "F", "mesh_signed_volume")      # 1.9 を黙って 1 にしない
-    if F.size and F.min() >= 0 and np.isfinite(V).all():
+    volume, gap = _volume_and_gap(V, F)                    # refuses an index out of range
+    # cheap signs of an open mesh first: an odd number of triangles, or a corner that only one of them uses
+    if not len(F) or len(F) % 2 or np.count_nonzero(F == F[0, 0]) < 2 or (not gap and _edges_cancel(F, len(V))):
+        return volume
+    if _edges_even(F, len(V)) and F.min() >= 0 and np.isfinite(V).all():
         from meshrepair import _settle_winding, is_watertight
         if is_watertight(V, F):
-            F = _settle_winding(V, F, "mesh_signed_volume")
-    return _closed_volume(V, F)
+            settled = _settle_winding(V, F, "mesh_signed_volume")
+            return volume if settled is F else _volume_and_gap(V, settled)[0]
+    return volume
 
 
 def tree_mesh(height: float = 6.0, trunk_radius: float = 0.15, crown_radius: float = 1.8, kind: str = "broadleaf",

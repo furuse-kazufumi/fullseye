@@ -243,3 +243,60 @@ def test_three_lobes_below_one_pixel_count_as_zero():
         out = measure.roundness_profile(np.c_[60 + r * np.sin(t), 60 + r * np.cos(t)], form_order=2, source_max_order=3)
         assert out["lobe_count"] == lobes and out["roundness_confirmed"]
     assert "1 px 未満" in measure.roundness_profile.__doc__
+
+
+# ---- the quick checks behind the volumes ----------------------------------------------------------------------------- #
+def _plain_volume(v, f):
+    """The sum as it was written until 1.4.5 / 1.4.5 までの書き方。"""
+    a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]
+    at = a[0].copy()
+    normals = np.cross(b - a, c - a)
+    flat = normals.ravel()
+    six = float((a - at).ravel().dot(flat))
+    left = np.add.reduce(normals)
+    return (six + float(at @ left) if left.dot(left) > 1e-24 * float(flat.dot(flat)) else six) / 6.0
+
+
+def test_the_volume_in_blocks_has_the_same_bits():
+    rng = np.random.default_rng(5)
+    for m in (1, 2, 3, 127, 128, 129, 4095, 4096, 4097, 8192, 20001):
+        for scale in (1.0, 1e-6, 1e5):
+            v = rng.normal(size=(300, 3)) * scale + rng.normal(size=3) * 1e3
+            f = rng.integers(0, 300, (m, 3))
+            assert mesh_props._closed_volume(v, f) == _plain_volume(v, f)
+            assert mesh_props._closed_volume(v, f - 300) == _plain_volume(v, f)          # counted from the end
+    with pytest.raises(IndexError):
+        mesh_props._closed_volume(v, np.array([[0, 1, 300]]))
+
+
+def _balanced(f):
+    a, b = f.ravel(), np.roll(f, -1, axis=1).ravel()
+    return np.array_equal(np.sort(a * 10000 + b), np.sort(b * 10000 + a))
+
+
+def test_the_checks_without_sorting_agree_with_counting():
+    rng = np.random.default_rng(6)
+    hull = meshrepair.convex_hull(rng.normal(size=(400, 3)))[1]
+    for _ in range(300):
+        f = rng.permutation(hull)
+        k = int(rng.integers(0, 4))
+        f = _turn(f, np.arange(k)) if rng.random() < 0.5 else f[k:]
+        f = np.r_[f, f[:1]] if rng.random() < 0.2 else f
+        times = np.unique(np.sort(f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1), axis=0, return_counts=True)[1]
+        assert mesh_props._edges_cancel(f, 400) == _balanced(f)
+        assert mesh_props._edges_even(f, 400) == bool((times % 2 == 0).all())
+        assert meshrepair.is_watertight(np.zeros((400, 3)), f) == bool((times == 2).all())
+
+
+def test_the_shells_are_wound_as_by_the_walk():
+    rng = np.random.default_rng(7)
+    for _ in range(60):
+        v, f = meshrepair.convex_hull(rng.normal(size=(int(rng.integers(5, 60)), 3)))
+        f = rng.permutation(np.r_[f, f[:, ::-1] + len(v)])
+        f = _turn(f, rng.random(len(f)) < rng.random())
+        v = np.r_[v, v * 0.3]
+        got, label = meshrepair._wind_shells(f)
+        want = meshrepair.orient_consistent(v, f)[0]
+        assert label.max() == 1 and _balanced(got)
+        if not np.array_equal(got, want):                                 # the walk may turn the whole mesh outwards
+            assert np.array_equal(got[:, [0, 2, 1]], want)
