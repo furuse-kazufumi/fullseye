@@ -14,8 +14,8 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # boundary — 2D `region` op
 
-- ここに統合: `get_region_contour`（1.4.5 以降）。
-- ここに統合: `region_boundary`（1.4.5 以降）。
+- ここに統合: [`get_region_contour`](get_region_contour.md)（1.4.5 以降）。
+- ここに統合: [`region_boundary`](region_boundary.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "boundary", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

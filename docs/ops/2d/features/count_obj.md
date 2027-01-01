@@ -14,7 +14,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # count_obj — 2D `features` op
 
-- ここに統合: `connect_and_holes`（1.4.5 以降）。
+- ここに統合: [`connect_and_holes`](connect_and_holes.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "count_obj", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

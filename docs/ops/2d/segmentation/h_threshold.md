@@ -14,7 +14,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # band_threshold — 2D `segmentation` op
 
-- `band_threshold` の互換別名は `fast_threshold`。
+- `band_threshold` の互換別名は [`fast_threshold`](fast_threshold.md)。
 - `band_threshold` の互換別名は `h_threshold`。
 
 - **データ種**: `image` → `region`

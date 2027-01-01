@@ -14,7 +14,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # add_gaussian_noise — 2D `noise` op
 
-- `add_gaussian_noise` の互換別名は `add_noise_distribution`。
+- `add_gaussian_noise` の互換別名は [`add_noise_distribution`](add_noise_distribution.md)。
 - `add_gaussian_noise` の互換別名は `add_noise_white`。
 
 - **データ種**: `image` → `image`

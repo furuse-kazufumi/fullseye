@@ -14,8 +14,8 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # opening_circle — 2D `region` op
 
-- ここに統合: `opening_golay`（1.4.5 以降）。
-- ここに統合: `remove_noise_region`（1.4.5 以降）。
+- ここに統合: [`opening_golay`](opening_golay.md)（1.4.5 以降）。
+- ここに統合: [`remove_noise_region`](remove_noise_region.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "opening_circle", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

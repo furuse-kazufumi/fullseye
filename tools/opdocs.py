@@ -1563,13 +1563,19 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     lines.extend(fm)
     lines.append("---")
     lines.append("")
-    from fullseye._name_upgrades import canonical, notes as upgrade_notes, source_name
+    from fullseye._name_upgrades import canonical, note_rows, notes as upgrade_notes, source_name
 
     shown = canonical(name) if dim == "2d" else name
     lines.append(f"# {shown} — {dim.upper()} `{cat}` op")
     lines.append("")
 
     if dim == "2d" and (migrations := upgrade_notes(name, lang)):
+        # 統合先の頁から旧名の頁へ辿れるようにする。 / Link the page of each old name, so no page is orphaned.
+        for i, (old, _route) in enumerate(note_rows(name)):
+            page = by_name.get((dim, old))
+            if old != name and page is not None:
+                href = os.path.relpath(_op_path(page), os.path.dirname(path)).replace(os.sep, "/")
+                migrations[i] = migrations[i].replace(f"`{old}`", f"[`{old}`]({href})", 1)
         lines.extend([*(f"- {line}" for line in migrations), ""])
     # 旧リンクは互換案内にする。 / Keep old links as pointers to the shared help page.
     if shown != name and source_name(shown) != name:

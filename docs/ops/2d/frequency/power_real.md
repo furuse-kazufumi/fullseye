@@ -15,7 +15,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 # fft_real_magnitude — 2D `frequency` op
 
 - `fft_real_magnitude` の互換別名は `power_real`。
-- `fft_real_magnitude` の互換別名は `rft_generic`。
+- `fft_real_magnitude` の互換別名は [`rft_generic`](rft_generic.md)。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "fft_real_magnitude", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

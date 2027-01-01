@@ -14,7 +14,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # fft_phase_display — 2D `frequency` op
 
-- `fft_phase_display` の互換別名は `phase_deg`。
+- `fft_phase_display` の互換別名は [`phase_deg`](phase_deg.md)。
 - `fft_phase_display` の互換別名は `phase_rad`。
 
 - **データ種**: `image` → `image`

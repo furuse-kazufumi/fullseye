@@ -14,7 +14,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # closing_circle — 2D `region` op
 
-- ここに統合: `closing_golay`（1.4.5 以降）。
+- ここに統合: [`closing_golay`](closing_golay.md)（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "closing_circle", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

@@ -14,8 +14,8 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # convex_fill_mask — 2D `region` op
 
-- `convex_fill_mask` の互換別名は `get_region_convex`。
-- `convex_fill_mask` の互換別名は `shape_trans`。
+- `convex_fill_mask` の互換別名は [`get_region_convex`](get_region_convex.md)。
+- `convex_fill_mask` の互換別名は [`shape_trans`](shape_trans.md)。
 - `convex_fill_mask` の互換別名は `sk_convex`。
 
 - **データ種**: `region` → `region`

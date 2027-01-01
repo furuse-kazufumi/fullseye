@@ -14,7 +14,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # threshold_sub_pix — 2D `contour` op
 
-- ここに統合: `sk_find_contours`（1.4.5 以降）。
+- ここに統合: [`sk_find_contours`](sk_find_contours.md)（1.4.5 以降）。
 
 - **データ種**: `image` → `contour`
 - **呼び出し**: `fullseye.apply(img, "threshold_sub_pix", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

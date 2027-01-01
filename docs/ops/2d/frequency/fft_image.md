@@ -14,10 +14,10 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 # fft_log_magnitude — 2D `frequency` op
 
-- `fft_log_magnitude` の互換別名は `fft_generic`。
+- `fft_log_magnitude` の互換別名は [`fft_generic`](fft_generic.md)。
 - `fft_log_magnitude` の互換別名は `fft_image`。
-- `fft_log_magnitude` の互換別名は `power_byte`。
-- `fft_log_magnitude` の互換別名は `power_ln`。
+- `fft_log_magnitude` の互換別名は [`power_byte`](power_byte.md)。
+- `fft_log_magnitude` の互換別名は [`power_ln`](power_ln.md)。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "fft_log_magnitude", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

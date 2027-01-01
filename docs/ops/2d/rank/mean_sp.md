@@ -15,7 +15,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 # percentile_midpoint — 2D `rank` op
 
 - `percentile_midpoint` の互換別名は `mean_sp`。
-- `percentile_midpoint` の互換別名は `trimmed_mean`。
+- `percentile_midpoint` の互換別名は [`trimmed_mean`](trimmed_mean.md)。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "percentile_midpoint", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
