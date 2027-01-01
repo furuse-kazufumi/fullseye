@@ -14,7 +14,7 @@ from fullseye import _upgrade as upgrade
 
 
 def _row(old, keep, arguments="identity", *, same_answer=True, status="approved"):
-    return dict(old=old, keep=keep, arguments=arguments, same_answer=same_answer, since="1.4.4", status=status)
+    return dict(old=old, keep=keep, arguments=arguments, same_answer=same_answer, since="1.4.5", status=status)
 
 
 @pytest.fixture

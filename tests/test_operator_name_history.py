@@ -138,8 +138,8 @@ def test_legacy_name_discovery_and_kept_name_help(tmp_path, monkeypatch, capsys)
         hit = reply["structuredContent"]["ops"][0]
         assert hit["name"] == "otsu" and "same answer: yes" in hit["alias_note"]
         assert "same answer: yes" in reply["content"][0]["text"]
-        assert f"Merged here: {old} (since 1.4.4)." in help_row["name_upgrades"]
-        assert f"Merged here: {old} (since 1.4.4)." in studio_help
+        assert f"Merged here: {old} (since 1.4.5)." in help_row["name_upgrades"]
+        assert f"Merged here: {old} (since 1.4.5)." in studio_help
     monkeypatch.setattr("sys.argv", ["fullseye", "has", "otsu", "--history"])
     assert imgevolve.main() == 0
     output = capsys.readouterr().out

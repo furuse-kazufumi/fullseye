@@ -1070,7 +1070,7 @@
       "change": "Make gen_gabor follow its name.",
       "affected": "Calls using gen_gabor",
       "replacement": null,
-      "warn_in": "1.4.4",
+      "warn_in": "1.4.5",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"
     },
@@ -1120,7 +1120,7 @@
       "change": "Make texture_laws follow its name.",
       "affected": "Calls using texture_laws",
       "replacement": null,
-      "warn_in": "1.4.4",
+      "warn_in": "1.4.5",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"
     },
@@ -1140,7 +1140,7 @@
       "change": "Make select_shape_xld follow its name.",
       "affected": "Calls using select_shape_xld",
       "replacement": null,
-      "warn_in": "1.4.4",
+      "warn_in": "1.4.5",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"
     },
@@ -1150,7 +1150,7 @@
       "change": "Make mean_curvature_flow follow its name.",
       "affected": "Calls using mean_curvature_flow",
       "replacement": null,
-      "warn_in": "1.4.4",
+      "warn_in": "1.4.5",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"
     },
