@@ -2,6 +2,8 @@
 
 The shared language went back to English only at the end of ``build_window``: a word put in place by ``tr`` during the build
 was in the language of the earlier window ("目安箱…"), while the language of the new window was already English."""
+import json
+import pathlib
 import re
 
 import pytest
@@ -140,3 +142,53 @@ def test_two_english_texts_with_one_translation_are_told_apart(desk):
         win._localize(box); change(win, "en")
         assert label.text() == key
         change(win, "ja")
+
+
+@pytest.mark.parametrize("tool", sorted(TOOLS))
+def test_a_tool_window_shown_again_is_in_the_language_of_now(desk, tool):
+    """Opened in Japanese, closed, the language changed, opened again: as if it had been opened in that language."""
+    build, change = desk
+    a = build(); change(a, "ja"); TOOLS[tool](a).close()
+    change(a, "de"); again = TOOLS[tool](a)
+    b = build(); change(b, "de"); fresh = TOOLS[tool](b)
+    if tool == "editor":                                            # a document more: the titles and buttons are compared
+        assert again.windowTitle().rstrip(" *") == fresh.windowTitle().rstrip(" *")      # the second opening typed into it
+        kinds = lambda w: sorted(t for what, t in texts(w) if what.startswith(("QPushButton", "QToolButton")))
+        assert kinds(again) == kinds(fresh)
+    else:
+        assert _different(texts(again), texts(fresh)) == []
+
+
+def test_the_choices_of_the_settings_are_in_the_language_of_now(desk, monkeypatch):
+    build, change = desk
+    win = build()
+    seen = {}
+
+    def run(dlg):
+        for lang in ("ja", "ko", "de", "en", "de"):
+            change(win, lang)
+            seen.setdefault(lang, []).append([[w.itemText(i) for i in range(w.count())] for w in dlg._strip_combos + dlg._theme_combos])
+        return QtWidgets.QDialog.Rejected
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", run)
+    win._open_system_settings()
+    assert seen["de"][0] == seen["de"][1]
+    assert len({str(v[0]) for v in seen.values()}) == 4
+    for lang in ("ja", "ko", "de", "en"):
+        change(win, lang)
+        for box, prefix, modes in zip(seen[lang][0], ("strip_", "overflow_"), (studio.studio_panels.STRIP_MODES, studio.studio_panels.OVERFLOW_MODES)):
+            assert box == [studio.studio_panels.plain_text(win._actions[prefix + m].text()).split(": ", 1)[-1] for m in modes], lang
+
+
+def test_no_makeshift_translation_is_shown():
+    """A mark for "not translated yet" in front of the English ("UI-Hinweis: Editor") is never in a table."""
+    with open(pathlib.Path(studio.__file__).parent / "studio_assets" / "i18n.json", encoding="utf-8") as f:
+        tables = json.load(f)
+    found, rows = [], 0
+    for name, table in tables.items():
+        for key, row in (table.items() if isinstance(table, dict) else ()):
+            for lang, text in (row.items() if isinstance(row, dict) else ()):
+                rows += 1
+                if re.match(r"(UI-Hinweis|界面提示|介面提示|화면 안내|UI सूचना)\s*[:：]", str(text)) or re.fullmatch(
+                        r"[^:：]{1,24}[:：]\s*" + re.escape(key), str(text)):
+                    found.append((name, lang, text))
+    assert rows > 5000 and found == []

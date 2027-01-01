@@ -19764,9 +19764,7 @@ def build_window(model=None, start_mode="pipeline"):
         """The texts of the open tool windows that no table holds: entries of lists to choose from, the word in front of a
         number, the title. Only what the program marked as its word (:func:`_mark_words`) is touched: an entry can also be
         the user's (a column of a CSV, the value of an argument), and it is used as it stands."""
-        for dlg in win.findChildren(QtWidgets.QDialog):
-            if not dlg.isVisible():
-                continue
+        for dlg in win.findChildren(QtWidgets.QDialog):            # a hidden one too: it is shown again as it is
             for combo in dlg.findChildren(QtWidgets.QComboBox):
                 blocked = combo.blockSignals(True)
                 for i in range(combo.count()):
@@ -19814,7 +19812,6 @@ def build_window(model=None, start_mode="pipeline"):
                                sync_code=not model.stages)
             watch_table.setHorizontalHeaderLabels([_named_text("variables", _n) for _n in ("expression", "value")])
             _relabel_variables()                             # 変数の欄の行と値の説明
-            _relabel_open_dialogs()
             _relabel_result()                                # 画像の欄の文とインスペクタの項目名(絵には触らない)
             _cur_msg = status.currentMessage()
             if _cur_msg and _cur_msg == state.get("run_flash_text"):     # 状態行の『Run: done / Result: …』を新しい言語で
@@ -19899,6 +19896,10 @@ def build_window(model=None, start_mode="pipeline"):
         _sync_panel_search_names()
         if getattr(win, "_apply_theme", None) is not None:
             win._apply_theme(save=False)          # the UI font stack is per language
+        try:
+            _relabel_open_dialogs()               # after the theme: it also puts the texts of the panel actions in the language
+        except RuntimeError as exc:               # a window that is being deleted
+            _log_soft_failure("could not relabel a tool window", exc)
         for code, a in win._lang_actions.items():
             a.setChecked(code == win._lang)
         _pw = getattr(win, "_params_window", None)           # D87: the parameter window follows (8.5)
