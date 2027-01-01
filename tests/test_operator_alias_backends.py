@@ -61,8 +61,11 @@ def tables(tmp_path_factory):
         assert done.returncode == 0, done.stderr[-3000:]
         return json.loads(out.read_text(encoding="utf-8"))["table"]
 
+    # torch ありの記録は torch のある環境で、*_notorch の記録はどの環境でも比べる。
+    # The records with torch need torch; the *_notorch records are compared everywhere.
+    modes = [mode for mode in RECORDED if mode.endswith("_notorch") or importlib.util.find_spec("torch") is not None]
     with ThreadPoolExecutor(2) as pool:
-        return dict(zip(RECORDED, pool.map(run, RECORDED), strict=True))
+        return dict(zip(modes, pool.map(run, modes), strict=True))
 
 
 def _expand(summary, names):
@@ -71,21 +74,23 @@ def _expand(summary, names):
 
 @pytest.mark.parametrize("mode", list(RECORDED))
 def test_legacy_names_match_1_4_1(tables, mode):
+    if mode not in tables:
+        pytest.skip("recorded with torch; %s_notorch is compared instead" % mode)
     table = tables[mode]
     assert len(table) == 54
     before, now = _expand(RECORDED[mode], table), _expand(probe.summary(table), table)
     assert before.keys() == now.keys() and len(before) > 54 * 25
     changed = {key: (before[key], now[key]) for key in before if before[key] != now[key]}
-    intended = {**INTENDED, **(INTENDED_WITHOUT_OPENCV if mode == "nocv" else {})}
+    intended = {**INTENDED, **(INTENDED_WITHOUT_OPENCV if mode.startswith("nocv") else {})}
     assert {key: new for key, (_, new) in changed.items()} == {key: new for key, (new, _) in intended.items()}, changed
 
 
 def test_refusals_name_the_caller(tables):
-    refused = [old for old, row in tables["noski"].items() if row["apply"][0] == "refused"]
+    refused = [old for old, row in tables["noski_notorch"].items() if row["apply"][0] == "refused"]
     assert len(refused) >= 8                # 8 つの旧名は scikit-image が要る。 / Eight legacy names need scikit-image.
     for old in refused:
         for entry in ("apply", "apply_upper", "op", "pipeline", "recipe", "graph", "decoded", "studio_python_op", "mcp_apply"):
-            result = probe.outcome(old, tables["noski"][old][entry])
+            result = probe.outcome(old, tables["noski_notorch"][old][entry])
             assert str(result).startswith("refused") and "without" not in result, (old, entry, result)
 
 

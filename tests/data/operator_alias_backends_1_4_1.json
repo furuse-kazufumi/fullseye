@@ -1052,5 +1052,1087 @@
     "watersheds_threshold": "\"refused with the name\""
    }
   }
+ },
+ "all_notorch": {
+  "accel_batch": {
+   "usual": "\"refused KeyError\"",
+   "except": {
+    "fill_holes": "\"answer\"",
+    "affine_trans_image_size": "\"refused NameError without the name\"",
+    "bit_not": "\"refused NameError without the name\"",
+    "dual_rank": "\"refused NameError without the name\"",
+    "erosion_golay": "\"refused NameError without the name\"",
+    "opening_golay": "\"refused NameError without the name\"",
+    "rank_rect": "\"refused NameError without the name\"",
+    "reg_dilate": "\"refused NameError without the name\"",
+    "reg_erode": "\"refused NameError without the name\"",
+    "remove_noise_region": "\"refused NameError without the name\""
+   }
+  },
+  "accel_pipeline": {
+   "usual": "\"refused KeyError\"",
+   "except": {
+    "fill_holes": "\"answer\"",
+    "affine_trans_image_size": "\"refused NameError without the name\"",
+    "bit_not": "\"refused NameError without the name\"",
+    "dual_rank": "\"refused NameError without the name\"",
+    "erosion_golay": "\"refused NameError without the name\"",
+    "opening_golay": "\"refused NameError without the name\"",
+    "rank_rect": "\"refused NameError without the name\"",
+    "reg_dilate": "\"refused NameError without the name\"",
+    "reg_erode": "\"refused NameError without the name\"",
+    "remove_noise_region": "\"refused NameError without the name\""
+   }
+  },
+  "apply": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\""
+   }
+  },
+  "apply_empty": {
+   "usual": "\"refused ValueError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\""
+   }
+  },
+  "apply_fallback": {
+   "usual": "\"answer\"",
+   "except": {}
+  },
+  "apply_nan": {
+   "usual": "\"refused FsValueError\"",
+   "except": {}
+  },
+  "apply_nan_allowed": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\"",
+    "add_noise_distribution": "\"refused ValueError without the name\"",
+    "add_noise_white": "\"refused ValueError without the name\"",
+    "affine_trans_image_size": "\"refused ValueError without the name\"",
+    "auto_threshold": "\"refused ValueError without the name\"",
+    "bin_threshold": "\"refused ValueError without the name\"",
+    "binary_threshold": "\"refused ValueError without the name\"",
+    "bit_not": "\"refused ValueError without the name\"",
+    "dual_rank": "\"refused ValueError without the name\"",
+    "fft_generic": "\"refused ValueError without the name\"",
+    "fft_image": "\"refused ValueError without the name\"",
+    "guided_filter": "\"refused ValueError without the name\"",
+    "mean_sp": "\"refused ValueError without the name\"",
+    "phase_deg": "\"refused ValueError without the name\"",
+    "phase_rad": "\"refused ValueError without the name\"",
+    "polar_trans_image_ext": "\"refused ValueError without the name\"",
+    "power_byte": "\"refused ValueError without the name\"",
+    "power_ln": "\"refused ValueError without the name\"",
+    "power_real": "\"refused ValueError without the name\"",
+    "projective_trans_image_size": "\"refused ValueError without the name\"",
+    "rank_rect": "\"refused ValueError without the name\"",
+    "rft_generic": "\"refused ValueError without the name\"",
+    "trimmed_mean": "\"refused ValueError without the name\"",
+    "rgb3_to_gray": "\"refused ValueError\""
+   }
+  },
+  "apply_text": {
+   "usual": "\"refused TypeError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused TypeError without the name\"",
+    "gen_region_polygon_xld": "\"refused TypeError without the name\""
+   }
+  },
+  "apply_upper": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\""
+   }
+  },
+  "apply_volume": {
+   "usual": "\"refused ValueError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\""
+   }
+  },
+  "command_has": {
+   "usual": "[0, true, false]",
+   "except": {}
+  },
+  "command_pipeline": {
+   "usual": "\"refused SystemExit without the name\"",
+   "except": {}
+  },
+  "decoded": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused TypeError without the name\"",
+    "gen_region_polygon_xld": "\"refused TypeError without the name\""
+   }
+  },
+  "describe": {
+   "usual": "true",
+   "except": {}
+  },
+  "encoded": {
+   "usual": "[0.23, 0.78]",
+   "except": {}
+  },
+  "find_op": {
+   "usual": "true",
+   "except": {}
+  },
+  "graph": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "affine_trans_polygon_xld": "\"refused TypeError\"",
+    "gen_region_polygon_xld": "\"refused TypeError\""
+   }
+  },
+  "graph_check": {
+   "usual": "[]",
+   "except": {}
+  },
+  "list_ops": {
+   "usual": "true",
+   "except": {}
+  },
+  "list_search": {
+   "usual": "true",
+   "except": {}
+  },
+  "mcp_apply": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\"",
+    "connect_and_holes": "1.0",
+    "affine_trans_polygon_xld": "null",
+    "sk_find_contours": "null"
+   }
+  },
+  "mcp_help": {
+   "usual": "true",
+   "except": {
+    "fill_holes": "false"
+   }
+  },
+  "mcp_pipeline": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\""
+   }
+  },
+  "mcp_search": {
+   "usual": "true",
+   "except": {}
+  },
+  "op": {
+   "usual": "\"answer\"",
+   "except": {}
+  },
+  "op_find": {
+   "usual": "true",
+   "except": {}
+  },
+  "op_names": {
+   "usual": "true",
+   "except": {}
+  },
+  "pipeline": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\""
+   }
+  },
+  "recipe": {
+   "usual": "\"answer\"",
+   "except": {}
+  },
+  "recipe_links": {
+   "usual": "[[[1, 0, \"image\", \"image\", true]], true]",
+   "except": {
+    "rgb3_to_gray": "[[[1, 0, \"color\", \"color\", true]], true]",
+    "affine_trans_polygon_xld": "[[[1, 0, \"contour\", \"contour\", true]], true]",
+    "gen_region_polygon_xld": "[[[1, 0, \"contour\", \"contour\", true]], true]",
+    "closing_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "connect_and_holes": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "erosion_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "fill_holes": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "get_region_contour": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "get_region_convex": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "morph_skeleton": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "opening_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "reg_dilate": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "reg_erode": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "region_boundary": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "remove_noise_region": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "shape_trans": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_convex": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_skeleton": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_thin": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "thinning_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "thinning_seq": "[[[1, 0, \"region\", \"region\", true]], true]"
+   }
+  },
+  "runtime_table": {
+   "usual": "true",
+   "except": {}
+  },
+  "saved_json": {
+   "usual": "[[\"<old>\", 0.23, 0.78]]",
+   "except": {}
+  },
+  "search_ops": {
+   "usual": "true",
+   "except": {}
+  },
+  "studio_hdev": {
+   "usual": "[[[\"<old>\", 0.23, 0.78]], []]",
+   "except": {}
+  },
+  "studio_hdev_all": {
+   "usual": "[[[\"<old>\", 0.23, 0.78]], []]",
+   "except": {}
+  },
+  "studio_hdev_run": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\""
+   }
+  },
+  "studio_python": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\""
+   }
+  },
+  "studio_python_op": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\""
+   }
+  }
+ },
+ "nocv_notorch": {
+  "accel_batch": {
+   "usual": "\"refused KeyError\"",
+   "except": {
+    "fill_holes": "\"answer\"",
+    "affine_trans_image_size": "\"refused NameError without the name\"",
+    "bit_not": "\"refused NameError without the name\"",
+    "dual_rank": "\"refused NameError without the name\"",
+    "erosion_golay": "\"refused NameError without the name\"",
+    "opening_golay": "\"refused NameError without the name\"",
+    "rank_rect": "\"refused NameError without the name\"",
+    "reg_dilate": "\"refused NameError without the name\"",
+    "reg_erode": "\"refused NameError without the name\"",
+    "remove_noise_region": "\"refused NameError without the name\""
+   }
+  },
+  "accel_pipeline": {
+   "usual": "\"refused KeyError\"",
+   "except": {
+    "fill_holes": "\"answer\"",
+    "affine_trans_image_size": "\"refused NameError without the name\"",
+    "bit_not": "\"refused NameError without the name\"",
+    "dual_rank": "\"refused NameError without the name\"",
+    "erosion_golay": "\"refused NameError without the name\"",
+    "opening_golay": "\"refused NameError without the name\"",
+    "rank_rect": "\"refused NameError without the name\"",
+    "reg_dilate": "\"refused NameError without the name\"",
+    "reg_erode": "\"refused NameError without the name\"",
+    "remove_noise_region": "\"refused NameError without the name\""
+   }
+  },
+  "apply": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\""
+   }
+  },
+  "apply_empty": {
+   "usual": "\"refused ValueError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\""
+   }
+  },
+  "apply_fallback": {
+   "usual": "\"answer\"",
+   "except": {
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\""
+   }
+  },
+  "apply_nan": {
+   "usual": "\"refused FsValueError\"",
+   "except": {}
+  },
+  "apply_nan_allowed": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\"",
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\"",
+    "add_noise_distribution": "\"refused ValueError without the name\"",
+    "add_noise_white": "\"refused ValueError without the name\"",
+    "affine_trans_image_size": "\"refused ValueError without the name\"",
+    "auto_threshold": "\"refused ValueError without the name\"",
+    "bin_threshold": "\"refused ValueError without the name\"",
+    "binary_threshold": "\"refused ValueError without the name\"",
+    "bit_not": "\"refused ValueError without the name\"",
+    "dual_rank": "\"refused ValueError without the name\"",
+    "fft_generic": "\"refused ValueError without the name\"",
+    "fft_image": "\"refused ValueError without the name\"",
+    "mean_sp": "\"refused ValueError without the name\"",
+    "phase_deg": "\"refused ValueError without the name\"",
+    "phase_rad": "\"refused ValueError without the name\"",
+    "power_byte": "\"refused ValueError without the name\"",
+    "power_ln": "\"refused ValueError without the name\"",
+    "power_real": "\"refused ValueError without the name\"",
+    "rank_rect": "\"refused ValueError without the name\"",
+    "rft_generic": "\"refused ValueError without the name\"",
+    "trimmed_mean": "\"refused ValueError without the name\"",
+    "rgb3_to_gray": "\"refused ValueError\""
+   }
+  },
+  "apply_text": {
+   "usual": "\"refused TypeError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused TypeError without the name\"",
+    "gen_region_polygon_xld": "\"refused TypeError without the name\""
+   }
+  },
+  "apply_upper": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\""
+   }
+  },
+  "apply_volume": {
+   "usual": "\"refused ValueError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\""
+   }
+  },
+  "command_has": {
+   "usual": "[0, true, false]",
+   "except": {}
+  },
+  "command_pipeline": {
+   "usual": "\"refused SystemExit without the name\"",
+   "except": {}
+  },
+  "decoded": {
+   "usual": "\"answer\"",
+   "except": {
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\"",
+    "affine_trans_polygon_xld": "\"refused TypeError without the name\"",
+    "gen_region_polygon_xld": "\"refused TypeError without the name\""
+   }
+  },
+  "describe": {
+   "usual": "true",
+   "except": {}
+  },
+  "encoded": {
+   "usual": "[0.23, 0.78]",
+   "except": {
+    "guided_filter": "null",
+    "polar_trans_image_ext": "null",
+    "projective_trans_image_size": "null"
+   }
+  },
+  "find_op": {
+   "usual": "true",
+   "except": {}
+  },
+  "graph": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\"",
+    "affine_trans_polygon_xld": "\"refused TypeError\"",
+    "gen_region_polygon_xld": "\"refused TypeError\""
+   }
+  },
+  "graph_check": {
+   "usual": "[]",
+   "except": {}
+  },
+  "list_ops": {
+   "usual": "true",
+   "except": {}
+  },
+  "list_search": {
+   "usual": "true",
+   "except": {}
+  },
+  "mcp_apply": {
+   "usual": "\"answer\"",
+   "except": {
+    "guided_filter": "\"refused with the name\"",
+    "lines_facet": "\"refused with the name\"",
+    "polar_trans_image_ext": "\"refused with the name\"",
+    "projective_trans_image_size": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\"",
+    "connect_and_holes": "1.0",
+    "affine_trans_polygon_xld": "null",
+    "sk_find_contours": "null"
+   }
+  },
+  "mcp_help": {
+   "usual": "true",
+   "except": {
+    "fill_holes": "false"
+   }
+  },
+  "mcp_pipeline": {
+   "usual": "\"answer\"",
+   "except": {
+    "guided_filter": "\"refused with the name\"",
+    "lines_facet": "\"refused with the name\"",
+    "polar_trans_image_ext": "\"refused with the name\"",
+    "projective_trans_image_size": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\""
+   }
+  },
+  "mcp_search": {
+   "usual": "true",
+   "except": {}
+  },
+  "op": {
+   "usual": "\"answer\"",
+   "except": {
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\""
+   }
+  },
+  "op_find": {
+   "usual": "true",
+   "except": {}
+  },
+  "op_names": {
+   "usual": "true",
+   "except": {}
+  },
+  "pipeline": {
+   "usual": "\"answer\"",
+   "except": {
+    "lines_facet": "\"refused AttributeError without the name\"",
+    "sk_meijering": "\"refused AttributeError without the name\"",
+    "guided_filter": "\"refused MissingDependencyError\"",
+    "polar_trans_image_ext": "\"refused MissingDependencyError\"",
+    "projective_trans_image_size": "\"refused MissingDependencyError\""
+   }
+  },
+  "recipe": {
+   "usual": "\"answer\"",
+   "except": {
+    "guided_filter": "\"refused RecipeStageError\"",
+    "polar_trans_image_ext": "\"refused RecipeStageError\"",
+    "projective_trans_image_size": "\"refused RecipeStageError\""
+   }
+  },
+  "recipe_links": {
+   "usual": "[[[1, 0, \"image\", \"image\", true]], true]",
+   "except": {
+    "rgb3_to_gray": "[[[1, 0, \"color\", \"color\", true]], true]",
+    "affine_trans_polygon_xld": "[[[1, 0, \"contour\", \"contour\", true]], true]",
+    "gen_region_polygon_xld": "[[[1, 0, \"contour\", \"contour\", true]], true]",
+    "closing_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "connect_and_holes": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "erosion_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "fill_holes": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "get_region_contour": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "get_region_convex": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "morph_skeleton": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "opening_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "reg_dilate": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "reg_erode": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "region_boundary": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "remove_noise_region": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "shape_trans": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_convex": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_skeleton": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_thin": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "thinning_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "thinning_seq": "[[[1, 0, \"region\", \"region\", true]], true]"
+   }
+  },
+  "runtime_table": {
+   "usual": "true",
+   "except": {}
+  },
+  "saved_json": {
+   "usual": "[[\"<old>\", 0.23, 0.78]]",
+   "except": {}
+  },
+  "search_ops": {
+   "usual": "true",
+   "except": {}
+  },
+  "studio_hdev": {
+   "usual": "[[[\"<old>\", 0.23, 0.78]], []]",
+   "except": {}
+  },
+  "studio_hdev_all": {
+   "usual": "[[[\"<old>\", 0.23, 0.78]], []]",
+   "except": {}
+  },
+  "studio_hdev_run": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\"",
+    "guided_filter": "\"refused with the name\"",
+    "polar_trans_image_ext": "\"refused with the name\"",
+    "projective_trans_image_size": "\"refused with the name\""
+   }
+  },
+  "studio_python": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\"",
+    "guided_filter": "\"refused with the name\"",
+    "polar_trans_image_ext": "\"refused with the name\"",
+    "projective_trans_image_size": "\"refused with the name\""
+   }
+  },
+  "studio_python_op": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\"",
+    "guided_filter": "\"refused with the name\"",
+    "polar_trans_image_ext": "\"refused with the name\"",
+    "projective_trans_image_size": "\"refused with the name\""
+   }
+  }
+ },
+ "noski_notorch": {
+  "accel_batch": {
+   "usual": "\"refused KeyError\"",
+   "except": {
+    "fill_holes": "\"answer\"",
+    "affine_trans_image_size": "\"refused NameError without the name\"",
+    "bit_not": "\"refused NameError without the name\"",
+    "dual_rank": "\"refused NameError without the name\"",
+    "erosion_golay": "\"refused NameError without the name\"",
+    "opening_golay": "\"refused NameError without the name\"",
+    "rank_rect": "\"refused NameError without the name\"",
+    "reg_dilate": "\"refused NameError without the name\"",
+    "reg_erode": "\"refused NameError without the name\"",
+    "remove_noise_region": "\"refused NameError without the name\""
+   }
+  },
+  "accel_pipeline": {
+   "usual": "\"refused KeyError\"",
+   "except": {
+    "fill_holes": "\"answer\"",
+    "affine_trans_image_size": "\"refused NameError without the name\"",
+    "bit_not": "\"refused NameError without the name\"",
+    "dual_rank": "\"refused NameError without the name\"",
+    "erosion_golay": "\"refused NameError without the name\"",
+    "opening_golay": "\"refused NameError without the name\"",
+    "rank_rect": "\"refused NameError without the name\"",
+    "reg_dilate": "\"refused NameError without the name\"",
+    "reg_erode": "\"refused NameError without the name\"",
+    "remove_noise_region": "\"refused NameError without the name\""
+   }
+  },
+  "apply": {
+   "usual": "\"answer\"",
+   "except": {
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\"",
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\""
+   }
+  },
+  "apply_empty": {
+   "usual": "\"refused ValueError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\"",
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\""
+   }
+  },
+  "apply_fallback": {
+   "usual": "\"answer\"",
+   "except": {
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\"",
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\""
+   }
+  },
+  "apply_nan": {
+   "usual": "\"refused FsValueError\"",
+   "except": {
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\""
+   }
+  },
+  "apply_nan_allowed": {
+   "usual": "\"refused ValueError without the name\"",
+   "except": {
+    "closing_golay": "\"answer\"",
+    "connect_and_holes": "\"answer\"",
+    "dots_image": "\"answer\"",
+    "erosion_golay": "\"answer\"",
+    "fast_threshold": "\"answer\"",
+    "fill_holes": "\"answer\"",
+    "get_region_contour": "\"answer\"",
+    "h_threshold": "\"answer\"",
+    "morph_skeleton": "\"answer\"",
+    "nonmax_suppression_amp": "\"answer\"",
+    "opening_golay": "\"answer\"",
+    "reg_dilate": "\"answer\"",
+    "reg_erode": "\"answer\"",
+    "region_boundary": "\"answer\"",
+    "regiongrowing_mean": "\"answer\"",
+    "remove_noise_region": "\"answer\"",
+    "thinning_golay": "\"answer\"",
+    "thinning_seq": "\"answer\"",
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\"",
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\"",
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\"",
+    "rgb3_to_gray": "\"refused ValueError\""
+   }
+  },
+  "apply_text": {
+   "usual": "\"refused TypeError\"",
+   "except": {
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\"",
+    "affine_trans_polygon_xld": "\"refused TypeError without the name\"",
+    "gen_region_polygon_xld": "\"refused TypeError without the name\""
+   }
+  },
+  "apply_upper": {
+   "usual": "\"answer\"",
+   "except": {
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\"",
+    "sk_convex": "\"refused UnknownOperatorError\"",
+    "sk_find_contours": "\"refused UnknownOperatorError\"",
+    "sk_hysteresis": "\"refused UnknownOperatorError\"",
+    "sk_meijering": "\"refused UnknownOperatorError\"",
+    "sk_skeleton": "\"refused UnknownOperatorError\"",
+    "sk_thin": "\"refused UnknownOperatorError\""
+   }
+  },
+  "apply_volume": {
+   "usual": "\"refused ValueError\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused IndexError without the name\"",
+    "gen_region_polygon_xld": "\"refused IndexError without the name\"",
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\""
+   }
+  },
+  "command_has": {
+   "usual": "[0, true, false]",
+   "except": {
+    "sk_convex": "[1, false, true]",
+    "sk_find_contours": "[1, false, true]",
+    "sk_hysteresis": "[1, false, true]",
+    "sk_meijering": "[1, false, true]",
+    "sk_skeleton": "[1, false, true]",
+    "sk_thin": "[1, false, true]"
+   }
+  },
+  "command_pipeline": {
+   "usual": "\"refused SystemExit without the name\"",
+   "except": {
+    "sk_convex": "\"refused SystemExit\"",
+    "sk_find_contours": "\"refused SystemExit\"",
+    "sk_hysteresis": "\"refused SystemExit\"",
+    "sk_meijering": "\"refused SystemExit\"",
+    "sk_skeleton": "\"refused SystemExit\"",
+    "sk_thin": "\"refused SystemExit\""
+   }
+  },
+  "decoded": {
+   "usual": "\"answer\"",
+   "except": {
+    "sk_convex": "\"refused KeyError\"",
+    "sk_find_contours": "\"refused KeyError\"",
+    "sk_hysteresis": "\"refused KeyError\"",
+    "sk_meijering": "\"refused KeyError\"",
+    "sk_skeleton": "\"refused KeyError\"",
+    "sk_thin": "\"refused KeyError\"",
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\"",
+    "affine_trans_polygon_xld": "\"refused TypeError without the name\"",
+    "gen_region_polygon_xld": "\"refused TypeError without the name\""
+   }
+  },
+  "describe": {
+   "usual": "true",
+   "except": {}
+  },
+  "encoded": {
+   "usual": "[0.23, 0.78]",
+   "except": {
+    "get_region_convex": "null",
+    "lines_facet": "null",
+    "pouring": "null",
+    "shape_trans": "null",
+    "sk_convex": "null",
+    "sk_find_contours": "null",
+    "sk_hysteresis": "null",
+    "sk_meijering": "null",
+    "sk_skeleton": "null",
+    "sk_thin": "null",
+    "watersheds_threshold": "null"
+   }
+  },
+  "find_op": {
+   "usual": "true",
+   "except": {
+    "sk_convex": "false",
+    "sk_find_contours": "false",
+    "sk_hysteresis": "false",
+    "sk_meijering": "false",
+    "sk_skeleton": "false",
+    "sk_thin": "false"
+   }
+  },
+  "graph": {
+   "usual": "\"answer\"",
+   "except": {
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\"",
+    "affine_trans_polygon_xld": "\"refused TypeError\"",
+    "gen_region_polygon_xld": "\"refused TypeError\"",
+    "sk_convex": "\"refused ValueError\"",
+    "sk_find_contours": "\"refused ValueError\"",
+    "sk_hysteresis": "\"refused ValueError\"",
+    "sk_meijering": "\"refused ValueError\"",
+    "sk_skeleton": "\"refused ValueError\"",
+    "sk_thin": "\"refused ValueError\""
+   }
+  },
+  "graph_check": {
+   "usual": "[]",
+   "except": {
+    "sk_convex": "[\"unknown op 'sk_convex'\"]",
+    "sk_find_contours": "[\"unknown op 'sk_find_contours'\"]",
+    "sk_hysteresis": "[\"unknown op 'sk_hysteresis'\"]",
+    "sk_meijering": "[\"unknown op 'sk_meijering'\"]",
+    "sk_skeleton": "[\"unknown op 'sk_skeleton'\"]",
+    "sk_thin": "[\"unknown op 'sk_thin'\"]"
+   }
+  },
+  "list_ops": {
+   "usual": "true",
+   "except": {
+    "sk_convex": "false",
+    "sk_meijering": "false"
+   }
+  },
+  "list_search": {
+   "usual": "true",
+   "except": {
+    "sk_convex": "false",
+    "sk_find_contours": "false",
+    "sk_hysteresis": "false",
+    "sk_meijering": "false",
+    "sk_skeleton": "false",
+    "sk_thin": "false"
+   }
+  },
+  "mcp_apply": {
+   "usual": "\"answer\"",
+   "except": {
+    "sk_convex": "\"refused ArgError\"",
+    "sk_find_contours": "\"refused ArgError\"",
+    "sk_hysteresis": "\"refused ArgError\"",
+    "sk_meijering": "\"refused ArgError\"",
+    "sk_skeleton": "\"refused ArgError\"",
+    "sk_thin": "\"refused ArgError\"",
+    "get_region_convex": "\"refused with the name\"",
+    "lines_facet": "\"refused with the name\"",
+    "pouring": "\"refused with the name\"",
+    "shape_trans": "\"refused with the name\"",
+    "watersheds_threshold": "\"refused with the name\"",
+    "connect_and_holes": "1.0",
+    "affine_trans_polygon_xld": "null"
+   }
+  },
+  "mcp_help": {
+   "usual": "true",
+   "except": {
+    "fill_holes": "false"
+   }
+  },
+  "mcp_search": {
+   "usual": "true",
+   "except": {}
+  },
+  "op": {
+   "usual": "\"answer\"",
+   "except": {
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\"",
+    "sk_convex": "\"refused _LazyNamespaceAttributeError\"",
+    "sk_find_contours": "\"refused _LazyNamespaceAttributeError\"",
+    "sk_hysteresis": "\"refused _LazyNamespaceAttributeError\"",
+    "sk_meijering": "\"refused _LazyNamespaceAttributeError\"",
+    "sk_skeleton": "\"refused _LazyNamespaceAttributeError\"",
+    "sk_thin": "\"refused _LazyNamespaceAttributeError\""
+   }
+  },
+  "op_names": {
+   "usual": "true",
+   "except": {
+    "sk_convex": "false",
+    "sk_meijering": "false"
+   }
+  },
+  "pipeline": {
+   "usual": "\"answer\"",
+   "except": {
+    "sk_convex": "\"refused MissingBackendError\"",
+    "sk_find_contours": "\"refused MissingBackendError\"",
+    "sk_hysteresis": "\"refused MissingBackendError\"",
+    "sk_meijering": "\"refused MissingBackendError\"",
+    "sk_skeleton": "\"refused MissingBackendError\"",
+    "sk_thin": "\"refused MissingBackendError\"",
+    "get_region_convex": "\"refused MissingDependencyError\"",
+    "lines_facet": "\"refused MissingDependencyError\"",
+    "pouring": "\"refused MissingDependencyError\"",
+    "shape_trans": "\"refused MissingDependencyError\"",
+    "watersheds_threshold": "\"refused MissingDependencyError\""
+   }
+  },
+  "recipe": {
+   "usual": "\"answer\"",
+   "except": {
+    "get_region_convex": "\"refused RecipeStageError\"",
+    "lines_facet": "\"refused RecipeStageError\"",
+    "pouring": "\"refused RecipeStageError\"",
+    "shape_trans": "\"refused RecipeStageError\"",
+    "sk_convex": "\"refused RecipeStageError\"",
+    "sk_find_contours": "\"refused RecipeStageError\"",
+    "sk_hysteresis": "\"refused RecipeStageError\"",
+    "sk_meijering": "\"refused RecipeStageError\"",
+    "sk_skeleton": "\"refused RecipeStageError\"",
+    "sk_thin": "\"refused RecipeStageError\"",
+    "watersheds_threshold": "\"refused RecipeStageError\""
+   }
+  },
+  "recipe_links": {
+   "usual": "[[[1, 0, \"image\", \"image\", true]], true]",
+   "except": {
+    "rgb3_to_gray": "[[[1, 0, \"color\", \"color\", true]], true]",
+    "affine_trans_polygon_xld": "[[[1, 0, \"contour\", \"contour\", true]], true]",
+    "gen_region_polygon_xld": "[[[1, 0, \"contour\", \"contour\", true]], true]",
+    "closing_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "connect_and_holes": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "erosion_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "fill_holes": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "get_region_contour": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "get_region_convex": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "morph_skeleton": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "opening_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "reg_dilate": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "reg_erode": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "region_boundary": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "remove_noise_region": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "shape_trans": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_convex": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_skeleton": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "sk_thin": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "thinning_golay": "[[[1, 0, \"region\", \"region\", true]], true]",
+    "thinning_seq": "[[[1, 0, \"region\", \"region\", true]], true]"
+   }
+  },
+  "runtime_table": {
+   "usual": "true",
+   "except": {
+    "sk_convex": "false",
+    "sk_find_contours": "false",
+    "sk_hysteresis": "false",
+    "sk_meijering": "false",
+    "sk_skeleton": "false",
+    "sk_thin": "false"
+   }
+  },
+  "saved_json": {
+   "usual": "[[\"<old>\", 0.23, 0.78]]",
+   "except": {
+    "sk_convex": "\"refused DefinitionError\"",
+    "sk_find_contours": "\"refused DefinitionError\"",
+    "sk_hysteresis": "\"refused DefinitionError\"",
+    "sk_meijering": "\"refused DefinitionError\"",
+    "sk_skeleton": "\"refused DefinitionError\"",
+    "sk_thin": "\"refused DefinitionError\""
+   }
+  },
+  "studio_hdev": {
+   "usual": "[[[\"<old>\", 0.23, 0.78]], []]",
+   "except": {
+    "sk_convex": "[[], \"error with the name\"]",
+    "sk_find_contours": "[[], \"error with the name\"]",
+    "sk_hysteresis": "[[], \"error with the name\"]",
+    "sk_meijering": "[[], \"error with the name\"]",
+    "sk_skeleton": "[[], \"error with the name\"]",
+    "sk_thin": "[[], \"error with the name\"]"
+   }
+  },
+  "studio_hdev_all": {
+   "usual": "[[[\"<old>\", 0.23, 0.78]], []]",
+   "except": {
+    "sk_convex": "[[], \"error with the name\"]",
+    "sk_find_contours": "[[], \"error with the name\"]",
+    "sk_hysteresis": "[[], \"error with the name\"]",
+    "sk_meijering": "[[], \"error with the name\"]",
+    "sk_skeleton": "[[], \"error with the name\"]",
+    "sk_thin": "[[], \"error with the name\"]"
+   }
+  },
+  "studio_hdev_run": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\"",
+    "get_region_convex": "\"refused with the name\"",
+    "lines_facet": "\"refused with the name\"",
+    "pouring": "\"refused with the name\"",
+    "shape_trans": "\"refused with the name\"",
+    "sk_convex": "\"refused with the name\"",
+    "sk_find_contours": "\"refused with the name\"",
+    "sk_hysteresis": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\"",
+    "sk_skeleton": "\"refused with the name\"",
+    "sk_thin": "\"refused with the name\"",
+    "watersheds_threshold": "\"refused with the name\""
+   }
+  },
+  "studio_python": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\"",
+    "get_region_convex": "\"refused with the name\"",
+    "lines_facet": "\"refused with the name\"",
+    "pouring": "\"refused with the name\"",
+    "shape_trans": "\"refused with the name\"",
+    "sk_convex": "\"refused with the name\"",
+    "sk_find_contours": "\"refused with the name\"",
+    "sk_hysteresis": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\"",
+    "sk_skeleton": "\"refused with the name\"",
+    "sk_thin": "\"refused with the name\"",
+    "watersheds_threshold": "\"refused with the name\""
+   }
+  },
+  "studio_python_op": {
+   "usual": "\"answer\"",
+   "except": {
+    "affine_trans_polygon_xld": "\"refused with the name\"",
+    "gen_region_polygon_xld": "\"refused with the name\"",
+    "get_region_convex": "\"refused with the name\"",
+    "lines_facet": "\"refused with the name\"",
+    "pouring": "\"refused with the name\"",
+    "shape_trans": "\"refused with the name\"",
+    "sk_convex": "\"refused with the name\"",
+    "sk_find_contours": "\"refused with the name\"",
+    "sk_hysteresis": "\"refused with the name\"",
+    "sk_meijering": "\"refused with the name\"",
+    "sk_skeleton": "\"refused with the name\"",
+    "sk_thin": "\"refused with the name\"",
+    "watersheds_threshold": "\"refused with the name\""
+   }
+  }
  }
 }

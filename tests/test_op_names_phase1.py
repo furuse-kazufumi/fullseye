@@ -272,6 +272,11 @@ def test_registry_is_not_extended_by_aliases():
     assert not (set(opnames.REGISTRY_ALIASES) & names)
     listed = names | {canonical(name) for name in names}      # 1.x は旧名を全部残し、新しい公開名を足す
     assert len(fs.op) == len(listed) and set(dir(fs.op)) == listed
+
+
+def test_no_operator_name_of_1_4_2_is_lost():
+    requires_full_registry()
+    listed = set(dir(fs.op))
     # 登録と独立の一覧(公開済みの 1.4.2 の記録)と名前で比べる: 旧名が 1 つ消えても落ちる。
     # Compared by name with the record of release 1.4.2, which does not come from this registry.
     released = set(json.loads(open(os.path.join(ROOT, "tools", "release_baseline.json"), encoding="utf-8").read())["operators"])
