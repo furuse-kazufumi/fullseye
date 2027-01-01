@@ -69,10 +69,10 @@ def test_granulometry_reports_diameter_uncertainty_with_legacy_values():
     (lambda: geometry2d.angle_ll(2, 3, 2, 3, 1, 0, 2, 0), np.pi / 2),
     (lambda: geometry2d.angle_ll(2, 3, 2, 3, 1, 0, 1, 0), 0.),
 ])
-def test_coincident_point_angles_stay_quiet(call, value):
-    """1.4.3 keeps the value of 1.4.2 and says nothing / 1.4.2 の値のまま、知らせも出さない。"""
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+def test_coincident_point_angles_keep_the_value_and_say_so(call, value):
+    """The value of 1.4.2; 1.4.3 said nothing, 1.4.4 says why it means nothing / 値は 1.4.2 のまま、1.4.4 から理由を知らせる。"""
+    fs.clear_fallbacks(reset_warnings=True)
+    with pytest.warns(FullseyeFallbackWarning, match="there is no direction"):
         assert call() == value
 
 
@@ -90,8 +90,8 @@ def test_sampling_warns_only_if_the_count_is_clamped():
 def test_fringe_period_retains_the_projected_period_of_an_oblique_grating(axis):
     y, x = np.mgrid[:64, :64]
     image = 0.5 + 0.28 * np.cos(2 * np.pi * (4 * x + 3 * y) / 64) + 0.035 * x / 63
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    fs.clear_fallbacks(reset_warnings=True)
+    with pytest.warns(FullseyeFallbackWarning, match="fewer than about 1.5 periods"):      # 1.4.4: the ramp is read, not the wave
         assert mathops.wave_fringe_period(image if axis == 1 else image.T, axis) == pytest.approx(42.782, abs=0.001)
 
 
@@ -99,9 +99,9 @@ def test_fringe_period_retains_the_projected_period_of_an_oblique_grating(axis):
     np.zeros((12, 3)),
     np.column_stack((np.arange(12), np.zeros((12, 2)))),
 ])
-def test_plane_fits_stay_quiet_and_keep_the_compatibility_plane(points):
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+def test_plane_fits_keep_the_compatibility_plane_and_say_that_it_is_one_of_many(points):
+    fs.clear_fallbacks(reset_warnings=True)
+    with pytest.warns(FullseyeFallbackWarning):                                            # 1.4.4: same values, now announced
         tls = pcseg.fit_plane(points)
         plane, inliers = pcseg.fit_plane_ransac(points, iters=8)
     np.testing.assert_allclose(points @ tls[:3] + tls[3], 0.)

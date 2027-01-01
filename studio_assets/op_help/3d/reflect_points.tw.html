@@ -8,7 +8,7 @@
 <p>取各點 p 到平面的有號距離 <code style="color:#22d3bf">d = (p - plane_point) · n</code>(n 為正規化後的法線)，回傳 <code style="color:#22d3bf">p&#x27; = p - 2 d n</code>(Householder 鏡射)。平面上的點不動，平面兩側的點互換。點的順序保持不變，因此 <code style="color:#22d3bf">p&#x27;[i]</code> 是 <code style="color:#22d3bf">p[i]</code> 的鏡像。座標單位不變。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">points</code>:(N,3) 陣列(轉換為 float)。不做形狀檢查。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">plane_point</code>:平面上的 1 個點 (3,)。<code style="color:#22d3bf">plane_normal</code>:法線 (3,)(長度任意，內部正規化。符號不影響結果)。</p>
-<p>注意：法線是除以範數加 1e-12，因此即使傳入零向量也不會拋出例外，點雲幾乎原樣回傳(不是 fail-closed(失敗即拒絕))。除了在 <code style="color:#22d3bf">reflection_symmetry_score</code> / <code style="color:#22d3bf">detect_reflection_symmetry</code> 內部使用外，也可用於以偵測到的對稱面填補缺失側(將鏡像串接到原點雲上)的形狀補全。</p>
+<p>注意：法線為零向量時不會拋出例外，點雲原樣回傳(並發出警告)。除了在 <code style="color:#22d3bf">reflection_symmetry_score</code> / <code style="color:#22d3bf">detect_reflection_symmetry</code> 內部使用外，也可用於以偵測到的對稱面填補缺失側(將鏡像串接到原點雲上)的形狀補全。</p>
 <p>空輸入(<code style="color:#22d3bf">points</code> 為 0 個元素)會引發 <code style="color:#22d3bf">ValueError</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager, ExitStack, redirect_stderr, redirect_stdout
+import ctypes
 import hashlib
 import io
 import json
@@ -417,8 +418,13 @@ def _read_approvals(path):
     allowed = {"id", "reason", "version", "old_fingerprint", "new_fingerprint"}
     approvals = {}
     for row in rows:
-        if (not isinstance(row, dict) or row.keys() != allowed
-                or any(not isinstance(value, str) or not value.strip() for value in row.values())
+        # cases は任意。その番号の例だけを承認し、指紋もその例だけから取る。
+        # Optional cases limit the approval to those case numbers, and the fingerprints cover only them.
+        cases = row.get("cases", [1]) if isinstance(row, dict) else None
+        if (not isinstance(row, dict) or row.keys() - {"cases"} != allowed
+                or not isinstance(cases, list) or not cases or cases != sorted(set(cases))
+                or any(type(case) is not int or case < 1 for case in cases)
+                or any(not isinstance(value, str) or not value.strip() for key, value in row.items() if key != "cases")
                 or row["id"] in approvals or row["old_fingerprint"] == row["new_fingerprint"]
                 or not all(_FINGERPRINT.fullmatch(row[field]) for field in ("old_fingerprint", "new_fingerprint"))):
             raise ValueError(f"Invalid or duplicate answer approval row: {row!r}")
@@ -428,11 +434,24 @@ def _read_approvals(path):
 
 def _fingerprint(answers):
     # 同じ実行環境の正規化済み値を識別する。Identify normalized answers in the same runtime environment.
-    return hashlib.sha256(pickle.dumps(answers, protocol=5)).hexdigest()
+    # 同じ値なら、同じ物を指していてもいなくても同じ指紋にする(memo は共有の有無を記録する)。
+    # Equal values get equal fingerprints whether or not they share objects; the memo would record the sharing.
+    stream = io.BytesIO()
+    pickler = pickle.Pickler(stream, protocol=5)
+    pickler.fast = True
+    pickler.dump(answers)
+    return hashlib.sha256(stream.getvalue()).hexdigest()
 
 
-def _change(locations, old, new):
-    return {"locations": locations, "old_fingerprint": _fingerprint(old), "new_fingerprint": _fingerprint(new)}
+def _change(locations, old, new, cases=()):
+    change = {"locations": locations, "old_fingerprint": _fingerprint(old), "new_fingerprint": _fingerprint(new)}
+    if cases:
+        # 答えの同じ例は、CPU や部品の版で末尾の桁が動いても指紋に入れない。
+        # Cases with the same answer stay out: their last digits depend on the processor and the package versions.
+        change["cases"] = list(cases)
+        for field, answers in (("old_cases_fingerprint", old), ("new_cases_fingerprint", new)):
+            change[field] = _fingerprint([(i, answer) for i, answer in answers if i + 1 in cases])
+    return change
 
 
 def _approve(changes, ledger, version):
@@ -443,7 +462,10 @@ def _approve(changes, ledger, version):
             unmatched[op_id] = f"Approval version {row['version']} differs from {version}"
         elif observed is None:
             unmatched[op_id] = "No answer change was detected"
-        elif any(row[field] != observed[field] for field in ("old_fingerprint", "new_fingerprint")):
+        elif "cases" in row and row["cases"] != observed.get("cases"):
+            unmatched[op_id] = f"The changed cases {observed.get('cases')} differ from the approved {row['cases']}"
+        elif any(row[field] != observed[field.replace("_fingerprint", "_cases_fingerprint") if "cases" in row else field]
+                 for field in ("old_fingerprint", "new_fingerprint")):
             unmatched[op_id] = "The observed fingerprints differ from the approval"
         else:
             approved[op_id] = row | {"locations": observed["locations"]}
@@ -589,7 +611,7 @@ def _compare(base, head, work, shard, only, progress):
                 continue
             packets = _packets(cases)
             replayed = iter(answers)
-            matches, changed, reasons = 0, [], []
+            matches, changed, changed_cases, reasons = 0, [], [], []
             measurements = []
             label = before[left][1] in {"label", "labels", "labels1d", "labelimage", "labelvolume"}
             returns_nothing = before[left][2] and after[right][2]
@@ -606,6 +628,7 @@ def _compare(base, head, work, shard, only, progress):
                     details = f" {result.get('error', result['status'])} -> {compared.get('error', compared['status'])}" if (
                         result["status"] != compared["status"] or "error" in result or "error" in compared) else ""
                     changed.append(f"Case {i+1} {diff}{details}")
+                    changed_cases.append(i + 1)
                 usable = False
                 if result["status"] == compared["status"] == "ok":
                     if _empty_pair(result, compared, nonempty, returns_nothing):
@@ -633,7 +656,8 @@ def _compare(base, head, work, shard, only, progress):
             if changed:
                 changes.update(dict.fromkeys(ids, _change(changed,
                                                           [(i, result) for i, _, result, _ in cases],
-                                                          list(zip((i for i, _ in packets), answers)))))
+                                                          list(zip((i for i, _ in packets), answers)),
+                                                          changed_cases)))
             for check, failures in assess(measurements, reasons).items():
                 audits[check]["checked"] += len(ids)
                 if failures:
@@ -790,6 +814,70 @@ def _previous_coverage(path, report):
     return previous["covered"].keys()
 
 
+def _blas_cores():
+    """The kernels that the OpenBLAS copies of NumPy and SciPy chose in this process, by file name."""
+    import numpy
+    import scipy.linalg  # noqa: F401 - loads the second copy
+
+    cores = {}
+    for package in ("numpy", "scipy"):
+        folder = Path(numpy.__file__).resolve().parents[1] / f"{package}.libs"
+        for library in sorted(folder.glob("*openblas*")):
+            handle = ctypes.CDLL(str(library))
+            for name in ("scipy_openblas_get_corename64_", "scipy_openblas_get_corename", "openblas_get_corename64_",
+                         "openblas_get_corename"):
+                if (function := getattr(handle, name, None)) is not None:
+                    function.restype = ctypes.c_char_p
+                    cores[library.name] = function().decode()
+                    break
+    return cores
+
+
+def _cpu_features():
+    """The variants of its loops that NumPy may choose in this process.
+
+    A feature that is switched off by itself leaves its parts on (AVX2 without X86_V3), so only the variants count.
+    """
+    from numpy._core._multiarray_umath import __cpu_dispatch__, __cpu_features__
+
+    return {name for name in __cpu_dispatch__ if __cpu_features__.get(name)}
+
+
+def _require_kernels(core, cores, features):
+    """固定した計算部品で動いていることを確かめる。Refuse to compare unless the pinned kernels are really in use."""
+    print(f"Kernels of the answer gate: OpenBLAS {cores}; NumPy {' '.join(sorted(features)) or 'baseline'}", file=sys.stderr, flush=True)
+    problems = []
+    if len(cores) < 2:
+        problems.append(f"expected the OpenBLAS of NumPy and of SciPy, found {len(cores)}")
+    problems += [f"{name} runs {used}" for name, used in cores.items() if used.lower() != core.lower()]
+    if not features & {"AVX2", "X86_V3"}:
+        problems.append("this processor or NumPy lacks AVX2")
+    if wide := sorted(name for name in features if name.startswith("AVX512") or name == "X86_V4"):
+        problems.append(f"NumPy still uses {' '.join(wide)}")
+    if problems:
+        raise ValueError(f"The kernels could not be fixed to {core}: {'; '.join(problems)}")
+
+
+def _c_library():
+    """(name and version of the C library, name of the processor). Its sin, exp and pow give the last digit of many answers."""
+    import platform
+
+    name, version = platform.libc_ver()
+    try:
+        processor = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
+                         if line.startswith("model name"))
+    except (OSError, StopIteration):
+        processor = platform.processor()
+    return f"{name}-{version}" if name else "unknown", processor or "unknown"
+
+
+def _require_libc(wanted, used, processor):
+    """承認の指紋を作った時と同じ libm で動いていることを確かめる。Refuse to compare with another version of the C library."""
+    print(f"C library of the answer gate: {used}; processor {processor}", file=sys.stderr, flush=True)
+    if used != wanted:
+        raise ValueError(f"The approvals were made with {wanted}, this is {used}: other mathematical functions change last digits")
+
+
 def _measurement():
     document = _MEASUREMENT.read_text(encoding="utf-8")
     return json.loads(document.split("```json\n", 1)[1].split("\n```", 1)[0])
@@ -839,6 +927,9 @@ def main(argv=None):
     parser.add_argument("--shard", type=_selection, default=(0, 1), metavar="INDEX/TOTAL",
                         help="run one deterministic portion of the target IDs")
     parser.add_argument("--id", action="append", default=[], help="compare only this ID for diagnosis, repeatable")
+    parser.add_argument("--require-kernels", metavar="CORE",
+                        help="stop unless OpenBLAS runs the kernels of this core and NumPy uses AVX2 without AVX-512")
+    parser.add_argument("--require-libc", metavar="NAME-VERSION", help="stop unless this is the C library, for example glibc-2.39")
     parser.add_argument("--progress", type=int, default=0, metavar="N", help="report progress every N targets")
     start = time.perf_counter()
     try:
@@ -858,6 +949,10 @@ def main(argv=None):
         else:
             if len(opt.paths) != 2:
                 raise ValueError("Specify a base tree and a head tree")
+            if opt.require_kernels:
+                _require_kernels(opt.require_kernels, _blas_cores(), _cpu_features())
+            if opt.require_libc:
+                _require_libc(opt.require_libc, *_c_library())
             base, head = (path.resolve() for path in opt.paths)
             identity = _identify_trees(base, head, opt.base_tag, opt.self_check)
             opt.work.mkdir(parents=True, exist_ok=True)

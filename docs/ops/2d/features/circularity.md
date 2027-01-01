@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_circularity)
 examples: [gallery2d_features, measured_formula_report, poc_cell_counting, poc_particle_sizing, poc_rotation_invariance_audit, select_contours_and_lines, shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # circularity — 2D `features` op

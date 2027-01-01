@@ -238,7 +238,7 @@ def _band(values, width=720, height=96):
         out[k]=(10,18,27)
         for j,v in enumerate(row):
             x0=j*width//len(row)+8; x1=(j+1)*width//len(row)-8
-            h=int(abs(v)/scale*(height-18)); out[k,height-8-h:height-8,x0:x1]=colors[j%3]
+            h=round(abs(v)/scale*(height-18)); out[k,height-8-h:height-8,x0:x1]=colors[j%3]
     return out
 
 

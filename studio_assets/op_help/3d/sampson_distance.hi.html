@@ -6,10 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>epipolar constraint की Sampson distance (1st-order geometric error, हर correspondence के लिए)। → (N,)।</p>
 <p>Raises ValueError: points (N,2) न हों / non-finite हों / correspondence की संख्या मेल न खाए।</p>
-<p>गणना: homogeneous coordinates x1=(u1,v1,1), x2=(u2,v2,1) के साथ <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1² + 1e-12)</code>।</p>
+<p>गणना: homogeneous coordinates x1=(u1,v1,1), x2=(u2,v2,1) के साथ <code style="color:#22d3bf">(x2ᵀ F x1)² / ((F x1)_0² + (F x1)_1² + (Fᵀ x2)_0² + (Fᵀ x2)_1²)</code>।</p>
 <p style="margin:2px 0 2px 12px">• <b>इकाई pixel की 2 घात है</b> (दूरी की 2 घात)। pixels में threshold लगाना हो तो <code style="color:#22d3bf">sqrt</code> लें, या threshold को 2 की घात पर ले जाएँ।</p>
 <p style="margin:2px 0 2px 12px">• F <code style="color:#22d3bf">fundamental_8point</code> की परिपाटी <code style="color:#22d3bf">x2ᵀ F x1 = 0</code> (pts1 → x1, pts2 → x2) का पालन करता है। क्रम बदलना हो तो F का transpose करें।</p>
-<p style="margin:2px 0 2px 12px">• denominator में 1e-12 जोड़ा जाता है, इसलिए F=0 पर भी exception नहीं आता और 0 लौटता है (F की जाँच नहीं होती)।</p>
+<p style="margin:2px 0 2px 12px">• केवल denominator के 0 होने पर 1e-12 से भाग दिया जाता है, इसलिए F=0 पर भी exception नहीं आता और 0 लौटता है (F की जाँच नहीं होती)।</p>
 <p style="margin:2px 0 2px 12px">• return value float64 (N,) है। deterministic। (N,2) न होना, non-finite, या points की संख्या में बेमेल <code style="color:#22d3bf">ValueError</code> देता है।</p>
 <p style="margin:2px 0 2px 12px">• सामान्य उपयोग: <code style="color:#22d3bf">fundamental_8point</code> का fit जाँचना, गलत correspondence (बड़े मान) छाँटना, <code style="color:#22d3bf">recover_pose</code> से पहले की preprocessing।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>

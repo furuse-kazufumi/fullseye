@@ -69,6 +69,7 @@ import heapq
 from collections import defaultdict
 
 import numpy as np
+from mesh_props import _closed_volume
 from lazy_scipy import lazy_attribute
 csr_matrix = lazy_attribute("scipy.sparse", "csr_matrix")
 from lazy_optional import lazy_attribute
@@ -251,8 +252,7 @@ def weld_vertices(V, F, tol=1e-8):
 # orientation                                                                 #
 # --------------------------------------------------------------------------- #
 def _signed_volume(V: np.ndarray, F: np.ndarray) -> float:
-    A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    return float(np.einsum("ij,ij->i", A, np.cross(B, C)).sum() / 6.0)
+    return _closed_volume(V, F)
 
 
 def _traverses(face, u: int, v: int) -> bool:
@@ -822,12 +822,15 @@ def inertia_tensor(V, F, density=1.0) -> dict:
             "bounded solid is undefined otherwise; run is_watertight / fill_holes / "
             "orient_consistent first")
 
-    A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    # Worked out from one vertex and moved back at the end: from a far origin the mass moments cancel to nothing.
+    at = V[F[0, 0]]
+    W = V - at
+    A, B, C = W[F[:, 0]], W[F[:, 1]], W[F[:, 2]]
     vt = np.einsum("ij,ij->i", A, np.cross(B, C)) / 6.0    # signed tetra volumes
     vol = float(vt.sum())
     sign = 1.0 if vol >= 0.0 else -1.0                     # normalise inward winding
-    m1 = (vt[:, None] * (A + B + C) / 4.0).sum(axis=0)
     S = A + B + C
+    m1 = (vt[:, None] * S / 4.0).sum(axis=0)
 
     def _outers(P):
         return np.einsum("ni,nj->nij", P, P)
@@ -846,7 +849,7 @@ def inertia_tensor(V, F, density=1.0) -> dict:
     return {
         "mass": float(mass),
         "volume": float(vol),
-        "com": np.ascontiguousarray(com, np.float64),
+        "com": np.ascontiguousarray(com + at, np.float64),
         "inertia": np.ascontiguousarray(0.5 * (I_com + I_com.T), np.float64),
     }
 

@@ -102,8 +102,9 @@ Order of operations:
    - re-measure the regression-test count into `docs/test_count.json` (`count`, `version`, `date`,
      `commit`): `PYTHONPATH=. python -m pytest --collect-only -q -p no:cacheprovider tests`, with
      every optional backend installed;
-   - re-run the mutation probe, or confirm nothing it measures changed, and set
-     `valid_for_version` in `docs/gate_inventory.json`.
+   - re-run the mutation probe and set `valid_for_version` in `docs/gate_inventory.json`; or, when it
+     is not run, leave that version as it is and say so in `not_run`, with every test and operator
+     that changed since the release it was last run for.
 
    Then `py -3.11 tools/regen_all.py` and `py -3.11 tools/gen_trust_block.py --release-check`
    (the new row must equal `docs/OP_INDEX.json` tier by tier).

@@ -49,6 +49,7 @@ import math
 
 import numpy as np
 import calib
+from geompred import _signed_ring_area
 from backend_safe import require_int_param, require_positive_finite
 from arrayform import quat_mul_wxyz as _quat_mul
 from lazy_optional import mujoco_feature
@@ -70,8 +71,7 @@ def _poly(v, name: str, min_v: int = 3) -> np.ndarray:
     p = np.asarray(v, np.float64)
     if p.ndim != 2 or p.shape[1] != 2 or len(p) < min_v or not np.all(np.isfinite(p)):
         raise ValueError("%s: vertices must be a finite (V >= %d, 2) array" % (name, min_v))
-    x, y = p[:, 0], p[:, 1]
-    area = 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+    area = _signed_ring_area(p)
     if not abs(area) > 0.0:
         raise ValueError("%s: polygon has zero area" % name)
     if area < 0:

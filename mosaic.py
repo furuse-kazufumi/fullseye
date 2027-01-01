@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import numpy as np
+from geometry_validation import _notice_flat_homography
 
 
 def _homography_dlt(src, dst):
@@ -33,6 +34,10 @@ def proj_match_points_ransac(points1, points2, thresh=2.0, iters=500, seed=0):
     返す ``inliers`` / ``num_inliers`` は返す ``H`` で数え直した内れ値(当てはめ直す前の仮説の
     ものではない。2026-11-05 敵対的検証 G1b)。合意が取れない(4 点未満)ときは
     ``H`` = 単位行列・``num_inliers`` = 0 を返す(呼び出し側は ``num_inliers`` で判定すること)。
+
+    ★点は ``(row, col)`` で渡し、``H`` は ``(x, y) = (col, row)`` 用で返る: ``[x', y', w] = H @ [col, row, 1]``。
+    ``transforms.projective_trans_point_2d(H, col, row)`` の順で渡す(``(H, row, col)`` では行と列が入れ替わる)。
+    The points go in as ``(row, col)``; the matrix that comes back is for ``(x, y) = (col, row)``.
     """
     p1 = np.asarray(points1, float).reshape(-1, 2)
     p2 = np.asarray(points2, float).reshape(-1, 2)
@@ -41,12 +46,16 @@ def proj_match_points_ransac(points1, points2, thresh=2.0, iters=500, seed=0):
         return {"H": np.eye(3), "inliers": np.zeros(n, bool), "num_inliers": 0}
     rng = np.random.default_rng(seed)
     best_in = np.zeros(n, bool)
+    most = 0
     best_H = None
+
+    xy1 = np.column_stack([p1[:, 1], p1[:, 0], np.ones(n)])
+    rows, cols = p2[:, 0], p2[:, 1]
 
     def inliers_of(H):
         with np.errstate(divide="ignore", invalid="ignore"):
-            proj = _apply_h(H, p1)
-            err = np.hypot(proj[:, 0] - p2[:, 0], proj[:, 1] - p2[:, 1])
+            x, y, w = (xy1 @ H.T).T
+            err = np.hypot(y / w - rows, x / w - cols)
         return err < thresh                      # NaN (点が無限遠へ) は内れ値にしない
 
     for _ in range(int(iters)):
@@ -58,14 +67,15 @@ def proj_match_points_ransac(points1, points2, thresh=2.0, iters=500, seed=0):
         if not np.isfinite(H).all():
             continue
         inl = inliers_of(H)
-        if inl.sum() > best_in.sum():
-            best_in, best_H = inl, H
+        count = np.count_nonzero(inl)
+        if count > most:
+            best_in, best_H, most = inl, H, count
     # ★2026-11-05(敵対的検証 G1b): 以前は内れ値で当てはめ直した H を返しながら、inliers は
     # 当てはめ直す前の 4 点仮説のものを返していた(返した H で数え直すと 186 → 196 点)。
     # featmatch._refit_keeping_consensus と同じ規則: 返す inliers は常に返す H の内れ値。
     # 当てはめ直しで合意が仮説より減るなら(この DLT は正規化なしで、星 13 個の当てはめ直しが
     # 倍率 1.33 の H・内れ値 8 個になった例がある)、合意の多い仮説の H を返す(RANSAC の目的)。
-    if best_H is None or best_in.sum() < 4:
+    if best_H is None or most < 4:
         return {"H": np.eye(3), "inliers": np.zeros(n, bool), "num_inliers": 0}
     H, inl = best_H, best_in
     try:
@@ -74,8 +84,9 @@ def proj_match_points_ransac(points1, points2, thresh=2.0, iters=500, seed=0):
         H2 = None
     if H2 is not None and np.isfinite(H2).all():
         inl2 = inliers_of(H2)
-        if inl2.sum() >= best_in.sum():
+        if inl2.sum() >= most:
             H, inl = H2, inl2
+    _notice_flat_homography("proj_match_points_ransac", H, p1[inl], p2[inl])
     return {"H": H, "inliers": inl, "num_inliers": int(inl.sum())}
 
 

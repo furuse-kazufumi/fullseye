@@ -13,6 +13,7 @@ import tempfile
 import numpy as np
 
 import cadplane as _plane
+from mesh_props import _closed_volume
 
 __all__ = ["cad_read_step", "cad_solve_stress"]
 
@@ -1109,7 +1110,7 @@ class _Solid:
         V, F = self.V, self.F
         n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
         area = 0.5 * np.linalg.norm(n, axis=1)
-        vol = float(np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6)
+        vol = _closed_volume(V, F)
         if vol <= 0:
             raise ValueError("the surface is not closed, or its triangles are turned inside out; a stress calculation needs a closed solid")
         self.h0 = float(min((vol / 200) ** (1 / 3), 1.6 * vol / area.sum()))
@@ -1447,7 +1448,7 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         vol = g["t"] * (_plane._area(todo.loops[0].P) + sum(_plane._area(L.P) for L in todo.loops[1:]))
     else:
         size = g["size"]
-        vol = float(np.einsum("ij,ij->i", g["V"][g["F"][:, 0]], np.cross(g["V"][g["F"][:, 1]], g["V"][g["F"][:, 2]])).sum() / 6)
+        vol = _closed_volume(g["V"], g["F"])
     imb = float(np.linalg.norm(b["reactions"].sum(0) + load)) if flat else b["imbalance"]
     return {"method": "plane_stress" if flat else "solid", "method_reason": g["why"] if method == "auto" or flat else "method='solid' was asked for", "size_mm": size, "volume_mm3": float(vol),
             "thickness_mm": g["t"] if flat else None, "nodes_mm": b["X"], "elements": b["T"], "displacement_mm": b["U"], "stress_mpa": b["S"], "von_mises_mpa": vm, "disagreement_mpa": b["gap"],

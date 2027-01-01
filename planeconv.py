@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 from argcheck import unit_direction as _direction
+from geompred import _signed_ring_area
 
 __all__ = ["plane_frame", "plane_points_to_xy", "plane_xy_to_points", "plane_points_to_polygon", "plane_polygon_to_region",
            "plane_region_to_polygon", "plane_polygon_to_points"]
@@ -144,9 +145,7 @@ def plane_xy_to_points(frame, xy, height=0.0) -> np.ndarray:
 
 
 def _area(p):
-    q = p - p[0]
-    x, y = q.T
-    return 0.5 * float(x @ np.roll(y, -1) - y @ np.roll(x, -1))
+    return _signed_ring_area(p)
 
 
 def _inside(p, q):

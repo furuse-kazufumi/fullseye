@@ -2505,6 +2505,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.model is not None:
                 self._show_counts()
 
+        def leave_corner(self, width):
+            """The window has something of this width at the top right: the count of the regions stood below it."""
+            row, margins = self.bar.layout(), (6, 4, 8 + width, 4)
+            if row.contentsMargins() != QtCore.QMargins(*margins):
+                row.setContentsMargins(*margins)
+
         def _show_counts(self):
             model = self.model
             counts = model.counts()

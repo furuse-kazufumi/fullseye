@@ -3421,8 +3421,8 @@
    "ko": "2-D 예제s (%d) — morph / shape / drawing / signal / spline", "de": "2-D Beispiels (%d) — morph / shape / drawing / signal / spline", "hi": "2-D उदाहरणs (%d) — morph / shape / drawing / signal / spline"
   },
   "2-D regions": {
-   "ja": "2-D 領域", "zh": "界面提示：2-D regions", "tw": "介面提示：2-D regions",
-   "ko": "화면 안내: 2-D regions", "de": "UI-Hinweis: 2-D regions", "hi": "UI सूचना: 2-D regions"
+   "ja": "2-D 領域", "zh": "二维区域", "tw": "2D 區域",
+   "ko": "2-D 영역", "de": "2-D-Regionen", "hi": "2-D क्षेत्र"
   },
   "3-D Examples — Fullseye 3D vision": {
    "ja": "3D サンプル集 — Fullseye 3D vision", "zh": "界面提示：3-D Examples — Fullseye 3D vision", "tw": "介面提示：3-D Examples — Fullseye 3D vision",
@@ -3485,8 +3485,8 @@
    "ko": "계속 실행(중단점/끝까지)", "de": "Fortsetzen (bis Haltepunkt / Ende)", "hi": "जारी रखें (ब्रेकपॉइंट/अंत तक)"
   },
   "Copy as CSV": {
-   "ja": "CSV としてコピー", "zh": "复制 as CSV", "tw": "複製 as CSV",
-   "ko": "복사 as CSV", "de": "Kopieren as CSV", "hi": "कॉपी as CSV"
+   "ja": "CSV としてコピー", "zh": "复制为 CSV", "tw": "複製為 CSV",
+   "ko": "CSV로 복사", "de": "Als CSV kopieren", "hi": "CSV के रूप में कॉपी करें"
   },
   "Copy at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)": {
    "ja": "元の解像度のままクリップボードへ(Word / Excel / PowerPoint にそのまま貼れる)", "zh": "复制 at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)", "tw": "複製 at the original resolution to the clipboard (ready to paste into Word / Excel / PowerPoint)",
@@ -3533,8 +3533,8 @@
    "ko": "화면 안내: Delete layout: %s", "de": "UI-Hinweis: Delete layout: %s", "hi": "UI सूचना: Delete layout: %s"
   },
   "Demo clusters": {
-   "ja": "デモクラスタ", "zh": "界面提示：Demo clusters", "tw": "介面提示：Demo clusters",
-   "ko": "화면 안내: Demo clusters", "de": "UI-Hinweis: Demo clusters", "hi": "UI सूचना: Demo clusters"
+   "ja": "デモクラスタ", "zh": "演示聚类", "tw": "示範群集",
+   "ko": "데모 클러스터", "de": "Demo-Cluster", "hi": "डेमो क्लस्टर"
   },
   "Display → current window": {
    "ja": "表示 → 今の窓", "zh": "显示 → 当前窗口", "tw": "顯示 → 目前視窗",
@@ -3597,16 +3597,16 @@
    "ko": "로드 into Studio", "de": "Laden into Studio", "hi": "लोड करें into Studio"
   },
   "Load point cloud…": {
-   "ja": "点群を読み込む…", "zh": "加载 point cloud…", "tw": "載入 point cloud…",
-   "ko": "로드 point cloud…", "de": "Laden point cloud…", "hi": "लोड करें point cloud…"
+   "ja": "点群を読み込む…", "zh": "载入点云…", "tw": "載入點雲…",
+   "ko": "점군 불러오기…", "de": "Punktwolke laden…", "hi": "पॉइंट क्लाउड लोड करें…"
   },
   "Load this example into the Python Editor as editable, runnable code": {
    "ja": "この例を編集・実行できるコードとして Python エディタに読み込む", "zh": "加载 this 示例 into the Python Editor as editable, runnable code", "tw": "載入 this 範例 into the Python Editor as editable, runnable code",
    "ko": "로드 this 예제 into the Python Editor as editable, runnable code", "de": "Laden this Beispiel into the Python Editor as editable, runnable code", "hi": "लोड करें this उदाहरण into the Python Editor as editable, runnable code"
   },
   "Minimum cluster size (points)": {
-   "ja": "クラスタの最小点数", "zh": "界面提示：Minimum cluster size (points)", "tw": "介面提示：Minimum cluster size (points)",
-   "ko": "화면 안내: Minimum cluster size (points)", "de": "UI-Hinweis: Minimum cluster size (points)", "hi": "UI सूचना: Minimum cluster size (points)"
+   "ja": "クラスタの最小点数", "zh": "簇的最少点数", "tw": "群集的最少點數",
+   "ko": "클러스터의 최소 점 개수", "de": "Mindestgröße eines Clusters (Punkte)", "hi": "क्लस्टर का न्यूनतम आकार (बिंदु)"
   },
   "Monospace font size for the program editor, Python Editor tabs and code windows.": {
    "ja": "Program エディタ、Python エディタのタブ、コード窓の等幅フォントサイズ。", "zh": "Monospace font size for the program editor, Python Editor tabs and code 窗口s.", "tw": "Monospace font size for the program editor, Python Editor tabs and code 視窗s.",
@@ -3649,8 +3649,8 @@
    "ko": "화면 안내: Python Editor — %s", "de": "UI-Hinweis: Python Editor — %s", "hi": "UI सूचना: Python Editor — %s"
   },
   "Refresh from result": {
-   "ja": "結果から更新", "zh": "Refresh from 结果", "tw": "Refresh from 結果",
-   "ko": "Refresh from 결과", "de": "Refresh from Ergebnis", "hi": "Refresh from परिणाम"
+   "ja": "結果から更新", "zh": "从结果刷新", "tw": "從結果重新整理",
+   "ko": "결과에서 새로 고침", "de": "Aus dem Ergebnis aktualisieren", "hi": "परिणाम से रीफ़्रेश करें"
   },
   "Right-click to copy / save": {
    "ja": "右クリックでコピー / 保存", "zh": "界面提示：Right-click to copy / save", "tw": "介面提示：Right-click to copy / save",
@@ -3735,16 +3735,16 @@
    "ko": "화면 안내: bypassed", "de": "UI-Hinweis: bypassed", "hi": "UI सूचना: bypassed"
   },
   "cannot display: %s": {
-   "ja": "表示できません: %s", "zh": "界面提示：cannot display: %s", "tw": "介面提示：cannot display: %s",
-   "ko": "화면 안내: cannot display: %s", "de": "UI-Hinweis: cannot display: %s", "hi": "UI सूचना: cannot display: %s"
+   "ja": "表示できません: %s", "zh": "无法显示: %s", "tw": "無法顯示: %s",
+   "ko": "표시할 수 없습니다: %s", "de": "Anzeige nicht möglich: %s", "hi": "दिखाया नहीं जा सका: %s"
   },
   "cannot render variable": {
-   "ja": "変数を描画できません", "zh": "界面提示：cannot render variable", "tw": "介面提示：cannot render variable",
-   "ko": "화면 안내: cannot render variable", "de": "UI-Hinweis: cannot render variable", "hi": "UI सूचना: cannot render variable"
+   "ja": "変数を描画できません", "zh": "无法绘制该变量", "tw": "無法繪製該變數",
+   "ko": "변수를 그릴 수 없습니다", "de": "Variable kann nicht gezeichnet werden", "hi": "चर को चित्र रूप में नहीं दिखाया जा सका"
   },
   "cluster table copied as CSV (%d rows)": {
-   "ja": "クラスタの表を CSV としてコピーしました(%d 行)", "zh": "界面提示：cluster table copied as CSV (%d rows)", "tw": "介面提示：cluster table copied as CSV (%d rows)",
-   "ko": "화면 안내: cluster table copied as CSV (%d rows)", "de": "UI-Hinweis: cluster table copied as CSV (%d rows)", "hi": "UI सूचना: cluster table copied as CSV (%d rows)"
+   "ja": "クラスタの表を CSV としてコピーしました(%d 行)", "zh": "簇的表已复制为 CSV(%d 行)", "tw": "群集表已複製為 CSV(%d 列)",
+   "ko": "클러스터 표를 CSV로 복사했습니다(%d행)", "de": "Cluster-Tabelle als CSV kopiert (%d Zeilen)", "hi": "क्लस्टर तालिका CSV के रूप में कॉपी हुई (%d पंक्तियाँ)"
   },
   "code has %d error(s)": {
    "ja": "コードにエラーが %d 件あります", "zh": "code has %d 错误(s)", "tw": "code has %d 錯誤(s)",
@@ -3799,8 +3799,8 @@
    "ko": "화면 안내: dev_set_line_width default for the margin draw mode.", "de": "UI-Hinweis: dev_set_line_width default for the margin draw mode.", "hi": "UI सूचना: dev_set_line_width default for the margin draw mode."
   },
   "displayed %s in %s": {
-   "ja": "%s を %s に表示しました", "zh": "界面提示：displayed %s in %s", "tw": "介面提示：displayed %s in %s",
-   "ko": "화면 안내: displayed %s in %s", "de": "UI-Hinweis: displayed %s in %s", "hi": "UI सूचना: displayed %s in %s"
+   "ja": "%s を %s に表示しました", "zh": "已将 %s 显示在 %s", "tw": "已將 %s 顯示在 %s",
+   "ko": "%s을(를) %s에 표시했습니다", "de": "%s in %s angezeigt", "hi": "%s को %s में दिखाया"
   },
   "events %s: %s events, %d×%d, columns %s%s": {
    "ja": "イベント %s: %s 件、%d×%d、列 %s%s", "zh": "界面提示：events %s: %s events, %d×%d, columns %s%s", "tw": "介面提示：events %s: %s events, %d×%d, columns %s%s",
@@ -3815,8 +3815,8 @@
    "ko": "예제 source not found: 예제s_3d/%s.py", "de": "Beispiel source not found: Beispiels_3d/%s.py", "hi": "उदाहरण source not found: उदाहरणs_3d/%s.py"
   },
   "feature table copied as CSV (%d rows)": {
-   "ja": "特徴量の表を CSV としてコピーしました(%d 行)", "zh": "界面提示：feature table copied as CSV (%d rows)", "tw": "介面提示：feature table copied as CSV (%d rows)",
-   "ko": "화면 안내: feature table copied as CSV (%d rows)", "de": "UI-Hinweis: feature table copied as CSV (%d rows)", "hi": "UI सूचना: feature table copied as CSV (%d rows)"
+   "ja": "特徴量の表を CSV としてコピーしました(%d 行)", "zh": "特征表已复制为 CSV(%d 行)", "tw": "特徵表已複製為 CSV(%d 列)",
+   "ko": "특징 표를 CSV로 복사했습니다(%d행)", "de": "Merkmalstabelle als CSV kopiert (%d Zeilen)", "hi": "विशेषता तालिका CSV के रूप में कॉपी हुई (%d पंक्तियाँ)"
   },
   "filter by name / category / kind…": {
    "ja": "名前 / カテゴリ / 種類で絞り込む…", "zh": "筛选 by name / category / kind…", "tw": "篩選 by name / category / kind…",
@@ -3875,8 +3875,8 @@
    "ko": "화면 안내: loading the demo clip", "de": "UI-Hinweis: loading the demo clip", "hi": "UI सूचना: loading the demo clip"
   },
   "min ": {
-   "ja": "最小 ", "zh": "min ", "tw": "min ",
-   "ko": "min ", "de": "min ", "hi": "min "
+   "ja": "最小 ", "zh": "最少 ", "tw": "最少 ",
+   "ko": "최소 ", "de": "min. ", "hi": "न्यूनतम "
   },
   "motion (clip)": {
    "ja": "動き(動画)", "zh": "界面提示：motion (clip)", "tw": "介面提示：motion (clip)",
@@ -3983,16 +3983,16 @@
    "ko": "the primary graphics 창 stays open (resident view)", "de": "the primary graphics Fenster stays open (resident view)", "hi": "the primary graphics विंडो stays open (resident view)"
   },
   "tol ": {
-   "ja": "許容差 ", "zh": "tol ", "tw": "tol ",
-   "ko": "tol ", "de": "tol ", "hi": "tol "
+   "ja": "許容差 ", "zh": "容差 ", "tw": "容差 ",
+   "ko": "허용 오차 ", "de": "Toleranz ", "hi": "सहनशीलता "
   },
   "type an action or operator…  (Enter to run)": {
    "ja": "アクションまたは演算子を入力…  (Enterで実行)", "zh": "type an action or 算子…  (Enter to run)", "tw": "type an action or 運算子…  (Enter to run)",
    "ko": "type an action or 연산자…  (Enter to run)", "de": "UI-Hinweis: type an action or operator…  (Enter to run)", "hi": "type an action or ऑपरेटर…  (Enter to run)"
   },
   "variable is not iconic — see the inspector": {
-   "ja": "変数は画像ではありません — インスペクタを確認してください", "zh": "界面提示：variable is not iconic — see the inspector", "tw": "介面提示：variable is not iconic — see the inspector",
-   "ko": "화면 안내: variable is not iconic — see the inspector", "de": "UI-Hinweis: variable is not iconic — see the inspector", "hi": "UI सूचना: variable is not iconic — see the inspector"
+   "ja": "変数は画像ではありません — インスペクタを確認してください", "zh": "该变量不是图像 — 请看检查器", "tw": "該變數不是影像 — 請看檢查器",
+   "ko": "이 변수는 이미지가 아닙니다 — 인스펙터를 보세요", "de": "Diese Variable ist kein Bild — siehe Inspektor", "hi": "यह चर चित्र नहीं है — इंस्पेक्टर देखें"
   },
   "viewer: not an image — %s": {
    "ja": "ビューア: 画像ではありません — %s", "zh": "viewer: not an 图像 — %s", "tw": "viewer: not an 影像 — %s",
@@ -4225,6 +4225,910 @@
    "ko": "%s(으)로 STEP을 읽었습니다.",
    "de": "STEP mit %s gelesen.",
    "hi": "STEP को %s से पढ़ा गया।"
+  },
+  "blur amount — Gaussian σ = 0.3 + 2.7·a": {
+   "ja": "ぼかしの量 — ガウス σ = 0.3 + 2.7·a",
+   "zh": "模糊量 — 高斯 σ = 0.3 + 2.7·a",
+   "tw": "模糊量 — 高斯 σ = 0.3 + 2.7·a",
+   "ko": "흐림 정도 — 가우스 σ = 0.3 + 2.7·a",
+   "de": "Stärke der Unschärfe — Gauß-σ = 0,3 + 2,7·a",
+   "hi": "धुंधलापन — गाउसी σ = 0.3 + 2.7·a"
+  },
+  "blur amount": {
+   "ja": "ぼかしの量",
+   "zh": "模糊量",
+   "tw": "模糊量",
+   "ko": "흐림 정도",
+   "de": "Unschärfe",
+   "hi": "धुंधलापन"
+  },
+  "box size (odd kernel from a)": {
+   "ja": "ボックスの大きさ(a から決まる奇数のカーネル)",
+   "zh": "方框大小(由 a 决定的奇数核)",
+   "tw": "方框大小(由 a 決定的奇數核)",
+   "ko": "상자 크기(a로 정하는 홀수 커널)",
+   "de": "Boxgröße (ungerader Kern, aus a)",
+   "hi": "बॉक्स का आकार (a से विषम कर्नेल)"
+  },
+  "box size": {
+   "ja": "ボックスの大きさ",
+   "zh": "方框大小",
+   "tw": "方框大小",
+   "ko": "상자 크기",
+   "de": "Boxgröße",
+   "hi": "बॉक्स का आकार"
+  },
+  "kernel size (odd, from a)": {
+   "ja": "カーネルの大きさ(a から決まる奇数)",
+   "zh": "核大小(由 a 决定的奇数)",
+   "tw": "核大小(由 a 決定的奇數)",
+   "ko": "커널 크기(a로 정하는 홀수)",
+   "de": "Kerngröße (ungerade, aus a)",
+   "hi": "कर्नेल का आकार (विषम, a से)"
+  },
+  "kernel size (from a)": {
+   "ja": "カーネルの大きさ(a から決まる)",
+   "zh": "核大小(由 a 决定)",
+   "tw": "核大小(由 a 決定)",
+   "ko": "커널 크기(a로 정함)",
+   "de": "Kerngröße (aus a)",
+   "hi": "कर्नेल का आकार (a से)"
+  },
+  "kernel size": {
+   "ja": "カーネルの大きさ",
+   "zh": "核大小",
+   "tw": "核大小",
+   "ko": "커널 크기",
+   "de": "Kerngröße",
+   "hi": "कर्नेल का आकार"
+  },
+  "gamma = 0.5 + 1.5·a (a<0.5 brightens)": {
+   "ja": "ガンマ = 0.5 + 1.5·a(a<0.5 で明るくなる)",
+   "zh": "伽马 = 0.5 + 1.5·a(a<0.5 时变亮)",
+   "tw": "伽瑪 = 0.5 + 1.5·a(a<0.5 時變亮)",
+   "ko": "감마 = 0.5 + 1.5·a(a<0.5이면 밝아짐)",
+   "de": "Gamma = 0,5 + 1,5·a (a<0,5 hellt auf)",
+   "hi": "गामा = 0.5 + 1.5·a (a<0.5 पर उजला)"
+  },
+  "gamma": {
+   "ja": "ガンマ",
+   "zh": "伽马",
+   "tw": "伽瑪",
+   "ko": "감마",
+   "de": "Gammawert",
+   "hi": "गामा"
+  },
+  "contrast scale = 0.5 + 1.5·a": {
+   "ja": "コントラスト倍率 = 0.5 + 1.5·a",
+   "zh": "对比度倍率 = 0.5 + 1.5·a",
+   "tw": "對比度倍率 = 0.5 + 1.5·a",
+   "ko": "대비 배율 = 0.5 + 1.5·a",
+   "de": "Kontrastfaktor = 0,5 + 1,5·a",
+   "hi": "कंट्रास्ट गुणक = 0.5 + 1.5·a"
+  },
+  "contrast scale": {
+   "ja": "コントラスト倍率",
+   "zh": "对比度倍率",
+   "tw": "對比度倍率",
+   "ko": "대비 배율",
+   "de": "Kontrastfaktor",
+   "hi": "कंट्रास्ट गुणक"
+  },
+  "brightness offset = b − 0.5": {
+   "ja": "明るさのずらし = b − 0.5",
+   "zh": "亮度偏移 = b − 0.5",
+   "tw": "亮度偏移 = b − 0.5",
+   "ko": "밝기 이동 = b − 0.5",
+   "de": "Helligkeitsversatz = b − 0,5",
+   "hi": "चमक का अंतर = b − 0.5"
+  },
+  "brightness offset": {
+   "ja": "明るさのずらし",
+   "zh": "亮度偏移",
+   "tw": "亮度偏移",
+   "ko": "밝기 이동",
+   "de": "Helligkeitsversatz",
+   "hi": "चमक का अंतर"
+  },
+  "threshold level (a, on 0..1)": {
+   "ja": "しきい値(a、0..1 の値)",
+   "zh": "阈值(a,0..1)",
+   "tw": "閾值(a,0..1)",
+   "ko": "임계값(a, 0..1)",
+   "de": "Schwellwert (a, von 0 bis 1)",
+   "hi": "सीमा मान (a, 0..1)"
+  },
+  "threshold level": {
+   "ja": "しきい値",
+   "zh": "阈值",
+   "tw": "閾值",
+   "ko": "임계값",
+   "de": "Schwellwert",
+   "hi": "सीमा मान"
+  },
+  "sharpen amount = 1.5·a": {
+   "ja": "シャープにする量 = 1.5·a",
+   "zh": "锐化量 = 1.5·a",
+   "tw": "銳化量 = 1.5·a",
+   "ko": "선명화 정도 = 1.5·a",
+   "de": "Schärfung = 1,5·a",
+   "hi": "तीखापन = 1.5·a"
+  },
+  "sharpen amount": {
+   "ja": "シャープにする量",
+   "zh": "锐化量",
+   "tw": "銳化量",
+   "ko": "선명화 정도",
+   "de": "Schärfung",
+   "hi": "तीखापन"
+  },
+  "radius = 0.5 + 1.5·b": {
+   "ja": "半径 = 0.5 + 1.5·b",
+   "zh": "半径 = 0.5 + 1.5·b",
+   "tw": "半徑 = 0.5 + 1.5·b",
+   "ko": "반지름 = 0.5 + 1.5·b",
+   "de": "Radius = 0,5 + 1,5·b",
+   "hi": "त्रिज्या = 0.5 + 1.5·b"
+  },
+  "radius": {
+   "ja": "半径",
+   "zh": "半径",
+   "tw": "半徑",
+   "ko": "반지름",
+   "de": "Halbmesser",
+   "hi": "त्रिज्या"
+  },
+  "spatial σ (from a)": {
+   "ja": "空間方向の σ(a から決まる)",
+   "zh": "空间 σ(由 a 决定)",
+   "tw": "空間 σ(由 a 決定)",
+   "ko": "공간 방향 σ(a로 정함)",
+   "de": "räumliches σ (aus a)",
+   "hi": "स्थानिक σ (a से)"
+  },
+  "spatial σ": {
+   "ja": "空間方向の σ",
+   "zh": "空间 σ",
+   "tw": "空間 σ",
+   "ko": "공간 방향 σ",
+   "de": "räumliches σ",
+   "hi": "स्थानिक σ"
+  },
+  "range/edge σ (from b)": {
+   "ja": "値域(エッジ)方向の σ(b から決まる)",
+   "zh": "值域(边缘)σ(由 b 决定)",
+   "tw": "值域(邊緣)σ(由 b 決定)",
+   "ko": "값 범위(가장자리) σ(b로 정함)",
+   "de": "Werte-/Kanten-σ (aus b)",
+   "hi": "मान/किनारा σ (b से)"
+  },
+  "range/edge σ": {
+   "ja": "値域・エッジの σ",
+   "zh": "值域(边缘)σ",
+   "tw": "值域(邊緣)σ",
+   "ko": "값 범위(가장자리) σ",
+   "de": "Werte-/Kanten-σ",
+   "hi": "मान/किनारा σ"
+  },
+  "clip limit (from a)": {
+   "ja": "クリップ上限(a から決まる)",
+   "zh": "裁剪上限(由 a 决定)",
+   "tw": "裁剪上限(由 a 決定)",
+   "ko": "클립 한계(a로 정함)",
+   "de": "Clip-Grenze (aus a)",
+   "hi": "क्लिप सीमा (a से)"
+  },
+  "clip limit": {
+   "ja": "クリップ上限",
+   "zh": "裁剪上限",
+   "tw": "裁剪上限",
+   "ko": "클립 한계",
+   "de": "Clip-Grenze",
+   "hi": "क्लिप सीमा"
+  },
+  "tile size (from b)": {
+   "ja": "タイルの大きさ(b から決まる)",
+   "zh": "分块大小(由 b 决定)",
+   "tw": "分塊大小(由 b 決定)",
+   "ko": "타일 크기(b로 정함)",
+   "de": "Kachelgröße (aus b)",
+   "hi": "टाइल का आकार (b से)"
+  },
+  "tile size": {
+   "ja": "タイルの大きさ",
+   "zh": "分块大小",
+   "tw": "分塊大小",
+   "ko": "타일 크기",
+   "de": "Kachelgröße",
+   "hi": "टाइल का आकार"
+  },
+  "level": {
+   "ja": "レベル",
+   "zh": "级别",
+   "tw": "級別",
+   "ko": "레벨",
+   "de": "Pegel",
+   "hi": "स्तर"
+  },
+  "(unused)": {
+   "ja": "(未使用)",
+   "zh": "(未使用)",
+   "tw": "(未使用)",
+   "ko": "(사용 안 함)",
+   "de": "(nicht benutzt)",
+   "hi": "(अप्रयुक्त)"
+  },
+  "see impl": {
+   "ja": "実装を参照",
+   "zh": "请看实现",
+   "tw": "請看實作",
+   "ko": "구현 참조",
+   "de": "siehe Implementierung",
+   "hi": "कार्यान्वयन देखें"
+  },
+  "unused by this op": {
+   "ja": "この op では使いません",
+   "zh": "此算子不使用",
+   "tw": "此運算子不使用",
+   "ko": "이 연산자에서는 사용하지 않음",
+   "de": "von diesem Operator nicht benutzt",
+   "hi": "इस ऑपरेटर में अप्रयुक्त"
+  },
+  "Show the implementation": {
+   "ja": "実装を見る",
+   "zh": "查看实现",
+   "tw": "查看實作",
+   "ko": "구현 보기",
+   "de": "Implementierung zeigen",
+   "hi": "कार्यान्वयन दिखाएँ"
+  },
+  "knob a — %s": {
+   "ja": "つまみ a — %s",
+   "zh": "旋钮 a — %s",
+   "tw": "旋鈕 a — %s",
+   "ko": "노브 a — %s",
+   "de": "Regler a — %s",
+   "hi": "नॉब a — %s"
+  },
+  "knob b — %s": {
+   "ja": "つまみ b — %s",
+   "zh": "旋钮 b — %s",
+   "tw": "旋鈕 b — %s",
+   "ko": "노브 b — %s",
+   "de": "Regler b — %s",
+   "hi": "नॉब b — %s"
+  },
+  "Result is a scalar feature\n\nvalue = %s\n\n(see the Inspector below)": {
+   "ja": "結果は 1 つの数値です\n\n値 = %s\n\n(詳しくは「表示と分析」のインスペクタに出ます)",
+   "zh": "结果是一个数值\n\n值 = %s\n\n(详见“显示与分析”中的检查器)",
+   "tw": "結果是一個數值\n\n值 = %s\n\n(詳見「顯示與分析」中的檢查器)",
+   "ko": "결과는 숫자 하나입니다\n\n값 = %s\n\n(자세한 내용은 표시·분석 패널의 인스펙터에 있습니다)",
+   "de": "Das Ergebnis ist eine einzelne Zahl\n\nWert = %s\n\n(Einzelheiten im Inspektor unter „Anzeige und Analyse“)",
+   "hi": "परिणाम एक संख्या है\n\nमान = %s\n\n(विवरण इंस्पेक्टर में देखें)"
+  },
+  "Result is a contour set (%d contour(s))\n\nno raster preview": {
+   "ja": "結果は輪郭の集まりです(%d 本)\n\n画像としての表示はありません",
+   "zh": "结果是一组轮廓(%d 条)\n\n没有图像预览",
+   "tw": "結果是一組輪廓(%d 條)\n\n沒有影像預覽",
+   "ko": "결과는 윤곽선 모음입니다(%d개)\n\n이미지 미리보기는 없습니다",
+   "de": "Das Ergebnis ist eine Menge von Konturen (%d)\n\nkeine Bildvorschau",
+   "hi": "परिणाम रूपरेखाओं का समूह है (%d)\n\nचित्र पूर्वावलोकन नहीं है"
+  },
+  "No image loaded\n\nuse File ▸ Open image  or  Synthetic demo": {
+   "ja": "画像がまだありません\n\n「ファイル ▸ 画像を開く」か、サンプル画像を使ってください",
+   "zh": "尚未载入图像\n\n请用“文件 ▸ 打开图像”或示例图像",
+   "tw": "尚未載入影像\n\n請用「檔案 ▸ 開啟影像」或範例影像",
+   "ko": "불러온 이미지가 없습니다\n\n파일 ▸ 이미지 열기 또는 샘플 이미지를 사용하세요",
+   "de": "Kein Bild geladen\n\nDatei ▸ Bild öffnen oder ein Beispielbild verwenden",
+   "hi": "कोई चित्र नहीं खुला\n\nफ़ाइल ▸ चित्र खोलें या नमूना चित्र का उपयोग करें"
+  },
+  "Nothing to display": {
+   "ja": "表示できる物がありません",
+   "zh": "没有可显示的内容",
+   "tw": "沒有可顯示的內容",
+   "ko": "표시할 내용이 없습니다",
+   "de": "Nichts anzuzeigen",
+   "hi": "दिखाने के लिए कुछ नहीं है"
+  },
+  "%d region(s) from the current result (%s)%s  ·  click a row to highlight its region; click the image to select its row": {
+   "ja": "今の結果の領域 %d 個(%s)%s  ·  行を押すとその領域が光り、絵を押すとその行が選ばれます",
+   "zh": "当前结果中的区域 %d 个(%s)%s  ·  点击一行会突出显示该区域;点击图像会选中对应的行",
+   "tw": "目前結果中的區域 %d 個(%s)%s  ·  點選一列會標示該區域;點選影像會選取對應的列",
+   "ko": "현재 결과의 영역 %d개(%s)%s  ·  행을 누르면 그 영역이 강조되고, 그림을 누르면 그 행이 선택됩니다",
+   "de": "%d Region(en) aus dem aktuellen Ergebnis (%s)%s  ·  Klick auf eine Zeile hebt die Region hervor; Klick ins Bild wählt die Zeile",
+   "hi": "वर्तमान परिणाम के %d क्षेत्र (%s)%s  ·  पंक्ति पर क्लिक करने से क्षेत्र उभरता है; चित्र पर क्लिक करने से पंक्ति चुनी जाती है"
+  },
+  "binary labeling": {
+   "ja": "二値の結果をそのまま数えた",
+   "zh": "直接标记二值结果",
+   "tw": "直接標記二值結果",
+   "ko": "이진 결과를 그대로 라벨링",
+   "de": "Binärbild direkt gezählt",
+   "hi": "बाइनरी परिणाम की सीधी गिनती"
+  },
+  "gray input, auto-Otsu": {
+   "ja": "濃淡の結果を大津の方法で自動で分けた",
+   "zh": "灰度结果,用大津法自动分割",
+   "tw": "灰階結果,以大津法自動分割",
+   "ko": "농담 결과를 오츠 방법으로 자동 분할",
+   "de": "Graubild, automatisch nach Otsu getrennt",
+   "hi": "धूसर परिणाम, ओत्सु विधि से स्वतः विभाजित"
+  },
+  "  ·  showing the largest %d of %d regions": {
+   "ja": "  ·  大きい順に %d 個を表示(全部で %d 個)",
+   "zh": "  ·  显示最大的 %d 个(共 %d 个)",
+   "tw": "  ·  顯示最大的 %d 個(共 %d 個)",
+   "ko": "  ·  큰 순서로 %d개 표시(전체 %d개)",
+   "de": "  ·  die größten %d von %d Regionen",
+   "hi": "  ·  सबसे बड़े %d दिखाए गए (कुल %d)"
+  },
+  "no 2-D result — load an image / run a pipeline, then Refresh": {
+   "ja": "2-D の結果がありません — 画像を開くか処理手順を実行してから「結果から更新」を押してください",
+   "zh": "没有二维结果 — 请打开图像或运行流程,再点“从结果刷新”",
+   "tw": "沒有二維結果 — 請開啟影像或執行流程,再按「從結果重新整理」",
+   "ko": "2-D 결과가 없습니다 — 이미지를 열거나 파이프라인을 실행한 뒤 새로 고치세요",
+   "de": "Kein 2-D-Ergebnis — Bild öffnen oder Pipeline ausführen, dann aktualisieren",
+   "hi": "2-D परिणाम नहीं है — चित्र खोलें या पाइपलाइन चलाएँ, फिर रीफ़्रेश करें"
+  },
+  "no 2-D result to inspect\n\nrun a pipeline, then Refresh": {
+   "ja": "検査できる 2-D の結果がありません\n\n処理手順を実行してから更新してください",
+   "zh": "没有可检查的二维结果\n\n请运行流程后刷新",
+   "tw": "沒有可檢查的二維結果\n\n請執行流程後重新整理",
+   "ko": "검사할 2-D 결과가 없습니다\n\n파이프라인을 실행한 뒤 새로 고치세요",
+   "de": "Kein 2-D-Ergebnis zum Prüfen\n\nPipeline ausführen, dann aktualisieren",
+   "hi": "जाँचने के लिए 2-D परिणाम नहीं है\n\nपाइपलाइन चलाएँ, फिर रीफ़्रेश करें"
+  },
+  "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested from the cloud's nearest-neighbour spacing on load": {
+   "ja": "同じ塊とみなす点の間の距離(pcseg.euclidean_clusters)。点群を読むと、隣の点との間隔から自動で決めます",
+   "zh": "归为同一簇的点间距离(pcseg.euclidean_clusters)。载入点云时根据最近邻间距自动给出",
+   "tw": "歸為同一群的點間距離(pcseg.euclidean_clusters)。載入點雲時依最近鄰間距自動給出",
+   "ko": "같은 덩어리로 보는 점 사이 거리(pcseg.euclidean_clusters). 점군을 읽으면 이웃 점 간격에서 자동으로 정합니다",
+   "de": "Abstand, bis zu dem Punkte zum selben Cluster gehören (pcseg.euclidean_clusters); beim Laden aus dem Abstand der nächsten Nachbarn vorgeschlagen",
+   "hi": "एक ही समूह माने जाने वाले बिंदुओं की दूरी (pcseg.euclidean_clusters); लोड करने पर निकटतम बिंदुओं की दूरी से स्वतः सुझाई जाती है"
+  },
+  "load a cloud (or Demo clusters) — Studio's 3-D examples run as subprocesses, so this tab works from files / demo data": {
+   "ja": "点群を読み込むか「デモクラスタ」を押してください(この欄はファイルかデモのデータを使います。3-D の作例は別に動くので、その結果はここへは来ません)",
+   "zh": "请载入点云或点“演示聚类”(此页使用文件或演示数据;三维示例在单独的进程中运行,其结果不会出现在这里)",
+   "tw": "請載入點雲或按「示範群集」(此頁使用檔案或示範資料;三維範例在獨立的程序中執行,其結果不會出現在這裡)",
+   "ko": "점군을 불러오거나 데모 클러스터를 누르세요(이 탭은 파일이나 데모 데이터를 사용합니다. 3-D 예제는 별도 프로세스로 실행되어 그 결과는 여기에 나오지 않습니다)",
+   "de": "Punktwolke laden oder Demo-Cluster wählen (diese Seite arbeitet mit Dateien oder Demodaten; die 3-D-Beispiele laufen in eigenen Prozessen, ihre Ergebnisse erscheinen hier nicht)",
+   "hi": "पॉइंट क्लाउड लोड करें या डेमो क्लस्टर चुनें (यह टैब फ़ाइल या डेमो डेटा पर चलता है; 3-D उदाहरण अलग प्रोसेस में चलते हैं)"
+  },
+  "no cloud loaded — Load point cloud… or Demo clusters": {
+   "ja": "点群がまだありません — 点群を読み込むか「デモクラスタ」を押してください",
+   "zh": "尚未载入点云 — 请载入点云或点“演示聚类”",
+   "tw": "尚未載入點雲 — 請載入點雲或按「示範群集」",
+   "ko": "불러온 점군이 없습니다 — 점군을 불러오거나 데모 클러스터를 누르세요",
+   "de": "Keine Punktwolke geladen — Punktwolke laden oder Demo-Cluster wählen",
+   "hi": "कोई पॉइंट क्लाउड नहीं — लोड करें या डेमो क्लस्टर चुनें"
+  },
+  "%d cluster(s) of %d points (tol %.4g, min %d) — select a row to highlight its cluster in the viewer": {
+   "ja": "塊 %d 個(点は全部で %d、許容差 %.4g、最小 %d 点)— 行を選ぶと右の表示でその塊が光ります",
+   "zh": "%d 个簇(共 %d 个点,容差 %.4g,最少 %d 点)— 选中一行会在视图中突出显示该簇",
+   "tw": "%d 個群集(共 %d 個點,容差 %.4g,最少 %d 點)— 選取一列會在檢視中標示該群集",
+   "ko": "클러스터 %d개(점 총 %d개, 허용 오차 %.4g, 최소 %d점) — 행을 선택하면 오른쪽 화면에서 강조됩니다",
+   "de": "%d Cluster aus %d Punkten (Toleranz %.4g, min. %d) — eine Zeile wählen, um den Cluster in der Ansicht hervorzuheben",
+   "hi": "%d क्लस्टर, कुल %d बिंदु (सहनशीलता %.4g, न्यूनतम %d) — पंक्ति चुनने पर क्लस्टर दृश्य में उभरता है"
+  },
+  "%s: %d points — press Cluster": {
+   "ja": "%s: 点 %d 個 —「クラスタ化」を押してください",
+   "zh": "%s:%d 个点 — 请点“聚类”",
+   "tw": "%s:%d 個點 — 請按「群集化」",
+   "ko": "%s: 점 %d개 — 클러스터를 누르세요",
+   "de": "%s: %d Punkte — „Cluster“ drücken",
+   "hi": "%s: %d बिंदु — क्लस्टर दबाएँ"
+  },
+  "demo clusters": {
+   "ja": "デモの点群",
+   "zh": "演示点云",
+   "tw": "示範點雲",
+   "ko": "데모 점군",
+   "de": "Demo-Punktwolke",
+   "hi": "डेमो पॉइंट क्लाउड"
+  },
+  "variables: input": {
+   "ja": "入力",
+   "zh": "输入",
+   "tw": "輸入",
+   "ko": "입력",
+   "de": "Eingabe",
+   "hi": "इनपुट"
+  },
+  "variables: iconic": {
+   "ja": "絵",
+   "zh": "可作为图显示",
+   "tw": "可作為圖顯示",
+   "ko": "그림으로 표시",
+   "de": "als Bild",
+   "hi": "चित्र रूप"
+  },
+  "variables: control": {
+   "ja": "値",
+   "zh": "数值",
+   "tw": "數值",
+   "ko": "값",
+   "de": "Wert",
+   "hi": "मान"
+  },
+  "variables: pending": {
+   "ja": "まだ先の段",
+   "zh": "尚未执行到",
+   "tw": "尚未執行到",
+   "ko": "아직 도달하지 않은 단계",
+   "de": "noch nicht erreicht",
+   "hi": "अभी बाकी"
+  },
+  "variables: expression": {
+   "ja": "式",
+   "zh": "表达式",
+   "tw": "運算式",
+   "ko": "식",
+   "de": "Ausdruck",
+   "hi": "व्यंजक"
+  },
+  "variables: value": {
+   "ja": "値",
+   "zh": "值",
+   "tw": "值",
+   "ko": "값",
+   "de": "Wert",
+   "hi": "मान"
+  },
+  "not computed (run or step to this stage)": {
+   "ja": "未計算(実行するか、この段まで進めると計算されます)",
+   "zh": "未计算(运行或单步到此步骤后会计算)",
+   "tw": "未計算(執行或逐步到此步驟後會計算)",
+   "ko": "미계산(실행하거나 이 단계까지 진행하면 계산됩니다)",
+   "de": "nicht berechnet (ausführen oder bis zu dieser Stufe gehen)",
+   "hi": "गणना नहीं हुई (चलाएँ या इस चरण तक जाएँ)"
+  },
+  "inspect error: %s": {
+   "ja": "値を調べられませんでした: %s",
+   "zh": "无法检查该值: %s",
+   "tw": "無法檢查該值: %s",
+   "ko": "값을 검사할 수 없습니다: %s",
+   "de": "Wert konnte nicht geprüft werden: %s",
+   "hi": "मान की जाँच नहीं हो सकी: %s"
+  },
+  "empty array": {
+   "ja": "空の配列",
+   "zh": "空数组",
+   "tw": "空陣列",
+   "ko": "빈 배열",
+   "de": "leeres Array",
+   "hi": "खाली ऐरे"
+  },
+  "feature: area": {
+   "ja": "面積",
+   "zh": "面积",
+   "tw": "面積",
+   "ko": "면적",
+   "de": "Fläche",
+   "hi": "क्षेत्रफल"
+  },
+  "feature: row": {
+   "ja": "中心 行",
+   "zh": "中心 行",
+   "tw": "中心 列",
+   "ko": "중심 행",
+   "de": "Mitte Zeile",
+   "hi": "केंद्र पंक्ति"
+  },
+  "feature: col": {
+   "ja": "中心 列",
+   "zh": "中心 列",
+   "tw": "中心 欄",
+   "ko": "중심 열",
+   "de": "Mitte Spalte",
+   "hi": "केंद्र स्तंभ"
+  },
+  "feature: width": {
+   "ja": "幅",
+   "zh": "宽度",
+   "tw": "寬度",
+   "ko": "너비",
+   "de": "Breite",
+   "hi": "चौड़ाई"
+  },
+  "feature: height": {
+   "ja": "高さ",
+   "zh": "高度",
+   "tw": "高度",
+   "ko": "높이",
+   "de": "Höhe",
+   "hi": "ऊँचाई"
+  },
+  "feature: circularity": {
+   "ja": "円形度",
+   "zh": "圆度",
+   "tw": "圓形度",
+   "ko": "원형도",
+   "de": "Rundheit",
+   "hi": "वृत्तीयता"
+  },
+  "feature: perimeter": {
+   "ja": "周囲長",
+   "zh": "周长",
+   "tw": "周長",
+   "ko": "둘레",
+   "de": "Umfang",
+   "hi": "परिमाप"
+  },
+  "feature: eccentricity": {
+   "ja": "離心率",
+   "zh": "离心率",
+   "tw": "離心率",
+   "ko": "이심률",
+   "de": "Exzentrizität",
+   "hi": "उत्केंद्रता"
+  },
+  "feature: extent": {
+   "ja": "矩形充填率",
+   "zh": "矩形填充率",
+   "tw": "矩形填充率",
+   "ko": "사각 충전율",
+   "de": "Füllgrad",
+   "hi": "आयत भराव"
+  },
+  "feature: solidity": {
+   "ja": "充実度",
+   "zh": "实心度",
+   "tw": "實心度",
+   "ko": "충실도",
+   "de": "Solidität",
+   "hi": "ठोसपन"
+  },
+  "feature: orientation_deg": {
+   "ja": "向き(度)",
+   "zh": "方向(度)",
+   "tw": "方向(度)",
+   "ko": "방향(도)",
+   "de": "Ausrichtung (°)",
+   "hi": "दिशा (°)"
+  },
+  "feature: equiv_diameter": {
+   "ja": "円相当径",
+   "zh": "等效直径",
+   "tw": "等效直徑",
+   "ko": "등가 직경",
+   "de": "Äquiv.-Durchm.",
+   "hi": "समतुल्य व्यास"
+  },
+  "feature: mean_gray": {
+   "ja": "平均濃度",
+   "zh": "平均灰度",
+   "tw": "平均灰階",
+   "ko": "평균 밝기",
+   "de": "Mittl. Grau",
+   "hi": "औसत धूसर"
+  },
+  "feature: deviation_gray": {
+   "ja": "濃度偏差",
+   "zh": "灰度偏差",
+   "tw": "灰階偏差",
+   "ko": "밝기 편차",
+   "de": "Grau-Abw.",
+   "hi": "धूसर विचलन"
+  },
+  "feature: min_gray": {
+   "ja": "最小濃度",
+   "zh": "最小灰度",
+   "tw": "最小灰階",
+   "ko": "최소 밝기",
+   "de": "Min. Grau",
+   "hi": "न्यूनतम धूसर"
+  },
+  "feature: max_gray": {
+   "ja": "最大濃度",
+   "zh": "最大灰度",
+   "tw": "最大灰階",
+   "ko": "최대 밝기",
+   "de": "Max. Grau",
+   "hi": "अधिकतम धूसर"
+  },
+  "feature: n_points": {
+   "ja": "点の数",
+   "zh": "点数",
+   "tw": "點數",
+   "ko": "점 개수",
+   "de": "Punkte",
+   "hi": "बिंदु संख्या"
+  },
+  "feature: centroid_x": {
+   "ja": "重心 x",
+   "zh": "重心 x",
+   "tw": "重心 x",
+   "ko": "무게중심 x",
+   "de": "Schwerpunkt x",
+   "hi": "केंद्रक x"
+  },
+  "feature: centroid_y": {
+   "ja": "重心 y",
+   "zh": "重心 y",
+   "tw": "重心 y",
+   "ko": "무게중심 y",
+   "de": "Schwerpunkt y",
+   "hi": "केंद्रक y"
+  },
+  "feature: centroid_z": {
+   "ja": "重心 z",
+   "zh": "重心 z",
+   "tw": "重心 z",
+   "ko": "무게중심 z",
+   "de": "Schwerpunkt z",
+   "hi": "केंद्रक z"
+  },
+  "feature: extent_x": {
+   "ja": "広がり x",
+   "zh": "范围 x",
+   "tw": "範圍 x",
+   "ko": "범위 x",
+   "de": "Ausdehnung x",
+   "hi": "विस्तार x"
+  },
+  "feature: extent_y": {
+   "ja": "広がり y",
+   "zh": "范围 y",
+   "tw": "範圍 y",
+   "ko": "범위 y",
+   "de": "Ausdehnung y",
+   "hi": "विस्तार y"
+  },
+  "feature: extent_z": {
+   "ja": "広がり z",
+   "zh": "范围 z",
+   "tw": "範圍 z",
+   "ko": "범위 z",
+   "de": "Ausdehnung z",
+   "hi": "विस्तार z"
+  },
+  "feature: obb_length": {
+   "ja": "傾いた箱 長さ",
+   "zh": "定向框 长",
+   "tw": "定向框 長",
+   "ko": "기운 상자 길이",
+   "de": "Drehquader Länge",
+   "hi": "झुका बॉक्स लंबाई"
+  },
+  "feature: obb_width": {
+   "ja": "傾いた箱 幅",
+   "zh": "定向框 宽",
+   "tw": "定向框 寬",
+   "ko": "기운 상자 너비",
+   "de": "Drehquader Breite",
+   "hi": "झुका बॉक्स चौड़ाई"
+  },
+  "feature: obb_height": {
+   "ja": "傾いた箱 高さ",
+   "zh": "定向框 高",
+   "tw": "定向框 高",
+   "ko": "기운 상자 높이",
+   "de": "Drehquader Höhe",
+   "hi": "झुका बॉक्स ऊँचाई"
+  },
+  "feature: obb_volume": {
+   "ja": "傾いた箱 体積",
+   "zh": "定向框 体积",
+   "tw": "定向框 體積",
+   "ko": "기운 상자 부피",
+   "de": "Drehquader Volumen",
+   "hi": "झुका बॉक्स आयतन"
+  },
+  "inspector: kind": {
+   "ja": "種類",
+   "zh": "种类",
+   "tw": "種類",
+   "ko": "종류",
+   "de": "Art",
+   "hi": "प्रकार"
+  },
+  "inspector: shape": {
+   "ja": "大きさ",
+   "zh": "尺寸",
+   "tw": "尺寸",
+   "ko": "크기",
+   "de": "Größe",
+   "hi": "आकार"
+  },
+  "inspector: dtype": {
+   "ja": "数値の型",
+   "zh": "数据类型",
+   "tw": "資料型別",
+   "ko": "자료형",
+   "de": "Datentyp",
+   "hi": "डेटा प्रकार"
+  },
+  "inspector: min": {
+   "ja": "最小",
+   "zh": "最小",
+   "tw": "最小",
+   "ko": "최소",
+   "de": "Minimum",
+   "hi": "न्यूनतम"
+  },
+  "inspector: max": {
+   "ja": "最大",
+   "zh": "最大",
+   "tw": "最大",
+   "ko": "최대",
+   "de": "Maximum",
+   "hi": "अधिकतम"
+  },
+  "inspector: mean": {
+   "ja": "平均",
+   "zh": "平均",
+   "tw": "平均",
+   "ko": "평균",
+   "de": "Mittelwert",
+   "hi": "औसत"
+  },
+  "inspector: nonfinite": {
+   "ja": "NaN・無限大の数",
+   "zh": "NaN/无穷大的个数",
+   "tw": "NaN/無限大的個數",
+   "ko": "NaN·무한대 개수",
+   "de": "NaN/Unendlich",
+   "hi": "NaN/अनंत की संख्या"
+  },
+  "inspector: regions": {
+   "ja": "領域の数",
+   "zh": "区域数",
+   "tw": "區域數",
+   "ko": "영역 수",
+   "de": "Regionen",
+   "hi": "क्षेत्रों की संख्या"
+  },
+  "inspector: area_px": {
+   "ja": "面積(画素)",
+   "zh": "面积(像素)",
+   "tw": "面積(像素)",
+   "ko": "면적(픽셀)",
+   "de": "Fläche (Pixel)",
+   "hi": "क्षेत्रफल (पिक्सेल)"
+  },
+  "inspector: area_fraction": {
+   "ja": "面積の割合",
+   "zh": "面积比例",
+   "tw": "面積比例",
+   "ko": "면적 비율",
+   "de": "Flächenanteil",
+   "hi": "क्षेत्रफल अनुपात"
+  },
+  "inspector: largest_region_px": {
+   "ja": "最大の領域(画素)",
+   "zh": "最大区域(像素)",
+   "tw": "最大區域(像素)",
+   "ko": "가장 큰 영역(픽셀)",
+   "de": "Größte Region (Pixel)",
+   "hi": "सबसे बड़ा क्षेत्र (पिक्सेल)"
+  },
+  "inspector: value": {
+   "ja": "値",
+   "zh": "值",
+   "tw": "值",
+   "ko": "값",
+   "de": "Wert",
+   "hi": "मान"
+  },
+  "inspector: values": {
+   "ja": "値の見方",
+   "zh": "数值含义",
+   "tw": "數值含義",
+   "ko": "값의 의미",
+   "de": "Werte",
+   "hi": "मानों का अर्थ"
+  },
+  "inspector: n_contours": {
+   "ja": "輪郭の本数",
+   "zh": "轮廓数",
+   "tw": "輪廓數",
+   "ko": "윤곽선 수",
+   "de": "Konturen",
+   "hi": "रूपरेखाओं की संख्या"
+  },
+  "inspector: n_fields": {
+   "ja": "欄の数",
+   "zh": "字段数",
+   "tw": "欄位數",
+   "ko": "필드 수",
+   "de": "Felder",
+   "hi": "फ़ील्ड संख्या"
+  },
+  "inspector: fields": {
+   "ja": "欄",
+   "zh": "字段",
+   "tw": "欄位",
+   "ko": "필드",
+   "de": "Felder (Liste)",
+   "hi": "फ़ील्ड"
+  },
+  "inspector: n_items": {
+   "ja": "要素の数",
+   "zh": "元素数",
+   "tw": "元素數",
+   "ko": "항목 수",
+   "de": "Elemente",
+   "hi": "अवयव संख्या"
+  },
+  "inspector: items": {
+   "ja": "要素",
+   "zh": "元素",
+   "tw": "元素",
+   "ko": "항목",
+   "de": "Elemente (Liste)",
+   "hi": "अवयव"
+  },
+  "inspector: length": {
+   "ja": "長さ",
+   "zh": "长度",
+   "tw": "長度",
+   "ko": "길이",
+   "de": "Länge",
+   "hi": "लंबाई"
+  },
+  "inspector: summary": {
+   "ja": "要約",
+   "zh": "摘要",
+   "tw": "摘要",
+   "ko": "요약",
+   "de": "Zusammenfassung",
+   "hi": "सारांश"
+  },
+  "inspector: type": {
+   "ja": "型",
+   "zh": "类型",
+   "tw": "類型",
+   "ko": "형",
+   "de": "Typ",
+   "hi": "प्रकार"
+  },
+  "inspector: speed_max": {
+   "ja": "速さの最大",
+   "zh": "最大速度",
+   "tw": "最大速度",
+   "ko": "최대 속도",
+   "de": "Max. Geschwindigkeit",
+   "hi": "अधिकतम गति"
+  },
+  "inspector: speed_mean": {
+   "ja": "速さの平均",
+   "zh": "平均速度",
+   "tw": "平均速度",
+   "ko": "평균 속도",
+   "de": "Mittl. Geschwindigkeit",
+   "hi": "औसत गति"
+  },
+  "inspector: Region features:": {
+   "ja": "領域ごとの特徴:",
+   "zh": "各区域的特征:",
+   "tw": "各區域的特徵:",
+   "ko": "영역별 특징:",
+   "de": "Merkmale der Regionen:",
+   "hi": "क्षेत्रों की विशेषताएँ:"
+  },
+  "this op does not read this knob": {
+   "ja": "この op はこのつまみを使いません",
+   "zh": "此算子不使用此旋钮",
+   "tw": "此運算子不使用此旋鈕",
+   "ko": "이 연산자는 이 노브를 사용하지 않습니다",
+   "de": "dieser Operator benutzt diesen Regler nicht",
+   "hi": "यह ऑपरेटर इस नॉब का उपयोग नहीं करता"
+  },
+  "source: %s": {
+   "ja": "決め方: %s",
+   "zh": "来源: %s",
+   "tw": "來源: %s",
+   "ko": "출처: %s",
+   "de": "Quelle: %s",
+   "hi": "स्रोत: %s"
+  },
+  "scalar = %s": {
+   "ja": "値 = %s",
+   "zh": "数值 = %s",
+   "tw": "數值 = %s",
+   "ko": "값 = %s",
+   "de": "Wert = %s",
+   "hi": "मान = %s"
   }
  },
  "pending_translation": {
@@ -4817,110 +5721,14 @@
     "no problems": {
      "ja": "問題はありません"
     },
-    "unused by this op": {
-     "ja": "この op では使いません"
-    },
     "knob": {
      "ja": "つまみ"
-    },
-    "knob a — %s": {
-     "ja": "つまみ a — %s"
-    },
-    "knob b — %s": {
-     "ja": "つまみ b — %s"
-    },
-    "(unused)": {
-     "ja": "(未使用)"
-    },
-    "see impl": {
-     "ja": "実装を参照"
     },
     "* empty pipeline — type ops here (HDevelop syntax), e.g.:": {
      "ja": "* 空のパイプライン — ここに op を書きます(HDevelop 形式)。例:"
     },
     "* control flow:  for 3 ... endfor   ·   if 1 ... else ... endif": {
      "ja": "* 制御構文:  for 3 ... endfor   ·   if 1 ... else ... endif"
-    },
-    "blur amount — Gaussian σ = 0.3 + 2.7·a": {
-     "ja": "ぼかしの量 — ガウス σ = 0.3 + 2.7·a"
-    },
-    "blur amount": {
-     "ja": "ぼかしの量"
-    },
-    "box size (odd kernel from a)": {
-     "ja": "ボックスの大きさ(a から決まる奇数のカーネル)"
-    },
-    "box size": {
-     "ja": "ボックスの大きさ"
-    },
-    "kernel size (odd, from a)": {
-     "ja": "カーネルの大きさ(a から決まる奇数)"
-    },
-    "kernel size (from a)": {
-     "ja": "カーネルの大きさ(a から決まる)"
-    },
-    "kernel size": {
-     "ja": "カーネルの大きさ"
-    },
-    "gamma = 0.5 + 1.5·a (a<0.5 brightens)": {
-     "ja": "ガンマ = 0.5 + 1.5·a(a<0.5 で明るくなる)"
-    },
-    "gamma": {
-     "ja": "ガンマ"
-    },
-    "contrast scale = 0.5 + 1.5·a": {
-     "ja": "コントラスト倍率 = 0.5 + 1.5·a"
-    },
-    "contrast scale": {
-     "ja": "コントラスト倍率"
-    },
-    "brightness offset = b − 0.5": {
-     "ja": "明るさのずらし = b − 0.5"
-    },
-    "brightness offset": {
-     "ja": "明るさのずらし"
-    },
-    "threshold level (a, on 0..1)": {
-     "ja": "しきい値(a、0..1 の値)"
-    },
-    "threshold level": {
-     "ja": "しきい値"
-    },
-    "sharpen amount = 1.5·a": {
-     "ja": "シャープにする量 = 1.5·a"
-    },
-    "sharpen amount": {
-     "ja": "シャープにする量"
-    },
-    "radius = 0.5 + 1.5·b": {
-     "ja": "半径 = 0.5 + 1.5·b"
-    },
-    "radius": {
-     "ja": "半径"
-    },
-    "spatial σ (from a)": {
-     "ja": "空間方向の σ(a から決まる)"
-    },
-    "spatial σ": {
-     "ja": "空間方向の σ"
-    },
-    "range/edge σ (from b)": {
-     "ja": "値域(エッジ)方向の σ(b から決まる)"
-    },
-    "range/edge σ": {
-     "ja": "値域・エッジの σ"
-    },
-    "clip limit (from a)": {
-     "ja": "クリップ上限(a から決まる)"
-    },
-    "clip limit": {
-     "ja": "クリップ上限"
-    },
-    "tile size (from b)": {
-     "ja": "タイルの大きさ(b から決まる)"
-    },
-    "tile size": {
-     "ja": "タイルの大きさ"
     },
     "8-connected": {
      "ja": "8 近傍"
@@ -4984,9 +5792,6 @@
     },
     "kernel": {
      "ja": "カーネル"
-    },
-    "level": {
-     "ja": "レベル"
     },
     "local σ": {
      "ja": "局所の σ"
@@ -5485,9 +6290,6 @@
     },
     "pixel read-out": {
      "ja": "画素の読み取り"
-    },
-    "Show the implementation": {
-     "ja": "実装を見る"
     },
     "Show the line of the selected stage's implementation that uses a and b": {
      "ja": "選んだ段の実装のうち、a と b を使う行を見せます"

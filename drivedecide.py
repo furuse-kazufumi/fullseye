@@ -97,6 +97,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 from backend_safe import require_int_param
+from geompred import _signed_ring_area
 from argcheck import finite_number_loose as _finite, nonneg_loose as _nonneg, positive_loose as _positive
 
 __all__ = [
@@ -370,8 +371,7 @@ def _clip(poly: np.ndarray, a: np.ndarray, b: float) -> np.ndarray:
 def _area(poly: np.ndarray) -> float:
     if len(poly) < 3:
         return 0.0
-    x, y = poly[:, 0], poly[:, 1]
-    return 0.5 * float(abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+    return abs(_signed_ring_area(poly))
 
 
 def mirror_blind_zone(eye_xy, mirror_center_xy, mirror_normal_xy, mirror_width, *, mirror_radius=math.inf,

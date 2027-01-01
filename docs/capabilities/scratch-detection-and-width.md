@@ -44,6 +44,7 @@ Two stages: *where* (ridge response `lines_gauss`, or the black-top-hat `bothat`
 - `measure_pairs` は信頼度も失敗も返さない。危険域(エッジ間距離 / PSF 幅 < 3.09)は呼ぶ側が見張る —— [`subpixel_measuring.md` §2](../ops/measure1d/guides/subpixel_measuring.md)。
 - 斜めの測定線に cos 補正は無い。`fit_line_contours` で得た向きに直交させてから測る。
 - 幅 1〜3 px では偏りが幅と同じ桁になる。`example_scratch_width` が真値 1〜3 px で `measure_pairs`(σ 0.5 / 1.0)と積分法を並べ、どこから `measure_pairs` が使えるかを数字で出す。
+- 傷を 1 本ずつ測る `line_defects`(暗い傷を領域で返すのは `scratch_regions`)も、実物の写真ではほとんどの傷を見落とす。公開の写真で、線の半分以上を覆えた傷は既定で 369 本中 19 本、`search="thorough"` で 36 本。傷の無い 87 枚のうち、線が 1 本でも出たのは 32 枚と 58 枚。実物の部品で使う前に、自分の写真で確かめる。内訳は [LINE_DEFECTS.md](../LINE_DEFECTS.md) の「限界」。
 
 ## 実寸校正
 

@@ -10,6 +10,7 @@ honest な前提: Lambertian + 既知光源 + 影なし(N·L>0)で線形最小�
 スペキュラは線形性を破るので、頑健版(median / RANSAC over lights)が別途要る。
 """
 import numpy as np
+from argcheck import _unit_vectors
 
 import accel_seam
 
@@ -281,7 +282,7 @@ def render_lambertian(normals, albedo, light, ambient=0.0):
         raise ValueError("render_lambertian: normals is empty — pass at least one element")
     n = np.asarray(normals, float)
     L = np.asarray(light, float)
-    L = L / (np.linalg.norm(L) + 1e-12)
+    L = _unit_vectors(L, axis=None)
     ndotl = np.clip(n[..., 0] * L[0] + n[..., 1] * L[1] + n[..., 2] * L[2], 0.0, None)
     a = np.asarray(albedo, float)
     return (a * (ndotl + ambient)).astype(np.float32)

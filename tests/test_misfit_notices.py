@@ -120,27 +120,44 @@ def test_the_answer_and_the_error_stay_the_same():
     assert np.array_equal(fs.apply(COLOUR, "bilateral"), COLOUR)
     with pytest.raises(Exception) as e:                   # noqa: B017 - whatever the operator itself raises
         fs.apply(COLOUR, "count_obj", on_error="raise")
-    assert "Not computed" not in str(e.value) and "colour picture" in e.value._fullseye_misfit["en"]
+    assert str(e.value).startswith("Not computed: ") and "colour picture" in e.value._fullseye_misfit["en"]
+    assert type(e.value) is RuntimeError                                                    # the type of 1.4.3
 
 
-@pytest.mark.parametrize("name", ["diameter_xld", "rectangularity_xld"])
-def test_a_strict_call_says_the_same_as_the_notice(name):
-    assert fs.apply({"shape": (9, 9), "cs": [np.array([[1., 1.], [1., 6.], [5., 6.], [5., 1.], [1., 1.]])]},
-                    name, on_error="raise") > 0
-    _, notices = said(lambda: fs.apply(np.eye(20), name))
-    with pytest.raises(IndexError) as e:
-        fs.apply(np.eye(20), name, on_error="raise")
+@pytest.mark.parametrize("name, picture, kind", [
+    ("diameter_xld", np.eye(20), IndexError), ("rectangularity_xld", np.eye(20), IndexError),
+    ("edges_sub_pix", np.random.default_rng(0).random((20, 20, 3)), ValueError)])
+def test_a_strict_call_says_the_same_as_the_notice(name, picture, kind):
+    if name != "edges_sub_pix":
+        assert fs.apply({"shape": (9, 9), "cs": [np.array([[1., 1.], [1., 6.], [5., 6.], [5., 1.], [1., 1.]])]},
+                        name, on_error="raise") > 0
+    _, notices = said(lambda: fs.apply(picture, name))
+    with pytest.raises(kind) as e:
+        fs.apply(picture, name, on_error="raise")
     text = str(e.value)
-    assert type(e.value) is IndexError and text.startswith("Not computed: ") and "e.g. fullseye." in text      # the type of 1.4.2
-    assert text.split(" Find ")[0].rstrip(".") in notices[0]
+    assert type(e.value) is kind and text.startswith("Not computed: ") and "e.g. fullseye." in text      # the type of 1.4.2
+    assert text.split(" Find ")[0].split(" Make ")[0].rstrip(".") in notices[0]
 
 
 def test_a_strict_colour_picture_keeps_its_error_and_carries_the_advice():
-    with pytest.raises(ValueError, match="too many values to unpack") as e:                 # the text of 1.4.2
+    with pytest.raises(ValueError, match="too many values to unpack") as e:                 # the text of 1.4.2, in brackets
         fs.apply(COLOUR, "edges_sub_pix", on_error="raise")
     assert "Make it grey first" in e.value._fullseye_misfit["en"]
-    if hasattr(e.value, "add_note"):
-        assert any("Make it grey first" in note for note in e.value.__notes__)
+    assert str(e.value).startswith("Not computed: ") and "Make it grey first" in str(e.value)
+
+
+def test_no_strict_call_with_a_colour_picture_ends_in_a_bare_library_text():
+    asked = bare = 0
+    for op in ops.REGISTRY:
+        name = op.name
+        if op.in_kind not in ("image", "region", "contour") or name.startswith("dl_"):
+            continue
+        try:
+            fs.apply(COLOUR, name, on_error="raise")
+        except Exception as e:                            # noqa: BLE001 - every operator has its own type
+            asked += 1
+            bare += name not in str(e)
+    assert asked >= 300 and bare == 0
 
 
 def test_a_later_real_failure_is_still_reported(monkeypatch):

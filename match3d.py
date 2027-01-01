@@ -12,6 +12,8 @@ import warnings
 import math
 
 import numpy as np
+from argcheck import _unit_vectors
+from geometry_validation import _notice_line_not_plane, _notice_no_direction
 from backend_safe import (_mark_undefined_normals, require_finite,
                           require_int_param, require_positive_finite)
 
@@ -1401,8 +1403,7 @@ def match_sh_descriptor(a, b, L=8, nradii=12, device="cpu"):
         raise ValueError("match_sh_descriptor: a is empty — pass at least one element")
     da = sh_descriptor(a, L, nradii, device=device).reshape(-1)
     db = sh_descriptor(b, L, nradii, device=device).reshape(-1)
-    da = da / (np.linalg.norm(da) + 1e-9)
-    db = db / (np.linalg.norm(db) + 1e-9)
+    da, db = _unit_vectors(da), _unit_vectors(db)
     return float((da * db).sum())
 
 
@@ -2944,7 +2945,12 @@ def line_from_2points(a, b):
     ``angle_between_lines`` にこの ``(a, u)`` を渡す。点群から直線を取るなら ``fit_line_3d``。
     """
     a, b = _vecs("line_from_2points", a=a, b=b)
-    return a, _u(b - a)
+    d = b - a
+    square = d.dot(d)
+    if square == 0.0:
+        _notice_no_direction("line_from_2points", "direction of length 0", "the two points are the same point")
+        return a, _u(d)
+    return a, d / math.sqrt(square)                              # what _u does, with the square at hand
 
 
 def plane_from_3points(a, b, c):
@@ -2960,7 +2966,17 @@ def plane_from_3points(a, b, c):
     ``angle_between_planes`` にこの ``(a, n)`` を渡す。点群からは ``fit_plane_3d``。
     """
     a, b, c = _vecs("plane_from_3points", a=a, b=b, c=c)
-    return a, _u(np.cross(b - a, c - a))
+    u, v = b - a, c - a
+    if len(u) == 3:
+        (ux, uy, uz), (vx, vy, vz) = u.tolist(), v.tolist()
+        n = np.array((uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx))
+    else:
+        n = np.cross(u, v)
+    square = float(np.dot(n, n))
+    if square <= 1e-24 * float(u.dot(u)) * float(v.dot(v)):
+        _notice_no_direction("plane_from_3points", "normal", "the three points lie on one line or coincide")
+        return a, _u(n)
+    return a, n / math.sqrt(square)                              # what _u does, with the square at hand
 
 
 def angle_3points(a, b, c):
@@ -2973,7 +2989,11 @@ def angle_3points(a, b, c):
     用途: 曲げ角・関節角の計測、``fit_line_3d`` で得た 2 直線の交点まわりの角度。
     """
     a, b, c = _vecs("angle_3points", a=a, b=b, c=c)
-    return float(np.degrees(np.arccos(np.clip(_u(a - b) @ _u(c - b), -1, 1))))
+    u, v = _u(a - b), _u(c - b)
+    cos = u @ v
+    if cos == 0.0 and not (u.any() and v.any()):
+        _notice_no_direction("angle_3points", "90 degrees", "an outer point lies on the corner point")
+    return float(np.degrees(np.arccos(np.clip(cos, -1, 1))))
 
 
 def angle_between_lines(d1, d2):
@@ -2986,7 +3006,11 @@ def angle_between_lines(d1, d2):
     平行、90 に近いほど直交)。
     """
     d1, d2 = _vecs("angle_between_lines", d1=d1, d2=d2)
-    return float(np.degrees(np.arccos(np.clip(abs(_u(d1) @ _u(d2)), -1, 1))))
+    d1, d2 = _u(d1), _u(d2)
+    cos = d1 @ d2
+    if cos == 0.0 and not (d1.any() and d2.any()):
+        _notice_no_direction("angle_between_lines", "90 degrees")
+    return float(np.degrees(np.arccos(np.clip(abs(cos), -1, 1))))
 
 
 def angle_between_planes(n1, n2):
@@ -2999,7 +3023,11 @@ def angle_between_planes(n1, n2):
     の前の平行判定。
     """
     n1, n2 = _vecs("angle_between_planes", n1=n1, n2=n2)
-    return float(np.degrees(np.arccos(np.clip(abs(_u(n1) @ _u(n2)), -1, 1))))
+    n1, n2 = _u(n1), _u(n2)
+    cos = n1 @ n2
+    if cos == 0.0 and not (n1.any() and n2.any()):
+        _notice_no_direction("angle_between_planes", "90 degrees")
+    return float(np.degrees(np.arccos(np.clip(abs(cos), -1, 1))))
 
 
 def angle_line_plane(d, n):
@@ -3012,7 +3040,11 @@ def angle_line_plane(d, n):
     飛ぶ)。
     """
     d, n = _vecs("angle_line_plane", d=d, n=n)
-    return float(90.0 - np.degrees(np.arccos(np.clip(abs(_u(d) @ _u(n)), -1, 1))))
+    d, n = _u(d), _u(n)
+    cos = d @ n
+    if cos == 0.0 and not (d.any() and n.any()):
+        _notice_no_direction("angle_line_plane", "0 degrees")
+    return float(90.0 - np.degrees(np.arccos(np.clip(abs(cos), -1, 1))))
 
 
 def distance_point_plane(p, plane_pt, n):
@@ -3241,6 +3273,8 @@ def fit_plane_3d(points):
     """
     P = _pts(points, "fit_plane_3d", 3); c = P.mean(0)
     w, v = np.linalg.eigh((P - c).T @ (P - c))
+    if not w.item(1) > 1e-14 * w.item(2):                         # squares of the extents
+        _notice_line_not_plane("fit_plane_3d", np.sqrt(np.maximum(w[::-1], 0.0)))
     # 完全平面では最小固有値が BLAS により -1e-16 側に落ちることがある(sqrt→nan)。
     # A perfectly planar cloud can yield a tiny NEGATIVE smallest eigenvalue on
     # some BLAS builds (caught by CI's OpenBLAS) — clamp before the sqrt.
@@ -3721,6 +3755,8 @@ def fresnel_reflectance(cos_i, eta1=1.0, eta2=1.5):
     except (TypeError, ValueError):
         raise ValueError("fresnel_reflectance: cos_i must be a real scalar, got %r"
                          % (type(cos_i).__name__,)) from None
+    if not eta2:
+        raise ValueError("fresnel_reflectance: eta2 is 0; a refractive index is 1 for vacuum and larger for matter (glass: 1.5)")
     ci = abs(float(cos_i)); s2 = (eta1 / eta2) ** 2 * (1 - ci * ci)
     if s2 > 1:
         return 1.0

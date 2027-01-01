@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 60,757 件** — 1.4.3 に含まれる、commit `1626114a60`、2026-12-31 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 61,091 件** — 1.4.4 に含まれる、commit `4afa5fca51`、2027-01-01 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -109,7 +109,7 @@ permalink: /
 
 ### 検証の段
 
-能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.4.3)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.4.4)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|
@@ -141,9 +141,9 @@ permalink: /
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
-| 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,902 |
 | 1.4.2 | 2026-12-31 | 4,076 | 3,110 | 1,017 | 320 | 59,543 |
 | 1.4.3 | 2026-12-31 | 4,077 | 3,111 | 1,017 | 320 | 60,757 |
+| 1.4.4 | 2027-01-01 | 4,077 | 3,111 | 1,017 | 320 | 61,091 |
 
 - 0.1.0〜0.1.8 の HALCON 対応 323 は当時の記録値。0.1.9 からは数え方を改めた 979(実装が 656 本増えたのではない)。
 - 0.2.0 で型付き台帳を初めて索引に含めた。918 → 1,942 は数え方の変更で、新しい実装ではない(台帳は 0.1.6 から在ったが索引の外だった)。
@@ -574,7 +574,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 **網羅の実測**: 進化 op 949/949、型つき台帳 3111/3111、1 行ファサード `fullseye.<名前>` 881/1793。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4083 本のうち、実行できる例が付いているのは **3942 本**(141 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3873 本**(210 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4083 本すべてにある。
+**ノートの中身の実測**: 4083 本のうち、実行できる例が付いているのは **3988 本**(95 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3897 本**(186 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4083 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -887,7 +887,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 375 本
+## ドキュメント地図 — 全 376 本
 
 **索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,083 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
@@ -1032,7 +1032,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(289)
+**そのほか**(290)
 
 | 文書 | 内容 |
 |---|---|
@@ -1102,12 +1102,13 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`INSTALL.tw.md`](INSTALL.tw.md) | 安裝 / 環境建置完整指南 |
 | [`INSTALL.zh.md`](INSTALL.zh.md) | 安装 / 环境搭建完全指南 |
 | [`INSTALLATION.md`](INSTALLATION.md) | Portable full installation (2026-11-24 wheel audit) |
+| [`LINE_DEFECTS.en.md`](LINE_DEFECTS.en.md) | Finding scratches: line_defects and scratch_regions |
+| [`LINE_DEFECTS.md`](LINE_DEFECTS.md) | 傷を探す: line_defects と scratch_regions |
 | [`MATCH_3D_MATRIX.en.md`](MATCH_3D_MATRIX.en.md) | fullseye 3D Vision Toolkit (for Physical AI, differentiating from HALCON/OpenCV) |
 | [`MATURITY.md`](MATURITY.md) | 成熟度台帳(Maturity) |
 | [`MCP.md`](MCP.md) | Fullseye を MCP(Model Context Protocol)から使う |
 | [`NAN_INPUT_AUDIT.md`](NAN_INPUT_AUDIT.md) | 非有限入力監査 |
 | [`OBJECT_FEATURES.md`](OBJECT_FEATURES.md) | Features of regions: what is measured, how well, and how fast |
-| [`OPERATOR_NAME_UPGRADES.md`](OPERATOR_NAME_UPGRADES.md) | 演算子名の移行 / Operator-name upgrades |
 | [`OP_COMBINATION_MATRIX.en.md`](OP_COMBINATION_MATRIX.en.md) | fullseye 3D op × op Combination Matrix (prioritized by feasibility × differentiation) |
 | [`P0A_EVALUATION_CANDIDATES.md`](P0A_EVALUATION_CANDIDATES.md) | P0-A 重複候補の全件比較表 |
 | [`P0A_EVALUATION_REPORT.md`](P0A_EVALUATION_REPORT.md) | 評価の枠組み共通層 P0-A 実施報告 |

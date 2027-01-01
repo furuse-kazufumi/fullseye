@@ -42,6 +42,7 @@ import math
 import numpy as np
 
 import driveworld as DW
+from geompred import _signed_ring_area
 
 __all__ = [
     "SIGN_KINDS", "SIGN_COLORS", "sign_image", "sign_params", "plate_mesh_from_image", "sign_mesh", "add_sign",
@@ -170,8 +171,7 @@ def _shape_polygon(shape: str, H: int, W: int, inset: float = 0.0):
         raise ValueError("多角形でない shape: %r" % shape)
     P = (P - (cx, cy)) * s + (cx, cy)
     # 画像座標(v が下向き)では反時計回りに見える順に並べ直す(符号付き面積が正になるように)
-    x, y = P[:, 0], P[:, 1]
-    if 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) < 0:
+    if _signed_ring_area(P) < 0:
         P = P[::-1]
     return P
 
@@ -195,8 +195,7 @@ def _disk(H: int, W: int, cu: float, cv: float, r: float, ss: int = 4) -> np.nda
 def _poly(H: int, W: int, pts, ss: int = 4) -> np.ndarray:
     """凸多角形(画像座標、任意の向き)の被覆率。"""
     P = np.asarray(pts, np.float64)
-    x, y = P[:, 0], P[:, 1]
-    if 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) < 0:
+    if _signed_ring_area(P) < 0:
         P = P[::-1]
     uu, vv = _grid(H, W, ss)
     return _downsample(_polygon_inside(uu, vv, P).astype(np.float64), ss)

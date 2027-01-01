@@ -42,6 +42,8 @@ from pathlib import Path
 
 import numpy as np
 
+from geompred import _signed_ring_area as _signed_area
+
 __all__ = [
     "LABELS", "ASSETS", "CAR_PAINTS", "asset_dir", "read_obj_colored", "load_asset", "place_mesh",
     "world_build", "world_add", "world_camera", "world_bounds", "set_signal_state", "add_asset", "add_signal",
@@ -307,11 +309,6 @@ def place_mesh(V, x: float, y: float, yaw: float, z: float = 0.0) -> np.ndarray:
 
 
 # ─────────────────────────────── 多角形の三角化(耳切り)──────────────────────
-
-def _signed_area(P: np.ndarray) -> float:
-    x, y = P[:, 0], P[:, 1]
-    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
-
 
 def polygon_triangulate(poly) -> np.ndarray:
     """単純多角形(穴なし)を耳切り(Meister 1975 / ear clipping)で三角形の索引 (M, 3) に。

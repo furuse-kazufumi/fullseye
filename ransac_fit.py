@@ -22,7 +22,10 @@ info には少なくとも ``n_inliers`` / ``inlier_ratio`` / ``iters`` を含�
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
+from geometry_validation import _notice_line_not_plane
 
 __all__ = [
     "ransac_plane",
@@ -38,7 +41,7 @@ __all__ = [
 def _unit(v):
     """単位ベクトル化(ゼロ割は 1e-12 でクリップ)。"""
     v = np.asarray(v, float)
-    n = np.linalg.norm(v)
+    n = math.sqrt(v.dot(v))
     return v / (n if n > 1e-12 else 1e-12)
 
 
@@ -56,15 +59,17 @@ def _perp_basis(axis):
     """軸に直交する正規直交基底 (e1, e2) を作る。"""
     a = _unit(axis)
     t = np.array([1.0, 0.0, 0.0]) if abs(a[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
-    e1 = _unit(np.cross(a, t))
-    e2 = np.cross(a, e1)
-    return e1, e2
+    (ax, ay, az), (tx, ty, tz) = a.tolist(), t.tolist()
+    e1 = _unit(np.array((ay * tz - az * ty, az * tx - ax * tz, ax * ty - ay * tx)))
+    bx, by, bz = e1.tolist()
+    return e1, np.array((ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx))
 
 
 def _fit_plane_ls(P):
     """点群 → 最小二乗平面。返り (unit_normal, centroid)。法線=最小主軸。"""
     c = P.mean(0)
     w, v = np.linalg.eigh((P - c).T @ (P - c))
+    _notice_line_not_plane("ransac_plane", np.sqrt(np.maximum(w[::-1], 0.0)))
     return _unit(v[:, 0]), c
 
 
@@ -101,14 +106,15 @@ def _fit_circle_2d(q):
 
     ★2026-10-07 レビュー修正: 重心へ寄せて解く(未中心化の |q|² は軸が原点から遠い円筒で
     桁落ちし、オフセット 1e6 で半径が 7e5 狂った)。"""
-    q0 = q.mean(0)
+    q0 = np.add.reduce(q) / len(q)
     q = q - q0
-    A = np.hstack([2.0 * q, np.ones((len(q), 1))])
-    b = (q ** 2).sum(1)
+    A = np.ones((len(q), 3))
+    A[:, :2] = 2.0 * q
+    b = np.add.reduce(q * q, axis=1)
     sol, *_ = np.linalg.lstsq(A, b, rcond=None)
     c2 = sol[:2]
     r2 = sol[2] + c2 @ c2
-    if not np.isfinite(r2) or r2 < 0:
+    if not math.isfinite(r2) or r2 < 0:
         return None
     return c2 + q0, float(np.sqrt(r2))
 

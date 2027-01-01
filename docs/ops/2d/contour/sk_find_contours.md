@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_bridge, gallery2d_contour_measure, poc_cloth_towel_corners_synth]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # threshold_sub_pix — 2D `contour` op

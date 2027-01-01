@@ -1481,13 +1481,13 @@
    "hi": "सबसे बड़े contour के लिए compactness ``max(1, perimeter^2/(4pi * area))`` की गणना करता है (``compactness`` का contour संस्करण)। वृत्त के लिए 1, लंबा-पतला/दाँतेदार होने पर बड़ा, और **ऊपरी सीमा नहीं है**। HALCON के ``compactness_xld`` (Shape factor for the compactness of contours or polygons.) **वाला ही सूत्र**।"
   },
   "2d/connect_and_holes": {
-   "fp": "68f724c4de3f",
-   "en": "Counts the number of connected components in the region (8-connectivity, the same ``count`` branch of ``_sh_region_feat`` used by ``count_obj``). a and b are unused.",
-   "zh": "计算区域的连通分量数（8 连通，与 ``count_obj`` 相同的 ``_sh_region_feat`` 的 ``count`` 分支）。a、b 未使用。",
-   "tw": "計算區域的連通元件數（8 連通，與 ``count_obj`` 相同的 ``_sh_region_feat`` 的 ``count`` 分支）。a、b 未使用。",
-   "ko": "영역의 연결 성분 수를 센다(8-연결, ``count_obj``와 동일한 ``_sh_region_feat``의 ``count`` 분기). a, b는 사용되지 않는다.",
-   "de": "Zählt die Anzahl der zusammenhängenden Komponenten der Region (8er-Nachbarschaft, derselbe ``count``-Zweig von ``_sh_region_feat`` wie bei ``count_obj``). a und b werden nicht verwendet.",
-   "hi": "Region के connected components की संख्या गिनता है (8-connectivity, ``count_obj`` वाली ही ``_sh_region_feat`` की ``count`` branch)। a, b इस्तेमाल नहीं होते।"
+   "fp": "028e3b6dd5df",
+   "en": "Counts the connected components of the region (8-connectivity; the same value as ``count_obj``). a and b are unused.",
+   "zh": "计算区域的连通分量数（8 连通，与 ``count_obj`` 的值相同）。a、b 未使用。",
+   "tw": "計算區域的連通元件數（8 連通，與 ``count_obj`` 的值相同）。a、b 未使用。",
+   "ko": "영역의 연결 성분 수를 센다(8-연결, ``count_obj``와 같은 값). a, b는 사용되지 않는다.",
+   "de": "Zählt die zusammenhängenden Komponenten der Region (8er-Nachbarschaft; derselbe Wert wie ``count_obj``). a und b werden nicht verwendet.",
+   "hi": "Region के connected components की संख्या गिनता है (8-connectivity; मान ``count_obj`` के बराबर)। a, b इस्तेमाल नहीं होते।"
   },
   "2d/contlength": {
    "fp": "d3e3741dc7dc",

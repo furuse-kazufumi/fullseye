@@ -78,6 +78,7 @@ import math
 import numpy as np
 from argcheck import positive_as_float as _positive
 from argcheck import result_dict_error
+from geompred import _signed_ring_area
 
 __all__ = [
     "course_crank", "course_s_curve", "course_turnaround", "course_slope", "course_intersection",
@@ -139,8 +140,7 @@ def polygon_area(poly) -> float:
 
     **Raises** ``ValueError``: (K ≥ 3, 2) でない・非有限。"""
     P = _check_polygon(poly, "polygon_area")
-    x, y = P[:, 0], P[:, 1]
-    return float(0.5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+    return _signed_ring_area(P)
 
 
 def _finish_polygon(pts, op: str) -> np.ndarray:

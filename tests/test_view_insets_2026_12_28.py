@@ -1684,3 +1684,26 @@ def test_a_window_of_its_own_in_the_viewer(desk, tmp_path):  # noqa: F811
     windows("close", "main")
     assert set(there()) == {"inset 1"} and there()["inset 1"]["remark"] == "the original picture is closed"
     windows("close", "all")
+
+
+@pytest.mark.parametrize("judged", (False, True))
+def test_a_table_without_a_judgement_has_two_columns_in_a_report(pane, tmp_path, judged):
+    import re
+    import zipfile
+    rows = [["diameter", 18.41, "mm"], ["limits", "18.35 - 18.45", "mm", "ok"] if judged else ["limits", "18.35 - 18.45", "mm"], ["result", "good"]]
+    pane.set_content(view.pack(flat(A)), 1)
+    pane.insets.add(target=[5, 5, 9, 9], title="Hole", blocks=[{"table": rows}])
+    for ending in ("html", "docx", "pptx"):
+        pane.save(str(tmp_path / ("a." + ending)))
+    page = open(tmp_path / "a.html", encoding="utf-8").read()
+    lines = [len(re.findall("<t[hd]", line)) for line in re.findall("<tr>.*?</tr>", page)]
+    with zipfile.ZipFile(tmp_path / "a.docx") as z:
+        word = z.read("word/document.xml").decode("utf-8")
+    with zipfile.ZipFile(tmp_path / "a.pptx") as z:
+        slides = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("ppt/slides/slide"))
+    count = 3 if judged else 2
+    assert lines == [count] * 3
+    assert word.count("<w:tc>") == 3 * count and word.count("<w:gridCol ") == count
+    assert slides.count("<a:tc>") == 3 * count and slides.count("<a:gridCol ") == count
+    widths = [int(w) for w in re.findall('<w:gridCol w:w="([0-9]+)"', word)]
+    assert sum(widths) == 9000                                   # as wide as before

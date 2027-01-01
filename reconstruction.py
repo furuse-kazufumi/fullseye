@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import numpy as np
+from argcheck import _divisors, _unit_vectors
+from geometry_validation import _notice_same_centre
 
 
 def disparity_to_distance(disparity, focal: float = 500.0, baseline: float = 0.1):
@@ -43,7 +45,7 @@ def get_line_of_sight(row, col, K):
     """画素 (row,col) の視線方向(正規化 3D ベクトル)を返す(get_line_of_sight)。"""
     Kinv = np.linalg.inv(np.asarray(K, dtype=np.float64))
     v = Kinv @ np.array([col, row, 1.0])
-    return v / (np.linalg.norm(v) + 1e-12)
+    return _unit_vectors(v)
 
 
 def gen_structured_light_pattern(width: int = 64, height: int = 48, period: int = 8, phase: float = 0.0):
@@ -76,9 +78,9 @@ def _sampson(F, p1, p2):
     h2 = np.column_stack([p2, np.ones(len(p2))])
     Fx1 = (F @ h1.T).T
     Ftx2 = (F.T @ h2.T).T
-    num = np.sum(h2 * Fx1, axis=1) ** 2
-    den = Fx1[:, 0] ** 2 + Fx1[:, 1] ** 2 + Ftx2[:, 0] ** 2 + Ftx2[:, 1] ** 2 + 1e-12
-    return num / den
+    num = np.add.reduce(h2 * Fx1, axis=1) ** 2
+    den = Fx1[:, 0] ** 2 + Fx1[:, 1] ** 2 + Ftx2[:, 0] ** 2 + Ftx2[:, 1] ** 2
+    return num / np.where(den > 0, den, 1e-12)
 
 
 def match_fundamental_matrix_ransac(points1, points2, thresh: float = 1.0, iters: int = 200, seed: int = 0):
@@ -188,8 +190,8 @@ def photometric_stereo(images, light_dirs, chunk=None):
         for start in range(0, H * W, chunk):
             stop = min(start + chunk, H * W)
             G[:, start:stop] = np.linalg.solve(R, Q.T @ Ivec[:, start:stop])
-    albedo = np.linalg.norm(G, axis=0)
-    normals = G / (albedo + 1e-12)
+    albedo = np.sqrt(np.add.reduce(G * G))
+    normals = G / _divisors(albedo)
     return {"normals": normals.T.reshape(H, W, 3),
             "albedo": albedo.reshape(H, W)}
 
@@ -209,9 +211,19 @@ def uncalibrated_photometric_stereo(images, method="exact"):
         U, S, Vt = U[:, order], S[order], Vt[order]
     else:
         raise ValueError("uncalibrated_photometric_stereo: method must be 'exact' or 'fast'")
-    B = (np.diag(S[:3]) @ Vt[:3])                                   # (3, HW) surface
-    albedo = np.linalg.norm(B, axis=0)
-    normals = (B / (albedo + 1e-12)).T.reshape(H, W, 3)
+    B = S[:3, None] * Vt[:3]                                   # (3, HW) surface
+    albedo = np.sqrt(np.add.reduce(B * B))
+    length = albedo
+    brightest = S.max(initial=0.0)
+    dim = albedo <= 1e-10 * brightest
+    if np.count_nonzero(dim):       # A pixel that is 0 in every picture comes out of the SVD as rounding residue, not as 0: it has no normal.
+        length = np.where(dim, np.inf, albedo)
+        unsure = albedo > 1e-14 * brightest
+        if np.count_nonzero(unsure) + np.count_nonzero(dim) > len(albedo):      # in between: look at the pictures, for these few pixels only
+            at = np.flatnonzero(dim & unsure)
+            at = at[M[:, at].any(axis=0)]
+            length[at] = albedo[at]
+    normals = (B / length).T.reshape(H, W, 3)
     return {"normals": normals, "albedo": albedo.reshape(H, W)}
 
 
@@ -318,12 +330,16 @@ def triangulate_points(P1, P2, pts1, pts2):
         return np.empty((0, 3), dtype=float)
     # 点ごとの 4x4 設計行列を一度に組み、SVD も一括で(点ごとの SVD と同じ LAPACK 呼び出し)
     A = np.empty((len(pts1), 4, 4), dtype=np.float64)
-    A[:, 0] = pts1[:, 0, None] * P1[2] - P1[0]
-    A[:, 1] = pts1[:, 1, None] * P1[2] - P1[1]
-    A[:, 2] = pts2[:, 0, None] * P2[2] - P2[0]
-    A[:, 3] = pts2[:, 1, None] * P2[2] - P2[1]
-    _u, _s, Vh = np.linalg.svd(A)
+    depth = P1[2]
+    A[:, :2] = pts1[:, :, None] * depth - P1[:2]
+    A[:, 2:] = pts2[:, :, None] * P2[2] - P2[:2]
+    _u, s, Vh = np.linalg.svd(A)
     X = Vh[:, -1]
+    # A common camera centre solves every row, so the smallest singular value is 0; the centre itself has depth 0, and a whole ray
+    # that fits makes the second smallest 0 too. Only then are the centres worked out. / 基線 0 の疑いがある時だけ中心を計算する。
+    small = 1e-9 * s.item(0)
+    if s.item(3) <= small and (s.item(2) <= small or depth.dot(X[0]) ** 2 <= 1e-18 * depth.dot(depth)):
+        _notice_same_centre("triangulate_points", [P1, P2])
     return X[:, :3] / X[:, 3, None]
 
 

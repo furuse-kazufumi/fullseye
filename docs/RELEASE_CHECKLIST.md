@@ -116,6 +116,7 @@ wsl -e bash -lc "PYTHONPATH=/path/to/imgevolve /tmp/fs018/bin/python -c 'import 
 ```powershell
 # 1) 手元で全部見る(ci 以外)。ci は push 前には構造的に FAIL するので外す
 py -3.11 tools/preflight.py --full --only version,ruff,ledgers,wheel,degenerate,linux,suite
+py -3.11 tools/check_release_date.py       # CHANGELOG の見出しに公開日があること(「未リリース」のままなら赤。タグの後では遅い)
 git add -A ; git commit                    # CHANGELOG に節があること
 git push origin master
 # 2) CI が緑になるまで待つ(タグを打つのはそのあと)

@@ -8,7 +8,7 @@ gpu: なし
 examples: [wave_dominant_frequency_grating]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.3  # fullseye lib version this note was generated for
+version: 1.4.4  # fullseye lib version this note was generated for
 ---
 
 # wave_dominant_frequency — MATH `wave` op
@@ -32,7 +32,8 @@ version: 1.4.3  # fullseye lib version this note was generated for
 ``[0, 180)``。縞 ``cos(2π(x cosθ + y sinθ)/p)`` なら θ)、``peak_fraction``(山の
 ビンとその鏡像が DC 以外の全パワーに占める割合 = 周期の確からしさ)、``window``。
 
-★前提: 照明むらのような低周波は山を奪う(画像より長い周期は DC の隣に出る)。
+★前提: 画像に 2 周期以上入っていること。およそ 1.5 周期より少ないと、どの周期でも画像の幅の
+約 0.7 倍と出る(警告する)。照明むらのような低周波は山を奪う(画像より長い周期は DC の隣に出る)。
 むらがある画像は先に背景を引くか高域通過を掛けること。
 
 空の入力(``image`` が 0 要素)は ``ValueError``。

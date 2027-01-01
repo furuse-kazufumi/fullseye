@@ -434,7 +434,7 @@ EXAMPLES = [
      "summary": "非対称ブロブを別方向2視点で部分スキャン(幾何重なり56%)。scan Bに55度回転+並進を掛け、register_pointclouds(FPFH+RANSAC→ICP)でAへ登録。回転誤差0.86度<4・RMSE0.150が床0.148水準。PCA主軸103度/単位行列ICP58度のnullを桁違いに下回る。"},
     {"id": "cylinder_axis_metrology", "task": "metrology", "data": "procedural",
      "name": "円筒軸メトロロジー(30%外れ値ロバスト)",
-     "summary": "汚れた産業スキャン(30%グロス外れ値・2000点)からパイプの軸方向と半径を計測。fit_cylinder_ransacで半径誤差1.27%・軸誤差0.78°・面残差0.00165m。非ロバスト全点フィット(半径誤差101%)と誤プリミティブ平面RANSAC(残差0.058m)を5倍超マージンで判別的に上回る。"},
+     "summary": "汚れた産業スキャン(30%グロス外れ値・2000点)からパイプの軸方向と半径を計測。fit_cylinder_ransacで半径誤差0.06%・軸誤差0.31°・面残差0.00092m。非ロバスト全点フィット(半径誤差101%)と誤プリミティブ平面RANSAC(残差0.058m)を5倍超マージンで判別的に上回る。"},
     # -- wave4: 再構成/記述子/対称(alpha shape/poisson/SH/FPFH/回転対称)------------ #
     {"id": "alpha_shape_topology", "task": "reconstruction", "data": "procedural",
      "name": "トーラス点群のalpha shape再構成で穴(genus1)を保持",

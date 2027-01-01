@@ -34,6 +34,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
+from geompred import _signed_ring_area as _signed_area
 
 __all__ = [
     "ROAD_TYPES", "LANE_WIDTH_JP", "DEFAULT_LANES", "NODE_FEATURES", "JP_SIGN_STOP_SIDE_M", "JP_STOP_LINE_WIDTH_M",
@@ -382,11 +383,6 @@ def osm_road_mask(graph: dict, *, step: float = 0.5, margin: float = 6.0, bbox=N
 def _loop_to_xy(loop: np.ndarray, rm: dict) -> np.ndarray:
     """境界ループ(row, col の画素の角、半整数)→ 平面座標 [m]。角 (r, c) は中心 (r+½, c+½) の画素の左下 → x = xmin + (c + ½) step。"""
     return np.column_stack([rm["xmin"] + (loop[:, 1] + 0.5) * rm["step"], rm["ymin"] + (loop[:, 0] + 0.5) * rm["step"]])
-
-
-def _signed_area(P: np.ndarray) -> float:
-    x, y = P[:, 0], P[:, 1]
-    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y))
 
 
 def _runs_mesh(Praw: np.ndarray, rm: dict, z: float):

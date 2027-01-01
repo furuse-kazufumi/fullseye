@@ -41,7 +41,7 @@ import flow          # v14 perception panel
 import motion
 import stereo
 import terrain
-from studio_search import samples_for, search_grouped, search_zero_results_help
+from studio_search import _card_text, samples_for, search_grouped, search_zero_results_help
 import studio_ask
 import studio_errors
 import studio_roundtrip
@@ -619,6 +619,8 @@ CONFIRM_ACTION_HOOK = _default_confirm_action
 def confirm_action(parent, title, text, action) -> bool:
     """やり直しの効かない操作の前に聞く(:data:`CONFIRM_ACTION_HOOK`)。True = 実行してよい。"""
     return bool(CONFIRM_ACTION_HOOK(parent, title, text, action))
+#: 段の行のうち、欄が狭くても必ず見せる末尾(時間・メモリ・キャッシュ・⚠・bypass)を持つ役割の番号(Qt.UserRole + 30)
+STAGE_TAIL_ROLE = 0x0100 + 30
 KNOB_DEBOUNCE_MS = 160            # coalesce knob drags before re-running step_states
 
 RUN_WORKER_I18N_KEYS = (
@@ -2409,7 +2411,7 @@ def image_info_summary(d):
             out += " · %d non-finite" % d["nonfinite"]
         return out
     if k == "feature":
-        return "scalar = %s" % d.get("value")
+        return tr("scalar = %s") % d.get("value")
     if k == "contour":
         return "contours ×%d" % d.get("n_contours", 0)
     if k == "table":
@@ -2686,9 +2688,12 @@ def _viewer_histogram(arr, bins=64):
     return counts, edges
 
 
-def format_inspection(d):
+def format_inspection(d, word=str):
+    """The fields of :func:`inspect_result` as lines ``name: value``. *word* gives the text of a field name (the panels pass
+    the UI language; the default keeps the names of the program)."""
     lines = []
     for k, v in d.items():
+        k = word(k)
         if isinstance(v, dict):                                 # 表の欄は 1 欄 1 行に字下げ
             lines.append(f"{k}:")
             lines.extend(f"  {kk}: {vv}" for kk, vv in v.items())
@@ -2698,6 +2703,11 @@ def format_inspection(d):
         else:
             lines.append(f"{k}: {v}")
     return "\n".join(lines)
+
+
+def _inspector_word(name):
+    """A field name of the inspector in the UI language."""
+    return _named_text("inspector", name)
 
 
 def fmt_num(x, decimals=3):
@@ -3282,6 +3292,13 @@ def region_feature_objects(result, min_area=1):
     *objects* is the ``detect.segment_objects`` record list (largest first) and
     *mode* is ``'labels'`` (binary input) or ``'otsu'`` (auto-segmented).
     """
+    objs, _total, mode = _region_feature_largest(result, min_area, None)
+    return objs, mode
+
+
+def _region_feature_largest(result, min_area, limit):
+    """:func:`region_feature_objects` for the *limit* largest regions (None = all): ``(objects, total, mode)``.
+    *total* counts every region of at least *min_area*; only the returned ones are measured."""
     import detect
     arr = np.asarray(result, np.float64)
     if arr.ndim != 2:
@@ -3289,7 +3306,21 @@ def region_feature_objects(result, min_area=1):
                          % (arr.shape,))
     mode = "labels" if _is_binary(arr) else "otsu"
     thr = "none" if mode == "labels" else "otsu"
-    return detect.segment_objects(arr, threshold=thr, min_area=int(min_area)), mode
+    objs, total = detect._segment(arr, threshold=thr, min_area=int(min_area), limit=limit)
+    return objs, total, mode
+
+
+#: 画面の下の説明(Inspector)に書く領域の数(大きい順)。残りは個数だけ
+INSPECTOR_REGION_ROWS = 12
+
+
+def _region_inspection(val):
+    """The region table of the Inspector for a binary result: the largest regions and the count of the rest.
+
+    ★2026-12-31: 12 行しか出さないのに全部の粒を測っていて、粒 3,834 個で画面が 34 秒止まった。測るのは出す行だけ。"""
+    import detect
+    objs, total = detect._segment(val, threshold="none", min_area=1, limit=INSPECTOR_REGION_ROWS)
+    return "\n\n%s\n" % _named_text("inspector", "Region features:") + detect._feature_lines(objs, total) if objs else ""
 
 
 #: 特徴量の検査の表に出す領域の上限(大きい順に。表と絵の上の印が固まらないように)
@@ -3706,12 +3737,14 @@ def region_highlight_rgb(base, objs, selected=None):
         m = o["mask"]
         if m.shape != rgb.shape[:2]:
             continue
+        y0, x0, y1, x1 = o["bbox"]                        # 外接矩形の中だけ塗る(領域 500 個で 1 秒かかっていた)
+        m, part = m[y0:y1, x0:x1], rgb[y0:y1, x0:x1]
         if selected is None:
-            rgb[m] = rgb[m] * 0.70 + teal * 0.30
+            part[m] = part[m] * 0.70 + teal * 0.30
         elif i == selected:
-            rgb[m] = rgb[m] * 0.35 + amber * 0.65
+            part[m] = part[m] * 0.35 + amber * 0.65
         else:
-            rgb[m] = rgb[m] * 0.35 + teal * 0.12          # dim the non-selected regions
+            part[m] = part[m] * 0.35 + teal * 0.12        # dim the non-selected regions
     return np.clip(rgb, 0.0, 1.0)
 
 
@@ -5319,7 +5352,7 @@ def _knob_row_class(QtWidgets, QtCore):
             tip = tr(sp.get("doc") or "")
             src = sp.get("source")
             if src and src not in ("docstring", "docs/ops"):
-                tip = (tip + "\n" if tip else "") + "source: " + src
+                tip = (tip + "\n" if tip else "") + tr("source: %s") % src
             for w in (self.typed, self.label):
                 w.setToolTip(tip)
             for w, dflt in self._default_tips:
@@ -5927,8 +5960,14 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
                 p.drawText(pm.rect().adjusted(32, 24, -32, -24),
                            int(QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap), text)
             self.set_pixmap(pm)
+            self._message = (text, pm.cacheKey())
             self._data = None
             self.reset_zoom()
+
+        def shown_message(self):
+            """The text of :meth:`set_message` while it is still what the view shows, else None."""
+            text, key = getattr(self, "_message", (None, None))
+            return text if key is not None and self._item.pixmap().cacheKey() == key else None
 
         # ---- a notice laid over the picture (P-04: "this is the previous result, not applied") ---- #
         def set_notice(self, text):
@@ -6374,6 +6413,16 @@ PANEL_NAME_EN = {"project": "Project", "operators": "Operators", "pipeline": "Pi
 #: current UI language (module-level so `tr` works in any nested scope; the value is
 #: switched by build_window's apply_language and mirrors win._lang).
 _UI_LANG = {"code": "en"}
+
+
+def _named_text(group, name):
+    """*name* (a word of the program: a feature, a field of the inspector) in the UI language, or *name* itself.
+
+    The row of the table is ``"group: name"``, so a widget that shows the bare word — a parameter called ``value`` — is not
+    translated by mistake. English keeps the word of the program."""
+    key = "%s: %s" % (group, name)
+    text = tr(key)
+    return name if text == key else text
 
 
 def _pair(ja, en):
@@ -8579,8 +8628,26 @@ def build_window(model=None, start_mode="pipeline"):
     win._mdi = mdi
     win._graphics_windows = []
 
+    class _StepLabel(QtWidgets.QLabel):
+        """One step of the band, on one line (D126). When the band is narrower than the three steps, the step
+        ends with … (2026-11-15, [初回] D28 / D47: a plain label cut its sentence in the middle of a glyph right
+        beside the next step - "File ▸ Sa| 2. Open Operators"). The whole step is the tooltip."""
+
+        def drawn_text(self):
+            return self.fontMetrics().elidedText(self.text(), QtCore.Qt.ElideRight, self.contentsRect().width())
+
+        def minimumSizeHint(self):
+            return QtCore.QSize(self.fontMetrics().horizontalAdvance("1. …"), super().minimumSizeHint().height())
+
+        @_guard_paint
+        def paintEvent(self, ev):
+            with QtGui.QPainter(self) as p:
+                self.style().drawItemText(p, self.contentsRect(), int(self.alignment()) | int(QtCore.Qt.TextSingleLine),
+                                          self.palette(), self.isEnabled(), self.drawn_text(),
+                                          QtGui.QPalette.WindowText)
+
     status = win.statusBar()
-    readout = QtWidgets.QLabel("hover over the image for pixel coordinates + value")
+    readout = _StepLabel("hover over the image for pixel coordinates + value")
     readout.setProperty("hint", True)
     status.addWidget(readout)
     win._img_info = QtWidgets.QLabel("")                 # always-visible shape/dtype/range
@@ -8589,12 +8656,14 @@ def build_window(model=None, start_mode="pipeline"):
     status.addPermanentWidget(win._img_info)
 
     run_box = QtWidgets.QWidget()
-    run_lay = QtWidgets.QHBoxLayout(run_box); run_lay.setContentsMargins(6, 0, 0, 0)
+    # ★2026-12-31: 左に 6 px の余白を付けていたら、密度の調整(余白が 0 でない欄を揃える)が上下にも 4 px 足し、
+    #   高さ 24 px の帯の中でボタンが 11 px につぶれて字が読めなかった。余白は 0 のまま、間は spacing で空ける。
+    run_lay = QtWidgets.QHBoxLayout(run_box); run_lay.setContentsMargins(0, 0, 0, 0)
     run_attr = QtWidgets.QLabel("")
     run_status = QtWidgets.QLabel("")
     run_progress = QtWidgets.QProgressBar(); run_progress.setTextVisible(False); run_progress.setFixedWidth(90)
     run_stop = QtWidgets.QPushButton(tr("Request stop"))
-    run_banner = QtWidgets.QLabel("")
+    run_banner = _StepLabel("")                          # … で終える(幅が足りる間は全文)。全文はツールチップ
     run_show = QtWidgets.QPushButton(tr("Show that result"))
     run_current = QtWidgets.QPushButton(tr("Run with current settings"))
     run_stop.setToolTip(tr("Ask the running pipeline to stop. A stage that is already running cannot be interrupted, "
@@ -8607,6 +8676,39 @@ def build_window(model=None, start_mode="pipeline"):
     # ★2026-11-13(初回起動の点検): 伸びる幅を run_box に渡すと、一時的な文(flash)を描く欄が幅 0 になり、
     # 「入れられない理由」などの文が画面に一度も出なかった。空いた幅は文と画素の読み取りの欄へ。
     status.addPermanentWidget(run_box, 0)
+
+    def _fit_status():
+        """The notice of an outdated result needs room: in a narrow window the picture's shape and range step
+        aside while it is up (they are also in the Inspector), and come back with it."""
+        up = not run_banner.isHidden()
+        run_banner.setToolTip(run_banner.text())
+        others = [w for w in status.findChildren(QtWidgets.QWidget, options=QtCore.Qt.FindDirectChildrenOnly)
+                  if w not in (readout, win._img_info) and not isinstance(w, QtWidgets.QSizeGrip) and not w.isHidden()]
+        # 左の分: 一時的な文か、文が消えた後に戻る画素の読み取り。★文が消えると読み取りの案内文が帯を押し縮めて
+        #   知らせが「…」になっていた(幅 1200 の日・英・独・韓)。足りない分は、絵の大きさ → 現在の窓・コードの
+        #   札 → 読み取りの順に譲る。
+        fm = status.fontMetrics()
+        message = status.currentMessage()
+        left = max(fm.horizontalAdvance("0") * 30, fm.horizontalAdvance(message) + 16 if message
+                   else readout.sizeHint().width() + 8)
+        tags = [t for t in (getattr(win, "_mode_status", None), getattr(win, "_current_label", None)) if t is not None]
+        room = status.width() - 24 - sum(w.sizeHint().width() + 8 for w in others if w not in tags)
+        needs = {t: t.sizeHint().width() + 8 for t in (*tags, win._img_info)}
+        for t in reversed(tags):                         # the tags stay as long as they fit beside the notice
+            t.setVisible(not up or room - needs[t] >= left)
+            room -= needs[t] if not t.isHidden() else 0
+        win._img_info.setVisible(not up or room - needs[win._img_info] >= left)
+        room -= needs[win._img_info] if not win._img_info.isHidden() else 0
+        readout.setMaximumWidth(max(room - 8, 0) if up and room < left else 16777215)
+
+    class _StatusFit(QtCore.QObject):
+        def eventFilter(self, obj, ev):
+            if ev.type() in (QtCore.QEvent.Resize, QtCore.QEvent.ShowToParent, QtCore.QEvent.HideToParent):
+                QtCore.QTimer.singleShot(0, win, _fit_status)
+            return False
+    win._status_fit = _StatusFit(win)
+    status.messageChanged.connect(lambda _text: QtCore.QTimer.singleShot(0, win, _fit_status))
+    status.installEventFilter(win._status_fit); readout.installEventFilter(win._status_fit); run_banner.installEventFilter(win._status_fit)
     win._run_ui = {"box": run_box, "attribution": run_attr, "status": run_status,
                    "progress": run_progress, "stop": run_stop, "banner": run_banner,
                    "show_result": run_show, "run_current": run_current}
@@ -8777,9 +8879,10 @@ def build_window(model=None, start_mode="pipeline"):
         needs_pre = group == "needs_preprocessing" or row.get("group") == "needs_preprocessing"
         # ★2026-11-12: 行は op 名を先頭に(説明が長いと名前が右へ切れていた、P-09)。前処理は「先に: a → この op」と
         # 別の行に書く(従来は「出力: region → otsu」と出力の後ろに繋がり、順序が逆に読めた)。
-        label_ = plain_summary((row.get("label") or "").strip())       # L3: ``x`` を生のまま出さない
-        if len(label_) > 64:
-            label_ = label_[:63] + "…"
+        label_ = (row.get("label") or "").strip()
+        if not label_.startswith("Python only: "):             # 文の途中で切らない(索引の全文から、文の単位で)
+            label_ = _card_text(row["name"], _UI_LANG.get("code", "en"), label_, row.get("in_sort"))
+        label_ = plain_summary(label_)                         # L3: ``x`` を生のまま出さない
         text_ = row["name"] + ("  —  " + label_ if label_ and label_ != row["name"] else "")
         text_ += "\n" + tr("in: %s → out: %s") % (row.get("in_sort") or "?", row.get("out_sort") or "?")
         if row.get("alias_note"):
@@ -9188,6 +9291,50 @@ def build_window(model=None, start_mode="pipeline"):
                           "Drag a row to reorder, or use ↑/↓ (Ctrl+↑ / Ctrl+↓).")
     stage_list.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
     stage_list.setDefaultDropAction(QtCore.Qt.MoveAction)
+
+    class _StageRowDelegate(QtWidgets.QStyledItemDelegate):
+        """One pipeline row in the width there is: the end of the row (time, memory, cache, ⚠, bypass) is always seen, and what is
+        before it gives way when it does not fit: first the knobs, then the end of the result (…). The whole row is the first line of the tooltip.
+
+        ★2026-12-31: 従来は行が欄より長いと右の時間とメモリが欄の外に出て、横に送らないと見えなかった。"""
+
+        def drawn_text(self, index, metrics, room):
+            text, tail = str(index.data(QtCore.Qt.DisplayRole) or ""), str(index.data(STAGE_TAIL_ROLE) or "")
+            if metrics.horizontalAdvance(text) <= room or not text.endswith(tail):
+                return metrics.elidedText(text, QtCore.Qt.ElideRight, room)
+            head = text[:len(text) - len(tail)] if tail else text
+            what, arrow, result = head.partition("  ->  ")
+            name = what.split(" (")[0]
+            if arrow:                                    # つまみの値(下の欄にも出る)から先に畳み、結果を残す
+                head = name + arrow + result
+            left = max(room - metrics.horizontalAdvance(tail), metrics.horizontalAdvance(name + "…"))
+            return metrics.elidedText(metrics.elidedText(head, QtCore.Qt.ElideRight, left) + tail, QtCore.Qt.ElideRight, room)
+
+        def text_room(self, opt):
+            style = opt.widget.style() if opt.widget is not None else QtWidgets.QApplication.style()
+            rect = style.subElementRect(QtWidgets.QStyle.SE_ItemViewItemText, opt, opt.widget)
+            return rect.width() - 2 * (style.pixelMetric(QtWidgets.QStyle.PM_FocusFrameHMargin, opt, opt.widget) + 1)
+
+        def initStyleOption(self, opt, index):
+            super().initStyleOption(opt, index)
+            if opt.rect.width() > 0:
+                opt.textElideMode = QtCore.Qt.ElideNone
+                opt.text = self.drawn_text(index, opt.fontMetrics, self.text_room(opt))
+
+        def sizeHint(self, opt, index):                  # 行は欄の幅に合わせる(横に送らせない)。高さは今までどおり
+            return QtCore.QSize(1, super().sizeHint(opt, index).height())
+
+        def helpEvent(self, event, view_, opt, index):
+            tip = index.data(QtCore.Qt.ToolTipRole)
+            if event.type() == QtCore.QEvent.ToolTip and index.isValid() and tip:
+                self.initStyleOption(opt, index)
+                text = str(index.data(QtCore.Qt.DisplayRole) or "")
+                if opt.text != text:
+                    QtWidgets.QToolTip.showText(event.globalPos(), "%s\n\n%s" % (text, tip), view_)
+                    return True
+            return super().helpEvent(event, view_, opt, index)
+
+    stage_list.setItemDelegate(_StageRowDelegate(stage_list))
     b_rm = _tbtn("trash", "Remove the selected stage (Del)")
     b_up = _tbtn("up", "Move the selected stage earlier (Ctrl+Up)")
     b_dn = _tbtn("down", "Move the selected stage later (Ctrl+Down)")
@@ -9388,24 +9535,6 @@ def build_window(model=None, start_mode="pipeline"):
     _fs_lay.addWidget(_fs_title)
     _fs_labels = []
 
-    class _StepLabel(QtWidgets.QLabel):
-        """One step of the band, on one line (D126). When the band is narrower than the three steps, the step
-        ends with … (2026-11-15, [初回] D28 / D47: a plain label cut its sentence in the middle of a glyph right
-        beside the next step - "File ▸ Sa| 2. Open Operators"). The whole step is the tooltip."""
-
-        def drawn_text(self):
-            return self.fontMetrics().elidedText(self.text(), QtCore.Qt.ElideRight, self.contentsRect().width())
-
-        def minimumSizeHint(self):
-            return QtCore.QSize(self.fontMetrics().horizontalAdvance("1. …"), super().minimumSizeHint().height())
-
-        @_guard_paint
-        def paintEvent(self, ev):
-            with QtGui.QPainter(self) as p:
-                self.style().drawItemText(p, self.contentsRect(), int(self.alignment()) | int(QtCore.Qt.TextSingleLine),
-                                          self.palette(), self.isEnabled(), self.drawn_text(),
-                                          QtGui.QPalette.WindowText)
-
     for _txt in FIRST_STEPS_PIPELINE:
         _fs_step = _StepLabel(_txt)        # 折り返さず 1 行(狭い欄では … で終える。全文はツールチップ。最小は「1. …」)
         _fs_step.setToolTip(_txt)
@@ -9603,7 +9732,7 @@ def build_window(model=None, start_mode="pipeline"):
     #    was "a bit weak") — arbitrary expressions re-evaluated live against the
     #    SELECTED variable on every selection / pipeline change. --
     watch_table = QtWidgets.QTableWidget(0, 2)
-    watch_table.setHorizontalHeaderLabels(["expression", "value"])
+    watch_table.setHorizontalHeaderLabels([_named_text("variables", _n) for _n in ("expression", "value")])
     watch_table.horizontalHeader().setStretchLastSection(True)
     watch_table.verticalHeader().setVisible(False)
     watch_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
@@ -10505,9 +10634,9 @@ def build_window(model=None, start_mode="pipeline"):
             told = model.stage_notices(i, _UI_LANG.get("code", "en")) if st else []
             warn = st.get("valid") is False or bool(told)
             wstr = "  ·  ⚠" if warn else ""
-            it = QtWidgets.QListWidgetItem(
-                f"{i + 1}. {name} ({stage_knob_text(name, a, b)})  ->  {summ}{tstr}{cstr}{wstr}"
-                + ("  \u00b7  \u2937 bypass" if byp else ""))
+            tail = f"{tstr}{cstr}{wstr}" + ("  \u00b7  \u2937 bypass" if byp else "")
+            it = QtWidgets.QListWidgetItem(f"{i + 1}. {name} ({stage_knob_text(name, a, b)})  ->  {summ}{tail}")
+            it.setData(STAGE_TAIL_ROLE, tail)         # what stays in sight in a narrow panel (_StageRowDelegate)
             it.setData(QtCore.Qt.UserRole, i)         # model index, for drag-reorder mapping
             row = _op_row(name)
             it.setToolTip(op_tooltip(row) if row else name)
@@ -11330,6 +11459,43 @@ def build_window(model=None, start_mode="pipeline"):
         "note": range_note, "warning": range_warning,
     }
 
+    def _result_message(d):
+        """The text the view shows for a result that has no picture."""
+        kind = d.get("kind")
+        if kind == "feature":
+            return tr("Result is a scalar feature\n\nvalue = %s\n\n(see the Inspector below)") % d.get("value")
+        if kind == "contour":
+            return (tr("Result is a contour set (%d contour(s))\n\nno raster preview")
+                    % d.get("n_contours", 0))
+        if kind == "none":
+            return tr("No image loaded\n\nuse File ▸ Open image  or  Synthetic demo")
+        return tr("Nothing to display")
+
+    def _result_words(d):
+        """The texts made from the inspection *d*, in the language of the window."""
+        return {"info": image_info_summary(d), "head": format_inspection(d, _inspector_word),
+                "regions": _inspector_word("Region features:"), "message": _result_message(d)}
+
+    def _relabel_result():
+        """After a change of the language: the same result in the new words. Nothing is computed or drawn again, so a
+        picture put into the view by hand and the generation in the status bar stay; a text that is no longer the one
+        of the result (an error, a perception mode) is left alone."""
+        d, old = state.get("insp_dict"), state.get("insp_words")
+        if d is None or old is None:
+            return
+        new = state["insp_words"] = _result_words(d)
+        if win._img_info.text() == old["info"]:
+            win._img_info.setText(new["info"])
+        base = state.get("insp_base")
+        if base is not None and base.startswith(old["head"]):
+            tail = base[len(old["head"]):].replace("\n\n%s\n" % old["regions"], "\n\n%s\n" % new["regions"], 1)
+            state["insp_base"] = new["head"] + tail
+            shown = inspector.toPlainText()
+            if shown.startswith(base):
+                inspector.setPlainText(state["insp_base"] + shown[len(base):])
+        if view.shown_message() == old["message"]:
+            view.set_message(new["message"])
+
     def _render():
         idx = selected_index()
         try:
@@ -11359,14 +11525,13 @@ def build_window(model=None, start_mode="pipeline"):
             hist_view.clear(); state["result"] = None; state["raw"] = None
             return
         d = inspect_result(val)
-        win._img_info.setText(image_info_summary(d))
-        insp = format_inspection(d)
+        words = _result_words(d)
+        state["insp_dict"], state["insp_words"] = d, words
+        win._img_info.setText(words["info"])
+        insp = words["head"]
         if isinstance(val, np.ndarray) and val.ndim == 2 and _is_binary(val) and val.any():
             try:
-                import detect
-                objs = detect.segment_objects(val, threshold="none", min_area=1)
-                if objs:
-                    insp += "\n\nRegion features:\n" + detect.feature_table(objs)
+                insp += _region_inspection(val)
             except Exception as e:
                 # Best-effort enrichment only: the region table is a bonus on top of
                 # a result that is already correct and displayable, and `detect`'s
@@ -11435,17 +11600,7 @@ def build_window(model=None, start_mode="pipeline"):
                     max(hist_view.width(), 256), 70, QtCore.Qt.IgnoreAspectRatio,
                     QtCore.Qt.SmoothTransformation))
         else:
-            kind = d.get("kind")
-            if kind == "feature":
-                view.set_message("Result is a scalar feature\n\nvalue = %s\n\n(see the Inspector below)"
-                                 % d.get("value"))
-            elif kind == "contour":
-                view.set_message("Result is a contour set (%d contour(s))\n\nno raster preview"
-                                 % d.get("n_contours", 0))
-            elif kind == "none":
-                view.set_message("No image loaded\n\nuse File ▸ Open image  or  Synthetic demo")
-            else:
-                view.set_message("Nothing to display")
+            view.set_message(words["message"])
             hist_view.clear(); state["result"] = None; state["raw"] = None
 
     def _val_pixmap(val, rng=None, base=None):
@@ -12079,9 +12234,9 @@ def build_window(model=None, start_mode="pipeline"):
             row = _op_row(name)
             a_role, b_role = op_arg_roles(name)
             if a_role and param_specs.is_generic(specs["a"]) and specs["a"].get("kind") != "unused":
-                la.setText("%s  ·  %s" % (la.text(), a_role))
+                la.setText("%s  ·  %s" % (la.text(), tr(a_role)))
             if b_role and param_specs.is_generic(specs["b"]) and specs["b"].get("kind") != "unused":
-                lb.setText("%s  ·  %s" % (lb.text(), b_role))
+                lb.setText("%s  ·  %s" % (lb.text(), tr(b_role)))
             stage_detail.setText(_stage_detail_text(row) if row else name)
             stage_detail_fit.refresh()
         else:
@@ -15732,7 +15887,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     # -- variables & objects window wiring (inspect / display any stage output) - #
     def _var_entries():
-        ents = [("input", -1, "image")]
+        ents = [(None, -1, "image")]                    # None: the input (its word follows the language)
         try:
             states = model.cached_step_states()       # cache only: listing variables never runs a stage
         except Exception:
@@ -15742,19 +15897,38 @@ def build_window(model=None, start_mode="pipeline"):
             ents.append(("%d: %s" % (i + 1, name), i, kind))
         return ents
 
+    def _variable_row_text(label, kind, iconic):
+        return "%s   %s · %s" % (_named_text("variables", "input") if label is None else label, kind,
+                                 _named_text("variables", "iconic" if iconic else "control"))
+
+    def _relabel_variables():
+        """The list and the inspected value in the language of the window; no value is read, measured or drawn again."""
+        for r in range(var_list.count()):
+            row = var_list.item(r)
+            parts = row.data(QtCore.Qt.UserRole + 2)
+            if parts:
+                row.setData(QtCore.Qt.UserRole + 1, _variable_row_text(*parts))
+        _mark_variable_frontier()
+        if state.get("var_insp") is not None:
+            var_inspect.setPlainText(format_inspection(state["var_insp"], _inspector_word))
+        elif state.get("var_not_computed"):
+            var_inspect.setPlainText(tr("not computed (run or step to this stage)"))
+
     def show_variable_inspection():
+        state["var_insp"], state["var_not_computed"] = None, False
         it = var_list.currentItem()
         if it is None:
             var_inspect.setPlainText(""); refresh_watches(); return
         try:
             val = model.cached_result(it.data(QtCore.Qt.UserRole))
             if val is None:
-                var_inspect.setPlainText((tr("not computed") + (" (run or step to this stage)" if _UI_LANG["code"] != "ja"
-                                          else "(実行するか、この段まで進めると計算されます)")))
+                state["var_not_computed"] = True
+                var_inspect.setPlainText(tr("not computed (run or step to this stage)"))
             else:
-                var_inspect.setPlainText(format_inspection(inspect_result(val)))
+                state["var_insp"] = inspect_result(val)
+                var_inspect.setPlainText(format_inspection(state["var_insp"], _inspector_word))
         except Exception as e:
-            var_inspect.setPlainText("inspect error: %s" % e)
+            var_inspect.setPlainText(tr("inspect error: %s") % e)
         refresh_watches()
 
     # -- watch-expression evaluation (widgets built next to var_inspect above) -- #
@@ -15785,7 +15959,7 @@ def build_window(model=None, start_mode="pipeline"):
                 if isinstance(res, np.ndarray):
                     txt = ("%s %s mean=%.5g" % ("×".join(str(s) for s in res.shape),
                                                 res.dtype, float(np.nanmean(res)))
-                           if res.size else "empty array")
+                           if res.size else tr("empty array"))
                 else:
                     txt = repr(res)
             except Exception as e:
@@ -15877,8 +16051,10 @@ def build_window(model=None, start_mode="pipeline"):
                 val = None
             ic = _var_icon(val)                      # iconic vars get a shape thumbnail
             iconic = ic is not None
-            it = QtWidgets.QListWidgetItem("%s   %s · %s" % (label, kind, "iconic" if iconic else "control"))
+            it = QtWidgets.QListWidgetItem(_variable_row_text(label, kind, iconic))
             it.setData(QtCore.Qt.UserRole, idx)
+            it.setData(QtCore.Qt.UserRole + 2, (label, str(kind), iconic))
+            it.setData(QtCore.Qt.UserRole + 1, it.text())        # the row without its "pending" mark
             if ic is not None:
                 it.setIcon(ic)
             var_list.addItem(it)
@@ -15898,11 +16074,10 @@ def build_window(model=None, start_mode="pipeline"):
             idx = it.data(QtCore.Qt.UserRole)
             pending = isinstance(idx, int) and idx > frontier
             it.setForeground(QtGui.QColor(_C("muted")) if pending else QtGui.QBrush())
-            base = it.text().split("   ", 1)
-            tag = base[1] if len(base) == 2 else ""
-            want = (tag.replace(" · pending", "") + (" · pending" if pending else ""))
-            if want != tag:
-                it.setText("%s   %s" % (base[0], want))
+            want = str(it.data(QtCore.Qt.UserRole + 1) or it.text())
+            want += " · " + _named_text("variables", "pending") if pending else ""
+            if want != it.text():
+                it.setText(want)
     win._mark_variable_frontier = _mark_variable_frontier
 
     def display_variable(target="current"):
@@ -16803,7 +16978,9 @@ def build_window(model=None, start_mode="pipeline"):
         checks = QtWidgets.QListWidget(); checks.setMaximumWidth(190)
         default_on = {"area", "row", "col", "width", "height", "circularity", "mean_gray"}
         for name in REGION_FEATURES:
-            it = QtWidgets.QListWidgetItem(name)
+            it = QtWidgets.QListWidgetItem(_named_text("feature", name))
+            it.setData(QtCore.Qt.UserRole, name)          # the name of the program (the CSV and the table use it)
+            it.setToolTip(name)
             it.setFlags(it.flags() | QtCore.Qt.ItemIsUserCheckable)
             it.setCheckState(QtCore.Qt.Checked if name in default_on else QtCore.Qt.Unchecked)
             checks.addItem(it)
@@ -16823,8 +17000,14 @@ def build_window(model=None, start_mode="pipeline"):
         h2.addLayout(left2, 3); h2.addWidget(iv, 2)
         tabs.addTab(w2, tr("2-D regions"))
 
+        def _set_headers(widget, names):
+            """The columns in the UI language, the name of the program in the tooltip."""
+            widget.setHorizontalHeaderLabels([_named_text("feature", n) for n in names])
+            for c, n in enumerate(names):
+                widget.horizontalHeaderItem(c).setToolTip(n)
+
         def _checked_names():
-            return [checks.item(i).text() for i in range(checks.count())
+            return [checks.item(i).data(QtCore.Qt.UserRole) for i in range(checks.count())
                     if checks.item(i).checkState() == QtCore.Qt.Checked]
 
         def _selected_obj_index():
@@ -16837,7 +17020,7 @@ def build_window(model=None, start_mode="pipeline"):
         def _render_2d(selected=None):
             base = feat["base"]
             if base is None:
-                iv.set_message("no 2-D result to inspect\n\nrun a pipeline, then Refresh")
+                iv.set_message(tr("no 2-D result to inspect\n\nrun a pipeline, then Refresh"))
                 return
             rgb = region_highlight_rgb(base, feat["objs"], selected)
             qi = _to_qimage(rgb, QtGui)
@@ -16856,7 +17039,7 @@ def build_window(model=None, start_mode="pipeline"):
             table.setSortingEnabled(False)
             table.clear()
             table.setColumnCount(len(headers)); table.setRowCount(len(rows))
-            table.setHorizontalHeaderLabels(headers)
+            _set_headers(table, headers)
             for r, row in enumerate(rows):
                 for c, v in enumerate(row):
                     it = QtWidgets.QTableWidgetItem()
@@ -16877,28 +17060,26 @@ def build_window(model=None, start_mode="pipeline"):
                     # (~20 ppm, floor 1 px) so a noisy segmentation cannot flood
                     # the table with thousands of 1-px regions and freeze the UI
                     min_area = _region_table_min_area(raw.size)
-                    objs, seg = region_feature_objects(raw, min_area=min_area)
+                    # largest first; only the rows of the table are measured
+                    objs, total, seg = _region_feature_largest(raw, min_area, MAX_REGIONS)
                 except Exception as e:
-                    objs, seg = [], "error: %s" % truncate(e, 60)
-                total = len(objs)
-                if total > MAX_REGIONS:          # objects come largest-first
-                    objs = objs[:MAX_REGIONS]
+                    objs, total, seg = [], 0, "error: %s" % truncate(e, 60)
                 feat["objs"] = objs
                 img = model.image
                 feat["base"] = (img if isinstance(img, np.ndarray) and img.ndim == 2
                                 and img.shape == raw.shape else raw)
                 note = ("" if total <= MAX_REGIONS
-                        else "  ·  showing the largest %d of %d regions"
+                        else tr("  ·  showing the largest %d of %d regions")
                              % (MAX_REGIONS, total))
-                info2.setText("%d region(s) from the current result (%s)%s  ·  "
-                              "click a row to highlight its region; click the image "
-                              "to select its row"
-                              % (len(objs), "binary labeling" if seg == "labels"
-                                 else "gray input, auto-Otsu" if seg == "otsu" else seg,
+                info2.setText(tr("%d region(s) from the current result (%s)%s  ·  "
+                                 "click a row to highlight its region; click the image "
+                                 "to select its row")
+                              % (len(objs), tr("binary labeling") if seg == "labels"
+                                 else tr("gray input, auto-Otsu") if seg == "otsu" else seg,
                                  note))
             else:
                 feat["objs"], feat["base"] = [], None
-                info2.setText("no 2-D result — load an image / run a pipeline, then Refresh")
+                info2.setText(tr("no 2-D result — load an image / run a pipeline, then Refresh"))
             _fill_table()
             _render_2d(None)
 
@@ -16936,8 +17117,8 @@ def build_window(model=None, start_mode="pipeline"):
         tol_spin = QtWidgets.QDoubleSpinBox(); tol_spin.setDecimals(4)
         tol_spin.setRange(0.0001, 10000.0); tol_spin.setValue(0.05)
         tol_spin.setPrefix(tr("tol ")); tol_spin.setToolTip(
-            "Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested "
-            "from the cloud's nearest-neighbour spacing on load")
+            tr("Euclidean cluster tolerance (pcseg.euclidean_clusters); auto-suggested "
+               "from the cloud's nearest-neighbour spacing on load"))
         min_spin = QtWidgets.QSpinBox(); min_spin.setRange(1, 1000000); min_spin.setValue(10)
         min_spin.setPrefix(tr("min ")); min_spin.setToolTip(tr("Minimum cluster size (points)"))
         b_clu = QtWidgets.QPushButton(tr("Cluster")); b_clu.setProperty("accent", True)
@@ -16945,8 +17126,8 @@ def build_window(model=None, start_mode="pipeline"):
         for wdg in (b_load3, b_demo3, tol_spin, min_spin, b_clu):
             bar3.addWidget(wdg)
         bar3.addStretch(1); bar3.addWidget(b_csv3)
-        info3 = QtWidgets.QLabel("load a cloud (or Demo clusters) — Studio's 3-D examples run "
-                                 "as subprocesses, so this tab works from files / demo data")
+        info3 = QtWidgets.QLabel(tr("load a cloud (or Demo clusters) — Studio's 3-D examples run "
+                                    "as subprocesses, so this tab works from files / demo data"))
         info3.setProperty("muted", True); info3.setWordWrap(True)
         split3 = QtWidgets.QHBoxLayout()
         table3 = QtWidgets.QTableWidget(); table3.setSortingEnabled(True)
@@ -16961,7 +17142,7 @@ def build_window(model=None, start_mode="pipeline"):
         def _recluster():
             P = feat["P"]
             if P is None:
-                info3.setText("no cloud loaded — Load point cloud… or Demo clusters")
+                info3.setText(tr("no cloud loaded — Load point cloud… or Demo clusters"))
                 return
             import pcseg
             try:
@@ -16975,7 +17156,7 @@ def build_window(model=None, start_mode="pipeline"):
             table3.setSortingEnabled(False)
             table3.clear()
             table3.setColumnCount(len(headers)); table3.setRowCount(len(rows))
-            table3.setHorizontalHeaderLabels(headers)
+            _set_headers(table3, headers)
             for r, row in enumerate(rows):
                 for c, val in enumerate(row):
                     it = QtWidgets.QTableWidgetItem()
@@ -16987,8 +17168,8 @@ def build_window(model=None, start_mode="pipeline"):
             table3.resizeColumnsToContents()
             v3.set_points(P, colors=feat["colors"])
             v3.set_clusters(clusters)
-            info3.setText("%d cluster(s) of %d points (tol %.4g, min %d) — select a row "
-                          "to highlight its cluster in the viewer"
+            info3.setText(tr("%d cluster(s) of %d points (tol %.4g, min %d) — select a row "
+                             "to highlight its cluster in the viewer")
                           % (len(clusters), P.shape[0], tol_spin.value(), min_spin.value()))
 
         def _set_cloud(P, colors=None, label=""):
@@ -16998,7 +17179,7 @@ def build_window(model=None, start_mode="pipeline"):
                 tol_spin.setValue(float(suggest_cluster_tol(feat["P"])))
             except Exception:
                 pass
-            info3.setText("%s: %d points — press Cluster" % (label or "cloud", feat["P"].shape[0]))
+            info3.setText(tr("%s: %d points — press Cluster") % (label or "cloud", feat["P"].shape[0]))
             v3.set_points(feat["P"], colors=colors)
             _recluster()
 
@@ -17025,7 +17206,7 @@ def build_window(model=None, start_mode="pipeline"):
 
         b_load3.clicked.connect(lambda _=False: _load_cloud())
         b_demo3.clicked.connect(lambda _=False: _set_cloud(demo_cluster_cloud()[0],
-                                                           label="demo clusters"))
+                                                           label=tr("demo clusters")))
         b_clu.clicked.connect(lambda _=False: _recluster())
         table3.itemSelectionChanged.connect(_on_row3_selected)
         b_csv3.clicked.connect(lambda _=False: _copy_csv3())
@@ -19397,6 +19578,9 @@ def build_window(model=None, start_mode="pipeline"):
             i = selected_index()
             refresh_stage_list(select=i if 0 <= i < len(model.stages) else None,
                                sync_code=not model.stages)
+            watch_table.setHorizontalHeaderLabels([_named_text("variables", _n) for _n in ("expression", "value")])
+            _relabel_variables()                             # 変数の欄の行と値の説明
+            _relabel_result()                                # 画像の欄の文とインスペクタの項目名(絵には触らない)
             _cur_msg = status.currentMessage()
             if _cur_msg and _cur_msg == state.get("run_flash_text"):     # 状態行の『Run: done / Result: …』を新しい言語で
                 _flash_run_validity()

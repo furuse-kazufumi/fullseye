@@ -53,6 +53,8 @@ def sections(insets, cut, lang="en"):
                 scale = min(.75, 300 / max(value.size))
                 parts.append(("picture", space.getvalue(), (value.size[0] * scale, value.size[1] * scale), ""))
             else:
+                if kind == "table" and not any(state for _name, _value, _unit, state in value):
+                    value = [row[:3] for row in value]            # nothing was judged: a table of two columns (see _cells)
                 parts.append((kind, value))
         if inset.get("foreign"):
             parts.append(("text", "%s %s" % (_SIGN["warning"], tr("made for another picture"))))
@@ -61,9 +63,12 @@ def sections(insets, cut, lang="en"):
 
 
 def _cells(row):
-    """Name, value with unit, and the judgement as a sign with its word."""
-    name, value, unit, state = row
-    return name, " ".join(filter(None, (value, unit))), "%s %s" % (_SIGN[state], tr(STATES[state])) if state else ""
+    """Name, value with unit, and — in a table with at least one judgement — the judgement as a sign with its word."""
+    name, value, unit = row[:3]
+    cells = name, " ".join(filter(None, (value, unit)))
+    if len(row) == 3:
+        return cells
+    return *cells, "%s %s" % (_SIGN[row[3]], tr(STATES[row[3]])) if row[3] else ""
 
 
 def _heading(one):
@@ -95,7 +100,8 @@ def _html(found, scene, lang, families):
                 rows.append('<figure><img alt="%s" width="%d" height="%d" src="data:image/png;base64,%s">%s</figure>' % (
                     esc(note or one["title"]), round(w * 4 / 3), round(h * 4 / 3), base64.b64encode(data).decode("ascii"), "<figcaption>%s</figcaption>" % esc(note) if note else ""))
             elif part[0] == "table":
-                rows.append("<table>%s</table>" % "".join('<tr><th scope="row">%s</th><td class="n">%s</td><td>%s</td></tr>' % tuple(map(esc, _cells(r))) for r in part[1]))
+                rows.append("<table>%s</table>" % "".join(
+                    "<tr>%s</tr>" % "".join(form % esc(c) for form, c in zip(('<th scope="row">%s</th>', '<td class="n">%s</td>', "<td>%s</td>"), _cells(r))) for r in part[1]))
             else:
                 rows.append("<p>%s</p>" % esc(part[1]).replace("\n", "<br>"))
         if one["source"]:
@@ -135,7 +141,7 @@ def _docx(found, seen):
 
     def table(rows):
         line = '<w:%s w:val="single" w:sz="4" w:space="0" w:color="999999"/>'
-        wide, cell = (4000, 2800, 2200), '<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/></w:tcPr>%s</w:tc>'
+        wide, cell = (4000, 2800, 2200) if len(rows[0]) > 3 else (5000, 4000), '<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/></w:tcPr>%s</w:tc>'
         return ('<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders>%s</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>%s</w:tblGrid>%s</w:tbl>'
                 % ("".join(line % s for s in ("top", "left", "bottom", "right", "insideH", "insideV")), "".join('<w:gridCol w:w="%d"/>' % w for w in wide),
                    "".join('<w:tr><w:trPr><w:cantSplit/></w:trPr>%s</w:tr>' % "".join(cell % (w, paragraph(run(text, k == 1), 20, right=k == 1)) for k, (w, text) in enumerate(zip(wide, _cells(row))))
@@ -212,17 +218,21 @@ def _pptx(found, seen, lang="en"):
             self.shapes.append('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="%d" name="Table %d"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
                                '<p:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/>'
                                '<a:tblGrid>%s</a:tblGrid>%s</a:tbl></a:graphicData></a:graphic></p:graphicFrame>'
-                               % (number, number, x, y, w, sum(heights), "".join('<a:gridCol w="%d"/>' % round(w * p) for p in parts),
+                               % (number, number, x, y, w, sum(heights), "".join('<a:gridCol w="%d"/>' % round(w * p) for p in shares(rows[0])),
                                   "".join('<a:tr h="%d">%s</a:tr>' % (step, "".join(cell(t, k) for k, t in enumerate(_cells(r)))) for r, step in zip(rows, heights))))
             return sum(heights)
-    parts, step = (.42, .33, .25), 370000
+    step = 370000
+
+    def shares(row):
+        """The part of the width of each column."""
+        return (.42, .33, .25) if len(row) > 3 else (.55, .45)
 
     def line(points):
         return round(points * 1.3 * PT)
 
     def row_height(row, w):
         """Of a table: a long name takes several lines."""
-        return max(step, 60000 + line(14) * max(sum(map(len, _broken(t, 14, w * p, lang, True))) for t, p in zip(_cells(row), parts)))
+        return max(step, 60000 + line(14) * max(sum(map(len, _broken(t, 14, w * p, lang, True))) for t, p in zip(_cells(row), shares(row))))
     room = wide - 2 * edge, high - 2 * 300000
     scale = min(room[0] / seen.shape[1], room[1] / seen.shape[0])
     Page().picture(png(seen), (wide - seen.shape[1] * scale) / 2, (high - seen.shape[0] * scale) / 2, *room, seen.shape[1::-1], tr("The picture and its small windows"))

@@ -28,6 +28,7 @@ import io
 import math
 import os
 import xml.etree.ElementTree as ET
+from geompred import _signed_ring_area
 from safe_xml import safe_xml_iterparse
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Sequence
@@ -267,9 +268,7 @@ def _building_record(elem: ET.Element) -> dict[str, Any] | None:
 
 def _shoelace_latlon(ring: np.ndarray) -> float:
     """lat/lon 平面での符号つき面積(度²)。面の大小比較にだけ使う。"""
-    lat = ring[:, 0]
-    lon = ring[:, 1]
-    return 0.5 * float(np.dot(lon, np.roll(lat, -1)) - np.dot(np.roll(lon, -1), lat))
+    return _signed_ring_area(ring[:, 1::-1])
 
 
 def _open_source(source: str | Path | bytes) -> Any:
@@ -454,10 +453,7 @@ def polygon_area(poly: np.ndarray | Sequence[Sequence[float]]) -> float:
 
     Area is in squared input length units.
     """
-    p = _check_polygon(poly)
-    x = p[:, 0]
-    y = p[:, 1]
-    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y))
+    return _signed_ring_area(_check_polygon(poly))
 
 
 def _check_polygon(poly: Any) -> np.ndarray:
