@@ -145,6 +145,66 @@ def test_generated_code_follows_the_saved_names_when_the_genome_reads_differentl
     assert codegen._champion_stages(champion, ops.IMAGE) == ops.decode(genome)
 
 
+def test_the_difference_test_runs_the_stages_that_the_code_was_written_from(tmp_path, monkeypatch):
+    """別の環境で保存した手順(genome の読みと違う)を、生成から difftest まで流す。 / From the saved stages to difftest."""
+    import codegen
+    import difftest
+    genome = ops.genome_for_names([("gaussian", 0.3, 0.5), ("sobel_amp", 0.5, 0.5), ("otsu", 0.5, 0.5)])
+    saved = [{"op": "median_image", "a": 0.2, "b": 0.5}, {"op": "invert_image", "a": 0.5, "b": 0.5}]
+    (tmp_path / "champion_edge.json").write_text(json.dumps({
+        "problem": "edge", "pipeline": "saved", "genome": list(map(float, genome)), "pipeline_stages": saved,
+        "config": {"n_holdout": 2, "size": 24, "seed": 0}}), encoding="utf-8")
+    info = codegen.emit("edge", tmp_path)
+    assert info["ops_used"] == ["median_image", "invert_image"]
+    (tmp_path / "codegen_edge.json").write_text(json.dumps(info), encoding="utf-8")
+    monkeypatch.setattr(difftest, "find_c_compiler", lambda: None)                      # Python の側だけ見る
+    monkeypatch.setattr(sys, "argv", ["difftest.py", "--problem", "edge", "--workdir", str(tmp_path)])
+    difftest.main()
+    result = json.loads((tmp_path / "difftest_edge.json").read_text(encoding="utf-8"))
+    assert result["python_pass"] is True and result["n_noncomparable_final"] == 0
+
+
+def test_without_opencv_decode_remembers_that_opencv_is_absent():
+    """decode は段ごとに聞く。毎回探すと遅い。 / No new search for OpenCV at every stage."""
+    assert json.loads(_without_opencv("""
+import importlib.util as u, json, sys, numpy as np, ops
+assert sys.modules.pop("cv2", None) is None
+real, asked = u.find_spec, []
+u.find_spec = lambda name, *rest: (asked.append(name), None if name == "cv2" else real(name, *rest))[1]
+genomes = np.random.default_rng(0).random((20, ops.GENOME_LEN))
+for again in range(2):                        # 1 巡目は op ごとに 1 回ずつ調べてよい。2 巡目は覚えた答えだけ
+    asked.clear()
+    for g in genomes:
+        ops.decode(g)
+print(json.dumps(asked.count("cv2")))
+""")) == 0
+
+
+def test_studio_finds_the_help_page_of_the_new_names():
+    """新しい公開名は、登録名のページとその言語を持つ。 / A new public name has the page and the languages of its source."""
+    import studio
+    for name in NEW:
+        langs = studio.help_langs_available(name, "2d", "op")
+        assert "ja" in langs and langs == studio.help_langs_available(source_name(name), "2d", "op"), name
+    assert studio.help_langs_available("no_such_operator", "2d", "op") == []
+
+
+def test_the_words_of_a_merged_name_still_find_the_operator_that_stayed():
+    """旧名の説明にしか無い語でも、残した名前が出る。 / Words that only the old description had find the name that stayed."""
+    from fullseye.opsearch import load_index
+    now = load_index()
+    place = {r["n"]: i for i, r in enumerate(now["rows"]) if r.get("d") == "2d"}
+    every = load_index(_legacy_spellings=True)
+    merged = [(i, place[canonical(r["n"])]) for i, r in enumerate(every["rows"])
+              if r.get("d") == "2d" and r["n"] not in place and canonical(r["n"]) in place]
+    assert len(merged) >= 40
+    lost = [(every["rows"][i]["n"], set(every["docs"][i]) - set(now["docs"][j])) for i, j in merged]
+    assert not [x for x in lost if x[1]]
+    names = [o["name"] for o in fs.search_ops("noise", k=60, lang="en")["ops"]]
+    assert "opening_circle" in names and "remove_noise_region" not in names
+    assert fs.search_ops("otsu threshold", k=3, lang="en")["ops"][0]["name"] == "otsu"   # 1.4.4: auto_threshold
+
+
 @pytest.mark.parametrize("words", [
     "clean the noise", "noise clean", "cleaning image noise", "clean up a noisy image", "make a noisy image clean", "remove noise", "remove image noise",
     "tidy up image noise", "tidy the noise", "wipe noise off the image", "get rid of noise", "suppress noise in a picture", "erase noise from picture",

@@ -1093,8 +1093,12 @@ def _sh_geom(p, *, region=False):
 
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
-        if not _HAS_CV and kind in ("polar", "polar_inv", "projective"):
-            return _own_geom(x, kind, a, b, region=region)
+        if kind in ("polar", "polar_inv"):        # 枝を分けて書く: どのつまみが効くかを Studio がここから読む
+            if not _HAS_CV:                       # one branch per kind: Studio reads here which knob has an effect
+                return _own_geom(x, kind, 0.0, 0.0, region=region)
+        if kind == "projective":
+            if not _HAS_CV:
+                return _own_geom(x, kind, a, b, region=region)
         if kind == "mirror":
             return np.flipud(x) if a < 0.34 else (np.fliplr(x) if a < 0.67 else x.T)
         if kind == "transpose":

@@ -398,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 3025,
+      "line": 3026,
       "exception_types": [
         "Exception"
       ],
@@ -409,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 3040,
+      "line": 3041,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -420,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3119,
+      "line": 3120,
       "exception_types": [
         "Exception"
       ],
@@ -431,7 +431,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3127,
+      "line": 3128,
       "exception_types": [
         "Exception"
       ],
@@ -442,7 +442,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3416,
+      "line": 3417,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -453,7 +453,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3520,
+      "line": 3521,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -462,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3580,
+      "line": 3581,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -473,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3582,
+      "line": 3583,
       "exception_types": [
         "Exception"
       ],
@@ -484,7 +484,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3627,
+      "line": 3628,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -495,7 +495,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3665,
+      "line": 3671,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -506,7 +506,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3744,
+      "line": 3750,
       "exception_types": [
         "Exception"
       ],

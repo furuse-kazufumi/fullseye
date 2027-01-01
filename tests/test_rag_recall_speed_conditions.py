@@ -31,7 +31,7 @@ def test_mcp_find_ops_exposes_speed_for_three_operators():
 
 def test_mcp_find_ops_omits_the_speed_column_when_unmeasured():
     """Keep the compact format for unmeasured operators / 未計測 op の簡易表示を保つ。"""
-    response = call_tool("fullseye_find_ops", {"query": "otsu threshold", "limit": 3}, Catalog.load())
+    response = call_tool("fullseye_find_ops", {"query": "yen threshold", "limit": 3}, Catalog.load())
     ops = response["structuredContent"]["ops"]
     assert ops
     assert all(not op.get("speed_conditions") for op in ops)

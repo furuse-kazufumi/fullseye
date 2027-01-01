@@ -1,1 +1,109 @@
-[]
+[
+ {
+  "id": "public:api:find_op",
+  "reason": "The returned record has one more private field, which keeps the name that was asked for so that messages can use it. All other fields are the same.",
+  "version": "1.4.5",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "7a403589daa0bbcb8a67c52095c25e791e1a4f6acefbc75d1e1152f89ab5fdbe",
+  "new_fingerprint": "4b1497f70c45cdcd6aa586b947efc460eb03425c7cc7c5339d18cdddfb36a8c2"
+ },
+ {
+  "id": "public:api:ledger_rows",
+  "reason": "The typed operator blob_label now names its HALCON counterpart, connection. The field was empty.",
+  "version": "1.4.5",
+  "old_fingerprint": "76b97c0c7f4d64fdca93a6679db265ab61309ca741512aaec7edbb20c43c68eb",
+  "new_fingerprint": "5bd304152b461bd80dfca9572844521d51e194de688627dbc7bf69c7cf7baa06"
+ },
+ {
+  "id": "public:api:list_ops",
+  "reason": "Eight new public operator names are listed in addition. Every name of 1.4.4 is still listed.",
+  "version": "1.4.5",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "87e3e23e8f236ea65a28473c17bfc9142713981a5155ce244970ecbe218f401b",
+  "new_fingerprint": "26f15e50e84cfe2cd65a327ea0c8c6f572bd6e5d636738b5fa54eb44e861168e"
+ },
+ {
+  "id": "public:api:near_op_names",
+  "reason": "Suggestions for a mistyped name show the preferred name of operators with several equal names, such as band_threshold for h_threshold. Both names run.",
+  "version": "1.4.5",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "fa993905b0c6b372a107baac357a08c63b5d668cf807bb0aa39743ed0434e0ce",
+  "new_fingerprint": "f1da4645e9611dedc15bb305d6666c33c1c2628cb1fd724d39b5533d8a667b3e"
+ },
+ {
+  "id": "public:api:op_names",
+  "reason": "Eight new public operator names are listed in addition. Every name of 1.4.4 is still listed.",
+  "version": "1.4.5",
+  "old_fingerprint": "c13e9ad33c6711baea61f6995e25dbf26522023ae37df5d044f78be30abe03a6",
+  "new_fingerprint": "df9ebf45ae27429f2271830feccde4989e2e7d61ca53c927fc30080357f19cf8"
+ },
+ {
+  "id": "public:fullseye:find_op",
+  "reason": "The returned record has one more private field, which keeps the name that was asked for so that messages can use it. All other fields are the same.",
+  "version": "1.4.5",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "7a403589daa0bbcb8a67c52095c25e791e1a4f6acefbc75d1e1152f89ab5fdbe",
+  "new_fingerprint": "4b1497f70c45cdcd6aa586b947efc460eb03425c7cc7c5339d18cdddfb36a8c2"
+ },
+ {
+  "id": "public:fullseye:list_ops",
+  "reason": "Eight new public operator names are listed in addition. Every name of 1.4.4 is still listed.",
+  "version": "1.4.5",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "87e3e23e8f236ea65a28473c17bfc9142713981a5155ce244970ecbe218f401b",
+  "new_fingerprint": "26f15e50e84cfe2cd65a327ea0c8c6f572bd6e5d636738b5fa54eb44e861168e"
+ },
+ {
+  "id": "public:fullseye:near_op_names",
+  "reason": "Suggestions for a mistyped name show the preferred name of operators with several equal names, such as band_threshold for h_threshold. Both names run.",
+  "version": "1.4.5",
+  "cases": [
+   2
+  ],
+  "old_fingerprint": "fa993905b0c6b372a107baac357a08c63b5d668cf807bb0aa39743ed0434e0ce",
+  "new_fingerprint": "f1da4645e9611dedc15bb305d6666c33c1c2628cb1fd724d39b5533d8a667b3e"
+ },
+ {
+  "id": "public:fullseye:op_find",
+  "reason": "Operators with several equal names take one row, under the preferred name, and the row lists the other names in alias_note. The old names still run.",
+  "version": "1.4.5",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "58f70799cd3d7b40e602d0ee4d8a2de0a5bb921140973ef55185db598308754f",
+  "new_fingerprint": "e0df455eda3bcf37b78c85954b45a3ca5b9a047b997ba26b29bc47afa9b19aef"
+ },
+ {
+  "id": "public:fullseye:op_names",
+  "reason": "Eight new public operator names are listed in addition. Every name of 1.4.4 is still listed.",
+  "version": "1.4.5",
+  "old_fingerprint": "c13e9ad33c6711baea61f6995e25dbf26522023ae37df5d044f78be30abe03a6",
+  "new_fingerprint": "df9ebf45ae27429f2271830feccde4989e2e7d61ca53c927fc30080357f19cf8"
+ },
+ {
+  "id": "public:fullseye:search_ops",
+  "reason": "Operators with several equal names take one row, so there are fewer hits and the scores move slightly. The old names still run.",
+  "version": "1.4.5",
+  "cases": [
+   1,
+   2
+  ],
+  "old_fingerprint": "10ded44d32437f588797dcc0df775a0a9678418dd5f2084731cceea1f52998cb",
+  "new_fingerprint": "c2557878240452f9274858161d1a2bdfdce92db7e3cb01996f01239ea6295277"
+ }
+]

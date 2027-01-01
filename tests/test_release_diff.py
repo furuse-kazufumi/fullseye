@@ -22,6 +22,32 @@ def test_public_release_surface():
     assert "0 unexplained, 0 inventory errors" in result.stdout
 
 
+def test_the_allowed_search_losses_cover_one_query_and_two_names(monkeypatch, capsys):
+    """許しの 2 行は、その問い・その名前だけに効く。 / The two allowed lines excuse nothing else."""
+    query, merged = "binarize an image with an automatic threshold", ["auto_threshold", "bin_threshold"]
+    allow = release_diff._read_json(ROOT / "tools/release_diff_allow.json")
+    assert sorted(k for k in allow if any(n in k for n in merged)) == [f'Search "{query}" top 3 removed: {n}' for n in merged]
+
+    def unexplained(changes):
+        new = release_diff._read_json(ROOT / "tools/release_baseline.json")
+        for where, hits in changes.items():
+            new["search"][where] = hits
+        monkeypatch.setattr(release_diff, "_snapshot", lambda source: new)
+        code = release_diff.main(["--against", str(ROOT / "tools/release_baseline.json"),
+                                  "--allow", str(ROOT / "tools/release_diff_allow.json")])
+        out = capsys.readouterr().out
+        return code, [line.strip() for line in out.splitlines() if line.strip().startswith("FAIL")]
+
+    old = release_diff._read_json(ROOT / "tools/release_baseline.json")["search"]
+    assert set(merged) <= set(old[query])
+    kept = [n for n in old[query] if n not in merged]
+    assert unexplained({query: ["otsu", *kept]}) == (0, [])
+    assert unexplained({query: ["otsu"]}) == (1, [f'FAIL Search "{query}" top 3 removed: {n}' for n in kept])      # 別の op
+    other = next(q for q in sorted(old) if q != query and old[q])
+    code, lines = unexplained({other: old[other][1:]})                                                              # 別の問い
+    assert code == 1 and lines == [f'FAIL Search {release_diff._json(other)} top 3 removed: {old[other][0]}']
+
+
 def test_release_diff_reports_losses_and_additions(tmp_path, monkeypatch, capsys):
     old = release_diff._read_json(ROOT / "tools/release_baseline.json")
     new = release_diff._read_json(ROOT / "tools/release_baseline.json")

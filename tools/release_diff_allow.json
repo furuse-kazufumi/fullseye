@@ -1,3 +1,5 @@
 {
- "Search \"エッジ検出\" top 3 removed: sk_canny": "cv_canny, which now also runs without OpenCV and whose help is longer, comes first. sk_canny is fourth."
+ "Search \"エッジ検出\" top 3 removed: sk_canny": "cv_canny, which now also runs without OpenCV and whose help is longer, comes first. sk_canny is fourth.",
+ "Search \"binarize an image with an automatic threshold\" top 3 removed: auto_threshold": "作者の 12/30 の決定で同じ op の名前を 1 つに統合、旧名は別名で残る。 / The author decided on 2026-12-30 to merge equal operators under one name. otsu is in the top 3; auto_threshold still runs as an alias.",
+ "Search \"binarize an image with an automatic threshold\" top 3 removed: bin_threshold": "作者の 12/30 の決定で同じ op の名前を 1 つに統合、旧名は別名で残る。 / The author decided on 2026-12-30 to merge equal operators under one name. otsu is in the top 3; bin_threshold still runs as an alias."
 }
