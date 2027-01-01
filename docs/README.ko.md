@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.4)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.5)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -571,7 +571,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 **실측 커버리지**: 진화 연산자 949/949, 타입 원장 3111/3111, 한 줄 파사드 `fullseye.<이름>` 881/1793 — **파사드는 아직 절반**.
 
-**내용 실측**: 4083건 중 실행 가능한 예제가 붙은 것은 **3988**건(95건은 없음), 사용법이 120자 이상인 것은 **3897**건(186건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4083건 모두.
+**내용 실측**: 4083건 중 실행 가능한 예제가 붙은 것은 **3942**건(141건은 없음), 사용법이 120자 이상인 것은 **3873**건(210건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4083건 모두.
 
 | 차원 | 연산자 수 | 입구 |
 |---|---:|---|
@@ -860,7 +860,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 문서 지도 — 전 376건
+## 문서 지도 — 전 377건
 
 **색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,083건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
 
@@ -1005,7 +1005,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(290)
+**Other**(291)
 
 | 문서 | 내용 |
 |---|---|
@@ -1082,6 +1082,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`MCP.md`](MCP.md) | Fullseye を MCP(Model Context Protocol)から使う _(ja)_ |
 | [`NAN_INPUT_AUDIT.md`](NAN_INPUT_AUDIT.md) | 非有限入力監査 _(ja)_ |
 | [`OBJECT_FEATURES.md`](OBJECT_FEATURES.md) | Features of regions: what is measured, how well, and how fast |
+| [`OPERATOR_NAME_UPGRADES.md`](OPERATOR_NAME_UPGRADES.md) | 演算子名の移行 / Operator-name upgrades _(ja)_ |
 | [`OP_COMBINATION_MATRIX.en.md`](OP_COMBINATION_MATRIX.en.md) | fullseye 3D op × op Combination Matrix (prioritized by feasibility × differentiation) |
 | [`P0A_EVALUATION_CANDIDATES.md`](P0A_EVALUATION_CANDIDATES.md) | P0-A 重複候補の全件比較表 _(ja)_ |
 | [`P0A_EVALUATION_REPORT.md`](P0A_EVALUATION_REPORT.md) | 評価の枠組み共通層 P0-A 実施報告 _(ja)_ |

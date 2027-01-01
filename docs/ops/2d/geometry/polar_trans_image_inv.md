@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # polar_trans_image_inv — 2D `geometry` op
@@ -44,6 +44,8 @@ version: 1.4.4  # fullseye lib version this note was generated for
 to Cartesian coordinates）に相当。
 
 ``a``, ``b`` は未使用 ―― 中心・半径は画像サイズから自動的に決まる。
+
+OpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 0.014。
 
 ## 詳しい使い方ガイド
 

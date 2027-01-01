@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Distance transform (OpenCV implementation, L2/Euclidean approximation)। Foreground region के हर pixel के लिए सबसे नज़दीकी background pixel तक की दूरी की गणना करके image के रूप में लौटाता है —— region की &quot;मोटाई&quot; और center line extraction की पूर्व-प्रक्रिया में इस्तेमाल होता है।</p>
 <p>HALCON के <code style="color:#22d3bf">distance_transform</code> (Compute the distance transformation of a region.) के समकक्ष है। implementation <code style="color:#22d3bf">cv2.distanceTransform(_u8(binm(v)), DIST_L2, maskSize=3)</code> का normalise किया गया रूप है (cv2 float32 लौटाता है, लेकिन contract के अनुसार इसे float64 में बदला जाता है -- 2026-09-03 को measured benchmark किया गया)। maskSize=3 एक 3x3 neighbourhood पर सन्निकट गणना है (सटीक Euclidean दूरी नहीं, बल्कि तेज़ सन्निकटन)। a, b का उपयोग नहीं होता।</p>
+<p>OpenCV के बिना अक्षीय भार 0.955 और विकर्ण भार 1.3693 से सबसे कम लागत वाला पथ निकाला जाता है। केवल छवि के अंदर के पृष्ठभूमि पिक्सेल बीज हैं। बराबर लागत के पथ समान दूरी देते हैं। पृष्ठभूमि न हो तो सभी मान 1 और अग्रभूमि न हो तो सभी मान 0 होते हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

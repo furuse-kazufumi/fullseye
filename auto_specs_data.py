@@ -195,9 +195,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          '\n'
          'HALCON の '
          '``polar_trans_image_ext``（中心・半径範囲・角度範囲などを個別指定できる、環状の一部だけを切り出して極座標変換する拡張版演算）とは異なり、この実装は画像全体を固定パラメータで変換する簡略近似 '
-         '—— 環状領域や角度範囲の指定はできない。\n'
-         '\n'
-         'OpenCV が無い場合は倍精度の双線形補間で計算する。測った範囲(一辺 31〜512 の段差・市松・雑音の絵)で、OpenCV の答えとの差は最大 3e-5。'},
+         '—— 環状領域や角度範囲の指定はできない。'},
  {'halcon': 'lines_facet',
   'category': 'contour',
   'in_sort': 'image',
@@ -553,9 +551,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          '\n'
          'HALCON の ``polar_trans_region_inv``（極座標領域を元のデカルト座標系の領域に戻す演算）に相当。実装上、円盤境界付近 1 '
          '画素程度は補間の丸めで非決定的になりうるため外側を明示的に 0 で塗って安全側に倒している（2026-09-02 修正済み、詳細は ``_sh_geom`` の '
-         '``polar_inv`` 分岐のコメント参照）。\n'
-         '\n'
-         'OpenCV が無い場合は倍精度の双線形補間で計算し、0.5 を超えた画素を領域にする。測った範囲では、OpenCV と違ったのは縁の画素だけで、全体の 0.2 % 以下。'},
+         '``polar_inv`` 分岐のコメント参照）。'},
  {'halcon': 'affine_trans_polygon_xld',
   'category': 'contour',
   'in_sort': 'contour',

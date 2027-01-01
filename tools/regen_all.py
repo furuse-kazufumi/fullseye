@@ -156,7 +156,7 @@ CHAIN = [
     (["tools/gen_docs_index_ops.py"], "docs/README*.md の ops / poc / docmap ブロック"),
     # 手書き部分にある実装由来の数だけを最後に更新する。RAG ガイドの訳は、正本・訳の
     # 差分が数値だけだと確認できた場合に限り source-sha も更新する。
-    (["tools/gen_doc_counts.py"], "README の registry 件数 + AI_RAG_GUIDE の op ノート件数"),
+    (["tools/gen_doc_counts.py"], "README の registry 件数 + AI_RAG_GUIDE の op ノート件数 + MCP で走る op の数"),
     # 採点が断る「入力の中身に依存しない op」の一覧。実行できる op の台帳(OP_GRAPH)を読む(2026-11-10)
     (["tools/gen_mcp_input_independent.py"], "fullseye/data/MCP_INPUT_INDEPENDENT.json(入力の中身に依存しない op)"),
     (["tools/gen_recipe_index.py"], "existing-example recipe retrieval index and source inventory"),
@@ -250,7 +250,7 @@ OUTPUTS = {
     "tools/gen_docs_index_ops.py": ["docs/README.md", "docs/README.*.md", "docs/articles/README.md"],
     "tools/gen_doc_counts.py": ["docs/README.md", "docs/README.*.md",
                                  "docs/AI_RAG_GUIDE.md", "docs/AI_RAG_GUIDE.*.md",
-                                 "README.md", "docs/INTEGRATION.md", "CITATION.cff",
+                                 "README.md", "docs/INTEGRATION.md", "docs/MCP.md", "CITATION.cff",
                                  "pyproject.toml"],
     "tools/gen_mcp_data.py": ["fullseye/data/OP_INDEX.json", "fullseye/data/OP_NOTES.json",
                               "fullseye/data/OP_SEARCH.json", "fullseye/data/OP_CARDS.json",
@@ -376,7 +376,7 @@ READS = {
     "tools/gen_recipe_retrieval_report.py": ["fullseye/data/RECIPE_INDEX.json",
                                               "fullseye/data/OP_GRAPH.json"],
     # 2026-11-13: plan が入力の中身を読まない op(MCP_INPUT_INDEPENDENT)を経路から外す
-    "tools/measure_mcp_context.py": ["fullseye/data/OP_INDEX.json",
+    "tools/measure_mcp_context.py": ["docs/MCP.md", "fullseye/data/OP_INDEX.json",
                                      "fullseye/data/OP_GRAPH.json", "fullseye/data/OP_SEARCH.json",
                                       "fullseye/data/OP_CARDS.json", "fullseye/data/OP_PROBE.json",
                                       "fullseye/data/RECIPE_INDEX.json", "fullseye/data/TUNING_CARDS.json",
@@ -392,7 +392,8 @@ READS = {
     "tools/gen_literature_counts.py": ["docs/ops/*"],
     "tools/gen_doc_counts.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                   "docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json",
-                                  "fullseye/data/GPU_ACCEL_USE.json"],
+                                  "fullseye/data/GPU_ACCEL_USE.json",
+                                  "fullseye/data/OP_GRAPH.json", "docs/MCP.md"],  # MCP で走る op の数を書く
     "tools/gen_first_run.py": ["README.md", "pyproject.toml", "fullseye/data/OP_INDEX.json"],
     # registry(api)を組むときに op のつまみ表を読む(書く段 gen_mcp_data は鎖の前にある)
     "tools/gen_device_rules.py": ["fullseye/data/op_knob.json"],
@@ -441,6 +442,9 @@ _LATE_PUBLIC_COUNT = ("gen_doc_counts は trust ブロック更新後に root RE
 _LATE_INTEGRATION_COUNT = ("gen_doc_counts は docmap 作成後に docs/INTEGRATION.md の現行 op 件数だけを更新する。"
                            "gen_docs_index_ops が読む題・地図の構造には影響しない。")
 ORDER_EXEMPT = {
+    ("tools/gen_doc_counts.py", "docs/MCP.md"): (
+        "gen_doc_counts は mcp-counts の区間だけを、measure_mcp_context は実測トークン数の 1 文だけを書き換える。"
+        "互いの文を読まないので、どちらが先でも 1 回で揃う。"),
     ("tools/gen_trust_block.py", "docs/README.md"): _SHARED_README,
     ("tools/gen_trust_block.py", "docs/README.*.md"): _SHARED_README,
     ("imgevolve.py", "fullseye/data/OP_INDEX.json"): _SHIPPED_DIAG,

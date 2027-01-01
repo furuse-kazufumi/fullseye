@@ -9,12 +9,12 @@ gpu: あり(affine_trans_image)
 examples: [gallery2d_geometry, poc_change_detection_misreg]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # affine_trans_image — 2D `geometry` op
 
-- ここに統合: `affine_trans_image_size`（1.4.4 以降）。
+- ここに統合: `affine_trans_image_size`（1.4.5 以降）。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "affine_trans_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

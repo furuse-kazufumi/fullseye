@@ -14,8 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_canny.inputs.jpg">cv_canny: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>Canny 에지 검출(영역 버전, OpenCV 구현). sk_canny와 같은 알고리즘이지만, OpenCV 버전은 가우시안 평활화의 σ가 아니라 두 개의 임계값을 직접 지정하는 API로 되어 있다.</p>
-<p>HALCON의 <code style="color:#22d3bf">edges_image</code>에 해당한다. 구현은 <code style="color:#22d3bf">cv2.Canny(_u8(v), threshold1=int(50+100*a), threshold2=int(100+150*b))</code>의 결과를 참거짓 값으로 변환한 것 —— a는 하측 임계값(약한 에지의 채택 기준선)을 50~150으로, b는 상측 임계값(강한 에지의 확정 기준선)을 100~250으로 바꾼다. a를 크게, b를 작게 하면 하측이 상측을 웃도는 경우가 있으며, 그때의 동작은 OpenCV의 구현에 의존한다는 점에 주의.</p>
+<p>Canny 에지 검출(영역 버전, OpenCV 구현).</p>
+<p>임계값은 int(50+100*a)와 int(100+150*b)이다. 작은 쪽을 낮은 임계값으로 쓰고 임계값과 같은 값은 통과하지 않는다.</p>
+<p>OpenCV가 없으면 바이트 영상의 3×3 Sobel 기울기 절댓값 합을 방향에 따라 가늘게 하고 강한 극대점에 8-연결된 약한 극대점만 남긴다. Sobel은 가장자리 픽셀을 복제하고 세선화는 영상 밖의 기울기 크기를 0으로 둔다. 축 방향 동점에서는 왼쪽이나 위쪽 픽셀을 우선하며 대각선 극대점은 양쪽 이웃보다 커야 한다.</p>
 <p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 픽셀 값(0 배경, 1 전경)은 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <p><b>같은 처리의 다른 구현(실측, <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 같은 입력·같은 a, b에서의 내부 차이(값 범위 대비 비율, 5e-3 미만이면 일치)는 <code style="color:#22d3bf">canny</code> 0.8, <code style="color:#22d3bf">sk_canny</code> 0.94, <code style="color:#22d3bf">xkor_canny</code> 0.51. 어긋나는 이유(노브 매핑·창·가장자리·양자화·정의 차이)는 표에 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>

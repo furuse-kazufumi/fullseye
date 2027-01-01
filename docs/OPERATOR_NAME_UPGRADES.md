@@ -33,7 +33,7 @@ one name. The dates and version numbers are recorded in the
 
 ```mermaid
 flowchart LR
-    %% 1.4.4
+    %% 1.4.5
     add_noise_distribution --> add_gaussian_noise
     add_noise_white --> add_gaussian_noise
     affine_trans_image_size --> affine_trans_image

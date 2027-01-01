@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # cv_dist — 2D `region` op
@@ -42,6 +42,8 @@ version: 1.4.4  # fullseye lib version this note was generated for
 距離変換(distance transform、OpenCV 実装、L2/ユークリッド近似)。前景領域の各画素について、最も近い背景画素までの距離を計算し、画像として返す —— 領域の「太さ」や中心線抽出の下処理に使う。
 
 HALCON の `distance_transform`(Compute the distance transformation of a region.)に相当。実装は ``cv2.distanceTransform(_u8(binm(v)), DIST_L2, maskSize=3)`` を正規化したもの(cv2 は float32 で返すが、契約に合わせて float64 化 —— 2026-09-03 実測でベンチマーク済み)。maskSize=3 は 3x3 近傍での近似計算(厳密なユークリッド距離ではなく高速近似)。a, b は未使用。
+
+OpenCV が無い場合は上下左右に 0.955、斜めに 1.3693 を足す最短路を求める。画像外は背景に含めない。最短路が複数あっても距離は同じ。背景画素が無ければ一律に 1、前景画素が無ければ一律に 0。長い距離では OpenCV の累積丸めと差が出るため、距離のしきい値は使う経路で校正する。
 
 ## 詳しい使い方ガイド
 

@@ -106,7 +106,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.4); stage definitions in [MATURITY.md](MATURITY.md)).
+The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.5); stage definitions in [MATURITY.md](MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -571,7 +571,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **Measured coverage**: evolvable ops 949/949, typed ledger 3111/3111, one-line facade `fullseye.<name>` 881/1793 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 4083 notes, **3988** link at least one runnable example (95 have none) and **3897** have a usage section of 120+ characters (186 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4083.
+**Measured substance**: of 4083 notes, **3942** link at least one runnable example (141 have none) and **3873** have a usage section of 120+ characters (210 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4083.
 
 | dimension | ops | entry |
 |---|---:|---|
@@ -890,7 +890,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## Document map — all 376
+## Document map — all 377
 
 The complete map, so that **no document is unreachable from this index** (the 4,083 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
 
@@ -1035,7 +1035,7 @@ The complete map, so that **no document is unreachable from this index** (the 4,
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(290)
+**Other**(291)
 
 | document | what it covers |
 |---|---|
@@ -1112,6 +1112,7 @@ The complete map, so that **no document is unreachable from this index** (the 4,
 | [`MCP.md`](MCP.md) | Fullseye を MCP(Model Context Protocol)から使う _(ja)_ |
 | [`NAN_INPUT_AUDIT.md`](NAN_INPUT_AUDIT.md) | 非有限入力監査 _(ja)_ |
 | [`OBJECT_FEATURES.md`](OBJECT_FEATURES.md) | Features of regions: what is measured, how well, and how fast |
+| [`OPERATOR_NAME_UPGRADES.md`](OPERATOR_NAME_UPGRADES.md) | 演算子名の移行 / Operator-name upgrades _(ja)_ |
 | [`OP_COMBINATION_MATRIX.en.md`](OP_COMBINATION_MATRIX.en.md) | fullseye 3D op × op Combination Matrix (prioritized by feasibility × differentiation) |
 | [`P0A_EVALUATION_CANDIDATES.md`](P0A_EVALUATION_CANDIDATES.md) | P0-A 重複候補の全件比較表 _(ja)_ |
 | [`P0A_EVALUATION_REPORT.md`](P0A_EVALUATION_REPORT.md) | 評価の枠組み共通層 P0-A 実施報告 _(ja)_ |

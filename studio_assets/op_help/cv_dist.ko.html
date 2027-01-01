@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>거리 변환(distance transform, OpenCV 구현, L2/유클리드 근사). 전경 영역의 각 화소에 대해 가장 가까운 배경 화소까지의 거리를 계산하여 이미지로 반환한다 —— 영역의 &quot;굵기&quot;나 중심선 추출의 전처리로 사용한다.</p>
 <p>HALCON의 <code style="color:#22d3bf">distance_transform</code>(Compute the distance transformation of a region.)에 해당한다. 구현은 <code style="color:#22d3bf">cv2.distanceTransform(_u8(binm(v)), DIST_L2, maskSize=3)</code>를 정규화한 것이다(cv2는 float32로 반환하지만 계약에 맞춰 float64로 변환한다 —— 2026-09-03 실측으로 벤치마크 완료). maskSize=3은 3x3 근방에서의 근사 계산이다(엄밀한 유클리드 거리가 아니라 고속 근사). a, b는 사용하지 않는다.</p>
+<p>OpenCV가 없으면 축 방향 가중치 0.955와 대각선 방향 가중치 1.3693을 써서 최단 경로를 구한다. 영상 안의 배경 픽셀만 시작점이다. 최단 경로가 여러 개여도 거리는 같다. 배경이 없으면 전부 1, 전경이 없으면 전부 0이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

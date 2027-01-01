@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # cv_canny — 2D `segmentation` op
@@ -39,9 +39,13 @@ version: 1.4.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Canny エッジ検出(領域版、OpenCV 実装)。sk_canny と同じアルゴリズムだが、OpenCV 版はガウス平滑化の σ ではなく 2 本のしきい値を直接指定する API になっている。
+Canny エッジ検出(領域版、OpenCV 実装)。
 
-HALCON の `edges_image` に相当。実装は ``cv2.Canny(_u8(v), threshold1=int(50+100*a), threshold2=int(100+150*b))`` の結果を真偽値化したもの —— a は下側しきい値(弱いエッジの採用ライン)を 50〜150 に、b は上側しきい値(強いエッジの確定ライン)を 100〜250 に振る。a を大きく b を小さく振ると下側が上側を上回ることがあり、その場合の挙動は OpenCV の実装依存になる点に注意。
+HALCON の `edges_image` に相当。実装は ``cv2.Canny(_u8(v), threshold1=int(50+100*a), threshold2=int(100+150*b))`` の結果を真偽値化したもの —— a は下側しきい値(弱いエッジの採用ライン)を 50〜150 に、b は上側しきい値(強いエッジの確定ライン)を 100〜250 に振る。指定値は小さい方を下側として使い、等値は通過しない。
+
+H×W と H×W×1 の両方から H×W のマスクを返す。カラーでは画素ごとに Sobel の絶対値和が最大のチャネルを使う。同値なら先頭のチャネルを採る。sk_canny の a はガウス平滑化の σ を設定する。b は未使用で、浮動小数点勾配のしきい値は 0.1 と 0.2 に固定。バイト勾配のしきい値はそのまま移せない。
+
+OpenCV が無い場合は 8 ビット画像の 3×3 Sobel の絶対値和から方向別に極大を取り、上側しきい値を超えた点に 8 連結した弱い極大だけを残す。Sobel では端を複製し、極大比較では画像外の勾配を 0 とする。同じ強度なら横方向は左、縦方向は上を優先し、斜め方向は両隣より強い点だけを残す。
 
 **一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 

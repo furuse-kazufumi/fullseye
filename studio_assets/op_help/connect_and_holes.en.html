@@ -1,36 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">connect_and_holes — 2D <code style="color:#22d3bf">features</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;connect_and_holes&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">check_connectivity</code>. Report both counts when corner contacts change them. <code style="color:#22d3bf">fullseye.apply(image, &quot;connect_and_holes&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;connect_and_holes&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">connect_and_holes</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: inside a chain only (<code style="color:#22d3bf">lbl_connect_and_holes</code>). In a pipeline whose neighbouring stage is also on the GPU it stays resident on the GPU. A single call runs on the CPU even with <code style="color:#22d3bf">device=&quot;cuda&quot;</code> (measured: alone it does not beat the CPU)</p>
-<p><img src="fig/connect_and_holes.png" alt="connect_and_holes: input → output"></p>
-<p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
-<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
-<p><b>Stages</b> (the ops that come before → this op, left to right):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/connect_and_holes.chain.jpg">connect_and_holes: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">count_obj — 2D <code style="color:#22d3bf">features</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">count_obj</code>, also known as <code style="color:#22d3bf">connect_and_holes</code>.</p>
+<p><a style="color:#22d3bf" href="op:count_obj"><code style="color:#22d3bf">count_obj</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Counts the connected components of the region (8-connectivity; the same value as <code style="color:#22d3bf">count_obj</code>). a and b are unused.</p>
-<p>Approximation that returns <b>only the number of connected components</b> out of HALCON&#x27;s <code style="color:#22d3bf">connect_and_holes</code> (an operation that returns 2 values at once, the number of connected components and the number of holes) — because the feature data kind can carry only 1 scalar, the number of holes is not included (<code style="color:#22d3bf">area_holes</code> separately computes the area ratio of the holes).</p>
-<p>The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity differ.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
-<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
-<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Try it in Studio</h3>
-<p>The program below has been verified to run (same input as the figure). In Studio&#x27;s help this block becomes buttons that load and run it on the spot.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">threshold 0.50 0.50
-connect_and_holes 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:threshold%200.50%200.50%0Aconnect_and_holes%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:threshold%200.50%200.50%0Aconnect_and_holes%200.50%200.50">Load &amp; run</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_features">gallery2d_features</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_features.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">feature</code> as input)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:feature_to_img">feature_to_img</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">features</code>)</h3>
-<p><a style="color:#22d3bf" href="op:effective_bit_depth">effective_bit_depth</a> · <a style="color:#22d3bf" href="op:blob_count">blob_count</a> · <a style="color:#22d3bf" href="op:area_frac">area_frac</a> · <a style="color:#22d3bf" href="op:count_contours">count_contours</a> · <a style="color:#22d3bf" href="op:total_length">total_length</a> · <a style="color:#22d3bf" href="op:vol_count">vol_count</a> · <a style="color:#22d3bf" href="op:sk_euler">sk_euler</a> · <a style="color:#22d3bf" href="op:sk_entropy_feat">sk_entropy_feat</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

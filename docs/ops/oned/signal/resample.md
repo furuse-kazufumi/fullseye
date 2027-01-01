@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [machine_sound_changes, poc_driving_school]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # resample — ONED `signal` op

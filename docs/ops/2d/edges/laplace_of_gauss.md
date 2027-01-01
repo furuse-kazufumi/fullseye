@@ -9,12 +9,12 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_edges, poc_real_defect_floor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # laplace_of_gauss — 2D `edges` op
 
-- ここに統合: `dots_image`（1.4.4 以降）。
+- ここに統合: `dots_image`（1.4.5 以降）。
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "laplace_of_gauss", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

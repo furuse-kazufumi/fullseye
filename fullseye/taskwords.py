@@ -465,7 +465,32 @@ _TASKS_143 = (
      ("gray_features", "intensity")),
 )
 
-TASKS = _TASKS_143 + _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
+#: 1.4.5: the operators that got one shared name. / 1.4.5: 1 つの名前にまとまった op。
+_TASKS_145 = (
+    ((r"\b(add|make|simulat\w*|synthetic)\b|足|加え|付け|のせ|合成", r"\b(nois[ey]\w*|grain\w*)\b|ノイズ|雑音|ざらざら", _IMG),
+     r"\b(remov\w*|denois\w*|reduc\w*|clean up|without|less|depth|salt|sound|audio)\b|除|消|減|奥行|深度|ごま塩|音声|録音", ("add_gaussian_noise",)),
+    ((r"\bpixels?\b|画素|ピクセル", r"\b(between|within)\b|間|範囲", r"\b(two (?:limits|thresholds|values|levels)|limits|range|bright\w*|gr[ea]y)\b|上限|下限|明るさ|輝度|濃度"),
+     r"\b(distance|how (?:many|far)|registration|shift|frames?|hysteresis|interpolat\w*|gap|middle|midpoint)\b|真ん中|距離|何画素|補間|動画|ずれ", ("band_threshold",)),
+    ((r"\b(convex|rubber band)\b|凸|へこみを埋め|輪ゴム", r"\b(regions?|shapes?|blobs?|masks?|objects?|fill\w*)\b|領域|形|マスク|埋め"),
+     r"\b(lens\w*|mirrors?|mesh\w*|points?|3-?d|contours?|polygons?|defects?|select\w*|measure\w*|ratio|convexity)\b|レンズ|鏡|メッシュ|点|立体|輪郭|多角形|測|選|度合", ("convex_fill_mask",)),
+    ((r"\b(fourier|fft|frequency content|spectrum)\b|フーリエ|周波数|スペクトル", _IMG + r"|\b2-?d\b", r"\bphases?\b|位相"),
+     r"\b(shift|unwrap\w*|fringes?|correlation|correct\w*|sound|audio)\b|ずれ|縞|相関|アンラップ", ("fft_phase_display",)),
+    ((r"\b(fourier|fft|frequency content|spectrum)\b|フーリエ|周波数の強さ", _IMG + r"|\b2-?d\b", r"\b(show|see|display|view|magnitude|power|look)\b|表示|見|強さ"),
+     r"\b(phases?|inverse|filter\w*|remov\w*|back|sound|audio|colou?r|wavelength|light)\b|位相|逆|フィルタ|除|戻|音声|波長|光", ("fft_log_magnitude",)),
+    ((r"\b(thin|fine|narrow)\b|細い|細かい枝", r"\b(branch\w*|fib(?:re|er)s?|nerves?|neurites?|dendrites?|vessels?)\b|枝|繊維|神経|血管"),
+     r"\b(measur\w*|width|count\w*|length|diameter|3-?d|volumes?)\b|測|幅|数|長さ|直径|体積|立体", ("meijering", "sk_frangi")),
+    ((r"\b(middle|midpoint|halfway)\b|真ん中|中間の値", r"\b(dark\w*|low\w*|min\w*)\b|暗|最小", r"\b(bright\w*|high\w*|max\w*)\b|明る|最大"),
+     r"\b(threshold\w*|edges?|time|frames?)\b|しきい|エッジ|時間", ("percentile_midpoint",)),
+    ((r"\b(fourier|fft)\b|フーリエ", r"\breal (?:part|component)\b|実部"), r"\b(inverse|phases?)\b|逆|位相", ("fft_real_magnitude",)),
+    ((r"\bsignals?\b|信号", r"\b(when|how long|intervals?|duration)\b|いつ|時間|区間", r"\b(above|over|exceed\w*|below|under)\b|超え|上回|下回"),
+     r"\b(images?|traffic|lamps?)\b|画像|交通|信号機|ランプ", ("signal_level_intervals",)),
+    ((_SOUND + r"|\bpitch\w*\b", r"デシベル|\b(decibels?|db)\b", r"\b(pitch\w*|frequenc\w*)\b|高さ|周波数", r"\btime\b|時間"), _NOT_SOUND,
+     ("spectrogram_calibrated", "spectrogram")),
+    ((r"\bwalls?\b|壁|肉", r"\b(thick\w*|thin\w*)\b|厚", r"\bcut (?:part|piece|open)\b|切った"),
+     r"\b(images?|volumes?|ct|holes?|rooms?|buildings?)\b|画像|穴|部屋|建物", ("section_wall_thickness", "vol_wall_thickness")),
+)
+
+TASKS = _TASKS_145 + _TASKS_143 + _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),

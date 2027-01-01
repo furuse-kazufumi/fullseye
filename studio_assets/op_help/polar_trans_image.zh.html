@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">polar_trans_image — 2D <code style="color:#22d3bf">geometry</code> op</h2>
-<p style="margin:2px 0 2px 12px">• 已合并到此处：<code style="color:#22d3bf">polar_trans_image_ext</code>（自 1.4.4 起）。</p>
+<p style="margin:2px 0 2px 12px">• 已合并到此处：<code style="color:#22d3bf">polar_trans_image_ext</code>（自 1.4.5 起）。</p>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;polar_trans_image&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">polar_trans_image</code>(其含义与参数可参考 HALCON 手册)</p>
@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>直角坐标→极坐标变换(<code style="color:#22d3bf">cv2.warpPolar</code>)。以图像中心为极点、<code style="color:#22d3bf">min(H,W)/2</code>为最大半径,展开环状内容:输出的行 = 角度(画面上顺时针),列 = 半径。绕中心的圆环变成竖直的带;HALCON 的两轴正好相反。未映射的像素以0填补(先将<code style="color:#22d3bf">dst</code>清零,再读取cv2的返回值——若直接读取<code style="color:#22d3bf">dst</code>缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的<code style="color:#22d3bf">polar_trans_image</code>(Transform an image to polar coordinates)。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用 —— 中心和半径由图像尺寸自动决定, 没有可调参数。</p>
+<p>未安装 OpenCV 时，以双精度双线性插值计算。在边长 31～512 的阶跃、棋盘格和噪声图像上，与 OpenCV 结果的差最大为 3e-5。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

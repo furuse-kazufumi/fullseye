@@ -9,12 +9,12 @@ gpu: あり(erosion_circle)
 examples: [gallery2d_region, poc_livestock_body_volume]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # erosion_circle — 2D `region` op
 
-- ここに統合: `erosion_golay`（1.4.4 以降）。
+- ここに統合: `erosion_golay`（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "erosion_circle", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

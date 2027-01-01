@@ -9,12 +9,12 @@ gpu: なし
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # regiongrowing — 2D `segmentation` op
 
-- ここに統合: `regiongrowing_mean`（1.4.4 以降）。
+- ここに統合: `regiongrowing_mean`（1.4.5 以降）。
 
 - **データ種**: `image` → `region`
 - **呼び出し**: `fullseye.apply(img, "regiongrowing", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)

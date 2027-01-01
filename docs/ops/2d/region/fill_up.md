@@ -9,12 +9,12 @@ gpu: あり(fill_up)
 examples: [gallery2d_region, poc_bev_sensor_fusion, poc_cloth_towel_corners_synth]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.4  # fullseye lib version this note was generated for
+version: 1.4.5  # fullseye lib version this note was generated for
 ---
 
 # fill_up — 2D `region` op
 
-- ここに統合: `fill_holes`（1.4.4 以降）。
+- ここに統合: `fill_holes`（1.4.5 以降）。
 
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "fill_up", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
