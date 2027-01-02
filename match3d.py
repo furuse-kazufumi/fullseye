@@ -252,7 +252,13 @@ def depth_to_points(depth, fx, fy, cx, cy, stride=1):
     - ``fx, fy, cx, cy``: 画素単位の焦点距離と主点。``project_points`` の K と同じ規約。
     - ``stride``: 行・列とも ``stride`` 画素おきに間引く。u, v は間引き後の index に ``stride``
     を掛けた **元画像の画素座標**で計算するので、間引いても幾何は変わらない。
-    - 入力検証は無い(2-D でなければ添字で失敗)。NaN 深度は ``z > 0`` が偽で捨てられる。
+    - 深度の形は ``(H, W)`` または後続の軸が単一要素の ``(H, W, 1, ...)``。
+      Depth has shape ``(H, W)`` and may have trailing singleton axes.
+      NaN 深度は ``z > 0`` が偽で捨てられる。NaN depths are discarded.
+      正の無限大は点として残るため警告する。非有限な深度を除くには
+      :func:`camera.depth_to_points` を使う。
+      Positive infinite depth is retained and triggers a warning. Use
+      :func:`camera.depth_to_points` to exclude non-finite depths.
     - 点は行優先の順に並ぶが、行・列の情報は残らない。格子構造を保ちたいなら
     ``depth_to_organized_points``。
     後段: ``points_to_voxel`` / ``estimate_point_normals`` / ``icp_point2plane``。
@@ -263,12 +269,28 @@ def depth_to_points(depth, fx, fy, cx, cy, stride=1):
     if (len(depth) if isinstance(depth, (list, tuple)) else depth.numel() if hasattr(depth, "numel") else np.asarray(depth).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("depth_to_points: depth is empty — pass at least one element")
     d = np.asarray(depth, np.float64)[::stride, ::stride]
-    vv, uu = np.mgrid[0:d.shape[0], 0:d.shape[1]]
-    z = d.reshape(-1)
-    ok = z > 0
-    u = (uu.reshape(-1)[ok] * stride - cx) * z[ok] / fx
-    v = (vv.reshape(-1)[ok] * stride - cy) * z[ok] / fy
-    return np.stack([u, v, z[ok]], axis=1)
+    if d.ndim != 2 and d.size == d.shape[0] * d.shape[1]:
+        d = d.reshape(d.shape[:2])
+    if d.ndim == 2:
+        ok = d > 0
+        vv, uu = np.nonzero(ok)
+        z = d[ok]
+    else:
+        # 追加軸の扱いは従来の平坦な索引に従う。 / Preserve legacy flat indexing for extra axes.
+        vv_grid, uu_grid = np.mgrid[0:d.shape[0], 0:d.shape[1]]
+        z = d.reshape(-1)
+        ok = z > 0
+        uu = uu_grid.reshape(-1)[ok]
+        vv = vv_grid.reshape(-1)[ok]
+        z = z[ok]
+    if z.max(initial=0.0) == np.inf:
+        from backend_safe import _notice
+
+        _notice("depth_to_points", "+inf depth is retained. Use camera.depth_to_points "
+                "to exclude non-finite depths.")
+    u = (uu * stride - cx) * z / fx
+    v = (vv * stride - cy) * z / fy
+    return np.stack([u, v, z], axis=1)
 
 
 def voxel_to_mips(vol):

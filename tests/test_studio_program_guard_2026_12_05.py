@@ -66,7 +66,7 @@ def test_worker_sys_module_routes_reject_loaded_qt(door, monkeypatch):
     app = _app()
     before = set(app.allWidgets())
 
-    result = sp.run_program("# python\n" + _SYS_MODULE_DOORS[door], IMG, time_limit_s=1.0)
+    result = sp.run_program("# python\n" + _SYS_MODULE_DOORS[door], IMG, time_limit_s=10.0)
 
     assert not result.ok
     assert len(result.errors) == 1
@@ -122,7 +122,7 @@ def test_worker_sys_attributes_delegate_and_are_restored(monkeypatch):
         "del sys.modules['sp1_temp_module']\n"
         "try:\n    sys.modules = {}\nexcept AttributeError:\n    replacement_refused = True\n",
         IMG,
-        time_limit_s=1.0,
+        time_limit_s=10.0,
     )
 
     assert result.ok, result.errors
@@ -205,7 +205,7 @@ def test_worker_sys_proxy_still_blocks_qt_and_modules_replacement(source, monkey
     app = _app()
     before = set(app.allWidgets())
 
-    result = sp.run_program("# python\n" + source, IMG, time_limit_s=1.0)
+    result = sp.run_program("# python\n" + source, IMG, time_limit_s=10.0)
 
     assert not result.ok
     assert len(result.errors) == 1

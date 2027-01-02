@@ -133,6 +133,18 @@ venv でなく素の Python に `pip install fullseye` する。
 Linux・macOS の venv では、`python_executable` が素の Python を指す(venv の `bin/python` はリンクなので、記録するときに
 辿られる)ことが在り、その場合は venv を見つけられない。Linux・macOS の venv での実走は確かめていない。
 
+ソースツリーの CTest がチェックアウトを `runtime_root` として明示する場合、埋め込み先はリンクした CPython の環境です。
+`VIRTUAL_ENV` だけでは切り替わらないため、NumPy などの実行時依存をその CPython の `site-packages` に入れ、
+その Python で `import numpy` が通ることを確認してから CTest を実行してください。
+Linux で共有ライブラリを標準検索パスの外に置き、ローダーが見つけられない場合は、
+`libpython3.11.so.1.0` を置いたディレクトリを `LD_LIBRARY_PATH` に加えてください。
+
+Source-tree CTest executables that pass the checkout as `runtime_root` use the linked CPython installation.
+Install NumPy and the other runtime dependencies into that interpreter's `site-packages` and verify `import numpy`
+there before running CTest. Setting `VIRTUAL_ENV` alone does not select the venv for these executables.
+On Linux, if the loader cannot find the shared CPython library, add the directory containing
+`libpython3.11.so.1.0` to `LD_LIBRARY_PATH`.
+
 ### Debug の成果物と、MinGW の成果物が読む DLL / Debug builds and DLL dependencies
 
 - MSVC の **Debug 構成**の成果物は、Debug 用のランタイム(`MSVCP140D.dll`・`ucrtbased.dll` など)を読む。Visual Studio

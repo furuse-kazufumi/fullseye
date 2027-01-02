@@ -3,6 +3,7 @@ geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
 import numpy as np
+from numpy import arctan2 as _arctan2, degrees as _degrees
 from geometry2d import _coordinate_delta
 from geometry_validation import _notice_no_direction
 from geompred import angle_wrap
@@ -46,6 +47,10 @@ def distance(p0, p1) -> float:
     return float(np.hypot(_coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])))
 
 
+class _AnglePointError(IndexError, ValueError):
+    """A point lacks a row or column coordinate / 点の行または列座標が欠けている。"""
+
+
 def angle(p0, p1, ref=None) -> float:
     """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180].
 
@@ -53,15 +58,23 @@ def angle(p0, p1, ref=None) -> float:
     Coincident points have no direction. They return the
     legacy arctangent value, typically 0 degrees (rightward for a real segment),
     wrapped if requested.
+    An empty or incomplete point raises an error catchable as either
+    ``IndexError`` or ``ValueError``.
 
     一致点では方向が定まらず、従来の逆正接の値（通常は右向きの 0 度）を返す。
-    ``ref`` があれば同じ範囲変換を適用する。
+    ``ref`` があれば同じ範囲変換を適用する。空または座標の足りない点は
+    ``IndexError`` と ``ValueError`` のどちらでも捕捉できる例外を送出する。
     """
-    dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    try:
+        dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    except IndexError as exc:
+        raise _AnglePointError("angle: p0 and p1 must each have a row and column; a point is empty or incomplete") from exc
     if dr == 0 and dc == 0:
         _notice_no_direction("angle", "value")
-    a = float(np.degrees(np.arctan2(dr, dc)))
-    return a if ref is None else angle_wrap(a, ref)
+    a = float(_degrees(_arctan2(dr, dc)))
+    if ref is not None:
+        return angle_wrap(a, ref)
+    return 180.0 if a == -180.0 else a
 
 
 def profile_stats(prof) -> dict:

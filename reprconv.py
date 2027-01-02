@@ -278,7 +278,9 @@ def normals_to_angles(normals):
     Args:
         normals: (N, 3) 実配列。零ベクトルは拒否(方位が定義できない)。
     Returns:
-        (N, 2) float64。列 0 = 方位 (-180, 180]、列 1 = 仰角 [-90, 90]。
+        (N, 2) float64。列 0 = 方位 [-180, 180]、列 1 = 仰角 [-90, 90]。
+        Signed zero in the second component can select either azimuth endpoint.
+        第 2 成分のゼロの符号によって方位角の端点が決まる。
     Raises:
         ValueError: 形状が (N,3) でない / 非有限 / 長さ 0 のベクトルを含む。
     """
@@ -1357,7 +1359,9 @@ def angle_to_matrix(angle):
 def matrix_to_angle(matrix):
     """z 軸まわりの回転行列 → 角度 **[度]**。:func:`angle_to_matrix` の逆。
 
-    ``atan2(R[2,1], R[1,1])`` を度で返す(-180, 180]。往復は
+    ``atan2(R[2,1], R[1,1])`` を度で返す [-180, 180]。
+    Signed zero in ``R[2,1]`` can select either endpoint.
+    ``R[2,1]`` のゼロの符号によって端点が決まる。往復は
     (-180, 180] の範囲で **bit 一致に近い**(実測 max|Δ| = 2.8e-14 度)。
 
     Args:

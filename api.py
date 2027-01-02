@@ -5206,16 +5206,19 @@ def categories() -> list[str]:
 def read_image(path: str, data_kind: str = "image", *, method=None, weights=None):
     """Read grey (BT.601: 0.299 R + 0.587 G + 0.114 B), colour or a thresholded region.
 
-    Return a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
+    Return a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` or
+    ``"colorimage"`` RGB (H,W,3),
     ``"region"`` = grey > 0.5). Goes through :func:`imgio.load` (needs opencv-python or Pillow):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
     ファイルの格納型と上限を灰色計測に引き継ぐ。
     Grey measurements can use the stored sample type and ceiling of the returned image.
+    An unknown ``data_kind`` warns and uses the legacy grayscale conversion.
+    未知の ``data_kind`` は警告して従来どおり濃淡画像を返す。
 
     ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
-    same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
+    same numbers as from its file. Request ``"color"`` or ``"colorimage"`` for a colour result, as with files.
 
     For 8-bit RGB PNG the default decoder truncates grey levels with OpenCV and
     rounds with Pillow, up to one level (1/255) apart. For a YCbCr JPEG, OpenCV
@@ -5238,6 +5241,7 @@ def read_image(path: str, data_kind: str = "image", *, method=None, weights=None
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
+    data_kind = imgio._image_read_kind(data_kind, "read_image")
     explicit = method is not None or weights is not None
     color = data_kind == "color"
     samples = {}
