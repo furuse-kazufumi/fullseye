@@ -5,8 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>闭合网格的带符号体积(散度定理：Σ v₀·(v₁×v₂)/6，朝外为正)。</p>
-<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p>面の向きが混ざっていれば、少ないほうの面を裏返してから計算し、その数を <code style="color:#22d3bf">UserWarning</code> で知らせる。速さのため、次の場合の混ざりは<b>見つけない</b>(知らせなしで、そのままの和を返す): STL のばらの三角形のように頂点を共有しない網、奇数枚の面が使う辺のある網(開いた網・仕切り壁)、同じ頂点を正と負の番号で混ぜて指す網。前の 2 つは <code style="color:#22d3bf">mesh_props.mesh_volume</code> が知らせる(負の番号は ValueError で断る)。向きの決め方も <code style="color:#22d3bf">mesh_props.mesh_volume</code> と同じ。空の入力(<code style="color:#22d3bf">V</code> が 0 要素)は ValueError。</p>
+<p>若面的朝向不一致，会先翻转较少的一组再计算，并以 <code style="color:#22d3bf">UserWarning</code> 给出翻转的面数。为了速度，以下情况的朝向混乱<b>不会被发现</b>(不给出提示，直接返回原样的和)：像 STL 的零散三角形那样不共享顶点的网格、存在被奇数个面使用的边的网格(开口网格或隔壁)、用正负两种编号混合指向同一顶点的网格。前两种情况 <code style="color:#22d3bf">mesh_props.mesh_volume</code> 会提示(负编号则以 ValueError 拒绝)。朝向的决定方法也与 <code style="color:#22d3bf">mesh_props.mesh_volume</code> 相同。空输入(<code style="color:#22d3bf">V</code> 为 0 个元素)会引发 ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
