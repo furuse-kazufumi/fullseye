@@ -1077,8 +1077,11 @@ def _variant_rows(rows: list[dict]) -> dict[tuple[str, str | None, str | None], 
 
 
 def _probe_map() -> dict:
-    """Index probes by variant, never by public name alone."""
-    return _variant_rows(_load_data(PKG_PROBE)["ops"])
+    """Reuse the probe index by variant. / 実測表を型の組み合わせで索引化して再利用する。"""
+    key = "variants:" + PKG_PROBE
+    if key not in _CACHE:
+        _CACHE[key] = _variant_rows(_load_data(PKG_PROBE)["ops"])
+    return _CACHE[key]
 
 
 def _with_probe(row: dict, probes: dict) -> dict:
@@ -2483,31 +2486,36 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         out.append(row)
         if len(out) == k:
             break
-    ops_ranked = out
+    best_score = out[0]["score"] if out else 1.0
     try:
         probes = _probe_map()
     except (FileNotFoundError, ValueError):
         probes = {}
-    from backends import opencv_unavailable_hint
+    from api import _operator_dependency_hint
+    from lazy_optional import availability_for_search
 
-    out = [_with_probe(r, probes) for r in out]
-    for row in out:
-        if (unavailable := opencv_unavailable_hint(row["name"])) is not None:
-            row.update(unavailable=unavailable, next_call=unavailable)
-        else:
-            row["next_call"] = _next_call_skeleton(row, surface=_surface)
+    available = availability_for_search()
     hint = None
     for place, row in functions:                    # functions for a whole task are no operators: they have no row in the index
-        out.insert(min(place, len(out)), dict(row, score=ops_ranked[0]["score"] if ops_ranked else 1.0))
+        out.insert(min(place, len(out)), dict(row, score=best_score))
     out = out[:k]
     if everyday:
-        everyday = [dict(row, score=ops_ranked[0]["score"] if ops_ranked else 1.0) for row in everyday]
+        everyday = [dict(row, score=best_score) for row in everyday]
         first = {row["name"] for row in everyday}
         total_everyday = len(first - {rows[i]["n"] for _, _, i in hits})
         out = (everyday + [r for r in out if r["name"] not in first])[:k]
-        hint = "next: " + everyday[0]["next_call"] if _surface == "cli" else everyday[0]["next_call"]
     else:
         total_everyday = 0
+    for index, row in enumerate(out):
+        operator_row = "next_call" not in row
+        if operator_row:
+            out[index] = row = _with_probe(row, probes)
+        if (unavailable := _operator_dependency_hint(row["name"], available=available)) is not None:
+            row.update(unavailable=unavailable, next_call=unavailable)
+        elif operator_row:
+            row["next_call"] = _next_call_skeleton(row, surface=_surface)
+    if everyday:
+        hint = "next: " + out[0]["next_call"] if _surface == "cli" else out[0]["next_call"]
     near = []
     alternatives = []
     conversion_paths = []
@@ -2541,7 +2549,11 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                                                                "max_expansions": 2000},
                                  _validate_vocab=False)
                     if route["ok"]:
-                        plans = route["plans"]
+                        plans = [candidate for candidate in route["plans"]
+                                 if not any(_operator_dependency_hint(name, available=available)
+                                            for name in candidate.get("ops", ()))]
+                        if not plans:
+                            continue
                         # Prefer the explicit RGB-to-gray converter for this
                         # colour conversion; generic channel access is a less
                         # informative rescue path. / 色変換では明示的な RGB→gray を優先し、

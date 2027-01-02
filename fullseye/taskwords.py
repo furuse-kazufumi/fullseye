@@ -656,7 +656,10 @@ def public_function(name: str) -> tuple[str, str] | None:
     name = str(name).strip()
     if package is None or not name.isidentifier() or name.startswith("_"):
         return None
-    function = getattr(package, name, None)
+    # Use the attribute hook for advertised lazy names. / 公開一覧にある遅延属性だけフックで引く。
+    function = vars(package).get(name)
+    if function is None and name in dir(package):
+        function = getattr(package, name, None)
     if not inspect.isfunction(function):
         return None
     try:

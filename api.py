@@ -2271,13 +2271,73 @@ def knob_summary(name: str) -> dict | None:
             "breakpoints": [float(x) for x in (r.get("breakpoints") or [])]}
 
 
+_OPTIONAL_OPERATOR_FAMILIES = {
+    "xkor_": ("torch", "kornia"),
+    "xmh_": ("mahotas",),
+    "xsitk_": ("SimpleITK",),
+    "xwt_": ("pywt",),
+}
+_OPTIONAL_OPERATOR_REQUIREMENTS = {
+    "dl_aniso_diffusion": ("torch",),
+    "dl_guided_filter": ("torch",),
+    "xmh_majority": (),  # Has a working equivalent. / 同等に動く実装がある。
+    "xsk3_estimate_sigma": ("pywt",),
+}
+_OPTIONAL_SEARCH_REQUIREMENTS = {
+    "e57_read": ("pye57",),
+    "e57_write": ("pye57",),
+    "hand_landmarks": ("mediapipe",),
+    "sk_wavelet": ("pywt",),
+}
+_SEARCH_DEPENDENCY_MODULES = tuple(sorted({"cv2"}.union(
+    *_OPTIONAL_OPERATOR_FAMILIES.values(), *_OPTIONAL_OPERATOR_REQUIREMENTS.values(),
+    *_OPTIONAL_SEARCH_REQUIREMENTS.values(),
+)))
+
+
+def _operator_dependency_hint(name: str, *, registry_only: bool = False, available=None) -> str | None:
+    """Give install advice for a known unavailable op. / 依存が欠けた既知の演算に導入方法を示す。"""
+    from backends import opencv_unavailable_hint
+    from lazy_optional import module_available
+    from fullseye._name_upgrades import normalize, source_name
+
+    if available is None:
+        available = module_available
+    hint = opencv_unavailable_hint(name, available=available)
+    if hint is not None:
+        return hint
+    key = normalize(name)
+    key = source_name(_opnames.REGISTRY_ALIASES.get(key, key))
+    search_requires = None if registry_only else _OPTIONAL_SEARCH_REQUIREMENTS.get(key)
+    explicit = search_requires or _OPTIONAL_OPERATOR_REQUIREMENTS.get(key)
+    required = explicit
+    if required is None:
+        family = key.partition("_")[0] + "_"
+        required = _OPTIONAL_OPERATOR_FAMILIES.get(family, ())
+    missing = tuple(module for module in required if not available(module))
+    if required and (explicit is not None or key in _shipped_index()):
+        # Search can see changes after registration. / 検索時には登録後の依存の変化も分かる。
+        if missing:
+            return _bs.dependency_install_hint(f"Operator {name!r}", *missing)
+        if not search_requires and find_op(name) is None:
+            return (f"Operator {name!r} is unavailable in this process. Start a new Fullseye process to load its "
+                    "backend. See fullseye.FAILED_BACKENDS for backend load failures.")
+
+    # The index groups some dependencies by module. A live wrapper may have
+    # an equivalent implementation. / モジュール全体の依存で実行可能な代替実装を除外しない。
+    if not registry_only and not available("cv2"):
+        row = _shipped_index().get(key, {})
+        if (row.get("tier") in ("registry", "color") and "cv2" in row.get("requires", ())
+                and find_op(name) is None):
+            return _bs.dependency_install_hint(f"Operator {name!r}", "cv2")
+    return None
+
+
 def _explain_unregistered(name: str) -> str | None:
     """*name* が索引に在るのに登録されていない理由を 1 文で。索引に無ければ None。"""
-    from backends import opencv_unavailable_hint
     from fullseye._name_upgrades import source_name
 
-    hint = opencv_unavailable_hint(name)
-    if hint is not None:
+    if (hint := _operator_dependency_hint(name, registry_only=True)) is not None:
         return hint
     row = _shipped_index().get(name) or _shipped_index().get(source_name(name))
     if row is None:

@@ -399,16 +399,21 @@ def _bridge_rank(name: str) -> tuple:
             len(name), name)
 
 
-def _bridge(cur: Optional[str], target: Optional[str], exclude: str = "") -> list:
+def _bridge(cur: Optional[str], target: Optional[str], exclude: str, available) -> list:
     """現在の型 ``cur`` から ``target`` へ繋ぐ**最短の op の列**(0 手は無い。2 手まで。無ければ ``[]``)。"""
     if cur is None or target is None or cur == target:
         return []
-    key = (cur, target, exclude)
+    from api import _SEARCH_DEPENDENCY_MODULES, _operator_dependency_hint
+
+    missing = tuple(module for module in _SEARCH_DEPENDENCY_MODULES if not available(module))
+    key = (cur, target, exclude, missing)
     if key in _BRIDGE_CACHE:
         return list(_BRIDGE_CACHE[key])
     edges = _edges()
-    prod = _producing(target) - {exclude}
-    cons = _consuming(cur) - {exclude}
+    prod = {name for name in _producing(target) - {exclude}
+            if not _operator_dependency_hint(name, available=available)}
+    cons = {name for name in _consuming(cur) - {exclude}
+            if not _operator_dependency_hint(name, available=available)}
     one = sorted(prod & cons, key=_bridge_rank)
     if one:
         res = [one[0]]
@@ -624,10 +629,13 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
     ★群の中の並びは ``search_ops`` の点数順のまま。今の型が分からなければ全部 ``other`` で、並びは
     ``search_ops`` と 1 対 1 に一致する。
     """
+    from api import _operator_dependency_hint
     from fullseye import opsearch
+    from lazy_optional import availability_for_search
     if not isinstance(query, str) or not query.strip():
         raise ValueError("search_grouped: query must be a non-empty string")
     res = opsearch.search_ops(query, k, lang=lang)
+    available = availability_for_search()
     cur_raw = current_sort if current_sort is not None else current_sort_of(current_value)
     cur = canonical_sort(cur_raw)
     groups: dict = {g: [] for g in GROUPS}
@@ -641,6 +649,9 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
         }
         if hit.get("alias_note"):
             entry["alias_note"] = hit["alias_note"]
+        if hit.get("unavailable"):
+            entry.update(tier="unavailable", fit="none", unavailable=hit["unavailable"])
+            return "other", entry
         if cur is None:
             group = "other"
         elif first is None:
@@ -653,7 +664,7 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
             entry["fit"] = "measured"
             group = "applicable"
         else:
-            br = _bridge(cur, canonical_sort(first), exclude=hit["name"])
+            br = _bridge(cur, canonical_sort(first), exclude=hit["name"], available=available)
             entry["bridge"] = br
             entry["fit"] = "bridge" if br else "none"
             group = "needs_preprocessing" if br else "other"
@@ -664,7 +675,10 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
         groups[group].append(entry)
     staples = []
     for rank, name in enumerate(staples_for(query)):
-        group, entry = _classify(_staple_hit(name, res["lang"]), rank)
+        hit = _staple_hit(name, res["lang"])
+        if (unavailable := _operator_dependency_hint(name, available=available)) is not None:
+            hit["unavailable"] = unavailable
+        group, entry = _classify(hit, rank)
         entry.pop("_rank", None)
         entry["group"] = group
         staples.append(entry)

@@ -64,12 +64,12 @@ _CV_CUT_NOTE = "\n\nしきい値と等しい画素は、丸めにより OpenCV �
 _BYTE_TO_FLOAT = np.arange(256, dtype=np.float64) / 255
 
 
-def opencv_unavailable_hint(name):
+def opencv_unavailable_hint(name, *, available=module_available):
     """Explain a missing OpenCV wrapper / OpenCV が無い場合の案内を返す。"""
     if not isinstance(name, str):
         return None
     key = name.strip().lower().replace("-", "_")
-    if key not in _CV_ONLY_ALTERNATIVES or module_available("cv2"):
+    if key not in _CV_ONLY_ALTERNATIVES or available("cv2"):
         return None
     message = f'Operator {name!r} needs OpenCV. Install the "opencv" extra with pip install "fullseye[opencv]".'
     alternative = _CV_ONLY_ALTERNATIVES[key]

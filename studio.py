@@ -8992,13 +8992,16 @@ def build_window(model=None, start_mode="pipeline"):
         text_ += "\n" + tr("in: %s → out: %s") % (row.get("in_sort") or "?", row.get("out_sort") or "?")
         if row.get("alias_note"):
             text_ += "\n" + row["alias_note"]
+        if row.get("unavailable"):
+            text_ += "\n" + row["unavailable"]
         if needs_pre and row.get("bridge"):
             text_ += "\n" + tr("first: %s") % " → ".join(list(row["bridge"]) + [row["name"]])
         it = QtWidgets.QListWidgetItem(text_); it.setData(QtCore.Qt.UserRole, row["name"])
         it.setData(QtCore.Qt.UserRole + 3, group)
         tip = ", ".join(row.get("why") or [])
         if row.get("tier") == "unavailable":
-            tip = (tip + "\n" if tip else "") + tr("Missing optional extra: %s") % row["name"].split("_")[0]
+            reason = row.get("unavailable") or tr("Missing optional extra: %s") % row["name"].split("_")[0]
+            tip = (tip + "\n" if tip else "") + reason
             it.setFlags(QtCore.Qt.NoItemFlags); it.setForeground(QtGui.QColor(_C("muted")))
         it.setToolTip(tip); op_list.addItem(it)
         # ★P-19(2026-11-12): 説明は行の幅いっぱいに折り返し、ボタンはその下の右寄せに置く。従来は横並びで、
@@ -15333,6 +15336,13 @@ def build_window(model=None, start_mode="pipeline"):
         if it is None:
             return
         _nm = it.data(QtCore.Qt.UserRole)
+        from api import _operator_dependency_hint
+
+        if (unavailable := _operator_dependency_hint(_nm)) is not None:
+            flash(unavailable)
+            op_param.setText(unavailable)
+            op_param_fit.refresh()
+            return
         if op_insertable(_nm)[1] == "ledger" and it is _search_exact_row():
             # ★2026-11-15: 台帳の op の名前を正確に打って Enter。段には入らないので、行のボタンと同じ
             # 「台帳の op を実行」の窓を今の画像で開き、理由を 1 行で言う(従来は隣の別の op が黙って入った)。

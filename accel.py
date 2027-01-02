@@ -44,7 +44,7 @@ def prepare_host_input(value, *, binary_entry: bool = False):
     return array.astype(np.float32, copy=False)
 
 
-def _to_batch(imgs, device, *, binary_entry=False):
+def _to_batch(imgs, device, *, binary_entry=False, operation="accel batch transfer"):
     # float32 で直に積む(最終テンソルは float32 なので float64 中間は純粋な無駄=転送床の主因)。
     # 値は float64→float32 と float32 直変換で同一(単一丸め)なので parity は不変。
     # 色(H,W,3)は (B,3,H,W) へ(第 3 便)。灰色は従来どおり (B,1,H,W)。
@@ -62,6 +62,10 @@ def _to_batch(imgs, device, *, binary_entry=False):
         x[k] = (prepare_host_input(im, binary_entry=True)
                 if binary_entry else im)
     x = x[:, None, :, :] if x.ndim == 3 else np.moveaxis(x, 3, 1)
+    if not _HAS_TORCH:
+        from backend_safe import dependency_install_hint
+
+        raise NameError(dependency_install_hint(operation, "torch"))
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 
 
@@ -1389,7 +1393,7 @@ def _binary_entry(name):
 
 def run_nary(name, inputs, a=0.5, b=0.4, device="cpu"):
     """n-ary op を 1 組の入力で走らせる。第 2 入力は形が違ってよい(convol_image の核)。"""
-    io = [_to_batch([x], device) for x in inputs]
+    io = [_to_batch([x], device, operation=f"accel.run_nary({name!r})") for x in inputs]
     return _from_batch(NARY_ACCEL[name](io, a, b, device).clamp(0, 1))[0]
 
 
@@ -1451,6 +1455,18 @@ def _batch_stage(name, a, b):
     return name, a, b
 
 
+def _missing_label_kernel(name, entry):
+    """Explain an adopted label kernel missing with torch. / torch が無く未登録のラベル演算を案内する。"""
+    if _HAS_TORCH or not isinstance(name, str) or not name.startswith("lbl_"):
+        return
+    from accel_label import ADOPTED, table
+    from backend_safe import dependency_install_hint
+
+    row = table().get(name)
+    if row is not None and row[1] in ADOPTED:
+        raise KeyError(dependency_install_hint(f"{entry}({name!r})", "torch"))
+
+
 def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
     """Run one accel op over a batch of images; returns a list of 2-D arrays.
 
@@ -1459,6 +1475,7 @@ def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
     """
     name, a, b = _batch_stage(name, a, b)
     if name not in ACCEL:
+        _missing_label_kernel(name, "accel.run_batch")
         # 1.2.6: GPU と CPU が一致しない op(illuminate・equalize_image など)は GPU の表から外した。
         # 公開の経路(fullseye.apply・api)は CPU の正本へ戻る。ここを直接呼んだ時は理由の分かる例外にする。
         raise KeyError("accel.run_batch: %r has no GPU kernel (removed in 1.2.6 because it does not match the "
@@ -1472,7 +1489,7 @@ def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):
         return _core_batch(name, imgs, a, b)
     if _b_falls_back(name, a, b):
         return _core_batch(name, imgs, a, b)
-    t = _to_batch(imgs, device, binary_entry=_binary_entry(name))
+    t = _to_batch(imgs, device, binary_entry=_binary_entry(name), operation=f"accel.run_batch({name!r})")
     if name in REDUCERS:
         return list(fn(t, a, b, device))
     out = fn(t, a, b, device).clamp(0, 1)
@@ -1502,15 +1519,19 @@ def run_pipeline(steps, imgs, device="cpu"):
     if not steps:
         return list(imgs)
     steps = [_batch_stage(*step) for step in steps]
+    if not _HAS_TORCH:
+        for name, _, _ in steps:
+            _missing_label_kernel(name, "accel.run_pipeline")
     t = None
     for i, (name, a, b) in enumerate(steps):
+        operation = f"accel.run_pipeline({name!r})"
         if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:
             source = imgs if t is None else _from_batch(t)
             result = _core_batch(name, source, a, b)
             if i == len(steps) - 1:
                 return result
             t = _to_batch(result, device,
-                          binary_entry=_binary_entry(steps[i + 1][0]))
+                          binary_entry=_binary_entry(steps[i + 1][0]), operation=operation)
             continue
         if t is None and ACCEL[name][1] == "otsu":
             # Otsu's histogram must see the original float64 entry.  Its
@@ -1519,10 +1540,10 @@ def run_pipeline(steps, imgs, device="cpu"):
             if i == len(steps) - 1:
                 return result
             t = _to_batch(result, device,
-                          binary_entry=_binary_entry(steps[i + 1][0]))
+                          binary_entry=_binary_entry(steps[i + 1][0]), operation=operation)
             continue
         if t is None:
-            t = _to_batch(imgs, device, binary_entry=_binary_entry(name))
+            t = _to_batch(imgs, device, binary_entry=_binary_entry(name), operation=operation)
         if name in REDUCERS:
             # 特徴を返す段は区間の最後(次の段は特徴を受ける op で、GPU の区間には載らない)
             if i != len(steps) - 1:
@@ -1532,7 +1553,7 @@ def run_pipeline(steps, imgs, device="cpu"):
             # 区間の途中でも core へ(1 往復増えるが、b の選択を無視するよりよい —— T6)
             t = _to_batch(_core_batch(name, _from_batch(t), a, b), device,
                           binary_entry=(i + 1 < len(steps)
-                                        and _binary_entry(steps[i + 1][0])))
+                                        and _binary_entry(steps[i + 1][0])), operation=operation)
             continue
         t = ACCEL[name][0](t, a, b, device).clamp(0, 1)
     if t is None:                       # 空の列: 入力を 1 往復させて返す(恒等)
