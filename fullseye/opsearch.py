@@ -2492,9 +2492,9 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     except (FileNotFoundError, ValueError):
         probes = {}
     from api import _operator_dependency_hint
-    from lazy_optional import availability_for_search
+    from lazy_optional import _availability_for_search
 
-    available = availability_for_search()
+    available = _availability_for_search()
     hint = None
     for place, row in functions:                    # functions for a whole task are no operators: they have no row in the index
         out.insert(min(place, len(out)), dict(row, score=best_score))

@@ -631,11 +631,11 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
     """
     from api import _operator_dependency_hint
     from fullseye import opsearch
-    from lazy_optional import availability_for_search
+    from lazy_optional import _availability_for_search
     if not isinstance(query, str) or not query.strip():
         raise ValueError("search_grouped: query must be a non-empty string")
     res = opsearch.search_ops(query, k, lang=lang)
-    available = availability_for_search()
+    available = _availability_for_search()
     cur_raw = current_sort if current_sort is not None else current_sort_of(current_value)
     cur = canonical_sort(cur_raw)
     groups: dict = {g: [] for g in GROUPS}

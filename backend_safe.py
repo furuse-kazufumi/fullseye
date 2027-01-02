@@ -145,7 +145,7 @@ def require_dependency(have, module, why="", op=None):
         raise missing_dependency(module, why, op)
 
 
-def dependency_install_hint(operation, *modules):
+def _dependency_install_hint(operation, *modules):
     """Describe which optional packages an operation needs. / 演算に必要な任意依存と導入方法を示す。"""
     from ops import OPTIONAL_DEPS
 

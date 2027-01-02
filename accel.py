@@ -63,9 +63,9 @@ def _to_batch(imgs, device, *, binary_entry=False, operation="accel batch transf
                 if binary_entry else im)
     x = x[:, None, :, :] if x.ndim == 3 else np.moveaxis(x, 3, 1)
     if not _HAS_TORCH:
-        from backend_safe import dependency_install_hint
+        from backend_safe import _dependency_install_hint
 
-        raise NameError(dependency_install_hint(operation, "torch"))
+        raise NameError(_dependency_install_hint(operation, "torch"))
     return torch.as_tensor(x, dtype=torch.float32, device=device)
 
 
@@ -1460,11 +1460,11 @@ def _missing_label_kernel(name, entry):
     if _HAS_TORCH or not isinstance(name, str) or not name.startswith("lbl_"):
         return
     from accel_label import ADOPTED, table
-    from backend_safe import dependency_install_hint
+    from backend_safe import _dependency_install_hint
 
     row = table().get(name)
     if row is not None and row[1] in ADOPTED:
-        raise KeyError(dependency_install_hint(f"{entry}({name!r})", "torch"))
+        raise KeyError(_dependency_install_hint(f"{entry}({name!r})", "torch"))
 
 
 def run_batch(name, imgs, a=0.5, b=0.4, device="cpu"):

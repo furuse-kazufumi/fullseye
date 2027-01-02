@@ -155,10 +155,14 @@ def test_a_half_missing_row_is_announced_and_the_answer_is_kept():
     want = _quiet(mathestimation.kalman_smooth, gone, *args)
     with pytest.warns(RuntimeWarning, match="kalman_smooth: 1 of 20 rows .* 2.0.0"):
         got = mathestimation.kalman_smooth(half, *args)
+    assert want
+    assert set(got) == set(want)
     assert all(np.array_equal(got[k], want[k]) for k in want)
     want = _quiet(balltrack.kalman_ca, gone, 0.1)
     with pytest.warns(RuntimeWarning, match="kalman_ca: 1 of 20 rows"):
         got = balltrack.kalman_ca(half, 0.1)
+    assert want
+    assert set(got) == set(want)
     assert all(np.array_equal(got[k], want[k], equal_nan=True) for k in want)
 
 

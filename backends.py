@@ -64,7 +64,7 @@ _CV_CUT_NOTE = "\n\nしきい値と等しい画素は、丸めにより OpenCV �
 _BYTE_TO_FLOAT = np.arange(256, dtype=np.float64) / 255
 
 
-def opencv_unavailable_hint(name, *, available=module_available):
+def _opencv_unavailable_hint(name, *, available=module_available):
     """Explain a missing OpenCV wrapper / OpenCV が無い場合の案内を返す。"""
     if not isinstance(name, str):
         return None

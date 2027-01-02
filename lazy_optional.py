@@ -31,7 +31,7 @@ def module_available(name: str) -> bool:
         return False
 
 
-def availability_for_search():
+def _availability_for_search():
     """Probe each module once per search. / 検索ごとに依存を一度ずつ調べ、次の検索で調べ直す。"""
     return cache(module_available)
 

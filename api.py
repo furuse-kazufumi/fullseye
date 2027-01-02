@@ -2297,13 +2297,13 @@ _SEARCH_DEPENDENCY_MODULES = tuple(sorted({"cv2"}.union(
 
 def _operator_dependency_hint(name: str, *, registry_only: bool = False, available=None) -> str | None:
     """Give install advice for a known unavailable op. / 依存が欠けた既知の演算に導入方法を示す。"""
-    from backends import opencv_unavailable_hint
+    from backends import _opencv_unavailable_hint
     from lazy_optional import module_available
     from fullseye._name_upgrades import normalize, source_name
 
     if available is None:
         available = module_available
-    hint = opencv_unavailable_hint(name, available=available)
+    hint = _opencv_unavailable_hint(name, available=available)
     if hint is not None:
         return hint
     key = normalize(name)
@@ -2318,7 +2318,7 @@ def _operator_dependency_hint(name: str, *, registry_only: bool = False, availab
     if required and (explicit is not None or key in _shipped_index()):
         # Search can see changes after registration. / 検索時には登録後の依存の変化も分かる。
         if missing:
-            return _bs.dependency_install_hint(f"Operator {name!r}", *missing)
+            return _bs._dependency_install_hint(f"Operator {name!r}", *missing)
         if not search_requires and find_op(name) is None:
             return (f"Operator {name!r} is unavailable in this process. Start a new Fullseye process to load its "
                     "backend. See fullseye.FAILED_BACKENDS for backend load failures.")
@@ -2329,7 +2329,7 @@ def _operator_dependency_hint(name: str, *, registry_only: bool = False, availab
         row = _shipped_index().get(key, {})
         if (row.get("tier") in ("registry", "color") and "cv2" in row.get("requires", ())
                 and find_op(name) is None):
-            return _bs.dependency_install_hint(f"Operator {name!r}", "cv2")
+            return _bs._dependency_install_hint(f"Operator {name!r}", "cv2")
     return None
 
 

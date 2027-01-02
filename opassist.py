@@ -1630,11 +1630,11 @@ def find(query: str, limit: int = 20) -> list[dict]:
     if not q:
         raise ValueError("opassist.find: query must not be empty")
     from api import _operator_dependency_hint, _shipped_index
-    from backends import opencv_unavailable_hint
+    from backends import _opencv_unavailable_hint
     from fullseye._name_upgrades import alias_text, canonical, discovery_rows, source_name
-    from lazy_optional import availability_for_search
+    from lazy_optional import _availability_for_search
 
-    available = availability_for_search()
+    available = _availability_for_search()
     exact_name = q.replace("-", "_")
     unavailable_row = None
     if (hint := _operator_dependency_hint(exact_name, registry_only=True, available=available)) is not None:
@@ -1642,7 +1642,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
         unavailable_row = {"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
                            "category": row.get("category"), "doc": hint, "call": hint,
                            "score": 100, "match": "exact", "next_call": hint}
-        if opencv_unavailable_hint(exact_name, available=available) or int(limit) <= 1:
+        if _opencv_unavailable_hint(exact_name, available=available) or int(limit) <= 1:
             return [unavailable_row]
     asked, preferred = q, canonical(q)
     if not _is_registry_op(q):
