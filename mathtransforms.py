@@ -67,6 +67,8 @@ def abel_transform(f, dr: float = 1.0, *, n_quad: int = 64) -> np.ndarray:
     u の積分は Gauss–Legendre ``n_quad`` 点。R の外では f = 0 とみなす。
 
     門: f = exp(−r²/σ²) なら A(y) = √π σ exp(−y²/σ²)(R が十分大きいとき)。
+    段のある f(円板など)では、既定の ``n_quad=64`` で 1〜4 % ずれる。``n_quad=1024`` なら、
+    段を標本の中間に置いた円板と 0.05 % 以内で合う(半径の 9 割まで)。滑らかな f ではこのずれは無い。
     返り値は f と同じ長さ・同じ格子(y = 0, dr, 2dr, …)。
     """
     n_quad = require_int_param(n_quad, "n_quad", "abel_transform", minimum=2)

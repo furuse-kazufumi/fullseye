@@ -53,6 +53,11 @@ def test_every_call_that_op_find_suggests_names_something_that_exists():
         for h in hits:
             rows += 1
             call = h["next_call"]
+            package = next((p for head, p in OPTIONAL.items() if h["op"].startswith(head)), None)
+            if not call.startswith("fullseye"):      # 1.4.6: 部品が無い op は、呼び方の代わりに入れ方を言う / says what to install
+                if package is None or importlib.util.find_spec(package) is not None or package not in call or "pip install" not in call:
+                    wrong.append((q, h["op"], call))
+                continue
             m = re.match(r"fullseye\.(?:apply|op_run)\(.*?'(\w+)'", call)
             if m:
                 ok = m[1] in callable_names or h["ledger"] not in ("ops", "nary", None)

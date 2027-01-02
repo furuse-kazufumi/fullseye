@@ -10,7 +10,8 @@
 <p>Args:</p>
 <p>normals: (N, 3) real array। zero vector अस्वीकार (azimuth परिभाषित नहीं हो सकता)।</p>
 <p>Returns:</p>
-<p>(N, 2) float64। column 0 = azimuth (-180, 180], column 1 = elevation [-90, 90]।</p>
+<p>(N, 2) float64। column 0 = azimuth [-180, 180], column 1 = elevation [-90, 90]।</p>
+<p>दूसरे घटक (2) के शून्य का चिह्न तय करता है कि कौन-सा सिरा लौटेगा।</p>
 <p>Raises:</p>
 <p>ValueError: shape (N,3) नहीं है / non-finite / length 0 वाला vector शामिल है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

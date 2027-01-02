@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>繞 z 軸的旋轉矩陣 → 角度 <b>[度]</b>。<code style="color:#22d3bf">angle_to_matrix</code> 的逆。</p>
-<p>以度回傳 <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code>,範圍 (-180, 180]。往返在(-180, 180] 範圍內<b>接近 bit 一致</b>(實測 max|Δ| = 2.8e-14 度)。</p>
+<p>以度回傳 <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code>,範圍 [-180, 180]。往返在(-180, 180] 範圍內<b>接近 bit 一致</b>(實測 max|Δ| = 2.8e-14 度)。<code style="color:#22d3bf">R[2,1]</code> 為零時,零的正負號決定回傳哪個端點。</p>
 <p>Args:</p>
 <p>matrix: (3, 3)。</p>
 <p>Returns:</p>

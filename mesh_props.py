@@ -312,9 +312,70 @@ def face_areas(mesh) -> np.ndarray:
 
 def _boundary_edge_keys(faces, n_vertices):
     """Encode edges used by one triangle / 一つの三角形にだけ属する辺を符号化する。"""
-    e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
-    key, times = np.unique(e[:, 0] * n_vertices + e[:, 1], return_counts=True)
-    return key[times == 1]
+    a, b = faces, faces[:, [1, 2, 0]]
+    key = np.sort(np.minimum(a, b) * n_vertices + np.maximum(a, b), axis=None)
+    new = np.ones(len(key) + 1, bool)                           # new[i]: key i differs from the one before it
+    np.not_equal(key[1:], key[:-1], out=new[1:-1])
+    return key[new[:-1] & new[1:]] if len(key) else key
+
+
+_BLOCK = 4096
+_WEIGHTS = np.empty(0, np.uint64)
+
+
+def _corner_weights(n) -> np.ndarray:
+    """At least *n* fixed random 64-bit numbers, one for each corner; the same ones in every process."""
+    global _WEIGHTS
+    w = _WEIGHTS
+    if len(w) < n:
+        w = np.random.Generator(np.random.PCG64(146)).integers(0, 2 ** 64, max(4096, 2 * n), dtype=np.uint64)
+        _WEIGHTS = w
+    return w
+
+
+def _edges_cancel(F, n_vertices, sums=1) -> bool:
+    """True iff every edge is walked equally often in both directions: closed, and wound one way / 閉じて向きがそろっているか。
+
+    Each walk from corner a to b counts ``r_a r_b (r_b - r_a)`` with a random number r per corner, modulo 2**64. The way back counts
+    the same with the other sign, so a zero sum means that all walks cancel. By triangle the sum is the product of three differences.
+    No sorting is needed. Always True when the edges do cancel; otherwise a zero by chance has a probability of about 1e-12.
+    The numbers are fixed, so corners that give a zero can be searched for. With *sums* = 2 a second sum, in which the numbers
+    have their bits mixed anew, has to be zero as well.
+    """
+    weights, total = _corner_weights(n_vertices), 0
+    if sums == 2:
+        if not _edges_cancel(F, n_vertices):
+            return False
+        weights = weights[:n_vertices]
+        weights = (weights ^ (weights >> np.uint64(29))) * np.uint64(0xBF58476D1CE4E5B9)
+        weights ^= weights >> np.uint64(32)
+    if len(F) <= 2 * _BLOCK:
+        x, y, z = weights.take(F).T
+        product = x - y
+        product *= y - z
+        return not product.dot(z - x)                           # the sum is already taken modulo 2**64
+    for s in range(0, len(F), 2 * _BLOCK):
+        x, y, z = weights.take(F[s:s + 2 * _BLOCK]).T
+        product = x - y
+        product *= y - z
+        total += int(product.dot(z - x))
+    return total % 2 ** 64 == 0
+
+
+def _edges_even(F, n_vertices) -> bool:
+    """False when an edge belongs to an odd number of triangles, as on a rim / 奇数枚の面が使う辺(縁など)があれば False。
+
+    The bits two corners share are added for every edge, modulo 2: an edge used twice drops out. For one triangle the three edges
+    together give the bits that at least two corners have. A True can be chance (about 1e-8), so a caller that needs to know counts.
+    """
+    weights, mark = _corner_weights(n_vertices), 0
+    for s in range(0, len(F), 2 * _BLOCK):
+        x, y, z = weights.take(F[s:s + 2 * _BLOCK]).T
+        bits = x ^ y
+        bits &= x ^ z
+        bits ^= x
+        mark ^= int(np.bitwise_xor.reduce(bits))
+    return mark == 0
 
 
 def _closed_volume(V, F) -> float:
@@ -323,37 +384,68 @@ def _closed_volume(V, F) -> float:
     The products are made from one vertex of the mesh. Made from the origin they grow with the distance to it, and a small part far
     away loses its digits. An open mesh has a volume only relative to the origin, so there the part the shift takes away is added back.
     """
+    return _volume_and_gap(V, F)[0]
+
+
+def _volume_and_gap(V, F):
+    """:func:`_closed_volume`, and whether the triangles leave a gap: their area vectors do not add up to zero, as they do when closed."""
     if not len(F):
-        return 0.0
-    i, j, k = F.T
-    a, b, c = V.take(i, 0), V.take(j, 0), V.take(k, 0)
-    at = a[0].copy()
-    b -= a
-    c -= a
-    if len(F) > 128:
-        normals = np.cross(b, c)
-    else:                                                       # np.cross written out: on a small mesh its checks cost most
-        (x1, y1, z1), (x2, y2, z2) = b.T, c.T
-        normals = np.empty_like(a)
-        normals[:, 0] = y1 * z2 - z1 * y2
-        normals[:, 1] = z1 * x2 - x1 * z2
-        normals[:, 2] = x1 * y2 - y1 * x2
-    a -= at
+        return 0.0, False
+    if len(F) <= 128:                                           # few calls: on a small mesh they cost more than the sums
+        corners = V.take(F.T, 0)
+        a = corners[0]
+        b, c = corners[1:] - a
+        products = b.take(_LEFT, 1)
+        products *= c.take(_RIGHT, 1)
+        normals = products[:, :3] - products[:, 3:]
+        at = a[0]
+        return _sum_of_tetrahedra(a - at, normals, at, np.add.reduce(normals))
+    # Large meshes in blocks that stay in the cache. The sums below run over the whole arrays, in one order.
+    m, subtract, multiply = len(F), np.subtract, np.multiply
+    size = m if m <= 3 * _BLOCK else 2 * _BLOCK
+    at = V[F[0, 0]].copy()
+    normals = np.empty((m, 3), V.dtype)
+    a = None if size == m else np.empty((m, 3), V.dtype)
+    for s in range(0, m, size):
+        i, j, k = F[s:s + size].T
+        p, b, c, out = V.take(i, 0), V.take(j, 0), V.take(k, 0), normals[s:s + size]
+        xa, ya, za = p.T
+        x1, y1, z1 = b[:, 0] - xa, b[:, 1] - ya, b[:, 2] - za
+        x2, y2, z2 = c[:, 0] - xa, c[:, 1] - ya, c[:, 2] - za
+        t, u = y1 * z2, z1 * y2
+        subtract(t, u, out[:, 0])
+        subtract(multiply(z1, x2, t), multiply(x1, z2, u), out[:, 1])
+        subtract(multiply(x1, y2, t), multiply(y1, x2, u), out[:, 2])
+        to = p if size == m else a[s:s + size]
+        for axis in range(3):                                   # by column: much faster than three at a time
+            subtract(p[:, axis], at[axis], to[:, axis])
+    # the sum over the columns is zero for a closed mesh, up to rounding; einsum adds in the order of np.add.reduce
+    return _sum_of_tetrahedra(p if size == m else a, normals, at, np.einsum("ij->j", normals))
+
+
+_LEFT, _RIGHT = np.array([1, 2, 0, 2, 0, 1]), np.array([2, 0, 1, 1, 2, 0])      # columns of b and c for b x c
+
+
+def _sum_of_tetrahedra(a, normals, at, left):
     flat = normals.ravel()
     six = float(a.ravel().dot(flat))                            # a . (b x c) = a . ((b - a) x (c - a))
-    left = np.add.reduce(normals)                               # zero for a closed mesh, up to rounding
-    if left.dot(left) > 1e-24 * float(flat.dot(flat)):
+    gap, whole = float(left.dot(left)), float(flat.dot(flat))
+    if gap > 1e-24 * whole:
         six += float(at @ left)
-    return six / 6.0
+    return six / 6.0, gap > 1e-12 * whole
 
 
-def _warn_if_open(V, F, op, what) -> None:
+def _warn_if_open(V, F, op, what):
     """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。
 
+    返り値: 閉じていて面の向きが混ざっていれば、継ぎ目の頂点をつないだ面。それ以外(そろっている・開いている)は None。
+
     縁の頂点どうしは、大きさの 1e-7 以内なら同じ点とみなす(STL のばらの三角形、丸めで重ならない継ぎ目)。"""
+    if _edges_cancel(F, len(V), 2):
+        return None
     edges = _boundary_edge_keys(F, len(V))
     if len(edges) == 0:
-        return
+        return F
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
@@ -363,11 +455,16 @@ def _warn_if_open(V, F, op, what) -> None:
                                  directed=False)[1]
     same = np.arange(len(V))
     same[at] = at[np.unique(group, return_index=True)[1]][group]
-    n = len(_boundary_edge_keys(same[F], len(V)))
+    joined = same[F]
+    if _edges_cancel(joined, len(V), 2):
+        return None
+    n = len(_boundary_edge_keys(joined, len(V)))
     if n:
         import warnings
         warnings.warn("%s: the mesh is open (%d edges belong to one triangle only), so %s. Close it first, "
                       "for example with meshrepair.fill_holes." % (op, n, what), UserWarning, stacklevel=3)
+        return None
+    return joined
 
 
 def mesh_volume(mesh) -> float:
@@ -400,11 +497,21 @@ def mesh_volume(mesh) -> float:
     0 かで**先に確かめること**。自己交差があるメッシュでは重なった領域が
     符号つきで二重に数えられる(これも定理どおりの挙動で、検出はしない)。
 
+    面の向きが混ざった閉じたメッシュは、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で
+    知らせる。向きは**つながった殻ごとに**多いほうの向きで決まる。1 つの殻の 40〜60 % が裏返っている時だけ、置き場所から推測する
+    (物体の中にあれば空洞の壁として内向き、そうでなければ外向き)。その時は知らせに推測と書くので、符号と空洞を確かめること。
+    殻どうしの交差は見つけられない場合がある。
+    空洞の壁の 60 % を超えて裏返っていれば、空洞ではなく物体として足される。
+
     Reference (public): 発散定理による多面体体積は標準的な公式。例えば
     C. Zhang & T. Chen, "Efficient feature extraction for 2D/3D objects in mesh
     representation", ICIP 2001。"""
     V, F = _as_mesh(mesh)
-    _warn_if_open(V, F, "mesh_volume", "it encloses no volume and the number depends on the origin")
+    mixed = _warn_if_open(V, F, "mesh_volume", "it encloses no volume and the number depends on the origin")
+    if mixed is not None:
+        from meshrepair import _settle_winding
+        settled = _settle_winding(V, mixed, "mesh_volume")
+        F = F if settled is mixed else settled
     return _closed_volume(V, F)
 
 

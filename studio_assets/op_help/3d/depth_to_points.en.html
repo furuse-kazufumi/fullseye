@@ -9,7 +9,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">fx, fy, cx, cy</code>: focal length and principal point in pixels. Same convention as K in <code style="color:#22d3bf">project_points</code>.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">stride</code>: rows and columns are both thinned to every <code style="color:#22d3bf">stride</code>-th pixel. u, v are the post-thinning index multiplied by <code style="color:#22d3bf">stride</code>,</p>
 <p>i.e. computed as <b>pixel coordinates of the original image</b>, so thinning does not change the geometry.</p>
-<p style="margin:2px 0 2px 12px">• No input validation (if not 2-D, indexing fails). NaN depths are discarded because <code style="color:#22d3bf">z &gt; 0</code> is false.</p>
+<p style="margin:2px 0 2px 12px">• The depth has shape <code style="color:#22d3bf">(H, W)</code>, or <code style="color:#22d3bf">(H, W, 1, ...)</code> with trailing axes of length 1. NaN depths are discarded because <code style="color:#22d3bf">z &gt; 0</code> is false.</p>
+<p>Positive infinite depth stays as a point and gives a warning. To leave out depths that are not finite, use <code style="color:#22d3bf">camera.depth_to_points</code>.</p>
 <p style="margin:2px 0 2px 12px">• Points are ordered row-major, but the row/column information is not kept. To keep the grid structure, use</p>
 <p><code style="color:#22d3bf">depth_to_organized_points</code>.</p>
 <p>Downstream: <code style="color:#22d3bf">points_to_voxel</code> / <code style="color:#22d3bf">estimate_point_normals</code> / <code style="color:#22d3bf">icp_point2plane</code>. Inverse mapping: <code style="color:#22d3bf">project_points</code>; TSDF conversion: <code style="color:#22d3bf">tsdf_from_depth</code>.</p>

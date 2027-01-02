@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Eine Rotationsmatrix um die z-Achse → der Winkel <b>[Grad]</b>. Die Umkehrung von <code style="color:#22d3bf">angle_to_matrix</code>.</p>
-<p>Gibt <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> in Grad zurück, (-180, 180]. Der Hin- und Rückweg ist im Bereich (-180, 180] <b>nahezu bitgleich</b> (gemessen max|Δ| = 2.8e-14 Grad).</p>
+<p>Gibt <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> in Grad zurück, [-180, 180]. Der Hin- und Rückweg ist im Bereich (-180, 180] <b>nahezu bitgleich</b> (gemessen max|Δ| = 2.8e-14 Grad). Das Vorzeichen einer Null in <code style="color:#22d3bf">R[2,1]</code> entscheidet, welches Ende zurückgegeben wird.</p>
 <p>Args:</p>
 <p>matrix: (3, 3).</p>
 <p>Returns:</p>

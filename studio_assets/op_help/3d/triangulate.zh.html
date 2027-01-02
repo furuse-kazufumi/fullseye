@@ -8,6 +8,7 @@
 <p>相机中心重合时，所有结果行均退化。</p>
 <p><b>无穷远点以 <code style="color:#22d3bf">NaN</code> 返回</b>(不返回 <code style="color:#22d3bf">±inf</code>)。齐次坐标的第 4 分量为 0 = 2 条视线平行，该对应不确定任何有限的 3-D 点。以前直接相除得到 <code style="color:#22d3bf">±inf</code>，但那样下游的 cheirality 判定 <code style="color:#22d3bf">depth &gt; 0</code> 会 <b>把 <code style="color:#22d3bf">inf</code> 当作“相机前方”计数</b>(<code style="color:#22d3bf">inf &gt; 0</code> 为 <code style="color:#22d3bf">True</code>)。<code style="color:#22d3bf">recover_pose</code> 从 4 个 (R, t) 候选中选前方点最多的，因此无穷远点若有投票权，候选选择就会悄悄被扭曲。若为 <code style="color:#22d3bf">NaN</code>，比较结果为 <code style="color:#22d3bf">False</code>，就不会被计数(2026-09-02，chain_fuzz 触达时发现)。</p>
 <p>几乎平行但严格来说并不平行的对应，会作为<b>很大的有限值</b>返回。它对输入误差很敏感。这无法用 NaN 捕获，需要调用方检查距离是否合理。</p>
+<p>若两个投影中心重合，<code style="color:#22d3bf">reconstruction.triangulate_points</code> 可能会给出警告并返回原点。</p>
 <p>Raises ValueError：点不是 (N,2)/非有限/对应数不一致。</p>
 <p>补充：</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">P1</code>、<code style="color:#22d3bf">P2</code> 是 (3,4) 的投影矩阵(<code style="color:#22d3bf">K[R|t]</code>)。对应点是与该 P 相同像素坐标系的 (N,2)。以 cam1 为基准时 <code style="color:#22d3bf">P1 = K1[I|0]</code>。</p>

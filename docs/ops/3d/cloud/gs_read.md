@@ -8,7 +8,7 @@ gpu: なし
 examples: [select_gaussians]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # gs_read — 3D `cloud` op

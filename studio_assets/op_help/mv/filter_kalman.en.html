@@ -11,7 +11,7 @@
 <p>Args:</p>
 <p>x: 状態 (n,)。</p>
 <p>P: 状態の共分散 (n, n)。</p>
-<p>z: 観測 (m,)。None で予測だけ。</p>
+<p>z: 観測 (m,)。None で予測だけ。一部の成分が NaN なら拒否するので、測れた成分だけの <code style="color:#22d3bf">z</code>・<code style="color:#22d3bf">H</code>・<code style="color:#22d3bf">R</code> を渡す。</p>
 <p>F: 遷移行列 (n, n)。</p>
 <p>H: 観測行列 (m, n)。</p>
 <p>Q: 過程の雑音の共分散 (n, n)(スカラーは対角へ広げる)。</p>

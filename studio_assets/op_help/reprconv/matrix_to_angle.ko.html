@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>z 축 둘레의 회전행렬 → 각도 <b>[도]</b>. <code style="color:#22d3bf">angle_to_matrix</code> 의 역.</p>
-<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code>를 도 단위로 반환한다 (-180, 180]. 왕복은(-180, 180] 범위에서 <b>bit 일치에 가깝다</b>(실측 max|Δ| = 2.8e-14도).</p>
+<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code>를 도 단위로 반환한다 [-180, 180]. 왕복은(-180, 180] 범위에서 <b>bit 일치에 가깝다</b>(실측 max|Δ| = 2.8e-14도). <code style="color:#22d3bf">R[2,1]</code>가 0일 때 0의 부호가 어느 끝값을 반환할지 정한다.</p>
 <p>Args:</p>
 <p>matrix: (3, 3).</p>
 <p>Returns:</p>

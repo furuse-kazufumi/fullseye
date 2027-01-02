@@ -100,7 +100,7 @@ site-packages を読まず、素の Python の site-packages を読んでいた 
 
 ### CMake の版 / CMake version
 
-- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.8、1.2.9、1.2.10、1.2.11、1.3.0、1.3.1、1.3.2、1.3.3、1.3.4、1.3.5、1.3.6、1.3.7、1.3.8、1.3.9、1.3.10、1.3.11、1.3.12、1.4.0、1.4.1、1.4.2、1.4.3、1.4.4、1.4.5 でも継続している。
+- **1.2.1 からは、Visual Studio 2022 に同梱の CMake 3.31.6 でも使える。** この修正は 1.2.8、1.2.9、1.2.10、1.2.11、1.3.0、1.3.1、1.3.2、1.3.3、1.3.4、1.3.5、1.3.6、1.3.7、1.3.8、1.3.9、1.3.10、1.3.11、1.3.12、1.4.0、1.4.1、1.4.2、1.4.3、1.4.4、1.4.5、1.4.6 でも継続している。
   Visual Studio のジェネレータ(Debug と Release、MSVC 19.38.33145)と `MinGW Makefiles`(gcc 16.1.0)で
   `hello_c`・`hello_cpp` がビルド・実行でき、Python と一致した(2026-11-30、同じ PC)。Windows の CI の job も、
   4.0 より前の CMake で回す。
@@ -133,6 +133,18 @@ venv でなく素の Python に `pip install fullseye` する。
 Linux・macOS の venv では、`python_executable` が素の Python を指す(venv の `bin/python` はリンクなので、記録するときに
 辿られる)ことが在り、その場合は venv を見つけられない。Linux・macOS の venv での実走は確かめていない。
 
+ソースツリーの CTest がチェックアウトを `runtime_root` として明示する場合、埋め込み先はリンクした CPython の環境です。
+`VIRTUAL_ENV` だけでは切り替わらないため、NumPy などの実行時依存をその CPython の `site-packages` に入れ、
+その Python で `import numpy` が通ることを確認してから CTest を実行してください。
+Linux で共有ライブラリを標準検索パスの外に置き、ローダーが見つけられない場合は、
+`libpython3.11.so.1.0` を置いたディレクトリを `LD_LIBRARY_PATH` に加えてください。
+
+Source-tree CTest executables that pass the checkout as `runtime_root` use the linked CPython installation.
+Install NumPy and the other runtime dependencies into that interpreter's `site-packages` and verify `import numpy`
+there before running CTest. Setting `VIRTUAL_ENV` alone does not select the venv for these executables.
+On Linux, if the loader cannot find the shared CPython library, add the directory containing
+`libpython3.11.so.1.0` to `LD_LIBRARY_PATH`.
+
 ### Debug の成果物と、MinGW の成果物が読む DLL / Debug builds and DLL dependencies
 
 - MSVC の **Debug 構成**の成果物は、Debug 用のランタイム(`MSVCP140D.dll`・`ucrtbased.dll` など)を読む。Visual Studio
@@ -153,7 +165,7 @@ request, the same workflow also runs these consumer tests on a windows-2022 runn
 output with Python; it sees the versions installed on the runner, not the ones in the table, and it fails when the
  runner's CMake is 4.0 or newer, so that the fix described below stays exercised. **From 1.2.1, the CMake 3.31.6
 bundled with Visual Studio 2022 works too** (the fixed Config was checked with it on the same PC and remains in 1.2.8,
-1.2.9, 1.2.10, 1.2.11, 1.3.0, 1.3.1, 1.3.2, 1.3.3, 1.3.4, 1.3.5, 1.3.6, 1.3.7, 1.3.8, 1.3.9, 1.3.10, 1.3.11, 1.3.12, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, and 1.4.5). **With 1.2.0 on
+1.2.9, 1.2.10, 1.2.11, 1.3.0, 1.3.1, 1.3.2, 1.3.3, 1.3.4, 1.3.5, 1.3.6, 1.3.7, 1.3.8, 1.3.9, 1.3.10, 1.3.11, 1.3.12, 1.4.0, 1.4.1, 1.4.2, 1.4.3, 1.4.4, 1.4.5, and 1.4.6). **With 1.2.0 on
 Windows, use CMake 4.x**: 3.31.6 stops at configure with `Invalid character escape`. Not verified: MSYS2, MSVCRT-based MinGW-w64, gcc older than 16.1.0 on Windows (apart from the CI runner's), Visual
 Studio 2019 or older, ARM64, macOS, Clang on Linux, Python 3.12 or newer. Not supported: 32-bit builds (`-A Win32`
 cannot link against a 64-bit Python). Known limitation: when the SDK sources sit under a path with non-ASCII
@@ -355,6 +367,41 @@ PowerShell では「MISSING: a C++ compiler」と出るが、Visual Studio の�
 `C++ compiler:` の行に出す。vswhere は、Visual Studio Installer が置く決まった場所
 (`%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe`)の物だけを使う。PATH や作業フォルダに在る
 `vswhere` は実行しない。
+
+## C SDK のテスト / Testing the C SDK
+
+`FULLSEYE_BUILD_TESTS` (default `ON`) enables CTest. The `sdk-core` group
+(5 tests) does not require installing NumPy or the Fullseye Python package.
+Building the bridge still requires CPython 3.11 (including development headers
+and the embedding library) and pybind11. Use the same CMake Python and pybind11
+settings as for a normal SDK build.
+
+```sh
+cmake -S . -B build-core -DFULLSEYE_BUILD_INTEGRATION_TESTS=OFF
+cmake --build build-core
+ctest --test-dir build-core -L '^sdk-core$' --no-tests=error --output-on-failure
+```
+
+`FULLSEYE_BUILD_INTEGRATION_TESTS` defaults to `ON`. The 9 `sdk-integration`
+tests need a working Fullseye Python runtime with its dependencies. If
+`FULLSEYE_TEST_RUNTIME_ROOT` is empty, they still use the source checkout
+as before. To test an installed wheel instead, pass its `site-packages`
+directory, not the venv directory itself. The selected directory must contain
+`fullseye/c_api_bridge.py`. For example, with a Python 3.11 venv containing the
+wheel (adjust the executable path on Windows):
+
+```sh
+runtime_root=$(/path/to/venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+cmake -S . -B build-wheel -DFULLSEYE_TEST_RUNTIME_ROOT="$runtime_root"
+cmake --build build-wheel
+ctest --test-dir build-wheel -L '^sdk-integration$' --no-tests=error --output-on-failure
+```
+
+For multi-config generators, pass the same configuration to `cmake --build`
+(`--config Release`) and `ctest` (`-C Release`). Missing runtime dependencies
+fail the integration tests; they are not silently skipped. A wheel test uses
+the installed Python bridge, so also run the integration group against the
+checkout when testing changes to the source Python bridge.
 
 <a id="troubleshooting"></a>
 

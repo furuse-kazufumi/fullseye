@@ -9,7 +9,7 @@ gpu: あり(affine_trans_image_size)
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # affine_trans_image — 2D `geometry` op

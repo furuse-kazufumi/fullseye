@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [range_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # depth_to_organized_points — 3D `range_image` op
@@ -27,11 +27,15 @@ fx,fy 指定で透視逆投影 P=((u-cx)/fx*d, (v-cy)/fy*d, d)。未指定は正
 ``cx``・``cy`` は主点で、省略時は画像中心 ``((W-1)/2, (H-1)/2)``。``fx`` と ``fy`` の
 どちらか一方でも None なら正射モードになり、``cx``・``cy`` は無視される。正射モードでは
 x, y が画素座標そのままなので、深度の単位(mm 等)と x, y の単位(画素)が混在する点に
-注意。透視モードでは 3 成分とも深度と同じ単位になる。深度 0 や NaN はそのまま伝播する
-(0 の画素は x=y=0 の原点に集まる)ため、無効画素の除外は呼び出し側で行う。返り値は
+注意。透視モードでは 3 成分とも深度と同じ単位になる。有限な 0 以下の深度は警告して残し、
+深度 0 は原点に写る。無効深度を除くには :func:`camera.depth_to_points` を使う。返り値は
 float64 の ``(H,W,3)``、第 3 軸は (x, y, z) で x は右、y は下、z は奥行き(画像座標系)。
 入力検証は無く、2-D 以外は ``d.shape`` の展開で失敗する。``normals_from_depth`` は
 この関数の出力を内部で使う。
+
+Perspective mode retains finite non-positive depths and warns. Use
+:func:`camera.depth_to_points` to exclude invalid depths.
+Orthographic mode accepts signed heights.
 
 空の入力(``depth`` が 0 要素)は ValueError。
 

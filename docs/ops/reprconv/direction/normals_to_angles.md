@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_bga_ball_type_roundtrip, poc_tacscalib_sphere_lut, representation_roundtrip, type_connectivity_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # normals_to_angles — REPRCONV `direction` op
@@ -33,7 +33,9 @@ max|Δ| = 6.1e-16、``selftest`` が毎回測る)。**戻らないのは長さ�
 Args:
     normals: (N, 3) 実配列。零ベクトルは拒否(方位が定義できない)。
 Returns:
-    (N, 2) float64。列 0 = 方位 (-180, 180]、列 1 = 仰角 [-90, 90]。
+    (N, 2) float64。列 0 = 方位 [-180, 180]、列 1 = 仰角 [-90, 90]。
+    Signed zero in the second component can select either azimuth endpoint.
+    第 2 成分のゼロの符号によって方位角の端点が決まる。
 Raises:
     ValueError: 形状が (N,3) でない / 非有限 / 長さ 0 のベクトルを含む。
 

@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>z axis के चारों ओर rotation matrix → कोण <b>[degree]</b> में। <code style="color:#22d3bf">angle_to_matrix</code> का उल्टा।</p>
-<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> को degree में लौटाता है, (-180, 180]। round trip (-180, 180] की range में <b>लगभग bit-identical</b> है (measured max|Δ| = 2.8e-14 degree)।</p>
+<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> को degree में लौटाता है, [-180, 180]। round trip (-180, 180] की range में <b>लगभग bit-identical</b> है (measured max|Δ| = 2.8e-14 degree)। <code style="color:#22d3bf">R[2,1]</code> के शून्य का चिह्न तय करता है कि कौन-सा सिरा लौटेगा।</p>
 <p>Args:</p>
 <p>matrix: (3, 3)।</p>
 <p>Returns:</p>

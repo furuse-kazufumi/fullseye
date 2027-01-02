@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [range_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # normals_from_depth — 3D `range_image` op
@@ -51,6 +51,10 @@ fx,fy 指定で透視、未指定で正射。orient_to_camera=True で法線を�
 ``cy`` 省略時は画像中心。深度の段差(遮蔽エッジ)をまたぐ画素では外積が段差の向きを
 拾って法線が壊れるので、``occlusion_edges`` で境界画素を除いてから使う。深度 0 / NaN の
 画素は検証せず、法線も不定になる。返り値は float32 の ``(H,W,3)``。
+透視モードでは 0 以下の有限深度を警告して残す。無効深度を NaN にするには
+:func:`camera.normals_from_depth` を使う。
+Perspective mode warns about finite non-positive depths. Use
+:func:`camera.normals_from_depth` for NaN normals at invalid depths.
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

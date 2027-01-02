@@ -9,7 +9,7 @@ bearing-angle 画像・遮蔽エッジも range image 特有の古典特徴。�
 使い、視点向きに符号を確定する。Physical AI のナビ/把持で depth→法線→接触判定に直結。
 """
 import numpy as np
-from backend_safe import require_positive_finite
+from backend_safe import _notice, require_positive_finite
 
 
 def depth_to_organized_points(depth, fx=None, fy=None, cx=None, cy=None):
@@ -21,11 +21,15 @@ def depth_to_organized_points(depth, fx=None, fy=None, cx=None, cy=None):
     ``cx``・``cy`` は主点で、省略時は画像中心 ``((W-1)/2, (H-1)/2)``。``fx`` と ``fy`` の
     どちらか一方でも None なら正射モードになり、``cx``・``cy`` は無視される。正射モードでは
     x, y が画素座標そのままなので、深度の単位(mm 等)と x, y の単位(画素)が混在する点に
-    注意。透視モードでは 3 成分とも深度と同じ単位になる。深度 0 や NaN はそのまま伝播する
-    (0 の画素は x=y=0 の原点に集まる)ため、無効画素の除外は呼び出し側で行う。返り値は
+    注意。透視モードでは 3 成分とも深度と同じ単位になる。有限な 0 以下の深度は警告して残し、
+    深度 0 は原点に写る。無効深度を除くには :func:`camera.depth_to_points` を使う。返り値は
     float64 の ``(H,W,3)``、第 3 軸は (x, y, z) で x は右、y は下、z は奥行き(画像座標系)。
     入力検証は無く、2-D 以外は ``d.shape`` の展開で失敗する。``normals_from_depth`` は
     この関数の出力を内部で使う。
+
+    Perspective mode retains finite non-positive depths and warns. Use
+    :func:`camera.depth_to_points` to exclude invalid depths.
+    Orthographic mode accepts signed heights.
 
     空の入力(``depth`` が 0 要素)は ValueError。
     """
@@ -33,15 +37,19 @@ def depth_to_organized_points(depth, fx=None, fy=None, cx=None, cy=None):
         raise ValueError("depth_to_organized_points: depth is empty — pass at least one element")
     d = np.asarray(depth, float)
     H, W = d.shape
-    uu, vv = np.meshgrid(np.arange(W), np.arange(H))
     if fx is None or fy is None:
+        uu, vv = np.meshgrid(np.arange(W), np.arange(H))
         return np.stack([uu.astype(float), vv.astype(float), d], axis=-1)
+    lowest = np.fmin.reduce(d, axis=None, initial=np.inf)
+    if lowest <= 0 and (lowest != -np.inf or (np.isfinite(d) & (d <= 0)).any()):
+        _notice("depth_to_organized_points", "perspective back-projection retains finite non-positive depths. "
+                "Use camera.depth_to_points to exclude them.")
     if cx is None:
         cx = (W - 1) / 2.0
     if cy is None:
         cy = (H - 1) / 2.0
-    x = (uu - cx) / fx * d
-    y = (vv - cy) / fy * d
+    x = np.multiply((np.arange(W)[None, :] - cx) / fx, d, order="C")
+    y = np.multiply((np.arange(H)[:, None] - cy) / fy, d, order="C")
     return np.stack([x, y, d], axis=-1)
 
 
@@ -79,6 +87,10 @@ def normals_from_depth(depth, fx=None, fy=None, cx=None, cy=None, orient_to_came
     ``cy`` 省略時は画像中心。深度の段差(遮蔽エッジ)をまたぐ画素では外積が段差の向きを
     拾って法線が壊れるので、``occlusion_edges`` で境界画素を除いてから使う。深度 0 / NaN の
     画素は検証せず、法線も不定になる。返り値は float32 の ``(H,W,3)``。
+    透視モードでは 0 以下の有限深度を警告して残す。無効深度を NaN にするには
+    :func:`camera.normals_from_depth` を使う。
+    Perspective mode warns about finite non-positive depths. Use
+    :func:`camera.normals_from_depth` for NaN normals at invalid depths.
     """
     d = np.asarray(depth, float)
     if d.ndim != 2:

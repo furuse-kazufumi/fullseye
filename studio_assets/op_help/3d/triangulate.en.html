@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>DLT triangulation: correspondences from two views plus the projection matrices → 3-D points. → (N,3).</p>
-<p>Coincident camera centres make every result row degenerate.</p>
+<p>Coincident camera centres make every result row degenerate. When the camera centres coincide, <code style="color:#22d3bf">reconstruction.triangulate_points</code> can instead warn and return the origin.</p>
 <p><b>Points at infinity or numerically degenerate points are returned as <code style="color:#22d3bf">NaN</code></b>, not <code style="color:#22d3bf">±inf</code>. Nearly parallel rays yield a finite value that is sensitive to errors in the input. With <code style="color:#22d3bf">return_mask=True</code> the result is <code style="color:#22d3bf">(points, degenerate_mask)</code> and true entries identify the NaN degeneracies.\n\nRaises ValueError: points are not (N,2), non-finite, or correspondence counts mismatch.\n\n- <code style="color:#22d3bf">P1</code> and <code style="color:#22d3bf">P2</code> are (3,4) projection matrices <code style="color:#22d3bf">K[R|t]</code>; the result is float64 (N,3), deterministic, and cheirality is left to the caller (<code style="color:#22d3bf">recover_pose</code> checks it internally).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:depth_sensors">depth_sensors</a> — Depth sensors — ranging principles, real-device figures, how dropouts appear</p>

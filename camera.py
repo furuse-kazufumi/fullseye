@@ -215,6 +215,9 @@ def _project_points_impl(points, K, R=None, t=None):
 def project_points(points, K, R=None, t=None):
     """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
 
+    ``uv`` is **(x, y)** = (col, row), as in OpenCV. ``camera_calibration`` and ``camera_calibration_lm`` take
+    **(row, col)**: give them ``uv[:, ::-1]``. / 画素は (x, y)。較正の関数は (row, col) なので並べ替えて渡す。
+
     ``depth`` is the camera-frame Z of each point (negative = behind the camera —
     the pixel is still returned but is not physically visible; callers that need
     only visible points should filter on ``depth > 0``)."""
@@ -226,10 +229,21 @@ def project_points(points, K, R=None, t=None):
 @_no_masked
 def backproject(pixels, depth, K) -> np.ndarray:
     """Lift pixels (N, 2) at camera-frame ``depth`` (scalar or (N,)) to camera-frame
-    points (N, 3). Inverse of :func:`project_points` at the identity pose."""
+    points (N, 3). Inverse of :func:`project_points` at the identity pose.
+
+    Signed depths place points in front of or behind the camera. Zero depth warns
+    and gives the camera origin; for a depth map with missing values, use
+    :func:`depth_to_points`. 符号付きの深度を受け取る。深度 0 は警告し、原点を返す。
+    欠測を含む深度画像には :func:`depth_to_points` を使う。
+    """
     uv = _pts2(pixels)
     K = _K3(K)
-    z = np.broadcast_to(np.asarray(depth, np.float64), (uv.shape[0],)).astype(np.float64)
+    z = np.broadcast_to(np.asarray(depth, np.float64), (uv.shape[0],))
+    if (z == 0).any():
+        from backend_safe import _notice
+
+        _notice("backproject", "zero depth gives the camera origin. "
+                "For depth maps with missing values, use camera.depth_to_points.")
     Kinv = np.linalg.inv(K)
     rays = np.hstack([uv, np.ones((uv.shape[0], 1))]) @ Kinv.T   # (N,3), 3rd col ~1
     rays = rays / rays[:, 2:3]
@@ -262,6 +276,21 @@ def depth_to_points(depth, K, organized: bool = False):
     H, W = Z.shape
     fx, fy = K[0, 0], K[1, 1]
     cx, cy, s = K[0, 2], K[1, 2], K[0, 1]
+    if organized is True and Z.size and np.isfinite(K).all():
+        valid = np.isfinite(Z) & (Z > 0.0)
+        v = (np.arange(H, dtype=np.float64)[:, None] - cy) / fy
+        u = np.arange(W, dtype=np.float64) - cx
+        out = np.empty((H, W, 3), dtype=np.float64)
+        x = out[..., 0]
+        # 演算順を保ち、各座標を出力へ直接書く。
+        # Keep the arithmetic order and write each coordinate into the output.
+        np.subtract(u, s * v, out=x)
+        np.divide(x, fx, out=x)
+        for ray, coord in ((x, x), (v, out[..., 1])):
+            np.multiply(ray, Z, out=coord)
+        out[..., 2] = Z
+        np.copyto(out, np.nan, where=~valid[..., None])
+        return out
     v, u = np.mgrid[0:H, 0:W].astype(np.float64)
     valid = np.isfinite(Z) & (Z > 0.0)
     # invert the upper-triangular K on the pixel grid (handles skew)
@@ -493,6 +522,10 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     Individual rows become NaN when the point is at infinity, indeterminate, or
     outside the finite output range. If ``return_mask=True``, it
     returns ``(points, degenerate_mask)`` where true marks those rows.
+
+    :func:`reconstruction.triangulate_points` can instead warn and return the
+    origin for coincident cameras. 射影中心が一致すると
+    :func:`reconstruction.triangulate_points` は警告して原点を返すことがある。
 
     射影中心が一致するカメラでは奥行きが求まらず、全点を NaN として退化を示す。
     平行に近い有限点は返すが、その位置は誤差に敏感になる。
@@ -1251,7 +1284,10 @@ def distort_points(uv, K, dist) -> np.ndarray:
 
     Forward model: ideal pinhole pixels ``uv`` -> where they actually land on a
     distorted image. ``dist = [k1, k2, p1, p2(, k3)]`` (OpenCV order). Inverse of
-    :func:`undistort_points`."""
+    :func:`undistort_points`.
+
+    ``uv`` and the result are **(x, y)** = (col, row), as in OpenCV. ``camera_calibration`` and
+    ``camera_calibration_lm`` take **(row, col)**: give them ``uv[:, ::-1]``. / 画素は (x, y)。較正の関数は (row, col)。"""
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
@@ -1274,7 +1310,10 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
     that do not yet distort back onto the input within 1e-12. With strong distortion ten
     fixed-point steps alone left errors of several pixels (until 1.3.3). Returns ideal
     pinhole pixels. A point no ideal pixel distorts to (outside the fold of a strong barrel
-    distortion) has no inverse; the closest point found is returned for it."""
+    distortion) has no inverse; the closest point found is returned for it.
+
+    ``uv`` and the result are **(x, y)** = (col, row). Points made for ``camera_calibration``, which are
+    **(row, col)**, go in as ``rc[:, ::-1]``. / 画素は (x, y)。較正の関数の点は (row, col) なので並べ替えて渡す。"""
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)

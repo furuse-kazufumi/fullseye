@@ -5,6 +5,67 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.6 — 2027-01-02
+
+### Fixed
+
+- When a package that is not required is missing, an operator that needs it says which one and how to install it. With every such package away, 1,059 of 9,568 trial calls
+  ended in an error that did not name the cause (`NameError`, `KeyError`, an attribute of `None`); now they name the package. The exceptions can be caught as the same types as
+  before. `op_find`, the operator search and Fullseye Studio tell what to install for an operator that cannot run here, and offer what runs without it.
+- The C++ header `fullseye.hpp` offers `Image::from_buffer(std::span)` with Visual Studio in C++20 mode too. Visual Studio reports an old language version unless asked not to,
+  so the overload was missing there.
+- `read_image` and the image window read `data_kind="colorimage"` as colour, like `"color"`; it was read as grey without a word. Both refuse `method` and `weights`. Any other unknown word still
+  gives grey and now gets a warning.
+- `measure.angle` gives 180 and not -180 for two opposite directions when the sign of a zero was the only difference. Empty points are refused with a reason.
+- `mesh_mass_properties`, `mesh_volume` and `mesh_signed_volume` give the right volume, centre and inertia for a closed mesh in which some triangles face the other way.
+  Until 1.4.5 such a mesh gave a wrong number without a word: a cube of volume 8 with one turned triangle gave 8 or 5.33, depending on the triangle. The stray
+  triangles are now turned first, and a warning tells how many. A mesh with one winding, also one that is inside out as a whole, gives the same
+  numbers as before, to the last bit. An open mesh is refused by `mesh_mass_properties` as before. A closed surface with only one side gets a warning that its volume has no meaning.
+  Each connected shell gets the direction of most of its own triangles, so a cavity stays a cavity, and a body inside a body a body, while less than 40 % of it is turned;
+  with more than 60 % turned it counts as the opposite. In between the direction is guessed from its place, inwards around a cavity, else outwards; the warning then calls
+  the sign and the cavities a guess to be checked. Shells that cross each other are not always noticed.
+  Only a mesh whose triangles have to be turned takes longer than before (0.4 s for 500,000 triangles of which half are turned).
+  `mesh_volume` and `mesh_signed_volume` also warn, and turn nothing, when the triangles of a mesh do not face one way and some edges belong to more than two triangles:
+  repeated triangles, a partition wall, solids that meet along an edge with a turned triangle. `mesh_signed_volume` stays as fast as it was and therefore does not notice
+  turned triangles in a mesh whose triangles share no vertices (as read from STL), in one with edges used by an odd number of triangles (open, or a partition wall), or where
+  one vertex is named both by a positive and a negative number; it gives the plain sum without a word, as before. `mesh_volume` warns in the first two cases.
+- `kalman_smooth` says what is wrong when a covariance cannot be solved (P0 far too large, or Q and P0 both 0) instead of a bare message of the linear algebra library. The
+  exception is still a `numpy.linalg.LinAlgError`.
+
+### Added
+
+- `camera_calibration` also returns `K`, the 3 x 3 matrix, ready for `camera_project_points`, `distort_points` and `undistort_points`. The other entries are unchanged.
+
+### New warnings, same answers
+
+- `depth_from_disparity`, `disparity_to_distance`, `reconstruct_points_stereo` and the two conversions of `omni360` tell when a disparity is infinite (its depth becomes 0, a
+  point in front of the lens) or the focal length or baseline is not positive and finite. `distance_to_disparity` tells the latter.
+- `reproject_to_points`, `camera.backproject`, `match3d.depth_to_points` and `depth_to_organized_points` tell when a depth of 0, a negative or an infinite one becomes a point.
+  `camera.depth_to_points` leaves such pixels out.
+- `vol_granulometry` tells when the radii are not in rising order, so that a density is negative.
+- `kalman_smooth` and `kalman_ca` tell when a row is NaN in some components only. The whole row is skipped, also the values that were measured. 2.0.0 will use them
+  (`kalman_partial_rows` in `docs/UPGRADE_2_0.md`).
+- `track_points` tells when the surroundings of a point are of one brightness, so that its motion cannot be seen there. `ok` stays as it was: it says only that the point is inside the picture.
+
+### Help
+
+- `disparity_to_point_3d`, a function for one point, does not warn; its help says what an infinite disparity gives.
+- `docs/C_API.md` tells how to test the C library without NumPy, with an installed wheel and with a source tree; the C header says which outputs have to be given together.
+- `camera_calibration` and `camera_calibration_lm` take image points as (row, col); `camera_project_points`, `distort_points`, `undistort_points` and OpenCV use (x, y). Each
+  help text now says so and how to convert. In the wrong order fx and fy, cx and cy trade places while the reprojection error stays small.
+- The help also says: a `lobe_count` of 0 in `roundness_profile` means less than 1 px; `line_profile` gives the value of the edge outside the picture; how large P0 may be for
+  `kalman_smooth` to be exact; how far `abel_transform` is off for a distribution with a step; how far `track_points` can follow, and that `sparse` gives whole pixels.
+
+### Speed
+
+- `match3d.depth_to_points(organized=True)` takes a third of the time and of the memory for a 1920 x 1080 picture (100 ms to 27 ms). `disparity_map` takes about half the time on large pictures,
+  with a tenth of the memory or less on most. The answers are the same to the last bit.
+- `search_ops` takes a third of the time and the search of Fullseye Studio about 60 %.
+
+### Tests
+
+- The tests of the C library are in two groups: 5 need no NumPy, 9 need Fullseye. Both run on Linux and with Visual Studio on Windows for every change.
+
 ## 1.4.5 — 2027-01-02
 
 ### Without OpenCV

@@ -26,6 +26,7 @@ derived from any product).
 """
 from __future__ import annotations
 
+import warnings
 from functools import partial
 
 import numpy as np
@@ -357,6 +358,60 @@ def flow_angle(u, v, ref=None) -> np.ndarray:
     return a if ref is None else angle_wrap(a, ref, unit="rad")
 
 
+def _count_flat_windows(img, pts, half) -> int:
+    """How many of the points have one brightness *half* pixels around / 窓の中が一様な点の数。"""
+    H, W = img.shape
+    x, y = pts.T
+    inside = (x >= 0) & (x <= W - 1) & (y >= 0) & (y <= H - 1)
+    r, c = y[inside].astype(int), x[inside].astype(int)
+    near = img[r, c]
+    may = (near == img[np.minimum(r + 1, H - 1), c]) & (near == img[r, np.minimum(c + 1, W - 1)])
+    if not may.any():                                          # the usual case: some pattern right at the point
+        return 0
+    r, c, near = r[may], c[may], near[may]
+    r0, r1 = np.maximum(r - half, 0), np.minimum(r + half + 2, H)
+    c0, c1 = np.maximum(c - half, 0), np.minimum(c + half + 2, W)
+    edge = np.ones(len(r), bool)                               # most others show a difference at one of these places
+    for y, x in ((r0, c0), (r0, c1 - 1), (r1 - 1, c0), (r1 - 1, c1 - 1), (r0, c), (r1 - 1, c), (r, c0), (r, c1 - 1)):
+        edge &= img[y, x] == near
+    if not edge.any():
+        return 0
+    r0, r1, c0, c1, near = r0[edge], r1[edge], c0[edge], c1[edge], near[edge]
+    top, left = r0.min(), c0.min()
+    box = img[top:r1.max(), left:c1.max()]
+    if len(r0) * (4000 + int(((r1 - r0) * (c1 - c0)).max())) < 8 * box.size:
+        return sum(bool((img[p:q, s:t] == v).all()) for p, q, s, t, v in zip(r0, r1, c0, c1, near))
+    # many points: count the differing neighbours once for all
+    r0, r1, c0, c1 = r0 - top, r1 - top, c0 - left, c1 - left
+    steps = np.zeros(box.shape, np.int32)
+    steps[1:, 1:] = (box[1:, 1:] != box[:-1, 1:]) | (box[1:, 1:] != box[1:, :-1])
+    np.cumsum(steps, axis=0, out=steps)
+    np.cumsum(steps, axis=1, out=steps)
+    r1, c1 = r1 - 1, c1 - 1
+    # all but the corner (r0, c0), and that one was compared above
+    return int((steps[r1, c1] - steps[r0, c1] - steps[r1, c0] + steps[r0, c0] == 0).sum())
+
+
+def _warn_flat_points(img, pts, half, sparse) -> None:
+    """Announce the points inside the frame with one brightness all around / まわりが一様な点の数を知らせる。"""
+    H, W = img.shape
+    half = min(half, max(H, W))
+    if sparse:                                                 # few points, and only a small part of a large picture
+        flat = 0
+        for x, y in pts.tolist():
+            if 0 <= x <= W - 1 and 0 <= y <= H - 1:
+                r, c = int(y), int(x)
+                flat += bool((img[max(r - half, 0):r + half + 2, max(c - half, 0):c + half + 2] == img[r, c]).all())
+    else:
+        flat = _count_flat_windows(img, pts, half)
+    if flat:
+        then = ("the positions given for them mean nothing" if sparse else
+                "the positions given for them are not reliable: they come only from what lies farther away, if at all")
+        warnings.warn("track_points: %d of %d points have a surrounding of one brightness in the first picture, so their motion "
+                      "cannot be seen there and %s; ok says only that they are inside the frame" % (flat, len(pts), then),
+                      RuntimeWarning, stacklevel=3)
+
+
 def track_points(prev, nxt, points, method="dense", **flow_kwargs):
     """Track sparse points from *prev* to *nxt* (a Lucas-Kanade point tracker).
 
@@ -368,7 +423,16 @@ def track_points(prev, nxt, points, method="dense", **flow_kwargs):
     around each point.  It is intended for few points in large frames and can
     differ from dense-field sampling by up to 1 pixel for integer translations
     within its search radius.  The no-argument ``"dense"`` path is unchanged.
-    Use it to follow a marker on a limb or an object across a video."""
+    Use it to follow a marker on a limb or an object across a video.
+
+    ``ok`` says only whether the result lies inside the frame, not whether the point was found. It is also True for a
+    motion beyond the reach of the method: ``"sparse"`` looks up to ``2**levels`` pixels to each side and gives whole
+    pixels only, and ``"dense"`` was measured good to about 8 pixels with its defaults and wrong at 20. Compare the
+    patches around both positions when the motion may be larger. A point whose surroundings in *prev* are of one
+    brightness cannot be followed; a ``RuntimeWarning`` counts these.
+
+    ``ok`` は結果が画面の内側にあるかだけで、見つけた保証ではない(大きすぎる動きでも True)。``"sparse"`` の答えは
+    整数画素で、探す範囲は上下左右 ``2**levels`` 画素。まわりが一様で追えない点の数は ``RuntimeWarning`` で知らせる。"""
     if method not in ("dense", "sparse"):
         raise ValueError("track_points: method must be 'dense' or 'sparse'")
     if method == "sparse":
@@ -385,6 +449,7 @@ def track_points(prev, nxt, points, method="dense", **flow_kwargs):
             raise TypeError("track_points: unknown sparse options: %s" % sorted(flow_kwargs))
         half = window // 2
         radius = 2 ** levels
+        _warn_flat_points(P, pts, half, True)
         oy, ox = np.mgrid[-half:half + 1, -half:half + 1]
         tracked = pts.copy()
         for q, (x, y) in enumerate(pts):
@@ -405,6 +470,8 @@ def track_points(prev, nxt, points, method="dense", **flow_kwargs):
         return tracked, ok
     u, v = optical_flow_lk(prev, nxt, **flow_kwargs)
     pts = np.asarray(points, np.float64).reshape(-1, 2)
+    _warn_flat_points(np.asarray(prev, np.float64), pts,          # as far as the coarsest level of the pyramid sees
+                      (max(3, int(flow_kwargs.get("window", 15))) // 2 + 1) * 2 ** (max(1, int(flow_kwargs.get("levels", 3))) - 1), False)
     xs, ys = pts[:, 0], pts[:, 1]
     du = ndimage.map_coordinates(u, [ys, xs], order=1, mode="nearest")
     dv = ndimage.map_coordinates(v, [ys, xs], order=1, mode="nearest")

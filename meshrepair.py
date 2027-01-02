@@ -51,10 +51,9 @@ Honest scope — nothing here claims more than its unit test proves:
     lowest-cost edge collapses with a normal-flip / non-manifold guard, but it is
     not production-grade (no boundary-preservation weighting, no attribute
     quadrics), so a handful of non-ideal collapses can remain on hard meshes.
-  * :func:`inertia_tensor` assumes a **closed, watertight mesh of uniform density
-    with consistent outward winding**. It raises on a non-watertight mesh (the
-    result would be undefined); run :func:`is_watertight` and, if a winding is
-    suspect, :func:`orient_consistent` first.
+  * :func:`inertia_tensor` assumes a **closed, watertight mesh of uniform density**.
+    It raises on a non-watertight mesh (the result would be undefined) and
+    settles a mixed winding with a warning.
   * :func:`orient_consistent` propagates a winding over the **edge-manifold**
     adjacency graph; a non-manifold edge (shared by >2 faces) is a break in that
     graph and orientation cannot cross it.
@@ -66,10 +65,11 @@ raising ``ValueError`` on malformed input rather than returning garbage.
 from __future__ import annotations
 
 import heapq
+import warnings
 from collections import defaultdict
 
 import numpy as np
-from mesh_props import _closed_volume
+from mesh_props import _closed_volume, _edges_cancel
 from lazy_scipy import lazy_attribute
 csr_matrix = lazy_attribute("scipy.sparse", "csr_matrix")
 from lazy_optional import lazy_attribute
@@ -186,8 +186,7 @@ def is_watertight(V, F) -> bool:
     V, F = _validate(V, F)
     if F.shape[0] == 0:
         return False
-    _, counts = _edge_counts(F)
-    return bool(np.all(counts == 2))
+    return _each_edge_twice(_sorted_edge_codes(F))
 
 
 # --------------------------------------------------------------------------- #
@@ -323,6 +322,203 @@ def orient_consistent(V, F):
         F = F[:, [0, 2, 1]]
         flipped = ~flipped
     return np.ascontiguousarray(F, np.int64), int(flipped.sum())
+
+
+def _sorted_edge_codes(F) -> np.ndarray:
+    """Every walk along an edge as one sorted number: the two corners, and in the last bit the direction / 辺と向きを 1 つの整数に。"""
+    return np.sort(_edge_codes(F), axis=None)
+
+
+def _edge_codes(F) -> np.ndarray:
+    a, b = F, F[:, [1, 2, 0]]
+    return (np.minimum(a, b) * (int(F.max(initial=0)) + 1) + np.maximum(a, b)) * 2 + (a > b)
+
+
+def _each_edge_twice(codes) -> bool:
+    edge = codes >> 1
+    return len(edge) % 2 == 0 and bool((edge[::2] == edge[1::2]).all() and (edge[2::2] != edge[:-2:2]).all())
+
+
+def _one_winding(codes) -> bool:
+    """For a mesh with each edge twice: every edge is walked once in each direction / どの辺も両方向に 1 回ずつ。"""
+    return bool((codes[::2] + 1 == codes[1::2]).all() and not (codes[::2] & 1).any())
+
+
+def _wind_shells(F):
+    """One winding for each shell of a mesh with each edge twice -> ``(faces, shell of each face)``, or None for a one-sided one.
+
+    The same answer as the walk of :func:`orient_consistent` before its turn outwards: the first face of a shell stays.
+    Every face stands in a graph twice, as given and turned, joined to the states of its neighbours that fit. On a shell
+    with two sides the graph falls into two halves; on a one-sided one both states of a face hang together.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    nf = len(F)
+    code = _edge_codes(F).ravel()
+    order = np.argsort(code)
+    f, g = (order // 3).reshape(-1, 2).T
+    odd = ((code[order[::2]] ^ code[order[1::2]]) & 1) == 0        # both walk the edge the same way: one has to turn
+    other = f != g
+    f, g, odd = f[other], g[other], odd[other]
+    rows, cols = np.r_[f, f + nf], np.r_[g + nf * odd, g + nf * ~odd]
+    graph = coo_matrix((np.ones(len(rows), bool), (rows, cols)), shape=(2 * nf, 2 * nf))
+    state = connected_components(graph, directed=False)[1]
+    given, turned = state[:nf], state[nf:]
+    if (given == turned).any():
+        return None
+    _, first, label = np.unique(np.minimum(given, turned), return_index=True, return_inverse=True)
+    label = label.reshape(-1)
+    turn = given != given[first][label]
+    return np.where(turn[:, None], F[:, [0, 2, 1]], F), label
+
+
+_SKEW = np.linalg.qr(np.array([[0.61, 0.29, 0.53], [0.17, 0.83, -0.41], [-0.47, 0.37, 0.71]]))[0]        # a direction of no face
+
+
+def _times_around(P, tri, lo, hi) -> np.ndarray:
+    """How often a closed surface goes around each point, +1 inside one that looks outwards: the signed crossings of a ray along z.
+
+    *tri* (n, 3, 3) are the corners of its triangles, *lo* and *hi* (n, 2) their bounds in x and y.
+    """
+    out = np.zeros(len(P), int)
+    for n, p in enumerate(P):
+        near = np.flatnonzero((lo[:, 0] <= p[0]) & (hi[:, 0] >= p[0]) & (lo[:, 1] <= p[1]) & (hi[:, 1] >= p[1]))
+        r = tri[near] - p
+        x, y, z = np.moveaxis(r, 2, 0)
+        part = np.roll(x, -1, 1) * np.roll(y, 1, 1) - np.roll(y, -1, 1) * np.roll(x, 1, 1)              # area opposite each corner
+        whole = part.sum(axis=1)
+        hit = ((part >= 0).all(axis=1) | (part <= 0).all(axis=1)) & (whole != 0) & ((part * z).sum(axis=1) * np.sign(whole) > 0)
+        out[n] = int(np.sign(whole[hit]).sum())
+    return out
+
+
+def _room_behind(p, way, tri) -> float:
+    """Distance from the point *p* along the unit vector *way* to the nearest of the triangles *tri*, the one of *p* itself left out."""
+    a, b, c = tri[:, 0] - p, tri[:, 1] - p, tri[:, 2] - p
+    normal = np.cross(b - a, c - a)
+    slope = normal @ way
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t = np.einsum("ij,ij->i", normal, a) / slope
+    sides = np.stack([np.cross(x, y) @ way for x, y in ((a, b), (b, c), (c, a))])
+    size = np.abs(sides).max(axis=0) * 1e-9                                      # a hit on an edge counts for both sides
+    hit = ((sides >= -size).all(axis=0) | (sides <= size).all(axis=0)) & (slope != 0) & (t > 1e-12 * np.abs(tri).max())
+    return float(t[hit].min()) if hit.any() else 0.0
+
+
+def _turn_by_place(V, G, label, turn, unclear) -> bool:
+    """Settle in *turn* the shells *unclear* (bool per shell) by their place: a wall around a cavity inside material, else a body.
+
+    Inside or outside is asked at points just inside the shell in question, against the shells whose box holds it, the larger
+    ones first. Whether the mesh as a whole is given inside out is told by a clear shell: the largest that lies in no other,
+    or else the largest of all, which looks the other way when it lies in an odd number of shells. Returns False when the
+    answer stays open: the shells are seen to cross, a shell is too thin for a point inside it, or only a nested shell says
+    that the whole is inside out (as would a body in a body). Three points are asked, so a crossing can go unseen.
+    """
+    if len(unclear) == 1:
+        turn[0] = _signed_volume(V, G) < 0.0
+        return True
+    order = np.argsort(label, kind="stable")
+    ends = np.cumsum(np.bincount(label))
+    starts = ends - np.diff(ends, prepend=0)
+    tri = V[G[order]]
+    lo, hi = np.minimum.reduceat(tri.min(axis=1), starts), np.maximum.reduceat(tri.max(axis=1), starts)
+    r = tri - tri[starts, 0][label[order]][:, None]
+    volume = np.add.reduceat(np.einsum("ij,ij->i", r[:, 0], np.cross(r[:, 1], r[:, 2])), starts)
+    outward, size = np.where(volume < 0.0, -1, 1), np.abs(volume)               # as in G
+    sure = True
+    skew = tri @ _SKEW
+    low, high = skew[..., :2].min(axis=1), skew[..., :2].max(axis=1)
+
+    def holders(i):
+        """The other shells, not smaller, whose box holds that of shell i."""
+        held = (lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1) & (size >= size[i] * (1 - 1e-9))
+        held[i] = False
+        return held
+
+    def around(i, shells):
+        """For each of *shells*, how often it goes around shell i, with the sign it has in G."""
+        nonlocal sure
+        own = tri[starts[i]:ends[i]]
+        t = own[np.unique(np.linspace(0, len(own) - 1, 64).astype(int))]
+        normal = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        area = np.sqrt((normal ** 2).sum(axis=1))
+        best = np.argsort(-area, kind="stable")[:3]
+        points, times = [], []
+        for n in best:                                          # a little way in, but not past the middle of a thin place
+            p, way = t[n].mean(axis=0), -outward[i] * normal[n] / max(area[n], 1e-300)
+            room = _room_behind(p, way, own)
+            step = min(1e-3 * np.sqrt(area[n]), 0.5 * room)
+            sure &= step > 1e-13 * np.abs(own).max()            # else the point is lost in the rounding of the coordinates
+            points.append(p + step * way)
+        points = np.array(points) @ _SKEW
+        for j in shells:
+            s = slice(starts[j], ends[j])
+            at = _times_around(points, skew[s], low[s], high[s])
+            sure &= bool((at == at[0]).all())
+            times.append(int(np.median(at)))
+        return np.array(times, int)
+
+    frame, clear = 1, np.flatnonzero(~unclear)
+    clear = clear[np.argsort(-size[clear], kind="stable")]
+    if len(clear):
+        k = next((i for i in clear if not holders(i).any()), clear[0])
+        depth = int((around(k, np.flatnonzero(holders(k))) != 0).sum())
+        frame = int(outward[k]) * (-1 if turn[k] else 1) * (-1 if depth % 2 else 1)
+        sure &= frame > 0 or depth == 0
+    known = ~unclear
+    todo = np.flatnonzero(unclear)
+    for i in todo[np.argsort(-size[todo], kind="stable")]:
+        shells = np.flatnonzero(known & holders(i))
+        depth = int((around(i, shells) * np.where(turn[shells], -1, 1)).sum())
+        turn[i] = outward[i] != (-frame if depth * frame > 0 else frame)
+        known[i] = True
+    return sure
+
+
+def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
+    """Return *F* itself when its winding is uniform; otherwise turn the stray triangles and say so (``UserWarning``).
+
+    向きがそろっていれば *F* をそのまま返す。混ざっていれば :func:`orient_consistent` と同じにそろえて知らせる。
+    Each shell gets the direction of most of its triangles, so a shell with one winding keeps it, wherever it lies. Only
+    when between 40 % and 60 % of a shell face each way does its place decide: inwards around a cavity, else outwards.
+    The warning then calls the result a guess to be checked, and says when the place leaves the answer open.
+    A mesh that has no uniform winding, or edges with more than two triangles, is returned as it is, with a warning.
+    """
+    codes = _sorted_edge_codes(F)
+    twice = _each_edge_twice(codes)
+    if twice and _one_winding(codes):
+        return F
+    if not twice and _edges_cancel(F, len(V), 2):
+        return F
+    settled = _wind_shells(F) if twice else None
+    if settled is None:
+        warnings.warn("%s: the triangles do not all face the same way, %s" % (op, (
+            "and cannot be given one winding (the surface has only one side), so the volume has no meaning" if twice else
+            "and were not turned, because some edges belong to more than two triangles; the volume may be wrong")),
+            UserWarning, stacklevel=stacklevel)
+        return F
+    G, label = settled
+    size = np.bincount(label)
+    turned = np.bincount(label, (G != F).any(axis=1), len(size))
+    turn = 2 * turned > size
+    unclear = np.abs(2 * turned - size) <= 0.2 * size
+    place = ""
+    if unclear.any():
+        sure = _turn_by_place(V, G, label, turn, unclear)
+        place = (". %d of %d shells had about as many triangles facing either way, so their place decided: inwards around a cavity, "
+                 "else outwards. The sign and the cavities are a guess from the places, check them"
+                 % (unclear.sum(), len(size)))
+        if not sure:
+            place += ". Here the places do not settle it: the sign, the volume and the cavities may all be wrong"
+    G = np.where(turn[label][:, None], G[:, [0, 2, 1]], G)
+    count = int((G != F).any(axis=1).sum())
+    warnings.warn("%s: %d of %d triangles faced the other way than the rest; the result is that of the mesh with these "
+                  "turned%s. %s" % (op, count, len(F), place,
+                                    "meshrepair.orient_consistent repairs the mesh itself" if len(size) == 1 else
+                                    "To repair the mesh itself, give meshrepair.orient_consistent one shell at a time: it does "
+                                    "not keep the sides of several shells to each other"),
+                  UserWarning, stacklevel=stacklevel)
+    return np.ascontiguousarray(G, np.int64)
 
 
 # --------------------------------------------------------------------------- #
@@ -806,21 +1002,37 @@ def inertia_tensor(V, F, density=1.0) -> dict:
 
     **Preconditions (raises ``ValueError`` otherwise):** the mesh must be
     watertight — :func:`is_watertight` — because only a closed surface bounds a
-    solid; a non-watertight mesh has no defined volume. The winding must be
-    consistent; the sign of the total volume is normalised here (an all-inward
-    mesh is handled), but a *mixed* winding is not detectable and gives a wrong
-    result, so run :func:`orient_consistent` on untrusted input first. ``density``
-    must be finite and positive.
+    solid; a non-watertight mesh has no defined volume. ``density`` must be finite
+    and positive.
+
+    **Winding:** an all-inward mesh gives the same result as an outward one. When
+    triangles face different ways, the stray ones are turned before the calculation
+    and a ``UserWarning`` tells how many (until 1.4.5 the result was wrong without
+    a word). Each connected shell gets the direction of most of its triangles, so a
+    cavity stays a cavity while less than 40 % of its wall is turned; with more than
+    60 % turned it counts as a body. In between its place decides (inwards around a
+    cavity, else outwards); the warning then calls the result a guess to be checked.
+    Shells that cross each other are not always noticed. A closed surface with only one
+    side cannot be wound uniformly; the warning then says that the volume has no
+    meaning.
+
+    向きの混ざった網は、そろえてから計算し、直した面の数を ``UserWarning`` で知らせる。
+    向きは殻ごとに多いほうに合わせ、40〜60 % が裏返った殻だけ置き場所から推測する(空洞の壁は内向き)。
+    その時は知らせにそう書くので、符号と空洞を確かめること。殻どうしの交差は見つけられない場合がある。
+    空洞の壁の 60 % を超えて裏返っていれば、空洞ではなく物体として数える。全部裏返しの網は今までどおり。
     """
     V, F = _validate(V, F, need_faces=True)
     density = float(density)
     if not np.isfinite(density) or density <= 0.0:
         raise ValueError("density must be finite and > 0, got %r" % (density,))
-    if not is_watertight(V, F):
+    codes = _sorted_edge_codes(F)
+    if not _each_edge_twice(codes):
         raise ValueError(
             "inertia_tensor requires a watertight (closed, edge-manifold) mesh — the "
             "bounded solid is undefined otherwise; run is_watertight / fill_holes / "
             "orient_consistent first")
+    if not _one_winding(codes):
+        F = _settle_winding(V, F, "mesh_mass_properties")
 
     # Worked out from one vertex and moved back at the end: from a far origin the mass moments cancel to nothing.
     at = V[F[0, 0]]

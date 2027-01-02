@@ -1621,21 +1621,29 @@ def find(query: str, limit: int = 20) -> list[dict]:
 
     名前で当たらない時(R087 SEARCH-ONE)は ``fullseye.search_ops`` と同じ意味の検索も引き、その行を
     ``match`` = ``"meaning"``(言葉からの推測で、名前の一致ではない)として説明の一致の前に並べる。
+
+    依存が欠けた演算の名前には、通常の候補枠を保って導入案内を先頭に足す。1 件を指定すると案内だけを返す。
+    An exact missing-backend query prepends install advice to the usual candidate allowance.
+    A single-result request returns the advice alone.
     """
     q = str(query).strip().lower()
     if not q:
         raise ValueError("opassist.find: query must not be empty")
-    from backends import opencv_unavailable_hint
+    from api import _operator_dependency_hint, _shipped_index
+    from backends import _opencv_unavailable_hint
     from fullseye._name_upgrades import alias_text, canonical, discovery_rows, source_name
+    from lazy_optional import _availability_for_search
 
+    available = _availability_for_search()
     exact_name = q.replace("-", "_")
-    if (hint := opencv_unavailable_hint(exact_name)) is not None:
-        from api import _shipped_index
-
+    unavailable_row = None
+    if (hint := _operator_dependency_hint(exact_name, registry_only=True, available=available)) is not None:
         row = _shipped_index().get(exact_name, {})
-        return [{"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
-                 "category": row.get("category"), "doc": hint, "call": hint,
-                 "score": 100, "match": "exact", "next_call": hint}]
+        unavailable_row = {"op": exact_name, "ledger": _REGISTRY_LEDGER, "module": row.get("module"),
+                           "category": row.get("category"), "doc": hint, "call": hint,
+                           "score": 100, "match": "exact", "next_call": hint}
+        if _opencv_unavailable_hint(exact_name, available=available) or int(limit) <= 1:
+            return [unavailable_row]
     asked, preferred = q, canonical(q)
     if not _is_registry_op(q):
         q = source_name(preferred)
@@ -1861,19 +1869,34 @@ def find(query: str, limit: int = 20) -> list[dict]:
     if preferred != q:
         # 同じ綴りの台帳 op(fill_holes)は 1.4.4 と同じく先頭。 / A ledger op of that exact name stays first.
         shown.sort(key=lambda hit: (hit["op"] != asked or hit["ledger"] == _REGISTRY_LEDGER, hit["op"] != preferred))
-    return _with_next_call(shown[: max(int(limit), 1)])
+    count = max(int(limit), 1)
+    if unavailable_row is not None:
+        # Keep the normal search order for runnable alternatives. / 動く代替候補は通常の検索順で残す。
+        alternatives = []
+        for row in shown:
+            if row["op"] != unavailable_row["op"] and not _operator_dependency_hint(row["op"], available=available):
+                alternatives.append(row)
+                if len(alternatives) == count:
+                    break
+        return [unavailable_row, *_with_next_call(alternatives, available, check_dependencies=False)]
+    return _with_next_call(shown[:count], available)
 
 
-def _with_next_call(rows: list) -> list:
+def _with_next_call(rows: list, available, *, check_dependencies: bool = True) -> list:
     """R087 SEARCH-CALL: give each row ``next_call``, a one-line Python call that runs the op (``fullseye.apply(img,
     'median_image')``), the same skeleton that ``fullseye.search_ops`` gives, so a caller can run an answer without
     reading the op's card first. The skeleton comes from the op graph and cards alone (R087 SEARCH-FAST: reading
     the search index for it made the first ``op_find`` of a process take 2.5 s instead of 0.5 s)."""
+    from api import _operator_dependency_hint
+
     try:
         from fullseye import opsearch as S
     except Exception:  # noqa: BLE001 - the skeleton is a help, never a reason to fail the search
         return rows
     for h in rows:
+        if check_dependencies and (unavailable := _operator_dependency_hint(h["op"], available=available)) is not None:
+            h.update(call=unavailable, next_call=unavailable)
+            continue
         if h.get("call") not in ("apply", "run"):       # a function, no operator: it is not in ``fullseye.ledger``
             h["next_call"] = (h["call"].replace("apply(", "fullseye.apply(", 1).replace(", name)", ", %r)" % h["op"])
                               if h["call"].startswith("apply([") else h["call"])

@@ -3,6 +3,7 @@ geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
 import numpy as np
+from numpy import arctan2 as _arctan2, degrees as _degrees
 from geometry2d import _coordinate_delta
 from geometry_validation import _notice_no_direction
 from geompred import angle_wrap
@@ -19,9 +20,11 @@ __all__ = ["line_profile", "distance", "angle", "profile_stats",
 def line_profile(image, p0, p1, num=None):
     """Intensity along the segment p0 -> p1 (bilinear sampled). Returns a 1-D array
     (gray) or an (N, channels) array (color). ``num`` defaults to the pixel length.
-    An empty image raises ``ValueError``.
+    An empty image raises ``ValueError``. Samples outside the picture take the value of the
+    nearest edge pixel, without a notice. ``num=0`` counts as not given.
 
-    線分上の輝度を双一次補間で返す。空画像は ``ValueError``。
+    線分上の輝度を双一次補間で返す。空画像は ``ValueError``。絵の外の点には、いちばん近い縁の画素の値が入る(知らせは無い)。
+    ``num=0`` は既定の数になる。
     """
     from scipy.ndimage import map_coordinates
     img = np.asarray(image, np.float64)
@@ -44,6 +47,10 @@ def distance(p0, p1) -> float:
     return float(np.hypot(_coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])))
 
 
+class _AnglePointError(IndexError, ValueError):
+    """A point lacks a row or column coordinate / 点の行または列座標が欠けている。"""
+
+
 def angle(p0, p1, ref=None) -> float:
     """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180].
 
@@ -51,15 +58,23 @@ def angle(p0, p1, ref=None) -> float:
     Coincident points have no direction. They return the
     legacy arctangent value, typically 0 degrees (rightward for a real segment),
     wrapped if requested.
+    An empty or incomplete point raises an error catchable as either
+    ``IndexError`` or ``ValueError``.
 
     一致点では方向が定まらず、従来の逆正接の値（通常は右向きの 0 度）を返す。
-    ``ref`` があれば同じ範囲変換を適用する。
+    ``ref`` があれば同じ範囲変換を適用する。空または座標の足りない点は
+    ``IndexError`` と ``ValueError`` のどちらでも捕捉できる例外を送出する。
     """
-    dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    try:
+        dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    except IndexError as exc:
+        raise _AnglePointError("angle: p0 and p1 must each have a row and column; a point is empty or incomplete") from exc
     if dr == 0 and dc == 0:
         _notice_no_direction("angle", "value")
-    a = float(np.degrees(np.arctan2(dr, dc)))
-    return a if ref is None else angle_wrap(a, ref)
+    a = float(_degrees(_arctan2(dr, dc)))
+    if ref is not None:
+        return angle_wrap(a, ref)
+    return 180.0 if a == -180.0 else a
 
 
 def profile_stats(prof) -> dict:
@@ -601,6 +616,8 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
     等間隔に近い全周観測で、上限と当てはめ範囲を分解できる場合だけ確定する。
     最強の二成分の差がノイズと中心推定の影響の範囲内なら ``lobe_count`` は None、
     ``lobe_count_candidates`` はその二次数を振幅順に返す。
+    ``lobe_count`` が 0 なのは、次数 2 以上のどの成分も山谷差が 1 px 未満という意味で、山が無いという意味ではない
+    (山谷差 0.3 px の 3 山も 0 になる。小さな山は ``harmonic_amplitude_px`` で見る)。
     ローブ数を確定でき、観測点上のうねりの山谷差が 1 px 以上ならうねりを分解済みとする。
 
     ``status="ok"`` means only that the points go all the way round and none is a stray.

@@ -1469,8 +1469,14 @@ def window_data(window=None, server=None, exact=False):
 def window_image(window, data_kind="image", server=None, readable=os.path.isfile):
     """``(array, facts)``: the picture of a window as an input for an op: the same numbers as from the file that it was read from.
 
-    *data_kind*: "image" (grey), "color" or "region". ``facts["grey_from_colour"]`` is true when the window holds colour and grey was asked
+    *data_kind*: "image" (grey), "color" or "colorimage" (RGB), or "region".
+    An unknown kind warns and falls back to grayscale. 未知の種は警告して濃淡画像を返す。
+    ``facts["grey_from_colour"]`` is true when the window holds colour and grey was asked
     for. *readable* says whether the file may be read again; when it may not, or has changed, the numbers of the window are taken."""
+    if type(data_kind) is not str or data_kind not in ("color", "image", "region"):
+        import imgio
+
+        data_kind = imgio._image_read_kind(data_kind, "window_image")
     array, facts = window_data(window, server)
     if array.ndim < 2:
         raise ValueError("the window %s holds no picture" % facts.get("window", window))
@@ -1480,6 +1486,7 @@ def window_image(window, data_kind="image", server=None, readable=os.path.isfile
             now = os.stat(path)
             if [now.st_size, now.st_mtime_ns] == facts["stamp"]:
                 import imgio
+
                 value = imgio.load(path, color=colour)
         except (OSError, ValueError):
             value = None

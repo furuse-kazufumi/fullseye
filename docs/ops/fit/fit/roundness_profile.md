@@ -8,7 +8,7 @@ gpu: なし
 examples: [roundness_profile]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # roundness_profile — FIT `fit` op
@@ -47,6 +47,8 @@ version: 1.4.5  # fullseye lib version this note was generated for
 等間隔に近い全周観測で、上限と当てはめ範囲を分解できる場合だけ確定する。
 最強の二成分の差がノイズと中心推定の影響の範囲内なら ``lobe_count`` は None、
 ``lobe_count_candidates`` はその二次数を振幅順に返す。
+``lobe_count`` が 0 なのは、次数 2 以上のどの成分も山谷差が 1 px 未満という意味で、山が無いという意味ではない
+(山谷差 0.3 px の 3 山も 0 になる。小さな山は ``harmonic_amplitude_px`` で見る)。
 ローブ数を確定でき、観測点上のうねりの山谷差が 1 px 以上ならうねりを分解済みとする。
 
 ``status="ok"`` means only that the points go all the way round and none is a stray.

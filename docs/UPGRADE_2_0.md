@@ -56,6 +56,13 @@ CLI の暗黙の 8 ビット保存で値を失う場合は、2.0.0 で出力深�
 広い整数型の画像はセンサーのフルスケールを指定し、負値を含む符号つき画像は先に `[0, 1]` に写してください。
 濃淡画像の整数深度保存は、入力型に応じた丸め許容幅を用い、範囲外をクリップして通知する予定です。疑似カラーは `apply_cmap` で指定します。
 
+## Partly missing observations
+
+- `kalman_partial_rows`: `kalman_smooth` and `kalman_ca` skip a whole row when some of its components are NaN, and 1.4.6 warns about it. 2.0.0 updates with the
+  components that are there. To keep skipping such rows, set all their components to NaN.
+
+一部の成分だけ NaN の行を、1.4.x は行ごと飛ばして警告します。2.0.0 では、ある成分だけで更新します。今までどおり飛ばすには、その行の全成分を NaN にしてください。
+
 ## Waiting for a replacement
 
 `upgrade-check` finds these uses, but what to write instead does not exist yet. They stay out of 2.0.0 until it does.

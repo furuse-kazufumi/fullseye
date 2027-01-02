@@ -4,26 +4,79 @@
 """
 from __future__ import annotations
 
+
 import numpy as np
 from argcheck import _divisors, _unit_vectors
+from backend_safe import _notice
 from geometry_validation import _notice_same_centre
 
+_INF = float("inf")
+_DEFAULT_FOCAL, _DEFAULT_BASELINE = 500.0, 0.1
 
-def disparity_to_distance(disparity, focal: float = 500.0, baseline: float = 0.1):
-    """視差 d を距離 Z = f*baseline/d に変換(disparity_to_distance)。"""
+
+def _notice_calibration(op, focal, baseline):
+    """非物理的な校正を知らせる。Warn about nonphysical stereo calibration."""
+    try:
+        valid = 0 < focal < _INF and 0 < baseline < _INF
+    except (TypeError, ValueError):
+        try:
+            f, b = np.asarray(focal), np.asarray(baseline)
+        except (TypeError, ValueError):
+            return
+        if f.dtype.kind not in "biuf" or b.dtype.kind not in "biuf":
+            return
+        valid = ((f > 0) & (f < _INF)).all() and ((b > 0) & (b < _INF)).all()
+    if not valid:
+        _notice(op, "focal and baseline must be positive and finite to measure depth or disparity.",
+                slot="calibration")
+
+
+def _notice_infinite_disparity(op):
+    """無限大の視差を知らせる。Warn about infinite disparity."""
+    _notice(op, "infinite disparity can produce zero depth. Mark those disparities NaN before converting.",
+            slot="disparity")
+
+
+def disparity_to_distance(disparity, focal: float = _DEFAULT_FOCAL, baseline: float = _DEFAULT_BASELINE):
+    """視差 d を距離 Z = f*baseline/d に変換(disparity_to_distance)。
+
+    Use finite signed disparities and positive, finite focal length and baseline.
+    Infinite disparity or invalid calibration warns. 無限大の視差、不正な焦点距離・基線は警告する。
+    """
     d = np.asarray(disparity, dtype=np.float64)
-    return focal * baseline / np.where(np.abs(d) < 1e-9, np.nan, d)
+    magnitude = np.abs(d)
+    if np.fmin.reduce(magnitude, axis=None, initial=_INF) < 1e-9:
+        d = np.where(magnitude < 1e-9, np.nan, d)
+    result = focal * baseline / d
+    if focal is not _DEFAULT_FOCAL or baseline is not _DEFAULT_BASELINE:
+        _notice_calibration("disparity_to_distance", focal, baseline)
+    if np.fmax.reduce(magnitude, axis=None, initial=0.0) == _INF:
+        _notice_infinite_disparity("disparity_to_distance")
+    return result
 
 
 def distance_to_disparity(distance, focal: float = 500.0, baseline: float = 0.1):
-    """距離 Z を視差 d = f*baseline/Z に変換(distance_to_disparity)。"""
+    """距離 Z を視差 d = f*baseline/Z に変換(distance_to_disparity)。
+
+    Focal length and baseline must be positive and finite for a calibrated result;
+    invalid calibration warns. 焦点距離と基線には有限の正の値を使う。不正な校正値は警告する。
+    """
     z = np.asarray(distance, dtype=np.float64)
-    return focal * baseline / np.where(np.abs(z) < 1e-9, np.nan, z)
+    small = np.abs(z) < 1e-9
+    result = focal * baseline / (np.where(small, np.nan, z) if small.any() else z)
+    _notice_calibration("distance_to_disparity", focal, baseline)
+    return result
 
 
 def disparity_to_point_3d(row, col, disparity, focal: float = 500.0,
                           baseline: float = 0.1, cx: float = 0.0, cy: float = 0.0):
-    """画像点 (row,col) と視差 disparity から 3D 点 (X,Y,Z) を計算(disparity_to_point_3d)。"""
+    """画像点 (row,col) と視差 disparity から 3D 点 (X,Y,Z) を計算(disparity_to_point_3d)。
+
+    Use finite disparity and positive, finite focal length and baseline. This one-point function does not
+    warn: infinite disparity gives depth 0, which is not a measured point. ``disparity_to_distance`` warns.
+    有限の視差と、有限の正の焦点距離・基線を使う。この 1 点用の関数は警告しない。視差が無限大だと奥行き 0 に
+    なるが、測った点ではない。``disparity_to_distance`` は警告する。
+    """
     d = float(disparity)
     if abs(d) < 1e-9:
         return np.array([np.nan, np.nan, np.nan])
@@ -314,11 +367,12 @@ def rel_pose_to_fundamental_matrix(R, t, K1, K2=None):
 def triangulate_points(P1, P2, pts1, pts2):
     """2 台のカメラ行列 (3x4) と対応点から 3D 点を DLT 三角測量(triangulate_points)。
 
-    Coincident camera centres, including identical cameras, leave depth undefined.
-    This DLT routine can return NaN, infinity or arbitrary finite coordinates in that case.
-    Use :func:`camera.triangulate` or :func:`twoview.triangulate` for NaN rows and an optional degeneracy mask.
-    同じカメラなど射影中心が一致する場合は奥行きが定まらず、NaN、無限大、または任意の有限値を返し得る。
-    確実に NaN の行で退化を示すには :func:`camera.triangulate` または :func:`twoview.triangulate` を使う。
+    With coincident camera centres, this DLT can warn and return arbitrary coordinates
+    such as the origin, or return NaN or infinity. Use :func:`camera.triangulate` or
+    :func:`twoview.triangulate` for NaN rows with an optional true degeneracy mask.
+    射影中心が一致すると警告とともに原点など任意の座標を返すことがあり、NaN や無限大もあり得る。
+    退化行を NaN（マスクを要求すれば True）で受け取るには
+    :func:`camera.triangulate` または :func:`twoview.triangulate` を使う。
     """
     P1 = np.asarray(P1, float); P2 = np.asarray(P2, float)
     pts1 = np.asarray(pts1, float); pts2 = np.asarray(pts2, float)
@@ -344,11 +398,19 @@ def triangulate_points(P1, P2, pts1, pts2):
 
 
 def reconstruct_points_stereo(pts_left, pts_right, focal=500.0, baseline=0.1, cx=0.0, cy=0.0):
-    """左右対応点(行一致)から視差経由で 3D 点群を復元(reconstruct_points_stereo)。"""
+    """左右対応点(行一致)から視差経由で 3D 点群を復元(reconstruct_points_stereo)。
+
+    Use finite pixel coordinates and positive, finite focal length and baseline.
+    Infinite disparity or invalid calibration warns. 無限大の視差、不正な焦点距離・基線は警告する。
+    """
     pl = np.asarray(pts_left, float).reshape(-1, 2)
     pr = np.asarray(pts_right, float).reshape(-1, 2)
     disp = pl[:, 1] - pr[:, 1]
-    disp = np.where(np.abs(disp) < 1e-9, np.nan, disp)
+    magnitude = np.abs(disp)
+    _notice_calibration("reconstruct_points_stereo", focal, baseline)
+    if np.fmax.reduce(magnitude, initial=0.0) == _INF:
+        _notice_infinite_disparity("reconstruct_points_stereo")
+    disp[magnitude < 1e-9] = np.nan
     Z = focal * baseline / disp
     X = (pl[:, 1] - cx) * baseline / disp
     Y = (pl[:, 0] - cy) * baseline / disp

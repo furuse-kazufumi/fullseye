@@ -10,7 +10,8 @@
 <p>Args:</p>
 <p>normals: (N, 3) reelles Array. Nullvektoren werden abgewiesen (der Azimut ist nicht definierbar).</p>
 <p>Returns:</p>
-<p>(N, 2) float64. Spalte 0 = Azimut (-180, 180], Spalte 1 = Elevation [-90, 90].</p>
+<p>(N, 2) float64. Spalte 0 = Azimut [-180, 180], Spalte 1 = Elevation [-90, 90].</p>
+<p>Das Vorzeichen einer Null in der 2. Komponente entscheidet, welches Ende zurückgegeben wird.</p>
 <p>Raises:</p>
 <p>ValueError: Form ist nicht (N,3) / nicht endlich / enthält einen Vektor der Länge 0.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

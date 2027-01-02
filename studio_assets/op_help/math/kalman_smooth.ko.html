@@ -8,6 +8,7 @@
 <p><code style="color:#22d3bf">z</code>는 (T, m)의 관측(NaN인 행은 결측으로 보고 갱신을 건너뛴다). 반환값 <code style="color:#22d3bf">{&quot;x_filt&quot;, &quot;P_filt&quot;, &quot;x_smooth&quot;, &quot;P_smooth&quot;, &quot;nll&quot;}</code>.</p>
 <p>게이트: 평활화 결과는 모든 관측과 사전분포를 한 번에 쓰는 최소제곱(일괄 MAP)과 엄밀히 일치한다.</p>
 <p><code style="color:#22d3bf">store_predictions=False</code>는 역방향 처리에서 예측을 다시 계산해 메모리를 줄인다. <code style="color:#22d3bf">method=&quot;cholesky&quot;</code>는 한 번의 분해를 공유한다. 10만 단계 측정에서 상태는 같았고 누적 NLL 차이는 1.75e-10이었다. 기본 <code style="color:#22d3bf">exact</code>는 기존 연산을 유지한다.</p>
+<p>일부 성분만 NaN인 행도 행 전체를 건너뛰므로 그 행의 나머지 관측은 쓰이지 않는다. 이때 <code style="color:#22d3bf">RuntimeWarning</code>이 행 수를 알린다. 2.0.0에서는 있는 성분만으로 갱신한다. 엄밀한 일치는 P0가 R보다 지나치게 크지 않을 때 성립한다. 측정한 예에서 상대 차이는 P0 = 1e8 R에서 약 1e-9, 1e12 R에서 약 1e-5였고 1e16 R은 거부된다. 풀 수 없는 공분산(P0가 너무 크거나 Q와 P0가 모두 0)은 이유를 적은 <code style="color:#22d3bf">numpy.linalg.LinAlgError</code>(<code style="color:#22d3bf">ValueError</code>의 일종)를 낸다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>mathops 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>
 <p style="margin:2px 0 2px 12px">• <b>complex 입력은 <code style="color:#22d3bf">ValueError</code></b> —— float64 로의 강제 변환은 허수부를 조용히 버립니다(numpy 는 ComplexWarning 만 내고 「그럴듯하게 틀린」 실수를 돌려줍니다). <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code> 를 명시하거나 복소수를 다루는 complexops 를 쓰세요.</p>

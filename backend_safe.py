@@ -145,6 +145,21 @@ def require_dependency(have, module, why="", op=None):
         raise missing_dependency(module, why, op)
 
 
+def _dependency_install_hint(operation, *modules):
+    """Describe which optional packages an operation needs. / 演算に必要な任意依存と導入方法を示す。"""
+    from ops import OPTIONAL_DEPS
+
+    packages = []
+    extras = []
+    for module in modules:
+        package, extra = OPTIONAL_DEPS[module]
+        packages.append(package)
+        if extra and extra not in extras:
+            extras.append(extra)
+    command = 'pip install "fullseye[%s]"' % ",".join(extras) if extras else 'pip install "fullseye"'
+    return f"{operation} needs {', '.join(packages)}. Install with {command}."
+
+
 _LEDGER_LOCK = threading.Lock()
 _EVENT_MAX = 256
 _EVENTS = deque(maxlen=_EVENT_MAX)  # bounded ring, oldest first (O(1) append, drops the oldest)

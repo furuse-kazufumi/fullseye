@@ -28,6 +28,7 @@ extern "C" {
  * per triangle. The pictures are row by row, width * height pixels: zbuf (start it with the
  * largest depth or infinity), silhouette (set to 1 where drawn), normals (3 values per pixel).
  * face (index of the triangle) and bary (3 vertex weights per pixel) go together or are both NULL.
+ * Providing just one of these outputs returns FSK_E_NULL. / 片方だけ指定すると FSK_E_NULL。
  *
  * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
 int32_t fsk_raster_mesh(
@@ -54,6 +55,8 @@ int32_t fsk_raster_mesh(
  * spin_decay: the spin falls as exp(-spin_decay * t). state: position, velocity and spin, nine numbers;
  * it holds the last state afterwards. p, v, w: the start and every step, 3 * (steps + 1) values each;
  * all three may be NULL when only the last state is wanted, w alone too.
+ * Providing just one of p and v, or providing only w, returns FSK_E_NULL.
+ * p と v の片方だけ、または w だけを指定すると FSK_E_NULL。
  *
  * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
 int32_t fsk_ball_flight(
@@ -71,6 +74,8 @@ int32_t fsk_ball_flight(
  * intrinsics: fx, fy, cx, cy, skew. distortion: k1, k2, p1, p2, k3. The derivatives, row u before
  * row v for every point, may all three be NULL: by_intrinsics (10 * n), by_distortion (10 * n) and
  * by_point (6 * n).
+ * When n is positive, a partial set of derivative outputs returns FSK_E_NULL.
+ * n が正のとき、微分出力を一部だけ指定すると FSK_E_NULL。
  *
  * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
 int32_t fsk_project_points(

@@ -9,7 +9,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">fx, fy, cx, cy</code>: pixel इकाई में focal length और principal point। <code style="color:#22d3bf">project_points</code> के K वाला ही नियम।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">stride</code>: row और column दोनों में हर <code style="color:#22d3bf">stride</code> pixel पर एक लिया जाता है। u, v को thinning के बाद वाले index को <code style="color:#22d3bf">stride</code></p>
 <p>से गुणा करके <b>मूल image के pixel coordinates</b> के रूप में निकाला जाता है, इसलिए thinning से geometry नहीं बदलती।</p>
-<p style="margin:2px 0 2px 12px">• Input की कोई जाँच नहीं (2-D न हो तो indexing पर fail)। NaN depth पर <code style="color:#22d3bf">z &gt; 0</code> false होता है, इसलिए वह हटा दी जाती है।</p>
+<p style="margin:2px 0 2px 12px">• depth का shape <code style="color:#22d3bf">(H, W)</code> है, या <code style="color:#22d3bf">(H, W, 1, ...)</code> जिसमें पीछे के axes की लंबाई 1 हो। NaN depth पर <code style="color:#22d3bf">z &gt; 0</code> false होता है, इसलिए वह हटा दी जाती है।</p>
+<p>धनात्मक अनंत depth point के रूप में रहती है और चेतावनी देती है। जो depth finite नहीं है उसे हटाने के लिए <code style="color:#22d3bf">camera.depth_to_points</code> इस्तेमाल करें।</p>
 <p style="margin:2px 0 2px 12px">• Points row-major क्रम में आते हैं, पर row/column की जानकारी नहीं बचती। Grid structure रखना हो तो</p>
 <p><code style="color:#22d3bf">depth_to_organized_points</code>।</p>
 <p>आगे: <code style="color:#22d3bf">points_to_voxel</code> / <code style="color:#22d3bf">estimate_point_normals</code> / <code style="color:#22d3bf">icp_point2plane</code>। Inverse mapping <code style="color:#22d3bf">project_points</code> है, TSDF बनाने के लिए <code style="color:#22d3bf">tsdf_from_depth</code>।</p>

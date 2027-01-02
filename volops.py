@@ -96,7 +96,7 @@ import numpy as np
 from lazy_scipy import ndimage
 
 import arrayguard as _arrayguard
-from backend_safe import require_finite, require_int_param, require_positive_finite
+from backend_safe import _notice, require_finite, require_int_param, require_positive_finite
 from volxform import _spacing_tuple
 
 __all__ = [
@@ -1485,8 +1485,10 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
 
     *radii* are in the units of *spacing* (millimetres when *spacing* is given,
     voxels otherwise); when provided, they must be one-dimensional, finite and
-    non-negative. Their order and duplicate values are retained for compatibility
+    non-negative. Supply radii in ascending order to get non-negative density.
+    A negative density triggers a warning. Their order and duplicate values are retained for compatibility
     with the 1.2.5 result contract.
+    半径は昇順で渡す。密度が負になったときだけ警告し、指定順と重複はそのまま使う。
     Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
     present.  Returns ``{"sizes": [...], "surviving_fraction":
     [...], "density": [...], "mean_size": float, "d50": float,
@@ -1537,6 +1539,8 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     # 密度は「区間 [sizes[i], sizes[i+1]) に入る質量」なので、**下側の径**に帰属させる。
     # 上側に付けると 1 段分だけ太く報告してしまう。
     dens = surv[:-1] - surv[1:]
+    if dens.min(initial=0.0) < 0:
+        _notice("vol_granulometry", "density contains negative values. Supply radii in ascending order.")
     # 平均径と D50 は**厚さの体積から直接**求める —— ビン分けの誤差を混ぜない。
     mean = float(fg.mean())
     d50 = float(np.median(fg))

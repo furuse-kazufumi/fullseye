@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+from functools import cache
 from types import ModuleType
 
 
@@ -28,6 +29,11 @@ def module_available(name: str) -> bool:
         return importlib.util.find_spec(name) is not None
     except (ImportError, ModuleNotFoundError, AttributeError, ValueError):
         return False
+
+
+def _availability_for_search():
+    """Probe each module once per search. / 検索ごとに依存を一度ずつ調べ、次の検索で調べ直す。"""
+    return cache(module_available)
 
 
 class LazyOptionalModule:

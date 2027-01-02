@@ -8,7 +8,7 @@ gpu: なし
 examples: [hull_bounds, mesh_props, minimal_surfaces]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # mesh_volume — 3D `mesh_process` op
@@ -47,6 +47,12 @@ Raises:
 :func:`boundary_vertices` が空か、``mesh_edge_stats`` の ``boundary_edges`` が
 0 かで**先に確かめること**。自己交差があるメッシュでは重なった領域が
 符号つきで二重に数えられる(これも定理どおりの挙動で、検出はしない)。
+
+面の向きが混ざった閉じたメッシュは、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で
+知らせる。向きは**つながった殻ごとに**多いほうの向きで決まる。1 つの殻の 40〜60 % が裏返っている時だけ、置き場所から推測する
+(物体の中にあれば空洞の壁として内向き、そうでなければ外向き)。その時は知らせに推測と書くので、符号と空洞を確かめること。
+殻どうしの交差は見つけられない場合がある。
+空洞の壁の 60 % を超えて裏返っていれば、空洞ではなく物体として足される。
 
 Reference (public): 発散定理による多面体体積は標準的な公式。例えば
 C. Zhang & T. Chen, "Efficient feature extraction for 2D/3D objects in mesh

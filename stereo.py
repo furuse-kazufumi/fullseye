@@ -20,7 +20,10 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 
+from backend_safe import _notice
 from geometry_validation import integral_value
+
+_INF = float("inf")
 
 __all__ = ["disparity_map", "disparity_subpixel", "lr_consistency",
            "depth_from_disparity", "reproject_to_points",
@@ -75,6 +78,15 @@ def _validate_block(block):
     return block
 
 
+def _matching_window(block, shape):
+    k = _validate_block(block)
+    if k > min(shape):
+        raise ValueError(
+            "block must not exceed the image dimensions (got %r for shape %r)"
+            % (k, shape))
+    return k
+
+
 def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
                  method: str, edge_cost=None) -> np.ndarray:
     """Per-disparity matching cost volume ``vol[d, y, x]`` (lower = better).
@@ -82,11 +94,7 @@ def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
     The same windowed SAD/SSD/(1-NCC) cost the winner-take-all matcher argmin's
     over — sharing it lets the sub-pixel refiner read the cost curvature."""
     H, W = L.shape
-    k = _validate_block(block)
-    if k > min(H, W):
-        raise ValueError(
-            "block must not exceed the image dimensions (got %r for shape %r)"
-            % (k, (H, W)))
+    k = _matching_window(block, L.shape)
 
     def box(a):
         return ndimage.uniform_filter(a, k, mode="nearest")
@@ -116,6 +124,65 @@ def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
     return vol
 
 
+def _winning_disparities(L, R, max_disp, block, method):
+    k = _matching_window(block, L.shape)
+    D = min(int(max_disp), L.shape[1] - 1)
+    # 視差候補が少ない場合は費用配列の方が作業領域を抑えられる。
+    # For a short search, the cost volume can use less workspace.
+    if D < 4:
+        return _cost_volume(L, R, D, k, method).argmin(0)
+
+    box_filter = ndimage.uniform_filter
+    best = np.empty(L.shape)
+    cost = np.empty_like(best)
+    work = np.empty_like(best)
+    winner = np.zeros(L.shape, dtype=np.intp)
+    take = np.empty(L.shape, dtype=bool)
+    nan = np.empty_like(take)
+    if method == "ncc":
+        lz = L - box_filter(L, k, mode="nearest")
+        el = box_filter(lz * lz, k, mode="nearest")
+        den = np.empty_like(best)
+        rz = np.empty_like(best)
+    for d in range(D + 1):
+        Rd = _shift_right_cols(R, d)
+        if method == "sad":
+            np.subtract(L, Rd, out=work)
+            np.abs(work, out=work)
+            box_filter(work, k, output=cost, mode="nearest")
+        elif method == "ssd":
+            np.subtract(L, Rd, out=work)
+            np.square(work, out=work)
+            box_filter(work, k, output=cost, mode="nearest")
+        elif method == "ncc":
+            box_filter(Rd, k, output=rz, mode="nearest")
+            np.subtract(Rd, rz, out=rz)
+            np.multiply(rz, rz, out=work)
+            box_filter(work, k, output=den, mode="nearest")
+            np.multiply(el, den, out=den)
+            np.maximum(den, 1e-12, out=den)
+            np.sqrt(den, out=den)
+            np.multiply(lz, rz, out=work)
+            box_filter(work, k, output=cost, mode="nearest")
+            np.divide(cost, den, out=cost)
+            np.subtract(1.0, cost, out=cost)
+        else:
+            raise ValueError("method must be sad|ssd|ncc, got %r" % method)
+        if d == 0:
+            best, cost = cost, best
+            continue
+        cost[:, :d] = np.inf
+        # 同点なら先の候補を残す。argmin は最初の NaN を選ぶ。
+        # Keep the earlier candidate on ties. argmin selects the first NaN.
+        np.less(cost, best, out=take)
+        np.isnan(cost, out=nan)
+        if nan.any():
+            np.equal(best, best, out=take, where=nan)
+        np.copyto(winner, d, where=take)
+        np.minimum(best, cost, out=best)
+    return winner
+
+
 def disparity_map(left, right, max_disp: int = 16, block: int = 7,
                   method: str = "sad", reference: str = "left") -> np.ndarray:
     """Dense disparity by winner-take-all block matching.
@@ -137,15 +204,21 @@ def disparity_map(left, right, max_disp: int = 16, block: int = 7,
     """
     L, R, bad, valid_l, valid_r = _prepare_pair(left, right, "disparity_map")
     if reference == "right":
-        # right-referenced disparity via the standard mirror identity:
-        # flip both, swap roles, run the left matcher, flip the result back.
-        d = _cost_volume(R[:, ::-1], L[:, ::-1], max_disp, block, method).argmin(0)
-        d = d[:, ::-1]
-        return _invalidate_matches(d.astype(np.float64), d, bad, valid_l, direction=1)
+        # 右基準は左右を入れ替えて反転し、結果を反転して戻す。
+        # For a right reference, swap and mirror the inputs, then mirror the result.
+        L, R = R[:, ::-1], L[:, ::-1]
+        mirrored = True
     elif reference == "left":
-        d = _cost_volume(L, R, max_disp, block, method).argmin(0)
+        mirrored = False
     else:
         raise ValueError("reference must be 'left' or 'right', got %r" % reference)
+    if type(method) is not str or method not in ("sad", "ssd", "ncc"):
+        d = _cost_volume(L, R, max_disp, block, method).argmin(0)
+    else:
+        d = _winning_disparities(L, R, max_disp, block, method)
+    if mirrored:
+        d = d[:, ::-1]
+        return _invalidate_matches(d.astype(np.float64), d, bad, valid_l, direction=1)
     return _invalidate_matches(d.astype(np.float64), d, bad, valid_r)
 
 
@@ -220,7 +293,15 @@ def depth_from_disparity(disp, focal: float = 1.0, baseline: float = 1.0,
     """Metric depth ``Z = focal * baseline / (disparity + doffs)``.
 
     Pixels with ``disparity + doffs <= min_disp`` (no measurable parallax ->
-    infinitely far / unmatched) are returned as ``inf``.
+    infinitely far / unmatched), NaN or negative infinity are returned as ``inf``
+    with the default threshold. Use positive, finite ``focal`` and ``baseline``,
+    and finite effective disparity above ``min_disp`` for a measured depth.
+    A positive infinite effective disparity can produce zero depth and triggers a
+    warning, as does invalid calibration. Mask such disparities before conversion.
+
+    焦点距離と基線は有限かつ正、計測に使う補正後の視差は有限かつ ``min_disp`` より大きくする。
+    補正後の視差が正の無限大だと深度が 0 になり得るため、無効な校正値と同様に警告する。
+    既定のしきい値では NaN・負の無限大・しきい値以下の視差は欠測として ``inf`` を返す。
 
     ``doffs`` is the **principal-point offset** ``cx_right - cx_left`` in pixels.
     It is 0 only when the two rectified cameras share a principal point; real
@@ -238,25 +319,41 @@ def depth_from_disparity(disp, focal: float = 1.0, baseline: float = 1.0,
     A plane stops being a plane. See ``examples/poc_real_stereo_depth.py``.
     """
     d = np.asarray(disp, np.float64) + float(doffs)
-    z = np.full_like(d, np.inf)
-    m = d > min_disp
-    z[m] = float(focal) * float(baseline) / d[m]
+    focal, baseline = float(focal), float(baseline)
+    if not (0 < focal < _INF and 0 < baseline < _INF):
+        _notice("depth_from_disparity", "focal and baseline must be positive and finite to measure depth.",
+                slot="calibration")
+    if np.fmax.reduce(d, axis=None, initial=-_INF) == _INF:
+        _notice("depth_from_disparity", "effective disparity contains +inf, which can produce zero depth. "
+                "Mark those pixels NaN before converting.", slot="disparity")
+    z = np.full_like(d, _INF)
+    np.divide(focal * baseline, d, out=z, where=d > min_disp)
     return z
 
 
 def reproject_to_points(depth, fx: float = 1.0, fy: float = 1.0,
                         cx: float | None = None, cy: float | None = None):
     """Back-project a depth map to a camera-frame point cloud (N, 3) of finite
-    points. Pinhole model: X = (u-cx)*Z/fx, Y = (v-cy)*Z/fy, Z = depth."""
+    points. Pinhole model: X = (u-cx)*Z/fx, Y = (v-cy)*Z/fy, Z = depth.
+
+    Finite non-positive depths are retained and trigger a warning. Zero depth
+    becomes the camera origin. Use :func:`camera.depth_to_points` to exclude
+    non-positive and non-finite depths.
+    有限な 0 以下の深度は警告して残す。0 はカメラ原点に写る。
+    無効な深度を除くには :func:`camera.depth_to_points` を使う。
+    """
     Z = np.asarray(depth, np.float64)
     H, W = Z.shape
     cx = (W - 1) / 2.0 if cx is None else cx
     cy = (H - 1) / 2.0 if cy is None else cy
-    v, u = np.mgrid[0:H, 0:W]
     finite = np.isfinite(Z)
     zz = Z[finite]
-    xx = (u[finite] - cx) * zz / float(fx)
-    yy = (v[finite] - cy) * zz / float(fy)
+    if zz.min(initial=_INF) <= 0:
+        _notice("reproject_to_points", "finite non-positive depths are retained as points. "
+                "Use camera.depth_to_points to exclude them.")
+    v, u = np.nonzero(finite)
+    xx = (u - cx) * zz / float(fx)
+    yy = (v - cy) * zz / float(fy)
     return np.stack([xx, yy, zz], axis=1)
 
 

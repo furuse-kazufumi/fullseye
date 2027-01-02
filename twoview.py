@@ -186,6 +186,8 @@ def triangulate(pts1, pts2, P1, P2, return_mask=False):
 
     ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
     NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。
+    射影中心が一致すると :func:`reconstruction.triangulate_points` は警告して原点を返すことがある。
+    :func:`reconstruction.triangulate_points` can instead warn and return the origin for coincident cameras.
 
     Raises ValueError: 点が (N,2) でない/非有限/対応数不一致。
 

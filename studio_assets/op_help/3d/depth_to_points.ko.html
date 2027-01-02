@@ -9,7 +9,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">fx, fy, cx, cy</code>: 화소 단위의 초점 거리와 주점. <code style="color:#22d3bf">project_points</code>의 K와 같은 규약.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">stride</code>: 행·열 모두 <code style="color:#22d3bf">stride</code> 화소 간격으로 솎아 낸다. u, v는 솎아 낸 후의 index에 <code style="color:#22d3bf">stride</code></p>
 <p>를 곱한 <b>원 영상의 화소 좌표</b>로 계산하므로, 솎아 내도 기하는 바뀌지 않는다.</p>
-<p style="margin:2px 0 2px 12px">• 입력 검증은 없다(2-D가 아니면 첨자에서 실패). NaN 깊이는 <code style="color:#22d3bf">z &gt; 0</code>이 거짓이라 버려진다.</p>
+<p style="margin:2px 0 2px 12px">• 깊이의 형태는 <code style="color:#22d3bf">(H, W)</code> 또는 뒤쪽 축의 길이가 1인 <code style="color:#22d3bf">(H, W, 1, ...)</code>이다. NaN 깊이는 <code style="color:#22d3bf">z &gt; 0</code>이 거짓이라 버려진다.</p>
+<p>양의 무한대 깊이는 점으로 남고 경고한다. 유한하지 않은 깊이를 빼려면 <code style="color:#22d3bf">camera.depth_to_points</code>를 쓴다.</p>
 <p style="margin:2px 0 2px 12px">• 점은 행 우선 순서로 늘어서지만, 행·열 정보는 남지 않는다. 격자 구조를 유지하고 싶다면</p>
 <p><code style="color:#22d3bf">depth_to_organized_points</code>.</p>
 <p>후단: <code style="color:#22d3bf">points_to_voxel</code> / <code style="color:#22d3bf">estimate_point_normals</code> / <code style="color:#22d3bf">icp_point2plane</code>. 역사상은 <code style="color:#22d3bf">project_points</code>, TSDF화는 <code style="color:#22d3bf">tsdf_from_depth</code>.</p>

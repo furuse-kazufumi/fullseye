@@ -18,9 +18,13 @@ version: 0.2.1
 
 報告は行ごとに `status`(`ok / replaced / failed_verification / skipped / rewritten`)、直せないときの `reason` と機械向けの `reason_code`(`glyphops.REASON_CODES` の鍵)、そして `mismatch`(`typo` = 誤字 / `unrelated` = **元の字が指示と無関係**な疑い / `none` / `unknown`)を返します。描き直しは別物でも成功してしまうので、「指示か画像のどちらかが違う」を別枝で返します。
 
+書体の太さや大きさによっては、置換後の字が検証を通らず `failed_verification` になります。このとき該当する字は元のままです。大きいサイズでも起きるので、行と各文字の `status` を確認してください。
+
 ## What it does
 
 Fix the text inside an image against the string it should read, without regenerating the image: pass `{"items": [{"text": "...", "bbox": [x, y, w, h]}]}` to `glyph_correct_spec` (Python) or `fullseye_fix_text` (MCP). Nothing is recognised — the intended string is given, so each cell is verified one-to-one against one character, and the threshold comes from the typeface noise floor measured on the fonts of the environment. `repair_flagged` replaces only the glyphs above the floor and rolls back any replacement that does not verify; `rewrite_line` redraws the whole line in one typeface. The report carries a per-line `status`, a machine-readable `reason_code` for refusals, and `mismatch` (`typo` / `unrelated`) so that a caller notices when the original text has nothing to do with the intended one.
+
+Depending on font weight and size, a replacement may fail verification even at a large size. The original glyph remains in that cell. Check the line and cell `status` for `failed_verification` or `skipped`.
 
 ## 向くところ / 向かないところ
 
@@ -56,7 +60,11 @@ bbox = [int(cols.min()), int(rows.min()), int(np.ptp(cols) + 1), int(np.ptp(rows
 spec = {"items": [{"text": "電気設備", "bbox": bbox}], "policy": {"mode": "repair_flagged"}}
 fixed, report = fs.glyph_correct_spec(rgb, spec)
 for item in report["items"]:
-    print(item["status"], item["text"], item.get("mismatch"))  # Output: replaced 電気設備 typo
+    # 書体・サイズによって元の字が残る。 / Font and size can leave the original glyph in place.
+    print(item["status"], item["text"], item.get("mismatch"))
+    if item["status"] in {"failed_verification", "skipped"}:
+        for cell in item.get("cells", []):
+            print(cell["char"], cell["status"])
 with TemporaryDirectory() as folder:
     Image.fromarray((fixed * 255).round().astype("uint8")).save(Path(folder) / "fixed.png")
 ```

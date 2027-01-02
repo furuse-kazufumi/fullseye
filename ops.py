@@ -2993,13 +2993,14 @@ OPTIONAL_DEPS: dict[str, tuple[str, str | None]] = {
     "tifffile": ("tifffile", None),
     "matplotlib": ("matplotlib", None),
     "mediapipe": ("mediapipe", "handpose"),
+    "pye57": ("pye57", "e57"),
 }
 
 #: ``fullseye[all]`` に入っている import 名(pyproject の ``all`` と test が突き合わせる)。
 #: 案内文が「(or fullseye[all])」と言えるのは不足がこの集合に収まるときだけ。
 OPTIONAL_IN_ALL: frozenset = frozenset({"skimage", "cv2", "PIL", "pywt", "torch", "kornia",
                                         "mahotas", "SimpleITK", "imageio", "tifffile", "matplotlib",
-                                        "mediapipe", "mitsuba"})
+                                        "mediapipe", "mitsuba", "pye57"})
 
 _MODULE_REQUIREMENTS_CACHE: dict[str, list[str]] = {}
 

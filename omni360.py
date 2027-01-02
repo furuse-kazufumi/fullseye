@@ -16,7 +16,7 @@ least_squares = lazy_attribute("scipy.optimize", "least_squares")
 Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
 
 import arrayguard as _arrayguard
-from backend_safe import require_int_param, require_positive_finite
+from backend_safe import _notice, require_int_param, require_positive_finite
 from geometry_validation import _notice_shapes_differ
 
 
@@ -444,9 +444,23 @@ def ods_depth_to_disparity(depth_m,ipd_m,w):
     """Convert radial depth to ODS horizontal pixel disparity.
 
     **Raises** ``ValueError``: ``depth_m`` is empty or inside the eye circle.
+    Use positive, finite ``ipd_m``; invalid calibration warns.
+    眼間距離 ``ipd_m`` には有限の正の値を使う。不正な校正値は警告する。
     """
     d=np.asarray(depth_m,float)
-    if d.size == 0 or np.any(d<ipd_m/2): raise ValueError("depth is empty or inside the eye circle")
+    if d.size == 0 or (d < ipd_m / 2).any():
+        raise ValueError("depth is empty or inside the eye circle")
+    if (isinstance(ipd_m, (int, float)) or np.ndim(ipd_m) == 0) and not 0 < ipd_m < np.inf:
+        _notice("ods_depth_to_disparity", "ipd_m must be positive and finite to measure disparity.")
+    if d.ndim and type(ipd_m) in (int, float) and type(w) in (int, float):
+        # 作業配列を使い回す。 / Reuse the float64 work array for scalar calibration.
+        angle = 2 * d
+        np.divide(ipd_m, angle, out=angle)
+        np.arcsin(angle, out=angle)
+        angle *= 2
+        angle *= w
+        angle /= 2 * np.pi
+        return angle
     return 2*np.arcsin(ipd_m/(2*d))*w/(2*np.pi)
 
 
@@ -454,9 +468,21 @@ def ods_disparity_to_depth(disp_px,ipd_m,w):
     """Convert ODS horizontal pixel disparity to radial depth.
 
     **Raises** ``ValueError``: ``disp_px`` is empty or outside the valid angular range.
+    Use positive, finite ``ipd_m``; invalid calibration warns.
+    眼間距離 ``ipd_m`` には有限の正の値を使う。不正な校正値は警告する。
     """
     a=np.asarray(disp_px,float)*2*np.pi/w
-    if a.size == 0 or np.any(a<=0) or np.any(a>=np.pi): raise ValueError("disparity must be non-empty and subtend an angle in (0,pi)")
+    if a.size == 0 or (a <= 0).any() or (a >= np.pi).any():
+        raise ValueError("disparity must be non-empty and subtend an angle in (0,pi)")
+    if (isinstance(ipd_m, (int, float)) or np.ndim(ipd_m) == 0) and not 0 < ipd_m < np.inf:
+        _notice("ods_disparity_to_depth", "ipd_m must be positive and finite to measure depth.")
+    if a.ndim and type(ipd_m) in (int, float):
+        # 角度の作業配列を使い回す。 / Reuse the angle work array.
+        a /= 2
+        np.sin(a, out=a)
+        a *= 2
+        np.divide(ipd_m, a, out=a)
+        return a
     return ipd_m/(2*np.sin(a/2))
 
 

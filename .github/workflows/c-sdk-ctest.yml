@@ -1,0 +1,74 @@
+name: C SDK CTest
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Build and test without NumPy or Fullseye installed
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/sdk-core"
+          py="$RUNNER_TEMP/sdk-core/bin/python"
+          "$py" -m pip install pybind11==2.13.6
+          "$py" -I -c 'from importlib.util import find_spec; assert all(find_spec(name) is None for name in ("numpy", "fullseye"))'
+          cmake -S . -B build-sdk-core \
+            -DPython_EXECUTABLE="$py" \
+            -Dpybind11_DIR="$("$py" -m pybind11 --cmakedir)" \
+            -DFULLSEYE_BUILD_INTEGRATION_TESTS=OFF
+          cmake --build build-sdk-core --parallel 2
+          env -u PYTHONPATH ctest --test-dir build-sdk-core -L '^sdk-core$' --no-tests=error --output-on-failure
+
+  sdk-integration:
+    name: sdk-integration (${{ matrix.runtime }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [wheel, checkout]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Build and test with the selected Python runtime
+        shell: bash
+        env:
+          SDK_RUNTIME: ${{ matrix.runtime }}
+        run: |
+          python -m venv "$RUNNER_TEMP/sdk-venv"
+          py="$RUNNER_TEMP/sdk-venv/bin/python"
+          wheels="$RUNNER_TEMP/sdk-wheels"
+          "$py" -m pip wheel --no-deps --wheel-dir "$wheels" .
+          "$py" -m pip install "$wheels"/fullseye-*.whl
+          "$py" -m pip check
+          purelib=$("$py" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          runtime_root="$purelib"
+          if [[ "$SDK_RUNTIME" == checkout ]]; then
+            # Keep only the dependencies so the installed bridge cannot shadow the checkout.
+            "$py" -m pip uninstall -y fullseye
+            "$py" -I -c 'from importlib.util import find_spec; assert find_spec("fullseye") is None'
+            ln -s "$purelib" "$GITHUB_WORKSPACE/site-packages"
+            trap 'unlink "$GITHUB_WORKSPACE/site-packages"' EXIT
+            runtime_root="$GITHUB_WORKSPACE"
+          fi
+          test -f "$runtime_root/fullseye/c_api_bridge.py"
+          cmake -S . -B build-sdk-integration \
+            -DPython_EXECUTABLE="$py" \
+            -Dpybind11_DIR="$("$py" -m pybind11 --cmakedir)" \
+            -DFULLSEYE_BUILD_INTEGRATION_TESTS=ON \
+            -DFULLSEYE_TEST_RUNTIME_ROOT="$runtime_root"
+          cmake --build build-sdk-integration --parallel 2
+          env -u PYTHONPATH ctest --test-dir build-sdk-integration -L '^sdk-integration$' --no-tests=error --output-on-failure

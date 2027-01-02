@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Vorzeichenbehaftetes Volumen eines geschlossenen Meshs (Divergenzsatz: Σ v₀·(v₁×v₂)/6, positiv bei Orientierung nach außen).</p>
-<p>Leere Eingabe (<code style="color:#22d3bf">V</code> mit 0 Elementen) löst ValueError aus.</p>
+<p>Zeigen die Dreiecke in verschiedene Richtungen, wird die kleinere Gruppe vor der Rechnung umgedreht, und eine <code style="color:#22d3bf">UserWarning</code> nennt ihre Zahl. Der Geschwindigkeit wegen werden gemischte Richtungen in diesen Fällen <b>nicht bemerkt</b>, und die einfache Summe wird ohne Hinweis zurückgegeben: ein Netz, dessen Dreiecke keine Eckpunkte teilen (lose Dreiecke aus STL), ein Netz mit Kanten, die eine ungerade Zahl von Dreiecken nutzt (offen oder mit Trennwand), und ein Netz, das denselben Eckpunkt mit positiver und negativer Nummer anspricht. In den ersten beiden Fällen weist <code style="color:#22d3bf">mesh_props.mesh_volume</code> darauf hin (negative Nummern lehnt es mit ValueError ab). Die Richtung wird wie in <code style="color:#22d3bf">mesh_props.mesh_volume</code> bestimmt. Leere Eingabe (<code style="color:#22d3bf">V</code> mit 0 Elementen) löst ValueError aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

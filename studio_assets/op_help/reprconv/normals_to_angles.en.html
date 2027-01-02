@@ -10,7 +10,8 @@
 <p>Args:</p>
 <p>normals: (N, 3) real array. Zero vectors are rejected (the azimuth cannot be defined).</p>
 <p>Returns:</p>
-<p>(N, 2) float64. Column 0 = azimuth (-180, 180], column 1 = elevation [-90, 90].</p>
+<p>(N, 2) float64. Column 0 = azimuth [-180, 180], column 1 = elevation [-90, 90].</p>
+<p>The sign of a zero in component 2 decides which end is returned.</p>
 <p>Raises:</p>
 <p>ValueError: shape is not (N,3) / non-finite / contains a vector of length 0.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -168,9 +168,9 @@ def test_entry_preparation_covers_single_and_resident_pipeline(monkeypatch):
     seen = []
     original = accel._to_batch
 
-    def spy(value, device, *, binary_entry=False):
+    def spy(value, device, *, binary_entry=False, **rest):
         seen.append(binary_entry)
-        return original(value, device, binary_entry=binary_entry)
+        return original(value, device, binary_entry=binary_entry, **rest)
 
     monkeypatch.setattr(accel, "_to_batch", spy)
     image = _boundary_image(np.nextafter(0.5, 1.0))

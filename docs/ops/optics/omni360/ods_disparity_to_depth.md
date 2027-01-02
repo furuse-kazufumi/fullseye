@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_omni360_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # ods_disparity_to_depth — OPTICS `omni360` op
@@ -22,6 +22,8 @@ version: 1.4.5  # fullseye lib version this note was generated for
 Convert ODS horizontal pixel disparity to radial depth.
 
 **Raises** ``ValueError``: ``disp_px`` is empty or outside the valid angular range.
+Use positive, finite ``ipd_m``; invalid calibration warns.
+眼間距離 ``ipd_m`` には有限の正の値を使う。不正な校正値は警告する。
 
 ## ファミリ共通の入力契約(fail-closed)
 

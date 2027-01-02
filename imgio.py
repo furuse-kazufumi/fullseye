@@ -11,6 +11,28 @@ import warnings
 
 import numpy as np
 
+_IMAGE_READ_KINDS = ("image", "color", "colorimage", "region")
+
+
+def _image_read_kind(kind, caller):
+    """画像を読む入口の種をそろえる。Normalize kinds at image-reading entry points."""
+    if isinstance(kind, str):
+        if kind in _IMAGE_READ_KINDS:
+            return "color" if kind == "colorimage" else kind
+        from difflib import get_close_matches
+
+        folded = kind.lower()
+        matches = ["colorimage"] if folded == "rgb" else get_close_matches(folded, _IMAGE_READ_KINDS, n=1)
+    else:
+        matches = []
+    from backend_safe import _notice
+
+    suggestion = f" Did you mean {matches[0]!r}?" if matches else ""
+    _notice(caller, f"unknown data_kind {kind!r}. Reading grayscale. "
+            f"Use 'image', 'color', 'colorimage', or 'region'.{suggestion}", slot="data_kind")
+    return None
+
+
 __all__ = [
     "to_float01", "to_uint8", "ensure_gray", "ensure_color", "normalize",
     "apply_cmap", "colorize_depth", "colorize_disparity", "colorize_labels",

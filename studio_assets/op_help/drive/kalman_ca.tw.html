@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>等加速度模型的 Kalman 濾波(位置觀測 (N, D)，狀態 = 位置、速度、加速度 × D)。</p>
 <p>回傳值 <code style="color:#22d3bf">{&quot;x&quot; (N, 3D) 更新後, &quot;x_pred&quot; (N, 3D) 予測, &quot;P&quot; (N, 3D, 3D), &quot;innovation&quot; (N, D)}</code>。<code style="color:#22d3bf">q</code> = 加速度變化的變異數(白色 jerk)、<code style="color:#22d3bf">r</code> = 觀測的變異數。輸入拋物線的真值時(模型是嚴格的),收斂後的新息 → 0,r → 0 時更新後的位置 = 觀測(閘門)。NaN 的觀測只做預測(缺測)。</p>
+<p>只有部分軸為 NaN 的列也整列視為缺測，其餘軸的觀測不會使用；<code style="color:#22d3bf">RuntimeWarning</code> 會給出列數。2.0.0 將只用存在的軸進行更新。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

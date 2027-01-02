@@ -8,7 +8,7 @@ gpu: なし
 examples: [estimation_tour, poc_real_bg_kalman_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # kalman_smooth — MATH `estimation` op
@@ -23,7 +23,11 @@ version: 1.4.5  # fullseye lib version this note was generated for
 Kalman フィルタ(前向き)と Rauch–Tung–Striebel 平滑化(後ろ向き)。
 
 ``z`` は (T, m) の観測(NaN の行は欠測として更新を飛ばす)。返り値 ``{"x_filt", "P_filt", "x_smooth", "P_smooth", "nll"}``。
-門: 平滑化の結果は、全観測と事前分布を一度に使う最小二乗(一括の MAP)と厳密に一致する。
+一部の成分だけ NaN の行も、行ごと飛ばす(残りの成分の観測も使わない)。その時は ``RuntimeWarning`` で行数を知らせる。
+2.0.0 では、ある成分だけで更新する。
+門: 平滑化の結果は、全観測と事前分布を一度に使う最小二乗(一括の MAP)と厳密に一致する。ただし P0 が R よりずっと
+大きいと桁が落ちる: 測った例では P0 = 1e8 R で相対 1e-9、1e12 R で 1e-5 ほどずれ、1e16 R では解けずに断る。
+解けない共分散(P0 が大きすぎる、Q と P0 がともに 0 など)は、理由を書いた ``numpy.linalg.LinAlgError``(``ValueError`` の一種)。
 ``store_predictions=False`` recomputes each one-step prediction during the
 backward pass, reducing peak memory while preserving the return contract.
 The default retains prediction histories and is unchanged.

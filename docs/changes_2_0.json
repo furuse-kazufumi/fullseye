@@ -893,6 +893,16 @@
       "warn_in": null,
       "notice": "Undated. Deferred for review in 2.0.0.",
       "announced": "needs_another_way"
+    },
+    {
+      "id": "kalman_partial_rows",
+      "item": "Use the measured components of a partly missing Kalman row",
+      "change": "Update kalman_smooth and kalman_ca with the components that are there when only a part of an observation row is NaN, instead of skipping the whole row.",
+      "affected": "Callers of kalman_smooth and kalman_ca whose observations have rows with NaN in some components only",
+      "replacement": "Set every component of such a row to NaN to keep the result of skipping it.",
+      "warn_in": "1.4.6",
+      "notice": "The call keeps its answer and emits RuntimeWarning with the number of such rows.",
+      "announced": "runtime_warning"
     }
   ]
 }

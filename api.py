@@ -2271,13 +2271,73 @@ def knob_summary(name: str) -> dict | None:
             "breakpoints": [float(x) for x in (r.get("breakpoints") or [])]}
 
 
+_OPTIONAL_OPERATOR_FAMILIES = {
+    "xkor_": ("torch", "kornia"),
+    "xmh_": ("mahotas",),
+    "xsitk_": ("SimpleITK",),
+    "xwt_": ("pywt",),
+}
+_OPTIONAL_OPERATOR_REQUIREMENTS = {
+    "dl_aniso_diffusion": ("torch",),
+    "dl_guided_filter": ("torch",),
+    "xmh_majority": (),  # Has a working equivalent. / 同等に動く実装がある。
+    "xsk3_estimate_sigma": ("pywt",),
+}
+_OPTIONAL_SEARCH_REQUIREMENTS = {
+    "e57_read": ("pye57",),
+    "e57_write": ("pye57",),
+    "hand_landmarks": ("mediapipe",),
+    "sk_wavelet": ("pywt",),
+}
+_SEARCH_DEPENDENCY_MODULES = tuple(sorted({"cv2"}.union(
+    *_OPTIONAL_OPERATOR_FAMILIES.values(), *_OPTIONAL_OPERATOR_REQUIREMENTS.values(),
+    *_OPTIONAL_SEARCH_REQUIREMENTS.values(),
+)))
+
+
+def _operator_dependency_hint(name: str, *, registry_only: bool = False, available=None) -> str | None:
+    """Give install advice for a known unavailable op. / 依存が欠けた既知の演算に導入方法を示す。"""
+    from backends import _opencv_unavailable_hint
+    from lazy_optional import module_available
+    from fullseye._name_upgrades import normalize, source_name
+
+    if available is None:
+        available = module_available
+    hint = _opencv_unavailable_hint(name, available=available)
+    if hint is not None:
+        return hint
+    key = normalize(name)
+    key = source_name(_opnames.REGISTRY_ALIASES.get(key, key))
+    search_requires = None if registry_only else _OPTIONAL_SEARCH_REQUIREMENTS.get(key)
+    explicit = search_requires or _OPTIONAL_OPERATOR_REQUIREMENTS.get(key)
+    required = explicit
+    if required is None:
+        family = key.partition("_")[0] + "_"
+        required = _OPTIONAL_OPERATOR_FAMILIES.get(family, ())
+    missing = tuple(module for module in required if not available(module))
+    if required and (explicit is not None or key in _shipped_index()):
+        # Search can see changes after registration. / 検索時には登録後の依存の変化も分かる。
+        if missing:
+            return _bs._dependency_install_hint(f"Operator {name!r}", *missing)
+        if not search_requires and find_op(name) is None:
+            return (f"Operator {name!r} is unavailable in this process. Start a new Fullseye process to load its "
+                    "backend. See fullseye.FAILED_BACKENDS for backend load failures.")
+
+    # The index groups some dependencies by module. A live wrapper may have
+    # an equivalent implementation. / モジュール全体の依存で実行可能な代替実装を除外しない。
+    if not registry_only and not available("cv2"):
+        row = _shipped_index().get(key, {})
+        if (row.get("tier") in ("registry", "color") and "cv2" in row.get("requires", ())
+                and find_op(name) is None):
+            return _bs._dependency_install_hint(f"Operator {name!r}", "cv2")
+    return None
+
+
 def _explain_unregistered(name: str) -> str | None:
     """*name* が索引に在るのに登録されていない理由を 1 文で。索引に無ければ None。"""
-    from backends import opencv_unavailable_hint
     from fullseye._name_upgrades import source_name
 
-    hint = opencv_unavailable_hint(name)
-    if hint is not None:
+    if (hint := _operator_dependency_hint(name, registry_only=True)) is not None:
         return hint
     row = _shipped_index().get(name) or _shipped_index().get(source_name(name))
     if row is None:
@@ -5146,16 +5206,19 @@ def categories() -> list[str]:
 def read_image(path: str, data_kind: str = "image", *, method=None, weights=None):
     """Read grey (BT.601: 0.299 R + 0.587 G + 0.114 B), colour or a thresholded region.
 
-    Return a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
+    Return a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` or
+    ``"colorimage"`` RGB (H,W,3),
     ``"region"`` = grey > 0.5). Goes through :func:`imgio.load` (needs opencv-python or Pillow):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
     ファイルの格納型と上限を灰色計測に引き継ぐ。
     Grey measurements can use the stored sample type and ceiling of the returned image.
+    An unknown ``data_kind`` warns and uses the legacy grayscale conversion.
+    未知の ``data_kind`` は警告して従来どおり濃淡画像を返す。
 
     ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
-    same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
+    same numbers as from its file. Request ``"color"`` or ``"colorimage"`` for a colour result, as with files.
 
     For 8-bit RGB PNG the default decoder truncates grey levels with OpenCV and
     rounds with Pillow, up to one level (1/255) apart. For a YCbCr JPEG, OpenCV
@@ -5178,6 +5241,7 @@ def read_image(path: str, data_kind: str = "image", *, method=None, weights=None
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
+    data_kind = imgio._image_read_kind(data_kind, "read_image")
     explicit = method is not None or weights is not None
     color = data_kind == "color"
     samples = {}

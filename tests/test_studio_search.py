@@ -4,6 +4,8 @@
 ``opassist`` の producers / consumers、(3) 値から型を推す規則は ``studio.inspect_result`` の kind。
 いずれも自分の出力を自分で検算しない(索引・台帳・Studio の別経路で数える)。
 """
+import importlib.util
+
 import numpy as np
 import pytest
 
@@ -149,8 +151,13 @@ def test_contour_query_with_region_and_image():
     assert {e["name"]: e["bridge"] for e in reg["needs_preprocessing"]}["select_shape_xld"] == ["gen_contour_region_xld"]
     img = ss.search_grouped("輪郭", _image())
     assert "xpil_contour" in _names(img, "applicable")
-    assert "xmh_bwperim" in _names(img, "needs_preprocessing")
-    assert "xmh_bwperim" in _names(reg, "applicable")        # 同じ op が型で群を替える
+    if importlib.util.find_spec("mahotas") is not None:
+        assert "xmh_bwperim" in _names(img, "needs_preprocessing")
+        assert "xmh_bwperim" in _names(reg, "applicable")    # 同じ op が型で群を替える
+    else:                                                    # 部品が無ければ薦めず、入れ方を言う / not offered, says how to install
+        for res in (img, reg):
+            entry, = [e for e in res["other"] if e["name"] == "xmh_bwperim"]
+            assert entry["fit"] == "none" and "mahotas" in entry["unavailable"]
 
 
 def test_no_current_value_is_all_other_in_search_order():
@@ -161,7 +168,9 @@ def test_no_current_value_is_all_other_in_search_order():
         assert [e["name"] for e in res["other"]] == [o["name"] for o in ref["ops"]]
         assert [e["score"] for e in res["other"]] == [o["score"] for o in ref["ops"]]
         assert len(res["other"]) > 5
-        assert {e["fit"] for e in res["other"]} == {"unknown"}
+        for e in res["other"]:                               # 部品の無い op だけ "none" / only when a package is missing
+            assert e["fit"] == ("none" if e.get("unavailable") else "unknown"), e
+        assert any(e["fit"] == "unknown" for e in res["other"])
 
 
 def test_current_sort_argument_overrides_the_value():

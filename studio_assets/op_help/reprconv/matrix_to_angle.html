@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>z 軸まわりの回転行列 → 角度 <b>[度]</b>。<code style="color:#22d3bf">angle_to_matrix</code> の逆。</p>
-<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> を度で返す(-180, 180]。往復は(-180, 180] の範囲で <b>bit 一致に近い</b>(実測 max|Δ| = 2.8e-14 度)。</p>
+<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> を度で返す [-180, 180]。Signed zero in <code style="color:#22d3bf">R[2,1]</code> can select either endpoint. <code style="color:#22d3bf">R[2,1]</code> のゼロの符号によって端点が決まる。往復は(-180, 180] の範囲で <b>bit 一致に近い</b>(実測 max|Δ| = 2.8e-14 度)。</p>
 <p>Args:</p>
 <p>matrix: (3, 3)。</p>
 <p>Returns:</p>

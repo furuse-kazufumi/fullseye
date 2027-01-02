@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>A rotation matrix about the z-axis → the angle <b>[deg]</b>. The inverse of <code style="color:#22d3bf">angle_to_matrix</code>.</p>
-<p>Returns <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> in degrees, (-180, 180]. The round trip is <b>close to bit-identical</b> within (-180, 180] (measured max|Δ| = 2.8e-14 degrees).</p>
+<p>Returns <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> in degrees, [-180, 180]. The round trip is <b>close to bit-identical</b> within (-180, 180] (measured max|Δ| = 2.8e-14 degrees). The sign of a zero in <code style="color:#22d3bf">R[2,1]</code> decides which end is returned.</p>
 <p>Args:</p>
 <p>matrix: (3, 3).</p>
 <p>Returns:</p>
