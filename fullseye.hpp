@@ -14,7 +14,10 @@
 #include <utility>
 #include <vector>
 
-#if __cplusplus >= 202002L
+// MSVC keeps __cplusplus at 199711L unless /Zc:__cplusplus is given; _MSVC_LANG has the real value.
+// MSVC は /Zc:__cplusplus が無いと __cplusplus が 199711L のまま。本当の値は _MSVC_LANG に入る。
+#if __cplusplus >= 202002L || (defined(_MSVC_LANG) && _MSVC_LANG >= 202002L)
+#  define FULLSEYE_HPP_HAS_SPAN 1
 #  include <span>
 #endif
 
@@ -89,7 +92,7 @@ public:
         return image;
     }
 
-#if __cplusplus >= 202002L
+#ifdef FULLSEYE_HPP_HAS_SPAN
     static Image from_buffer(std::span<const double> data, int64_t height, int64_t width,
                              BufferOwnership ownership = BufferOwnership::borrow) {
         const size_t count = checked_element_count(height, width);
