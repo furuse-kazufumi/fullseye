@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_world_terrain]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # mesh_signed_volume — DRIVE `terrain` op
@@ -21,6 +21,10 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 閉じたメッシュの符号つき体積(発散定理: Σ v₀·(v₁×v₂)/6、外向きで正)。
 
+面の向きが混ざっていれば、少ないほうの面を裏返してから計算し、その数を ``UserWarning`` で知らせる。
+速さのため、次の場合の混ざりは**見つけない**(知らせなしで、そのままの和を返す): STL のばらの三角形のように頂点を共有しない網、
+奇数枚の面が使う辺のある網(開いた網・仕切り壁)、同じ頂点を正と負の番号で混ぜて指す網。前の 2 つは :func:`mesh_props.mesh_volume` が
+知らせる(負の番号は ValueError で断る)。向きの決め方も :func:`mesh_props.mesh_volume` と同じ。
 空の入力(``V`` が 0 要素)は ValueError。
 
 ## 参考(サンプルデータ・文献)

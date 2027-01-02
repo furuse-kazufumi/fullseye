@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_segmentation_gauntlet, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # watersheds — 2D `segmentation` op

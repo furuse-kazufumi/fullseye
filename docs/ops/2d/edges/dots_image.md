@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_edges]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # laplace_of_gauss — 2D `edges` op

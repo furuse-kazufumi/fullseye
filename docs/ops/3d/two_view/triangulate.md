@@ -8,7 +8,7 @@ gpu: なし
 examples: [sfm_recon]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # triangulate — 3D `two_view` op
@@ -35,6 +35,8 @@ Near-parallel rays can yield poorly conditioned finite points.
 
 ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
 NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。
+射影中心が一致すると :func:`reconstruction.triangulate_points` は警告して原点を返すことがある。
+:func:`reconstruction.triangulate_points` can instead warn and return the origin for coincident cameras.
 
 Raises ValueError: 点が (N,2) でない/非有限/対応数不一致。
 

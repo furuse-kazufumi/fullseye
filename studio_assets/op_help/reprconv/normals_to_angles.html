@@ -10,7 +10,9 @@
 <p>Args:</p>
 <p>normals: (N, 3) 実配列。零ベクトルは拒否(方位が定義できない)。</p>
 <p>Returns:</p>
-<p>(N, 2) float64。列 0 = 方位 (-180, 180]、列 1 = 仰角 [-90, 90]。</p>
+<p>(N, 2) float64。列 0 = 方位 [-180, 180]、列 1 = 仰角 [-90, 90]。</p>
+<p>Signed zero in the second component can select either azimuth endpoint.</p>
+<p>第 2 成分のゼロの符号によって方位角の端点が決まる。</p>
 <p>Raises:</p>
 <p>ValueError: 形状が (N,3) でない / 非有限 / 長さ 0 のベクトルを含む。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

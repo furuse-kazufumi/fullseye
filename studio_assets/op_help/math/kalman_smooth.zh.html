@@ -8,6 +8,7 @@
 <p><code style="color:#22d3bf">z</code> 为 (T, m) 的观测(含 NaN 的行视为缺测，跳过更新)。返回值 <code style="color:#22d3bf">{&quot;x_filt&quot;, &quot;P_filt&quot;, &quot;x_smooth&quot;, &quot;P_smooth&quot;, &quot;nll&quot;}</code>。</p>
 <p>门禁：平滑结果与一次性使用全部观测和先验分布的最小二乘(批量 MAP)严格一致。</p>
 <p><code style="color:#22d3bf">store_predictions=False</code> 在反向处理中重新计算预测以减少内存。<code style="color:#22d3bf">method=&quot;cholesky&quot;</code> 共享一次分解；在十万步测量中状态不变，累计 NLL 改变 1.75e-10。默认的 <code style="color:#22d3bf">exact</code> 保留原有运算。</p>
+<p>只有部分分量为 NaN 的行也会整行跳过，该行其余的观测不会使用；<code style="color:#22d3bf">RuntimeWarning</code> 会给出行数。2.0.0 将只用存在的分量进行更新。严格一致要求 P0 不能远大于 R：在实测的例子中，P0 = 1e8 R 时相对差约 1e-9，1e12 R 时约 1e-5，1e16 R 时拒绝计算。无法求解的协方差(P0 过大，或 Q 与 P0 同为 0)会给出写明原因的 <code style="color:#22d3bf">numpy.linalg.LinAlgError</code>(属于 <code style="color:#22d3bf">ValueError</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">该族通用的输入契约(fail-closed)</h3>
 <p>mathops 的每个算子都先校验输入再计算(不让任何东西无声通过):</p>
 <p style="margin:2px 0 2px 12px">• <b>complex 输入一律 <code style="color:#22d3bf">ValueError</code></b> —— 强制转成 float64 会无声丢掉虚部(numpy 只发一个 ComplexWarning,然后返回一个「看着合理却是错的」实数)。请显式写出 <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code>,或改用支持复数的 complexops。</p>

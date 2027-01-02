@@ -5,13 +5,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>A rotation matrix about the z-axis → the angle <b>[deg]</b>. The inverse of <code style="color:#22d3bf">angle_to_matrix</code>.</p>
-<p>Returns <code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> in degrees, (-180, 180]. The round trip is <b>close to bit-identical</b> within (-180, 180] (measured max|Δ| = 2.8e-14 degrees).</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p><code style="color:#22d3bf">atan2(R[2,1], R[1,1])</code> を度で返す [-180, 180]。Signed zero in <code style="color:#22d3bf">R[2,1]</code> can select either endpoint. <code style="color:#22d3bf">R[2,1]</code> のゼロの符号によって端点が決まる。往復は(-180, 180] の範囲で <b>bit 一致に近い</b>(実測 max|Δ| = 2.8e-14 度)。</p>
 <p>Args:</p>
-<p>matrix: (3, 3).</p>
+<p>matrix: (3, 3)。</p>
 <p>Returns:</p>
-<p>float (degrees).</p>
+<p>float(度)。</p>
 <p>Raises:</p>
-<p>ValueError: not (3,3) / non-finite.</p>
+<p>ValueError: (3,3) でない / 非有限。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

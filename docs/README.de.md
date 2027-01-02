@@ -106,7 +106,7 @@ Nicht gemessen: plausible, aber falsche Werte (Abstand zur Grundwahrheit), Gesch
 
 ### Verifikationsstufe
 
-Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.4.5) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
+Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.4.6) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
 
 | Stufe | Bedeutung | Fähigkeiten |
 |---|---|---|
@@ -571,7 +571,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 **Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3111/3111, Fassade `fullseye.<name>` 881/1793 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4083 Notizen verweisen **3942** auf mindestens ein lauffähiges Beispiel (141 ohne), **3873** haben einen Nutzungsabschnitt ab 120 Zeichen (210 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4083.
+**Gemessener Inhalt**: von 4083 Notizen verweisen **3942** auf mindestens ein lauffähiges Beispiel (141 ohne), **3874** haben einen Nutzungsabschnitt ab 120 Zeichen (209 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4083.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|

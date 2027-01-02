@@ -8,6 +8,7 @@
 <p><code style="color:#22d3bf">z</code> 為 (T, m) 的觀測(含 NaN 的列視為缺測，跳過更新)。回傳值 <code style="color:#22d3bf">{&quot;x_filt&quot;, &quot;P_filt&quot;, &quot;x_smooth&quot;, &quot;P_smooth&quot;, &quot;nll&quot;}</code>。</p>
 <p>門檻：平滑結果與一次使用全部觀測和事前分布的最小平方(批次 MAP)嚴格一致。</p>
 <p><code style="color:#22d3bf">store_predictions=False</code> 在反向處理中重新計算預測以減少記憶體。<code style="color:#22d3bf">method=&quot;cholesky&quot;</code> 共用一次分解；在十萬步量測中狀態不變，累計 NLL 改變 1.75e-10。預設的 <code style="color:#22d3bf">exact</code> 保留原有運算。</p>
+<p>只有部分分量為 NaN 的列也會整列跳過，該列其餘的觀測不會使用；<code style="color:#22d3bf">RuntimeWarning</code> 會給出列數。2.0.0 將只用存在的分量進行更新。嚴格一致要求 P0 不能遠大於 R：在實測的例子中，P0 = 1e8 R 時相對差約 1e-9，1e12 R 時約 1e-5，1e16 R 時拒絕計算。無法求解的共變異數(P0 過大，或 Q 與 P0 同為 0)會給出寫明原因的 <code style="color:#22d3bf">numpy.linalg.LinAlgError</code>(屬於 <code style="color:#22d3bf">ValueError</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>mathops 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>complex 輸入一律 <code style="color:#22d3bf">ValueError</code></b> —— 強制轉成 float64 會無聲丟掉虛部(numpy 只發一個 ComplexWarning,然後回傳一個「看似合理卻是錯的」實數)。請明確寫出 <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code>,或改用支援複數的 complexops。</p>

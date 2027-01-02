@@ -9,7 +9,7 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_bg_kalman_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # filter_kalman — MV `tracking` op
@@ -30,7 +30,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 Args:
     x: 状態 (n,)。
     P: 状態の共分散 (n, n)。
-    z: 観測 (m,)。None で予測だけ。
+    z: 観測 (m,)。None で予測だけ。一部の成分が NaN なら拒否するので、測れた成分だけの ``z``・``H``・``R`` を渡す。
     F: 遷移行列 (n, n)。
     H: 観測行列 (m, n)。
     Q: 過程の雑音の共分散 (n, n)(スカラーは対角へ広げる)。

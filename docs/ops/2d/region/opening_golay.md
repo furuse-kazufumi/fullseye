@@ -9,7 +9,7 @@ gpu: あり(opening_golay)
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # opening_circle — 2D `region` op

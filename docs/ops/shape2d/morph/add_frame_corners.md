@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape2d_morph_descriptor_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # add_frame_corners — SHAPE2D `morph` op

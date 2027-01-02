@@ -5,7 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Vorzeichenbehaftetes Volumen eines geschlossenen Meshs (Divergenzsatz: Σ v₀·(v₁×v₂)/6, positiv bei Orientierung nach außen).</p>
-<p>Leere Eingabe (<code style="color:#22d3bf">V</code> mit 0 Elementen) löst ValueError aus.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>面の向きが混ざっていれば、少ないほうの面を裏返してから計算し、その数を <code style="color:#22d3bf">UserWarning</code> で知らせる。速さのため、次の場合の混ざりは<b>見つけない</b>(知らせなしで、そのままの和を返す): STL のばらの三角形のように頂点を共有しない網、奇数枚の面が使う辺のある網(開いた網・仕切り壁)、同じ頂点を正と負の番号で混ぜて指す網。前の 2 つは <code style="color:#22d3bf">mesh_props.mesh_volume</code> が知らせる(負の番号は ValueError で断る)。向きの決め方も <code style="color:#22d3bf">mesh_props.mesh_volume</code> と同じ。空の入力(<code style="color:#22d3bf">V</code> が 0 要素)は ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

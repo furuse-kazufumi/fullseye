@@ -8,7 +8,7 @@ gpu: なし
 examples: [structured_light_scan, transforms_repr]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # depth_to_points — 3D `transform` op
@@ -28,7 +28,13 @@ version: 1.4.5  # fullseye lib version this note was generated for
 - ``fx, fy, cx, cy``: 画素単位の焦点距離と主点。``project_points`` の K と同じ規約。
 - ``stride``: 行・列とも ``stride`` 画素おきに間引く。u, v は間引き後の index に ``stride``
 を掛けた **元画像の画素座標**で計算するので、間引いても幾何は変わらない。
-- 入力検証は無い(2-D でなければ添字で失敗)。NaN 深度は ``z > 0`` が偽で捨てられる。
+- 深度の形は ``(H, W)`` または後続の軸が単一要素の ``(H, W, 1, ...)``。
+  Depth has shape ``(H, W)`` and may have trailing singleton axes.
+  NaN 深度は ``z > 0`` が偽で捨てられる。NaN depths are discarded.
+  正の無限大は点として残るため警告する。非有限な深度を除くには
+  :func:`camera.depth_to_points` を使う。
+  Positive infinite depth is retained and triggers a warning. Use
+  :func:`camera.depth_to_points` to exclude non-finite depths.
 - 点は行優先の順に並ぶが、行・列の情報は残らない。格子構造を保ちたいなら
 ``depth_to_organized_points``。
 後段: ``points_to_voxel`` / ``estimate_point_normals`` / ``icp_point2plane``。

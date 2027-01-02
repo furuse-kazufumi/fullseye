@@ -6,6 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>등가속도 모델의 Kalman 필터(위치 관측 (N, D), 상태 = 위치·속도·가속도 × D).</p>
 <p>반환값 <code style="color:#22d3bf">{&quot;x&quot; (N, 3D) 更新後, &quot;x_pred&quot; (N, 3D) 予測, &quot;P&quot; (N, 3D, 3D), &quot;innovation&quot; (N, D)}</code>. <code style="color:#22d3bf">q</code> = 가속도 변화의 분산(백색 저크), <code style="color:#22d3bf">r</code> = 관측의 분산. 포물선의 참값을 넣으면(모델이 엄밀하므로) 수렴 후의신식(innovation) → 0, r → 0 에서 갱신 후 위치 = 관측(게이트). NaN 관측은 예측만(결측).</p>
+<p>일부 축만 NaN인 행도 행 전체를 결측으로 보므로 나머지 축의 관측은 쓰이지 않는다. 이때 <code style="color:#22d3bf">RuntimeWarning</code>이 행 수를 알린다. 2.0.0에서는 있는 축만으로 갱신한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

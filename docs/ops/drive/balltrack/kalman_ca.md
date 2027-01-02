@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_air_hockey_intercept, poc_ball_bounce]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # kalman_ca — DRIVE `balltrack` op
@@ -24,6 +24,8 @@ version: 1.4.5  # fullseye lib version this note was generated for
 返り値 ``{"x" (N, 3D) 更新後, "x_pred" (N, 3D) 予測, "P" (N, 3D, 3D), "innovation" (N, D)}``。
 ``q`` = 加速度の変化の分散(白色ジャーク)、``r`` = 観測の分散。放物線の真値を入れると(モデルが厳密なので)収束後の
 新息 → 0、r → 0 で更新後の位置 = 観測(門)。NaN の観測は予測だけ(欠測)。
+一部の軸だけ NaN の行も、行ごと欠測として扱う(残りの軸の観測も使わない)。その時は ``RuntimeWarning`` で行数を知らせる。
+2.0.0 では、ある軸だけで更新する。
 
 ## 参考(サンプルデータ・文献)
 

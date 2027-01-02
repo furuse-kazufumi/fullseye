@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_porosity_and_fibre_morphometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # vol_granulometry — 3D `feature` op
@@ -49,8 +49,10 @@ thickest voxel / 最大肉厚の公称値 → 実測値:
 
 *radii* are in the units of *spacing* (millimetres when *spacing* is given,
 voxels otherwise); when provided, they must be one-dimensional, finite and
-non-negative. Their order and duplicate values are retained for compatibility
+non-negative. Supply radii in ascending order to get non-negative density.
+A negative density triggers a warning. Their order and duplicate values are retained for compatibility
 with the 1.2.5 result contract.
+半径は昇順で渡す。密度が負になったときだけ警告し、指定順と重複はそのまま使う。
 Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
 present.  Returns ``{"sizes": [...], "surviving_fraction":
 [...], "density": [...], "mean_size": float, "d50": float,

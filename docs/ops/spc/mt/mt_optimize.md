@@ -8,7 +8,7 @@ gpu: なし
 examples: [mt_good_bad]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # mt_optimize — SPC `mt` op

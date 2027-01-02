@@ -9,7 +9,7 @@ gpu: なし
 examples: [camera_intrinsics_calibration, lens_calibration_loop_demo, poc_calibration_truth_map, poc_camera_calibration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.5  # fullseye lib version this note was generated for
+version: 1.4.6  # fullseye lib version this note was generated for
 ---
 
 # camera_calibration — CALIB `calibrate` op
@@ -21,7 +21,7 @@ version: 1.4.5  # fullseye lib version this note was generated for
 
 ## 使い方
 
-[部分対応] Zhang 法で平面ターゲット多視点から内部行列 K だけを推定(camera_calibration)。
+[部分対応] Zhang 法で平面ターゲット多視点から内部行列 K だけを推定(camera_calibration)。画像点は (row, col) の順。
 
 する: Zhang の閉形式で K(fx, fy, cx, cy, skew)を求める。視点不足・退化・非有限は ``ValueError``。
 しない: レンズ歪みの推定と、K・歪み・外部パラメータの同時の非線形最適化(HALCON の
@@ -36,6 +36,16 @@ camera_calibration の仕事)。歪みは ``camera.estimate_distortion`` で別�
 同じ規約。内部で (x=col, y=row) に並べ替えてから解くので、``fx``/``cx`` は
 col 軸、``fy``/``cy`` は row 軸の値になる(2026-09-02 以前は (x,y) として
 扱っており fx↔fy, cx↔cy が入れ替わっていた)。
+★``camera_project_points``・``distort_points``・``undistort_points``・OpenCV の画素は逆の **(x, y)** = (col, row)。
+その点を渡す時は ``uv[:, ::-1]`` と並べ替える。並べ替えを忘れると ``fx`` と ``fy``、``cx`` と ``cy`` が入れ替わり、
+再投影 RMS は小さいままなので数字からは気づけない。
+
+``image_points_list`` holds **(row, col)** pixels. :func:`camera.project_points` (``camera_project_points``),
+``distort_points``, ``undistort_points`` and OpenCV use **(x, y)** = (col, row): pass ``uv[:, ::-1]`` of theirs.
+In the wrong order fx and fy, cx and cy trade places while the reprojection RMS stays small.
+
+戻り値の ``K`` は 3x3 の ``[[fx, skew, cx], [0, fy, cy], [0, 0, 1]]``。上の (x, y) の関数にそのまま渡せる。 /
+``K`` is the 3x3 matrix made of the returned numbers, ready for the (x, y) functions above.
 
 fail-closed: 視点が 3 未満、すべての視点が正面平行(回転不足)で解が定まらない、
 または K が非有限/非正になる場合は ``ValueError``(NaN を返さない)。戻り値の

@@ -10,6 +10,7 @@
 <p>在采样充分的完整轮廓上，谐波残差中的突变用于识别离群点并重新拟合圆和谐波。此时 <code style="color:#22d3bf">status=&quot;stray_points&quot;</code>，<code style="color:#22d3bf">stray_indices</code> 给出原始行号。窄毛刺或凹痕也可能是真实缺陷。检查这些行以及全体有效点的 <code style="color:#22d3bf">peak_to_valley_px</code>。<code style="color:#22d3bf">inlier_peak_to_valley_px</code> 给出保留点在同一参考圆下的峰谷差。</p>
 <p><code style="color:#22d3bf">noise_px</code> 用残差的中位绝对偏差估计噪声。<code style="color:#22d3bf">fitted_peak_to_valley_px</code> 给出保留方位上的拟合峰谷差，<code style="color:#22d3bf">peak_to_valley_uncertainty_px</code> 是残差噪声与已知上限以上分量 RMS 之和的六倍，再加上方位之间遗漏极值的上界。<code style="color:#22d3bf">roundness_confirmed</code> 要求拟合峰谷差超过该值，拟合 MAD 尺度超过残差噪声与上限以上 RMS 之和的两倍，并具备完整覆盖、已知且可分辨的 <code style="color:#22d3bf">source_max_order</code>、足够的采样和无剔除或未解决的突变。若两个最强阶次的振幅差落在噪声与定心误差内，<code style="color:#22d3bf">lobe_count</code> 为 None，<code style="color:#22d3bf">lobe_count_candidates</code> 给出两者。</p>
 <p><code style="color:#22d3bf">reasons</code> 列出未能确定答案的理由，全部确定时为空。<code style="color:#22d3bf">fullseye.explain_result(result, lang=&quot;zh&quot;)</code> 将其写成文字。</p>
+<p><code style="color:#22d3bf">lobe_count</code> 为 0 表示 2 次以上的任何分量峰谷值都不到 1 px，并不表示没有波瓣：峰谷 0.3 px 的三瓣也是 0。较小的波瓣请看 <code style="color:#22d3bf">harmonic_amplitude_px</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
