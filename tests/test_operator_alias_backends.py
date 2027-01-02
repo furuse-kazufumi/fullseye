@@ -82,6 +82,13 @@ def test_legacy_names_match_1_4_1(tables, mode):
     assert before.keys() == now.keys() and len(before) > 54 * 25
     changed = {key: (before[key], now[key]) for key in before if before[key] != now[key]}
     intended = {**INTENDED, **(INTENDED_WITHOUT_OPENCV if mode.startswith("nocv") else {})}
+    if mode.endswith("_notorch"):
+        # 1.4.6: torch が無い断りの文に呼んだ名前が入った。例外の型は同じ。 / The text names the operator; same exception type.
+        named = {key: old.replace(" without the name", "") for key, (old, _) in changed.items()
+                 if key[0] in ("accel_batch", "accel_pipeline") and key not in intended
+                 and old in ('"refused NameError without the name"', '"refused KeyError without the name"')}
+        assert 0 < len(named) <= 40
+        intended.update({key: (new, "1.4.6 names the operator and the package.") for key, new in named.items()})
     assert {key: new for key, (_, new) in changed.items()} == {key: new for key, (new, _) in intended.items()}, changed
 
 

@@ -399,12 +399,15 @@ def _bridge_rank(name: str) -> tuple:
             len(name), name)
 
 
-def _bridge(cur: Optional[str], target: Optional[str], exclude: str, available) -> list:
+def _bridge(cur: Optional[str], target: Optional[str], exclude: str = "", available=None) -> list:
     """現在の型 ``cur`` から ``target`` へ繋ぐ**最短の op の列**(0 手は無い。2 手まで。無ければ ``[]``)。"""
     if cur is None or target is None or cur == target:
         return []
     from api import _SEARCH_DEPENDENCY_MODULES, _operator_dependency_hint
 
+    if available is None:
+        from lazy_optional import _availability_for_search
+        available = _availability_for_search()
     missing = tuple(module for module in _SEARCH_DEPENDENCY_MODULES if not available(module))
     key = (cur, target, exclude, missing)
     if key in _BRIDGE_CACHE:

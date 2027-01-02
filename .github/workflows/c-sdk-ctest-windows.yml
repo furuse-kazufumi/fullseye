@@ -24,6 +24,7 @@ jobs:
         with:
           python-version: '3.11'
           architecture: x64
+      # The base installation goes on PATH so that CTest finds python311.dll when it starts each executable.
       - name: Configure, build and test the MSVC x64 SDK
         shell: pwsh
         env:
@@ -35,7 +36,6 @@ jobs:
           $venv = Join-Path $env:RUNNER_TEMP 'sdk-venv'
           python -m venv $venv
           $py = Join-Path $venv 'Scripts/python.exe'
-          # Find python311.dll from the setup-python installation when CTest starts each executable.
           $base = & $py -I -c 'import sys; print(sys.base_prefix)'
           $env:Path = "$base;$env:Path"
           $junction = $null
