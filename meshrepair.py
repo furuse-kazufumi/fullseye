@@ -509,11 +509,14 @@ def _settle_winding(V, F, op, stacklevel=3) -> np.ndarray:
                  "else outwards. The sign and the cavities are a guess from the places, check them"
                  % (unclear.sum(), len(size)))
         if not sure:
-            place += ". Here the places do not settle it"
+            place += ". Here the places do not settle it: the sign, the volume and the cavities may all be wrong"
     G = np.where(turn[label][:, None], G[:, [0, 2, 1]], G)
     count = int((G != F).any(axis=1).sum())
     warnings.warn("%s: %d of %d triangles faced the other way than the rest; the result is that of the mesh with these "
-                  "turned%s. meshrepair.orient_consistent repairs the mesh itself" % (op, count, len(F), place),
+                  "turned%s. %s" % (op, count, len(F), place,
+                                    "meshrepair.orient_consistent repairs the mesh itself" if len(size) == 1 else
+                                    "To repair the mesh itself, give meshrepair.orient_consistent one shell at a time: it does "
+                                    "not keep the sides of several shells to each other"),
                   UserWarning, stacklevel=stacklevel)
     return np.ascontiguousarray(G, np.int64)
 

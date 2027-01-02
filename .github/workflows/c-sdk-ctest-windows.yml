@@ -3,6 +3,7 @@ name: C SDK CTest Windows
 on:
   pull_request:
   push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
